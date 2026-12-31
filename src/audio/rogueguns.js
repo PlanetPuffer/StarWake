@@ -54,28 +54,30 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     k.clang(330, t + laid, 0.4, 0.09, out);
     for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + laid, seconds - laid - 0.05, v, out, { a: 0.12, rel: 0.05 });
   }),
-  /** Four lanes laid: four iron bolts thrown, two notes by turns, and both breeches droning under till the first shell. */
+  /** Four lanes laid: four iron bolts thrown, in two quick pairs, and then both breeches groaning low till the first shell. */
   rogueVolley: warning((k, t, out, seconds) => {
-    for (let i = 0; i < 4; i++) {
-      const at = t + i * 0.11;
-      k.clang(i % 2 ? 620 : 415, at, 0.16, 0.085, out);
+    [0, 0.07, 0.3, 0.37].forEach((share, i) => {
+      const at = t + seconds * share;
+      k.clang(i % 2 ? 620 : 415, at, 0.14, 0.085, out);
       k.burst(at, 0.04, 0.18, 'highpass', 3000, 1500, out);
-    }
-    for (const f of [147, 156]) k.tone('sawtooth', f, f * 1.25, t + 0.4, seconds - 0.44, 0.07, out, { a: seconds - 0.55, rel: 0.04 });
+    });
+    for (const f of [98, 104]) k.tone('triangle', f, f * 1.25, t + seconds * 0.5, seconds * 0.47, 0.055, out, { a: seconds * 0.4, rel: 0.03 });
   }),
-  /** Both great rockets light: a breath drawn in, its pitch and weight rising, and the igniters spitting. */
+  /** Both great rockets light, one and then the other: each an igniter's crack and a whistle climbing over its own gush of fire. */
   rogueRockets: warning((k, t, out, seconds) => {
-    k.burst(t, seconds - 0.04, 0.26, 'bandpass', 260, 2200, out, { q: 0.9, a: seconds * 0.85, rel: 0.04 });
-    k.burst(t, seconds, 0.14, 'lowpass', 200, 500, out, { deep: true, a: seconds * 0.7 });
-    crackle(k, t + 0.1, seconds - 0.15, 9, 0.16, out, 3800);
+    for (let i = 0; i < 2; i++) {
+      const at = t + seconds * 0.45 * i, long = seconds - seconds * 0.45 * i - 0.04;
+      k.burst(at, 0.03, 0.2, 'highpass', 5000, 2500, out);
+      k.tone('sine', 620 + 260 * i, 1900 + 500 * i, at, long, 0.07, out, { a: long * 0.7, rel: 0.03 });
+      k.burst(at, long, 0.16, 'lowpass', 300, 900, out, { deep: true, a: long * 0.6, rel: 0.03 });
+    }
   }),
-  /** The charge: a klaxon whooping upward, each whoop higher, shorter and sooner than the last: move. */
+  /** The charge: a klaxon whooping upward, each whoop higher, shorter and sooner than the last, with a gap after it: move. */
   rogueCharge: warning((k, t, out, seconds) => {
     let at = 0;
     for (let i = 0; i < 6; i++) {
       const long = seconds * (0.25 - 0.032 * i) * 0.99, f = 233 * 1.12 ** i;
-      k.tone('square', f, f * 2, t + at, long * 0.82, 0.075, out, { slide: long * 0.8, a: 0.01, rel: 0.03 });
-      k.tone('sawtooth', f * 1.5, f * 3, t + at, long * 0.82, 0.045, out, { slide: long * 0.8, a: 0.01, rel: 0.03 });
+      k.tone('triangle', f, f * 2, t + at, long * 0.6, 0.16, out, { slide: long * 0.55, a: 0.01, rel: 0.03 });
       at += long;
     }
   }),
@@ -112,8 +114,8 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     }
   } },
   /** A great rocket burning its way at you, one stretch of it: a rough, fluttering roar. Asked again for as long as one flies. */
-  rogueRocketBurns: { bus: 'ships', takes: 0, dur: 0.34, play(k, t, out) {
-    const held = { a: 0.07, rel: 0.1 };
+  rogueRocketBurns: { bus: 'ships', takes: 0, dur: 0.5, play(k, t, out) {
+    const held = { a: 0.07, rel: 0.26 };
     k.burst(t, 0.24, 0.2, 'lowpass', 760 * k.about(0.15), 520, out, { deep: true, ...held });
     k.burst(t, 0.24, 0.08, 'bandpass', 1500 * k.about(0.15), 1300, out, { q: 1.3, ...held });
     k.buzz('sawtooth', 58, 61, 1.43, 3, t, 0.24, 0.07, out, held);
