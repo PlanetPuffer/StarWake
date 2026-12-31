@@ -89,8 +89,8 @@ const look = (scale, color) => Object.freeze({
   glow: color.clone().multiplyScalar(0.4),
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
-/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another. */
-const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2) });
+/** The rogues' cruiser's spit: a faint glow, so the drops of its stream do not melt into one another, and gone as one reaches your eye: from `near` units off it fades, its core staying, or a stream come head on is one great blob. */
+const DROP = Object.freeze({ ...look(SHAPES.rogueacid, SPRAY), glow: SPRAY.clone().multiplyScalar(0.2), near: 120 });
 /** A row's thorn (sim/roguecruiserguns.js ROW): they fly near one another, so its core only just passes the bloom's threshold, and it `slides` out of its barrel, never behind it, dim till the row has parted. */
 const ROW_THORN = Object.freeze({ scale: SHAPES.rowthorn, color: THORN, glow: new THREE.Color(0x86e010).multiplyScalar(0.45), core: new THREE.Color(0.75, 1.05, 0.4), slides: true });
 const APART = 45; // how far on such a row has parted, and each is as bright as it gets
@@ -494,6 +494,7 @@ export function createEffects(scene) {
   const zAxis = new THREE.Vector3(0, 0, 1);
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
+  let eye = null; // where the camera of the last frame stands
   const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
   /** Instance `n`: a Starfall's shot at `at`, along bq: its look's core, `long` times as long, in a gold edge of brightness `lit`. */
   function goldBolt(n, at, { scale: [x, y, z], core }, long, size, lit) {
@@ -968,6 +969,7 @@ export function createEffects(scene) {
             lit *= apart;
             whole *= 0.55 + 0.45 * apart;
           }
+          if (shape.near && eye) lit *= Math.min(1, at.distanceToSquared(eye) / (shape.near * shape.near));
           glows.setMatrixAt(n, bm);
           glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(lit));
           cores.setMatrixAt(n, bm);
@@ -999,6 +1001,7 @@ export function createEffects(scene) {
       }
     },
     update(dt, pixelHeight, camera) {
+      eye = camera.position;
       light.update(dt, pixelHeight, camera);
       smoke.update(dt, pixelHeight, camera);
       updatePanels(dt);

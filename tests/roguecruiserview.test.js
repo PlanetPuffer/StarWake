@@ -336,6 +336,20 @@ test("its acid has drops of its own: a sprayer's of yours, of an enemy's and tur
   }
 });
 
+test('a drop of its acid coming at your eye loses its glow over the last 120 units, its core as bright as ever', () => {
+  const scene = new THREE.Group(), fx = createEffects(scene), camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 0, 400);
+  fx.update(0, 720, camera);
+  const lit = (name, away) => {
+    fx.syncBolts({ max: 1, forEachActive: (fn) => fn({ kind: 'rogueacid', owner: 'enemy', pos: new THREE.Vector3(0, 0, 400 - away), vel: new THREE.Vector3(0, 0, 300) }) });
+    return scene.getObjectByName(name).instanceColor.array[1];
+  };
+  const far = lit('boltGlow', 500);
+  assert.equal(lit('boltGlow', 125), far, 'whole till it is near');
+  assert.ok(lit('boltGlow', 60) < 0.5 * far && lit('boltGlow', 60) > lit('boltGlow', 30) && lit('boltGlow', 5) < 0.02 * far, 'and gone as it reaches you');
+  assert.equal(lit('boltCore', 5), lit('boltCore', 500));
+});
+
 test('its lightning warns by a thin thread, then strikes once: from the nose as it is drawn, by where the shot goes, no wider than its bore, dying down and gone', () => {
   const kit = called(), { ship, root } = kit, { state, object } = ship, nose = new THREE.Vector3(), way = new THREE.Vector3(), off = new THREE.Vector3(), phases = {}, burn = [];
   const total = strikes(kit, (shot) => {
