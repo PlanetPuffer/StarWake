@@ -3650,6 +3650,9 @@ const ROGUE_CRUISERS = {
   parts: ['a fin, a gun and an engine shot off as it glides', { till: GLIDES, does: "shoot('fin 1'); __rc.on(1); shoot('engine 2'); shoot('gun 4')", eye: [-120, 240, -170], n: 12 }],
   breaks: ['breaking up', { till: GLIDES, does: 'shoot(); __rc.on(1.8)', eye: ROGUE_BESIDE, n: 12, every: 0.35 }],
   leaves: ['leaving at its last 15%, from your seat', { till: GLIDES, does: 'c.dmg.hull = 0.14 * c.dmg.hullMax', n: 12, every: 0.7 }],
+  lamps: ['its lamps following you, then burning', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", eye: ROGUE_BESIDE, n: 8 }],
+  'lamps-seat': ['its lamps on you, from your seat', { till: "c.arms.lines.some((l) => l.ship.of !== 'prow' && l.phase === 'hold')", n: 8 }],
+  nose: ['its point parting for the lightning, from close by', { till: 'c.arms.parts', eye: [-60, 30, -190], n: 12 }],
 };
 
 const HIVE_AROUND = (tag) => [

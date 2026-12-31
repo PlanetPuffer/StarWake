@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DYING } from '../src/gen/cruiserplan.js';
+import { GUNS, UNIT, aimOf, boreOf, muzzleAt } from '../src/gen/roguecruiserplan.js';
 import { madeBy } from './madekit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -28,7 +29,7 @@ function called() {
     cruisers.update(DT, (time += DT), 'high', EYE);
   };
   frame();
-  return { c, fight, cruisers, counts, frame, ship: cruisers.ships.find((s) => s.design === 'sheath') };
+  return { sim, root, c, fight, cruisers, counts, frame, ship: cruisers.ships.find((s) => s.design === 'sheath') };
 }
 
 test('it is drawn where it flies, open as it is, its jets as its fins fire, and nothing of it snaps', () => {
@@ -186,4 +187,32 @@ test('as she launches her engines are at their full burn within 0.3 s, a white-h
   for (let i = 0; i < 60 * 45 && c.fly.state !== 'glide'; i++) frame();
   for (let i = 0; i < 60; i++) frame();
   assert.equal(cores().length, 0, 'none as she glides');
+});
+
+test('a gun on a mark lies on it as its shot leaves, its bore lit, and its light starts at the muzzle as it is drawn, no wider than that', () => {
+  const { c, ship, frame, root } = called(), { state, object } = ship, seen = new Set(), most = GUNS.map(() => 0), to = new THREE.Vector3(), at = new THREE.Vector3(), m = new THREE.Matrix4();
+  let burnt = 0, parted = 0, kicked = 0;
+  for (let i = 0; i < 60 * 90 && !(burnt && parted > 0.99 && kicked && seen.size > 2); i++) {
+    frame();
+    c.arms.guns.forEach((g, k) => { if (g.on && g.lit === 1) seen.add(k); most[k] = Math.max(most[k], state.bores[k]); kicked = Math.max(kicked, state.guns[k].kick); });
+    assert.equal(state.parted, c.arms.pose.parted);
+    if (state.spark > 0.9) parted = Math.max(parted, state.parted);
+    const lines = root.children.find((o) => o.name === 'lines'), burning = c.arms.lines.filter((l) => l.phase === 'burn' && l.ship.of !== 'prow');
+    burning.forEach((shot) => {
+      const k = GUNS.findIndex((g) => g.name === shot.ship.of), aim = aimOf(k, to.copy(c.arms.guns[k].to).sub(object.position).applyQuaternion(object.quaternion.clone().invert()).divideScalar(UNIT), state.act);
+      assert.ok(Math.hypot(aim.yaw - state.guns[k].yaw, aim.pitch - state.guns[k].pitch) < 0.06, `gun ${k} lies ${aim.yaw - state.guns[k].yaw} off as it burns`);
+      seen.add(k);
+      burnt++;
+      muzzleAt(k, 0, state.act, state.guns[k], at).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
+      let near = Infinity;
+      for (let n = 0; n < lines.count; n++) {
+        lines.getMatrixAt(n, m);
+        near = Math.min(near, at.distanceTo(to.setFromMatrixPosition(m)));
+        assert.ok(to.setFromMatrixScale(m).x <= boreOf(k) * UNIT, 'no wider than its bore');
+      }
+      assert.ok(near < 1e-3, `it starts ${near} off the muzzle`);
+    });
+  }
+  assert.ok(burnt && parted > 0.99 && kicked > 0.1 && seen.size > 2, `burnt ${burnt}, parted ${parted}, kicked ${kicked}, guns ${[...seen]}`);
+  for (const k of seen) assert.ok(most[k] >= 1, `gun ${k}'s bore came to ${most[k]}`);
 });
