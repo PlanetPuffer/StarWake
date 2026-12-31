@@ -39,7 +39,7 @@ const BREATH = 0.3;                   // its engines' fires, over what they burn
 const FADES = 0.3;                    // its beams go out over so long, once its run is over
 const DEPTH = 0.35;                   // a dead ship's own light, faded to this
 
-const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _from = new THREE.Vector3(), _end = new THREE.Vector3();
+const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _from = new THREE.Vector3(), _end = new THREE.Vector3(), _along = new THREE.Vector3(), _by = new THREE.Vector3(), _on = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 /** `sim`'s Crescent under `root`, its fire lit by the star at `sun`. `sync(dt, alpha, eye, quality)` each frame. */
@@ -67,6 +67,14 @@ export function createCrescentView(sim, root, effects, sun) {
     const wide = Math.max(width, far * Math.min(eye.distanceTo(from), eye.distanceTo(to)));
     tubes.setMatrixAt(tubes.count, _m.compose(_s.copy(from).add(to).multiplyScalar(0.5), _q.setFromUnitVectors(Z, _way.divideScalar(length)), _way.set(wide, wide, length)));
     tubes.setColorAt(tubes.count++, _c.copy(color).multiplyScalar(share));
+  }
+  /** A line as thin to `eye` all along, however near it runs by (it is laid on you): in lengths that double away from there. */
+  function thread(from, to, far, color, share, eye) {
+    const long = _along.copy(to).sub(from).length(), by = Math.max(0, Math.min(long, _by.copy(eye).sub(from).dot(_along.divideScalar(Math.max(long, 1e-6)))));
+    for (const way of [-1, 1]) {
+      const end = way < 0 ? by : long - by;
+      for (let a = 0, b = 8; a < end; a = b, b *= 2) tube(_by.copy(from).addScaledVector(_along, by + way * a), _on.copy(from).addScaledVector(_along, by + way * Math.min(b, end)), 0, far, color, share, eye);
+    }
   }
   function light(at, size, far, color, share, eye) {
     if (lights.count >= LIGHTS) return;
@@ -170,7 +178,7 @@ export function createCrescentView(sim, root, effects, sun) {
       }
       if (p.alive) { tipOf(PEAKS[n], ship.object, _a); light(_a, 5 + 13 * held, 0.007 + 0.012 * held, ACID, 0.4 + 0.5 * held, eye); light(_a, 3 + 6 * held, 0.004 + 0.006 * held, PALE, 0.5 + 0.7 * held, eye); }
     }
-    if (lineOf(c, _from, _end)) tube(drawn(_from), drawn(_end), 0.9, 0.0016, PALE, t > BURNS.wind - BEAM.still ? 1 : 0.45, eye);
+    if (lineOf(c, _from, _end)) { const still = t > BURNS.wind - BEAM.still; thread(drawn(_from), drawn(_end), still ? 0.004 : 0.0024, PALE, still ? 1 : 0.45, eye); }
     beamsOf(c, lit);
     if (lit.length) {
       for (const b of lit) { drawn(b.from); drawn(b.to); }

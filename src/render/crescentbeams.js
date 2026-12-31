@@ -24,7 +24,9 @@ void main() {
   float heart = 1.0 - smoothstep(0.16, 0.34, off), body = 1.0 - smoothstep(0.3, 0.5, off), glow = pow(max(0.0, 1.0 - off), 2.6);
   float beat = 0.88 + 0.12 * sin(vP.z * 0.11 - uTime * 38.0);
   vec3 color = vec3(0.75, 1.05, 0.45) * heart + vec3(0.36, 0.74, 0.07) * body * (0.35 + 0.8 * strand) + vec3(0.13, 0.3, 0.03) * glow;
-  gl_FragColor = vec4(color * beat * uShare * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
+  float inside = 1.0 - smoothstep(0.8, 1.5, length(cross(vFrom, vAlong)) / vWidth); // seen from in it, what is near is thin: it burns you, it does not blind you
+  float clear = mix(1.0, 0.06 + 0.94 * smoothstep(40.0, 320.0, length(vAt)), inside);
+  gl_FragColor = vec4(color * beat * clear * uShare * smoothstep(0.0, 14.0, vP.z + 4.0), 1.0);
 }`;
 const STAR_VERTEX = `varying vec2 vAt; uniform float uSize;
 void main() {
@@ -50,7 +52,8 @@ export function createCrescentBeams(root) {
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
   const long = new THREE.InstancedBufferAttribute(new Float32Array(3), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aLong', long);
-  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...see }), 3);
+  // (its far side is drawn, so that it is there from inside it too)
+  const rods = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, ...see }), 3);
   const star = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uSize: { value: BEAM.meet * STAR } }, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT, ...see }));
   Object.assign(rods, { name: 'crescent beams', frustumCulled: false, visible: false });
   Object.assign(star, { name: 'crescent beams meet', frustumCulled: false, visible: false });
