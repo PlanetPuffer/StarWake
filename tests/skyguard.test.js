@@ -8,6 +8,7 @@ import { DT, controls } from './simkit.js';
 import { BASES, EVERYTHING, baseSim, baseWith } from './basefightkit.js';
 import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { openAt } from '../src/sim/basevehicles.js';
+import { LOST } from '../src/sim/bulwark.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { SKYGUARD, SKYGUARD_COMES } from '../src/sim/skyguard.js';
@@ -110,7 +111,7 @@ function touching(sim, b, guards) {
       if (o.bulwark && (o.ship.alive || sim.time - o.lost < o.lies) && inBody(o.body, px, pz)) return `a bulwark ${at}`;
       if (o.digger && o.ship.alive && !o.ship.under && Math.hypot(px - o.ship.flight.position.x, pz - o.ship.flight.position.z) < o.ship.radius) return `a digger ${at}`;
     }
-    for (const o of guards) if (o !== b && o.ship.alive && o.climbs === 0 && inBody(o.body, px, pz)) return `another guard ${at}`;
+    for (const o of guards) if (o !== b && (o.ship.alive ? o.climbs === 0 : sim.time - o.lost < o.lies) && inBody(o.body, px, pz)) return `another guard ${at}`;
     for (const car of sim.baseFight.garage?.cars ?? []) if (car.ship.alive && Math.hypot(px - car.ship.flight.position.x, pz - car.ship.flight.position.z) < car.ship.radius) return `a car ${at}`;
   }
   if (b.phase === 'stands') for (const o of bells) if (o.digger && o.ship.alive && o.door && inBody({ ...b.body, x, z, fx, fz, front: 13.9 }, o.door.x, o.door.z)) return 'a digger\'s door';
@@ -320,7 +321,7 @@ test('the base\'s guns, its mortars\' blasts, its rockets and the Garage\'s vehi
     assert.deepEqual(kinds.filter((k) => !by[when].has(k)), [], `${when}: ${[...by[when]]}`);
   }
 });
-test('a wingman\'s shot, and one from a ship of the base, hurt it as they hurt a bell: not in a base\'s own fight, where the wing leaves the ground alone, but as soon as it may', () => {
+test('your wing\'s fire hurts it as it hurts a bell: not in a base\'s own fight, where the wing leaves the ground alone, but as soon as it may', () => {
   const { sim, b } = until('stands'), bell = b.pack.bells.find((o) => o !== b && o.ship.alive).ship;
   alone(sim, b, bell);
   for (const ship of [b.ship, bell]) {
@@ -364,4 +365,41 @@ test('each first gun alone kills it within 20 s at sector 8', () => {
     }
     assert.ok(!ship.alive && t <= 20, `${id}: ${t.toFixed(1)} s`);
   }
+});
+
+// ---------- lost ----------
+
+test('lost, it lies where it fell, as long as a bulwark does, its gun before it, and the soldiers go round it', () => {
+  let near = 0;
+  for (const [base, seed] of [['third', 4], ['full', 2], ['small', 3], ['full', 14], ['third', 10]]) {
+    const sim = guarded({ base: BASES[base], seed, size: 'siege' });
+    let b = null, body = null, turned = null;
+    const from = new Vector3(), gone = () => sim.time - b.lost;
+    for (let i = 0; i < 90 / DT && !(b && gone() > b.lies + LOST.sinks); i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (!b) {
+        b = all(sim).find((o) => o.skyguard && o.ship.alive && o.age > 5) ?? null;
+        if (!b) continue;
+        sim.projectiles.spawn({ pos: b.ship.flight.position.clone().addScaledVector(up, 40), vel: new Vector3(0, -600, 0), damage: 1e5, owner: 'player', source: sim.player.id, life: 0.3, radius: BOLT_RADIUS });
+        b.lost = Infinity;
+      }
+      if (b.ship.alive) continue;
+      if (!body) {
+        assert.equal(b.lost, sim.time, 'the step it is lost in');
+        assert.ok(b.body.front >= 13.9 && b.body.stern >= 7.8 && b.body.half >= 6, 'as long as what lies there');
+        from.copy(b.ship.flight.position); turned = b.yaw;
+        body = { x: from.x, z: from.z, fx: -Math.sin(turned), fz: -Math.cos(turned), front: 13.9, stern: 7.8, half: 6 };
+      }
+      assert.ok(all(sim).includes(b) && b.ship.flight.position.equals(from) && b.yaw === turned && [LOST.lies, LOST.short].includes(b.lies), `${base} ${seed}: lies still`);
+      if (gone() < b.lies) for (const o of all(sim)) {
+        if (o === b || !o.ship.alive || o.climbs > 0 || o.digger) continue;
+        const { x, z } = o.ship.flight.position;
+        near += Math.hypot(x - from.x, z - from.z) < 25;
+        assert.ok(!inBody(body, x, z), `${base} ${seed}: one goes through it ${gone().toFixed(1)} s after`);
+      }
+    }
+    assert.ok(body, `${base} ${seed}: one was lost`);
+  }
+  assert.ok(near > 500);
 });

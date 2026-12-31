@@ -335,7 +335,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     /** No more of `pack` will come out. */
     ends(pack) { pack.all = true; },
     step(dt) {
-      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.bulwark) { Object.assign(b, { lost: sim.time, lies: inOpen(b) ? LOST.lies : LOST.short }); wrecks.push(b); } else if (b.digger) diggers.dies(b); else if (b.skyguard) skyguards.dies(b); }
+      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.skyguard) skyguards.dies(b); if (b.bulwark || b.skyguard) { Object.assign(b, { lost: sim.time, lies: inOpen(b) ? LOST.lies : LOST.short }); wrecks.push(b); } else if (b.digger) diggers.dies(b); }
       for (let i = wrecks.length - 1; i >= 0; i--) if (sim.time - wrecks[i].lost > wrecks[i].lies + 0.7 * LOST.sinks) wrecks.splice(i, 1);
       solid.length = 0; // (the bulwarks and sky guards there are to go round)
       for (const b of list) if (b.bulwark || b.skyguard) solid.push(b);
