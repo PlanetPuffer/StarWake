@@ -5200,10 +5200,10 @@ export const SCENARIOS = {
     },
   },
   'rogue-cruiser-dark': {
-    describe: "the rogues' cruiser lying dark on the edge: from your seat at 800, by a camera from 1500 to 300, and as it wakes",
+    describe: "the rogues' cruiser lying dark on the edge: from your seat at 800, by a camera from 4000 to 300, and as it wakes",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...ROGUE_COMING(true, [
-      ['1-seat-800', { you: 800 }], ['2-at-1500', { far: 1500 }], ['3-at-1000', { far: 1000 }], ['4-at-500', { far: 500 }], ['5-at-300', { far: 300 }],
-      ['6-wakes', { you: 480, till: '!sim.darkCruiser' }], ['7-woken-1s', { does: 'for (let k = 0; k < 60; k++) step()' }],
+      ['1-seat-800', { you: 800 }], ['2-at-4000', { far: 4000 }], ['3-at-1500', { far: 1500 }], ['4-at-1000', { far: 1000 }], ['5-at-500', { far: 500 }], ['6-at-300', { far: 300 }],
+      ['7-wakes', { you: 480, till: '!sim.darkCruiser' }], ['8-woken-half-s', { does: 'for (let k = 0; k < 30; k++) step()' }], ['9-woken-3s', { does: 'for (let k = 0; k < 150; k++) step()' }],
     ])],
   },
   'rogue-cruiser-arrives': {
