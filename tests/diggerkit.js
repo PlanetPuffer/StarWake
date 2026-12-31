@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { groundShape } from '../src/render/base/ground.js';
+import { drawnAs } from '../src/render/diggerscar.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { sceneOf } from '../src/sim/base.js';
 import { baseGround } from '../src/sim/basevehicles.js';
@@ -57,7 +58,7 @@ export function drillPlaces(base = withLoad(BASES.full, 'light')) {
 
 /** `base` as it is drawn, each piece a mesh by its name, the ground 'ground'; and its guns by `meshOf(ship)`. */
 export function drawnFor(base = withLoad(BASES.full, 'light')) {
-  const object = new THREE.Group(), material = new THREE.MeshBasicMaterial();
+  const object = new THREE.Group(), material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // (as the base's is)
   for (const [name, part] of Object.entries(piecesOf({ ...sceneOf(base), fight: true }))) {
     const c = drawPiece(name, part, () => true);
     c.s.join(c.vines); c.s.join(c.glow);
@@ -66,6 +67,7 @@ export function drawnFor(base = withLoad(BASES.full, 'light')) {
       if (!s.pos.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(s.pos), 3));
+      g.setAttribute('ink', new THREE.BufferAttribute(Uint16Array.from({ length: (s.pos.length / 3) * 4 }, () => 16384), 4, true));
       const mesh = new THREE.Mesh(g, material);
       mesh.name = name;
       object.add(mesh);
@@ -86,14 +88,17 @@ export function drawnFor(base = withLoad(BASES.full, 'light')) {
   return { object, meshOf };
 }
 
+/** The meshes of what place `p` is before. */
+export const drawingOf = (p, { object, meshOf }) => (p.on.stand ? object.children.filter((m) => drawnAs(p.on, m)) : [meshOf(p.on)].flatMap((m) => { const hulls = []; m.traverse((h) => { if (h.isMesh && h.userData.paintOf) hulls.push(h); }); return hulls; }));
+
 const _ray = new THREE.Raycaster(), _from = new THREE.Vector3(), _way = new THREE.Vector3();
 /**
  * How far before the middle of place `p` (drillPlaces) the drawn thing's faces are, at points all round the ring and in it, seen from `back` before it: one distance each (Infinity: nothing), nothing under a kerb's
  * height. `ring`: those of the blades alone.
  */
 export function facesAt(p, { object, meshOf }, back = 9) {
-  const name = p.on.stand ? { tower: 'town', garage: 'garage' }[p.on.stand.id] ?? (p.on.stand.kind === 'wall' ? p.on.stand.at : 'yard') : null, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), all = [], ring = [];
-  const on = name ? object.children.filter((m) => m.name === name || (p.on.stand.kind === 'wall' && m.name.startsWith('gate'))) : [meshOf(p.on)];
+  const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), all = [], ring = [];
+  const on = drawingOf(p, { object, meshOf });
   _way.set(dx, 0, dz);
   for (const r of [0, 1.4, 2.86, 3.6, 4.4]) for (let k = 0; k < (r ? 24 : 1); k++) {
     const a = (k * Math.PI) / 12, y = r * Math.cos(a), u = r * Math.sin(a);

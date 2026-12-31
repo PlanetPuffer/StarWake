@@ -343,7 +343,7 @@ export function createBloomArmyView(sim, root, effects, meshOf, crescentAt = () 
       for (const h of herds) h.begin();
       under?.begin();
       shields?.begin();
-      diggers?.begin();
+      diggers?.begin(eye);
       for (const mesh of [fires, rings]) for (let i = 0; i < PODS; i++) mesh.setMatrixAt(i, FLAT);
       for (const k of fight.landings) drawPod(k, k.n % PODS, dt, time);
       near.length = 0;

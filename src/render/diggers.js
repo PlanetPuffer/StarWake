@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BLADES, DIGGER as DRAWN, DIGGER_SHELL, bladeAt, sod } from '../gen/shipkit/digger.js';
 import { DIGGER, DIGGER_TIME } from '../sim/digger.js';
 import { LAND, LAND_WIDE } from './base/skin.js';
+import { createScars, drawnAs } from './diggerscar.js';
 import { onGround } from './sites.js';
 
 /** Drawn at once, the dead among them: two are out at a time at most, so each is drawn whole from however far. */
@@ -14,8 +15,7 @@ const GROWS = 0.45, FALLS = 30, GLOWS = 2.6; // s a heap takes to rise; units a 
 const LUMP = 16;                             // numbers kept of each lump: see lumps()
 const IN_POD = 0.8, BITES = 0.14, STEPS = 48; // of its size, folded in its pod; units its rim presses into the ground; how finely that rim is measured
 const TUBE = 1.9, OUT = DIGGER.radius - TUBE, CHISEL = 1.2; // units: half as thick as the ring is, the middle of that from its own, and how far its chisels stand out of its side
-const CHIPS = 72, CHIPPED = 0.045, GROOVES = 8; // chips of what it drills that lie at once, one off every so many s; grooves
-const ROUND = 36, ACROSS = [-1.15, -0.62, -0.3, 0.3, 0.62, 1.15], STANDS = [0, 1, 0.05, 0.05, 1, 0], DEEP = 6; // a groove: points round it, and across it, units from its middle, and how much of its broken lips' height each stands off the face; s of drilling till it is as deep as it gets
+const CHIPS = 72, CHIPPED = 0.045, SPARKED = 0.012, SPRAY = 6; // chips of what it drills that lie at once, one off every so many s; a spark every so many s, and no more than so many a frame
 const LIES = 40, GONE = 5;                   // s its blades lie where they fell, then sink away over
 const LEANS = 0.42;                          // radians at most, into a turn
 const EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12), ENDS = 2; // (and how many lines at once are lit from below at their ends: two are out at most)
@@ -99,96 +99,6 @@ function lumps(mesh, most, none) {
 }
 const LAID = new Float64Array(LUMP);
 
-/**
- * The faces of `drawn` before (x, y, z) by (ax, az), three corners each of (across, up, off): those that
- * come within `reach` of its height and twice that of it otherwise.
- */
-function facesBefore(drawn, x, y, z, ax, az, reach) {
-  const out = [], v = new THREE.Vector3(), way = new THREE.Vector3(), back = new THREE.Matrix4();
-  drawn?.traverseVisible((part) => {
-    const g = part.isMesh && !part.isInstancedMesh ? part.geometry : null, at = g?.attributes.position;
-    if (!at?.array || at.itemSize !== 3) return;
-    if (!g.boundingSphere) g.computeBoundingSphere();
-    // The place in the part's own frame: its corners are many, and stay as they are.
-    v.set(x, y, z).applyMatrix4(back.copy(part.matrixWorld).invert());
-    if (v.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + 2 * reach) return;
-    way.set(ax, 0, az).transformDirection(back);
-    const p = at.array, index = g.index?.array, first = g.drawRange.start, last = min(first + g.drawRange.count, (g.index ?? at).count), far = 2 * reach;
-    for (let i = first; i + 2 < last; i += 3) {
-      const a = 3 * (index ? index[i] : i), b = 3 * (index ? index[i + 1] : i + 1), c = 3 * (index ? index[i + 2] : i + 2);
-      if ((p[a + 1] > v.y + reach && p[b + 1] > v.y + reach && p[c + 1] > v.y + reach) || (p[a + 1] < v.y - reach && p[b + 1] < v.y - reach && p[c + 1] < v.y - reach)
-        || (p[a] > v.x + far && p[b] > v.x + far && p[c] > v.x + far) || (p[a] < v.x - far && p[b] < v.x - far && p[c] < v.x - far)
-        || (p[a + 2] > v.z + far && p[b + 2] > v.z + far && p[c + 2] > v.z + far) || (p[a + 2] < v.z - far && p[b + 2] < v.z - far && p[c + 2] < v.z - far)) continue;
-      for (const q of [a, b, c]) { const dx = p[q] - v.x, dz = p[q + 2] - v.z; out.push(dz * way.x - dx * way.z, p[q + 1] - v.y, dx * way.x + dz * way.z); }
-    }
-  });
-  return out;
-}
-
-/** How far off the nearest of `faces` is at (u, w) across and up; NaN: none is. */
-function faceAt(faces, u, w) {
-  let best = NaN;
-  for (let i = 0; i < faces.length; i += 9) {
-    const au = faces[i], aw = faces[i + 1], bu = faces[i + 3] - au, bw = faces[i + 4] - aw, cu = faces[i + 6] - au, cw = faces[i + 7] - aw, whole = bu * cw - bw * cu;
-    if (Math.abs(whole) < 1e-6) continue; // (edge on)
-    const p = ((u - au) * cw - (w - aw) * cu) / whole, q = (bu * (w - aw) - bw * (u - au)) / whole;
-    if (p < 0 || q < 0 || p + q > 1) continue;
-    const off = faces[i + 2] + p * (faces[i + 5] - faces[i + 2]) + q * (faces[i + 8] - faces[i + 2]);
-    if (off > -1.5 && off < 7 && !(off >= best)) best = off;
-  }
-  return best;
-}
-
-/** The grooves drilled, a mesh of them all: each a black channel between lips of what broke, on the face it was cut into, wherever that has one. */
-function createGrooves() {
-  const n = ACROSS.length, each = ROUND * (n - 1) * 6, at = new Float32Array(GROOVES * each * 3), tone = new Float32Array(at.length), hot = new Float32Array(GROOVES * each), g = new THREE.BufferGeometry();
-  const material = onGround(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), fogged = material.onBeforeCompile;
-  material.onBeforeCompile = function (shader) {
-    fogged.call(this, shader);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float hot; varying float vHot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHot = hot;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHot;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vHot * vec3(${GLOW.r}, ${GLOW.g}, ${GLOW.b});`);
-  };
-  material.customProgramCacheKey = () => 'digger groove';
-  for (const [name, a, size] of [['position', at, 3], ['color', tone, 3], ['hot', hot, 1]]) g.setAttribute(name, new THREE.BufferAttribute(a, size).setUsage(THREE.DynamicDrawUsage));
-  g.setDrawRange(0, 0);
-  const mesh = new THREE.Mesh(g, material), corner = [0, 1, 2, 0, 2, 3], quad = Array.from({ length: 4 }, () => new Float32Array(3)), none3 = [0, 0, 0];
-  const parts = ['position', 'color', 'hot'].map((name) => ({ part: g.attributes[name], ranges: Array.from({ length: GROOVES }, (_, i) => ({ start: i * each * g.attributes[name].itemSize, count: each * g.attributes[name].itemSize })) }));
-  let used = 0;
-  return {
-    mesh,
-    /** A new one, slot `i`: about (x, y, z), by (ax, az) on the face of `on` as it is `drawn`, which each of its points is looked up on once. */
-    starts(i, on, drawn, x, y, z, ax, az) {
-      const deep = new Float32Array(ROUND * n), faces = facesBefore(drawn, x, y, z, ax, az, OUT - ACROSS[0]);
-      for (let k = 0; k < ROUND; k++) for (let r = 0; r < n; r++) { const a = (k * 2 * PI) / ROUND, far = OUT + ACROSS[r]; deep[k * n + r] = faceAt(faces, far * cos(a), far * sin(a)); }
-      used = max(used, i + 1);
-      g.setDrawRange(0, used * each);
-      return { slot: i, on, x, y, z, ax, az, deep, worked: 0, hot: 1 };
-    },
-    /** It as it is by now: wider and its lips higher the longer it was worked; gone with what it was cut into. */
-    draws(c) {
-      const k = c.on.alive ? min(1, c.worked / DEEP) : 0, wide = 0.45 + 0.55 * k, lip = 0.08 + 0.24 * k;
-      let v = c.slot * each;
-      for (let i = 0; i < ROUND; i++) for (let r = 0; r < n - 1; r++) {
-        let whole = k > 0, least = Infinity, most = -Infinity;
-        for (let q = 0; q < 4; q++) {
-          const j = (i + (q === 1 || q === 2 ? 1 : 0)) % ROUND, w = r + (q > 1 ? 1 : 0), a = (j * 2 * PI) / ROUND, d = c.deep[j * n + w], rough = 0.6 + 0.8 * rand(j * 7 + w, c.slot), far = OUT + ACROSS[w] * wide * rough + 0.16 * (rand(j, c.slot + 5) - 0.5), off = d - 0.05 - STANDS[w] * lip * rough;
-          if (!(d === d)) whole = false;
-          least = min(least, d); most = max(most, d);
-          quad[q][0] = c.x + c.ax * off - c.az * far * cos(a); quad[q][1] = c.y + far * sin(a); quad[q][2] = c.z + c.az * off + c.ax * far * cos(a);
-        }
-        if (most - least > 0.6) whole = false; // (it runs over an edge there)
-        const mid = r === 2, wall = r === 1 || r === 3, light = mid ? 0.006 : wall ? 0.05 : 0.42 + 0.25 * rand(i * 5 + r, c.slot + 3);
-        for (const q of corner) {
-          at.set(whole ? quad[q] : none3, 3 * v);
-          tone[3 * v] = light; tone[3 * v + 1] = 0.96 * light; tone[3 * v + 2] = 0.9 * light;
-          hot[v++] = mid ? (0.04 + 0.4 * rand(i, c.slot + 9)) * c.hot * k : wall ? 0.12 * c.hot * k : 0;
-        }
-      }
-      for (const { part, ranges } of parts) { if (!part.updateRanges.includes(ranges[c.slot])) part.updateRanges.push(ranges[c.slot]); part.needsUpdate = true; }
-    },
-  };
-}
-
 /** How a blade lies that has come off: its outer face up, `a` the way it points. */
 const lain = (a, into, turn) => into.setFromAxisAngle(turn.set(0, 1, 0), a).multiply(LYING), LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5);
 
@@ -197,17 +107,17 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
   const shell = lies(coat(DIGGER_SHELL)), hubs = herd('digger hub', shell, MOST), blades = herd('digger blade', shell, MOST * BLADES), rim = rimOf(blades.mesh.geometry);
   const ends = Array.from({ length: ENDS }, () => new THREE.Vector4()), sods = new THREE.InstancedMesh(sodShape(), earthMaterial(ends, true), HEAPS * SODS), clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), earthMaterial(ends, false), HEAPS * CLODS);
   const cracks = new THREE.InstancedMesh(crackShape(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), LIT);
-  const chips = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ color: 0xd2cabd, emissive: 0x2a2825, roughness: 1, flatShading: true })), CHIPS), grooves = createGrooves();
+  const chips = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), onGround(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })), CHIPS), scars = createScars();
   const none = new THREE.Matrix4().makeScale(0, 0, 0), own = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(), tint = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   for (const [mesh, name] of [[sods, 'sods'], [clods, 'clods'], [cracks, 'cracks'], [chips, 'chips']]) { mesh.name = `bloom digger ${name}`; mesh.frustumCulled = false; for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.count = 1; }
-  grooves.mesh.name = 'bloom digger grooves'; grooves.mesh.frustumCulled = false;
   cracks.setColorAt(0, tint.setRGB(0, 0, 0));
   cracks.instanceColor.setUsage(THREE.DynamicDrawUsage);
-  group.add(hubs.mesh, blades.mesh, sods, clods, cracks, chips, grooves.mesh);
+  for (let i = 0; i < CHIPS; i++) chips.setColorAt(i, tint.setRGB(0, 0, 0));
+  group.add(hubs.mesh, blades.mesh, sods, clods, cracks, chips, scars.splits, scars.lumps);
   const seen = new Map(), turf = lumps(sods, HEAPS * SODS, none), bare = lumps(clods, HEAPS * CLODS, none); // by its ship's id: what the eye has seen of it
   const glows = Array.from({ length: LIT }, () => ({ x: 0, y: 0, z: 0, yaw: 0, size: 0, at: -1e9 })); // the last heaps broken, light in their cracks
-  const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true })), cut = []; // the grooves, by their slots
-  let broke = 0, chipped = 0, cuts = 0, lines = 0, dark = true;
+  const flying = Array.from({ length: CHIPS }, () => ({ at: new THREE.Vector3(), vx: 0, vy: 0, vz: 0, born: -1, floor: 0, size: 0, still: true }));
+  let broke = 0, chipped = 0, sparked = 0, lines = 0, dark = true, seenFrom = null;
 
   /**
    * Ground broken at (x, z) at `at`, `size` big, along `yaw`: a low bank of earth, sunk, its sods turned up and out to both sides of the crack in it, or `round` the hole it is on the rim of all outward; `low`, with no crack; and clods that flew.
@@ -255,16 +165,30 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     cracks.count = max(1, lit);
     cracks.instanceMatrix.needsUpdate = cracks.instanceColor.needsUpdate = true;
   }
-  /** What it drills, worked: a groove that widens and glows while it cuts, and chips that fly off its blades, fall and lie. */
+  /** What `on` is drawn as: its own meshes. */
+  function drawingOf(on) {
+    const found = [];
+    if (on.stand) { for (const mesh of baseAt?.()?.children ?? []) if (mesh.isMesh && drawnAs(on, mesh)) found.push(mesh); } else meshOf(on).traverse((mesh) => { if (mesh.isMesh && mesh.geometry.attributes.normal && (mesh.geometry.attributes.ink || mesh.userData.paintOf)) found.push(mesh); });
+    return found;
+  }
+  /** What it drills, worked: a scar that deepens and glows while it cuts, sparks off its blades the way they turn, and chips of the thing's own colour that fly, fall and lie. */
   function drills(b, st, dt) {
     const { x, y, z } = b.ship.flight.position, ax = -sin(b.yaw), az = -cos(b.yaw);
     if (b.face < 0.95 || dt <= 0) return;
-    if (st.groove?.on !== b.on) { const slot = cuts++ % GROOVES; cut[slot] = st.groove = grooves.starts(slot, b.on, baseAt(), x, y, z, ax, az); }
-    st.groove.worked += dt; st.groove.hot = 1;
+    if (st.scar?.on !== b.on || st.scar.gone) st.scar = scars.starts(b.on, drawingOf(b.on), x, y, z, ax, az, seenFrom);
+    const { scar } = st, { spots } = scar;
+    scars.works(scar, dt);
+    st.spark = min((st.spark ?? 0) + dt, SPRAY * SPARKED);
+    for (; spots.length && st.spark > SPARKED; st.spark -= SPARKED) {
+      // Off the face where a blade bites, along the way that goes (up at (1, 0) of the ring as it is looked at), and back off the face.
+      const n = sparked++, { x: su, y: sw, z: far, w: long } = spots[Math.floor(rand(n, 11) * spots.length)], go = (7 + 11 * rand(n, 12)) / long, back = 2 + 5 * rand(n, 13), side = sw * go, off = far - 0.15;
+      effects.drillSpark(v.set(x - az * su + ax * off, y + sw, z + ax * su + az * off), -az * side - ax * back, 2 * rand(n, 14) - su * go, ax * side - az * back);
+    }
     for (st.chip = (st.chip ?? 0) + dt; st.chip > CHIPPED; st.chip -= CHIPPED) {
       const n = chipped++, c = flying[n % CHIPS], a = 6.3 * rand(n, 1), r = OUT + 1.2 * rand(n, 2), side = cos(a) * r, sx = -az, sz = ax, go = 5 + 6 * rand(n, 3); // (off the rim, the way that is going)
       c.at.set(x + ax * 1.6 + sx * side, y + sin(a) * r, z + az * 1.6 + sz * side);
       c.vx = -ax * go + sx * sin(a) * 5; c.vz = -az * go + sz * sin(a) * 5; c.vy = 3 + 5 * rand(n, 4); c.born = sim.time; c.size = 0.16 + 0.34 * rand(n, 5) ** 2; c.still = false;
+      chips.setColorAt(n % CHIPS, tint.copy(scar.color).multiplyScalar(0.75 + 0.5 * rand(n, 6)));
       const long = (c.vy + Math.sqrt(c.vy ** 2 + 2 * FALLS * max(0.1, c.at.y - y + DIGGER.radius))) / FALLS;
       c.floor = high(c.at.x + c.vx * long, c.at.z + c.vz * long) + 0.4 * c.size;
       if (n % 5 === 0) effects.dustUp(c.at, -ax, -az, 4, 1.1, DUST);
@@ -279,13 +203,8 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       c.still = t > 0.1 && y <= c.floor;
       chips.setMatrixAt(i, m.compose(v.set(c.at.x + c.vx * t, max(y, c.floor), c.at.z + c.vz * t), q.setFromEuler(e.set(11 * t + i, i, 8 * t)), s3.set(c.size, 0.6 * c.size, 0.8 * c.size)));
     });
-    if (moved) { chips.count = min(CHIPS, max(1, chipped)); chips.instanceMatrix.needsUpdate = true; }
-    for (const g of cut) {
-      if (g.gone || (g.hot <= 0 && g.on.alive)) continue;
-      g.hot = max(0, g.hot - dt / 3);
-      g.gone = !g.on.alive;
-      grooves.draws(g);
-    }
+    if (moved) { chips.count = min(CHIPS, max(1, chipped)); chips.instanceMatrix.needsUpdate = chips.instanceColor.needsUpdate = true; }
+    scars.draw(dt);
   }
   /** Broken: its light gone out, its five blades come apart, fall and lie where they fell. */
   function fallen(b, st) {
@@ -313,7 +232,7 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
       own.compose(v.copy(at).setY(high(at.x, at.z) + 6), q.setFromEuler(e.set(0, yaw, 0)).multiply(q2.setFromAxisAngle(UP, PI / 2)), s3.setScalar(IN_POD));
       put(turned, turned, 1);
     },
-    begin() { hubs.begin(); blades.begin(); },
+    begin(eye = null) { seenFrom = eye; hubs.begin(); blades.begin(); },
     draw(b, dt, time) {
       const { ship, phase, t } = b, n = ship.id;
       let st = seen.get(n);
@@ -354,7 +273,8 @@ export function createDiggerView(sim, group, { herd, coat, lies, under, effects,
     end(dt) { hubs.end(); blades.end(); drawGround(); drawChips(dt); },
     dispose() {
       for (const { mesh } of [hubs, blades]) { mesh.geometry.dispose(); mesh.dispose(); }
-      for (const mesh of [sods, clods, cracks, chips, grooves.mesh]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); }
+      for (const mesh of [sods, clods, cracks, chips]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
+      scars.dispose();
       shell.dispose();
     },
   };
