@@ -3608,12 +3608,12 @@ const BOMBARD_GUN_SHOTS = () => {
  * after `does` (page code; `shoot(name)` shoots a part of its plan off, `shoot()` breaks the ship). `eye`: from where, in its own frame as it then stood, the camera going along with it but never turning; null, from your seat with the HUD off;
  * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
  */
-const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0 }) => [
+const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0, back }) => [
   { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
     sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
-    const c = sim.callRogueCruiser(9), stood = f.position.clone();
+    const c = sim.callRogueCruiser(9, ${JSON.stringify({ back })}), stood = f.position.clone();
     if (!c) return 'FAIL: it did not come';
     const step = () => {
       for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false;
@@ -3692,6 +3692,8 @@ const ROGUE_BESIDE = [-250, 60, -190], GLIDES = "c.fly.state === 'glide' && c.fl
 const ROGUE_CRUISERS = {
   glide: ['gliding round you on its jets', { till: GLIDES, eye: ROGUE_BESIDE, n: 12 }],
   'glide-seat': ['gliding, from your seat', { till: GLIDES, n: 12 }],
+  returned: ['come back a third time with plates against rockets, gliding', { till: GLIDES, eye: [190, 70, -210], n: 4, back: { escapes: 3, plated: 'explosive' } }],
+  'returned-seat': ['the same, from your seat', { till: GLIDES, n: 2, back: { escapes: 3, plated: 'explosive' } }],
   opens: ['stopping, turning its prow on you and opening', { till: "c.fly.state !== 'run'", eye: ROGUE_BESIDE, n: 12 }],
   launch: ['shutting, and off at a run', { till: "c.fly.state === 'shuts'", eye: ROGUE_BESIDE, n: 12 }],
   'launch-seat': ['shutting and off at a run, from your seat', { till: "c.fly.state === 'shuts'", n: 12 }],
@@ -5207,16 +5209,16 @@ export const SCENARIOS = {
     describe: "the rogues' cruiser as it comes back, a row of five: new, then one escape with plates against energy, two against solid shot, three against rockets, three against acid; shut and open, from ahead, the side and behind, and each near by",
     steps: ({ side, sector }) => {
       const five = [null, { escapes: 1, plated: 'energy' }, { escapes: 2, plated: 'kinetic' }, { escapes: 3, plated: 'explosive' }, { escapes: 3, plated: 'acid' }];
-      // All five stood in a row `apart` from the next, each as `act` has it: `along` x or z of the first's own frame.
-      const row = (along, apart, act, more = '') => ({ dress: `const five = ${JSON.stringify(five)}.map((back, i) => { const p = local(${along === 'x' ? `[(i - 2) * ${apart}, 0, 0]` : `[0, 0, (i - 2) * ${apart}]`}); if (!i) { ship.object.position.copy(p); return ship; } return sw.view.cruisers.add('sheath', { position: p, quaternion: turn }, back); });
+      // All five stood in a row `apart` from the next, each as `act` has it: `along` x or y of the first's own frame.
+      const row = (along, apart, act, more = '') => ({ dress: `const five = ${JSON.stringify(five)}.map((back, i) => { const p = local(${along === 'x' ? `[(i - 2) * ${apart}, 0, 0]` : `[0, (2 - i) * ${apart}, 0]`}); if (!i) { ship.object.position.copy(p); return ship; } return sw.view.cruisers.add('sheath', { position: p, quaternion: turn }, back); });
   for (const s of five) { Object.assign(s.state, ${JSON.stringify({ engine: 0.3, act, heat: [0.5 * act, 0.5 * act, 0.5 * act] })}); s.pose(); } ${more}` });
       const shot = (what, view, o, star = 0.9) => CRUISER(what, 'sheath', view, { star, ...o });
       return [
         ...launchRun(side, sector),
         ...[['shut', 0], ['open', 1]].flatMap(([is, act], i) => [
-          ...shot(`${i * 3 + 1}-${is}-ahead`, [[0, 190, -1300], [0, 0, 0], 32], row('x', 290, act)),
-          ...shot(`${i * 3 + 2}-${is}-side`, [[1400, 160, 0], [0, 0, 0], 32], row('z', 330, act), 1.6),
-          ...shot(`${i * 3 + 3}-${is}-behind`, [[0, 190, 1300], [0, 0, 0], 32], row('x', 290, act), 2.4),
+          ...shot(`${i * 3 + 1}-${is}-ahead`, [[0, 360, -2600], [0, 0, 0], 17], row('x', 290, act)),
+          ...shot(`${i * 3 + 2}-${is}-side`, [[3000, 300, 0], [0, 0, 0], act ? 26 : 17], row('y', act ? 260 : 165, act), 1.6),
+          ...shot(`${i * 3 + 3}-${is}-behind`, [[0, 360, 2600], [0, 0, 0], 17], row('x', 290, act), 2.4),
         ]),
         ...[1, 2, 3, 4].map((n) => shot(`${n + 6}-near-${five[n].escapes}-${five[n].plated}`, [[(n - 2) * 600 + 230, 110, -190], [(n - 2) * 600, 0, 0], 50], row('x', 600, 0))).flat(),
         ...shot('11-below-3-explosive', [[780, -170, -170], [600, 0, 0], 50], row('x', 600, 0), 0.6),

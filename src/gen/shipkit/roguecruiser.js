@@ -14,7 +14,7 @@ const { mouth: MOUTH, tail: TAIL } = SKIN, TAU = Math.PI * 2;
 const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 /** Worn bare steel and the rogues' own hard red. `mark` is hazard yellow; `iron` and `keen` the Compact's ivory and blue, `bar` the Hegemony's bronze, `flesh` the Bloom's violet shell: the prizes. `lamp`, `vein`, `fibre` and `primer` are metal by how hot it is, nearest the fire first; `heat` the windows. */
 export const PALETTE = Object.freeze({ ...DEFENCE_PAINTS.rogue, body: 0xb6bcc4, patch: 0xdedacd, dark: 0x7d8592, metal: 0xe2e5e8, accent: 0xd8301f, fire: 0xff4a1c, glow: 0xff5a26, engine: 0xff4a1c, finish: 'worn', rim: 0x454c5a, fill: 0.37 });
-export const PAINTS = Object.freeze({ mark: C(0xe8b41e), iron: C(0xe6dfcd), keen: C(0x3a86e0), bar: C(0xc8742e), flesh: C(0x8a63ad), skin: C(0x9dff50, 1.1), heat: C(0xffdca0, 2.1), lamp: C(0xff7a20, 1.25), vein: C(0xf23c0a, 1.7), fibre: C(0xa42408, 1.2), primer: C(0x74443a) });
+export const PAINTS = Object.freeze({ mark: C(0xe8b41e), iron: C(0xe6dfcd), keen: C(0x3a86e0), bar: C(0xc8742e), flesh: C(0x8a63ad), skin: C(0x9dff50, 1.1), heat: C(0xffdca0, 2.1), lamp: C(0xff7a20, 1.25), vein: C(0xf23c0a, 1.7), fibre: C(0xa42408, 1.2), primer: C(0x74443a), glass: C(0xdff0ff, 1.15) });
 /** What a fin's metal gives off and is painted at each of four heats, cold to white: cold, it is the red of her skin. */
 export const HEATS = Object.freeze([
   { lamp: C(0xc42a1c), vein: C(0xce2d1e), fibre: C(0xd8301f), primer: C(0x8d8f96) },
