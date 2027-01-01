@@ -35,8 +35,9 @@ const wet = [new Float32Array(length), new Float32Array(length)], hp = biquad('h
 for (let i = 0; i < length; i++) send[i] = hp(send[i]);
 convolve(send, tail(), wet);
 for (let i = 0; i < length; i++) {
-  const t = i / RATE, still = t < hush || t >= again ? 1 : Math.exp(-(t - hush) / 0.2);
-  for (const e of [0, 1]) bus[e][i] = (bus[e][i] + wet[e][i]) * (t >= hush && t < again ? 0.02 + 0.98 * Math.min(1, still * 1.2) : 1);
+  // what sounds a little before its beat comes back softly, not at a stroke
+  const t = i / RATE, back = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, 1 - (again - t) / 0.07))), still = t < hush || t >= again ? 1 : Math.exp(-(t - hush) / 0.2);
+  for (const e of [0, 1]) bus[e][i] = (bus[e][i] + wet[e][i]) * (t >= hush && t < again ? 0.02 + 0.98 * Math.min(1, Math.max(back, still * 1.2)) : 1);
 }
 
 if (only) { write(to, bus); process.exit(); }
