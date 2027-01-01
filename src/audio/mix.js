@@ -24,7 +24,9 @@ const LOUD_SPARE = 2, LOUD = 0.6;
 const bothMusics = (kinds) => Object.freeze(Object.fromEntries(Object.entries(kinds).map(([kind, turns]) => [kind, 'music' in turns ? { recorded: turns.music, ...turns } : turns])));
 /** What each kind of moment turns down, to what share, for how long after it ends. The deeper wins when two overlap. */
 export const DUCKS = bothMusics({
-  warn: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a lock or a missile on you, a boss's tell, your shield down
+  warn: { music: 0.6, guns: 0.5, hits: 0.35, blasts: 0.35, yours: 0.55, after: 0.25 },  // a lock or a missile on you, a boss's tell
+  blow: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a boss's great blow, itself a hit or a blast: it does not turn itself far down
+  bared: { music: 0.6, guns: 0.5, hits: 0.15, blasts: 0.15, yours: 0.5, after: 0.25 }, // your shield down: once, in the thick of the hits that broke it
   alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold
   hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
   hush: { music: 0.45, after: 0.8 },                                      // a Ghost in the dark, its hum to be heard
@@ -45,7 +47,7 @@ const TRIM = 0.62; // takes back what the compressor adds of its own
 const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
 // The tails of the baked sounds (baked/voice.js): so many at once, the oldest drawn back over `back` seconds, as a rapid gun's is at its next shot; under a warning at `hushed`.
-const TAILS = Object.freeze({ most: 8, back: 0.05, hushed: 0.5, by: ['warn', 'alarm'] });
+const TAILS = Object.freeze({ most: 8, back: 0.05, hushed: 0.5, by: ['warn', 'blow', 'bared', 'alarm'] });
 // A sound holds its place for its body; what rings on after (`rings`) does not, but is still a source and a gain in the browser:
 // so many a bus, at a launch every tenth of a second as many as are still ringing past their bodies, the rest let go over `back` s.
 export const RINGING = 6;

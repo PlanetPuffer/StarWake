@@ -1,10 +1,13 @@
 // Which of the game's sounds play a baked recipe (recipes.js), and how: `rate` of its pitch and speed, `sink` the share of that a
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
-// long burst, is a `run` of takes: how many at level 1 and 5, `gap` seconds apart and, with `hold`, each let go after so long.
+// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long.
+// A sound of several kinds has an entry for each, `name.kind` (see `userOf`).
+import { BIG } from '../fight.js';
+
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['pulse', 'scatter', 'rail', 'needle', 'launch']);
+export const ORDER = Object.freeze(['pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -31,4 +34,41 @@ export const USERS = Object.freeze({
   emp: use('emp', 1, 0.3), // its stronger one longer, and so lower
   acidspit: use('wet', 0.85),
   tendril: use('wet', 1.1),
+  'hit.shield': use('shield'),
+  'hit.light': use('hullLight'),
+  'hit.heavy': use('hullHeavy'),
+  'hitYou.shield': use('shield', 0.72), // yours is the lower
+  'hitYou.hull': use('youHull'),
+  'dropOnYou.shield': use('shield', 0.9), // a drop is lighter than a shot
+  'dropOnYou.hull': use('hullHeavy', 1.25),
+  plateHit: use('hullLight', 0.8),
+  dropOnPlate: use('hullLight', 0.95),
+  plateOff: use('hullHeavy', 0.9),
+  ricochet: use('hullLight', 1.3),
+  breach: use('hullHeavy', 1.12),
+  broadsideHit: use('hullHeavy', 0.85, 0, { n: 3, gap: 0.155 }), // a volley's shells, one after another
+  closeCall: use('passing'),
+  rogueSlugPasses: use('passing', 0.8), // a great gun's slug
+  'explosion.missile': use('missileHit'),
+  'explosion.small': use('smallBlast'),
+  'explosion.large': use('bigBlast'),
+  'explosion.great': use('boom'),
+  rocket: use('missileHit', 1.15),
+  section: use('bigBlast', 0.95),
+  frameBlows: use('bigBlast', 1.1),
 });
+
+/** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
+const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' || surface === 'creature' ? null : surface === 'shield' ? 'hit.shield' : effect === 'strong' ? 'hit.heavy' : 'hit.light');
+const KINDS = {
+  hit: struck,
+  hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
+  dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
+  explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
+  frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
+  breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
+};
+/** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
+export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
+/** The sound that entry `user` of `USERS` is of. */
+export const soundOf = (user) => user.split('.')[0];

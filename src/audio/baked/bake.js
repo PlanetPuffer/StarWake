@@ -23,12 +23,14 @@ function weigh(x, low, air) {
 
 const WARNINGS = 1770, WIDE = 1.6, GIVES = 0.5; // the warnings' own range, 1.3 to 2.4 kHz: a heavy sound leaves out this share of it, unless its recipe `gives` more
 const dip = (x, gives) => { const y = filter(x, 'band', WARNINGS, WIDE); return x.map((v, i) => v - gives * y[i]); };
+/** What is over 200 Hz brought up by `lift` dB: what a laptop can play of a sound that is mostly under it. */
+const lifted = (x, lift) => { const y = twice(x, 'high', 200), more = 10 ** (lift / 20) - 1; return x.map((v, i) => v + more * y[i]); };
 
 /** `{ takes: [samples], tail: [left, right] }`; `seed` for another set of takes, `book` where the recipe is. */
 export function bake(name, seed = 1, book = RECIPES) {
-  const { takes, room, wet, low, air, tail, make, gives = GIVES } = book[name], id = [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), seed);
+  const { takes, room, wet, low, air, tail, make, gives = GIVES, lift = 0 } = book[name], id = [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), seed);
   const dry = Array.from({ length: takes }, (_, i) => {
-    const x = finish(dip(weigh(make(dice(id + i * 7919), i), low, air), gives)), by = 10 ** ((LEVEL - loudest([x], 0.1)) / 20);
+    const y = dip(weigh(make(dice(id + i * 7919), i), low, air), gives), x = finish(lift ? lifted(y, lift) : y), by = 10 ** ((LEVEL - loudest([x], 0.1)) / 20);
     return ceiling(scaled(x, by), 0.98);
   });
   const ears = (rooms[room] ??= ROOMS[room]()), n = count(tail) + (dry[0].length >> 1);

@@ -15,7 +15,7 @@
 
 import { TUNNEL } from './arrivals.js';
 import { createShelf } from './baked/shelf.js';
-import { ORDER, USERS } from './baked/users.js';
+import { ORDER, USERS, soundOf, userOf } from './baked/users.js';
 import { createVoices } from './baked/voice.js';
 import { createBand } from './band.js';
 import { createCalm } from './calm.js';
@@ -24,7 +24,7 @@ import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { createPacks } from './packs.js';
 import { SECTOR } from './score.js';
-import { BAKED_SHEET, BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
+import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { CALM, createTurns } from './turns.js';
 import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
@@ -43,7 +43,7 @@ const FADED = 8;                // a fade's time constants to nothing
 const CHORD = Object.freeze({ notes: [55, 82.41, 110, 164.81], apart: 4, level: 0.022, shut: 140, open: 1500 });
 const NOOP = () => {};
 /** The buses a baked sound plays on: its own, and everyone else's where it is a gun another may fire. */
-const BAKED_BUSES = [...new Set(Object.keys(USERS).flatMap((name) => (SOUNDS[name].bus === 'yours' ? ['yours', 'guns'] : SOUNDS[name].bus)))];
+const BAKED_BUSES = [...new Set(Object.keys(USERS).flatMap((user) => (SOUNDS[soundOf(user)].bus === 'yours' ? ['yours', 'guns'] : SOUNDS[soundOf(user)].bus)))];
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
 const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic'];
@@ -239,6 +239,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
   /** What music plays now, in words (`heard` below): for the tests and the tools. */
   audio.music = () => (paged ? example : sound)?.heard() ?? '';
+  /** Baked sounds still being made (baked/shelf.js), 0 when all are there: for what records the game. */
+  audio.baking = () => shelf.waiting;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
   // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
@@ -602,13 +604,13 @@ function buildSound(ctx, { every, later, shelf, yours, packs }) {
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
-      const voice = mix.hears(bus, place?.near) ? voices.of(name, t - (own[name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
-      const level = (voice ? at(BAKED_SHEET[name], a) : levelOf(name, a, b)) * (place?.level ?? 1);
+      const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
+      const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
-      if (!place?.theirs) own[name] = t;
+      if (!place?.theirs) own[user ?? name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
       if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
       else recipe.play(kit, t, out, a, b);

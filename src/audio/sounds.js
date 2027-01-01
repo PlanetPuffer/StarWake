@@ -161,7 +161,7 @@ export const SOUNDS = Object.freeze({
   missileWarn: { bus: 'warn', takes: 1, dur: 0.08, gap: (urgent) => (urgent ? 0.09 : 0.22), duck: 'warn', hold: 0.3, play(k, t, out) {
     k.tone('sine', 2400, 1300, t, 0.08, 0.06, out); } },
   paint: { bus: 'warn', takes: 0, dur: 0.06, play(k, t, out) { k.tone('triangle', 1300, 1700, t, 0.06, 0.05, out); } },
-  shieldDown: { bus: 'warn', takes: 0, dur: 0.34, duck: 'warn', play(k, t, out) {
+  shieldDown: { bus: 'warn', takes: 0, dur: 0.34, duck: 'bared', play(k, t, out) {
     k.tone('square', 880, 860, t, 0.12, 0.06, out);
     k.tone('square', 440, 430, t + 0.16, 0.18, 0.06, out); } },
   /** A shell coming in for its marked ring: a whistle falling till it bursts. */
