@@ -1,7 +1,7 @@
 // What the game's sound costs as it is played, in real time and not aloud: the unpacked sounds in memory through a run of three sectors, and the audio thread's milliseconds a second in a hot fight.
 //
 //   node tests/tools/soundlive.mjs memory [--html build.html] [--each 0.4]      one a while: what is held, piece by piece, at the most of each stage
-//   node tests/tools/soundlive.mjs thread [--html build.html] [--seconds 20]    the same fight for any build, main's too: run both one after the other, on a quiet machine
+//   node tests/tools/soundlive.mjs thread [--html build.html] [--seconds 20] [--parts yes]    the same fight for any build, main's too: run both one after the other, on a quiet machine
 //
 // memory: each sector is 6 s of calm flight, a real wave whose music is taken up through its levels, you badly hurt at 3 and at 4, and 16 s of calm again. What no one holds any more is
 // collected before each count, so this is what the game itself keeps: `music`, what was unpacked from a pack; `others`, every other buffer made. thread: the seven ships of a wave about
@@ -74,17 +74,19 @@ async function memory({ tab, cdp, scene }) {
 }
 
 async function thread({ tab, cdp, wait, scene }) {
-  await scene(`${SECTOR(9)} ${TOLD} sw.say?.(4, false); ${WAVE}`);
+  await scene(`${SECTOR(9)} ${TOLD} sw.say?.(4, false);`);
+  await wait(6); // what has no recorded music by the time a fight begins leaves it to the band
+  await scene(WAVE);
   await wait(30); // up through the levels
   const events = [];
   cdp.on('Tracing.dataCollected', ({ value }) => events.push(...value));
-  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['webaudio', 'audio', 'disabled-by-default-webaudio.audionode'], excludedCategories: ['*'] } });
+  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['webaudio', 'audio', ...(opt.parts ? ['disabled-by-default-webaudio.audionode'] : [])], excludedCategories: ['*'] } });
   await wait(Number(opt.seconds));
   const done = new Promise((resolve) => { cdp.once('Tracing.tracingComplete', resolve); });
   await cdp.send('Tracing.end');
   await done;
   const by = {};
   for (const { ph, name, dur = 0, tdur = 0 } of events) if (ph === 'X') { const x = by[name] ??= { n: 0, dur: 0, tdur: 0 }; x.n++; x.dur += dur; x.tdur += tdur; }
-  console.log(`level ${await tab.evaluate(() => starwake.audio.fightLevel?.())}, heard ${await tab.evaluate(() => starwake.audio.heard?.().join(' and '))}, ${await tab.evaluate(() => starwake.sim.enemies.filter((e) => e.alive).length)} of theirs`);
-  for (const [name, { n, dur, tdur }] of Object.entries(by).sort(([, a], [, b]) => b.dur - a.dur).slice(0, 8)) console.log(`  ${name}: ${(dur / 1000 / opt.seconds).toFixed(1)} ms a second, ${(tdur / 1000 / opt.seconds).toFixed(1)} of it the thread's own, ${(n / opt.seconds).toFixed(0)} times`);
+  console.log(`level ${await tab.evaluate(() => starwake.audio.fightLevel?.())}, heard ${await tab.evaluate(() => starwake.audio.music?.())}, ${await tab.evaluate(() => starwake.sim.enemies.filter((e) => e.alive).length)} of theirs`);
+  for (const [name, { n, dur, tdur }] of Object.entries(by).sort(([, a], [, b]) => b.dur - a.dur).slice(0, opt.parts ? 20 : 4)) console.log(`  ${name}: ${(dur / 1000 / opt.seconds).toFixed(1)} ms a second, ${(tdur / 1000 / opt.seconds).toFixed(1)} of it the thread's own, ${(n / opt.seconds).toFixed(0)} times`);
 }
