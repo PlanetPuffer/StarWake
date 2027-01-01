@@ -49,12 +49,17 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
   let own = null; // whose gun is looked after
   const ask = { seen: false, may: (f) => flown(f), held: false, squad: true };
 
-  /** Whether any on the ground but `e`, which it shoots at, stands between `from` and `to`: its own, or a gun or a vehicle of the base's (`clear` knows only of the ground and of what is built). */
-  function barred(from, to, e) {
+  /** Whether one of the base's things of `kind`, but for `e`, is on the way `from` `to`. */
+  function behind(kind, from, to, e) {
     for (let i = 0; i < marks.length; i++) {
       const m = marks[i];
-      if ((m.kind === 'gun' || m.kind === 'car') && m.e !== e && m.e.alive && shipHit(m.e, from, to, SKYGUN.heavy.thick, 1) !== null) return true;
+      if (m.kind === kind && m.e !== e && m.e.alive && shipHit(m.e, from, to, SKYGUN.heavy.thick, 1) !== null) return true;
     }
+    return false;
+  }
+  /** Whether any on the ground but `e`, which it shoots at, stands between `from` and `to`: its own, or a gun or a vehicle of the base's (`clear` knows only of the ground and of what is built). */
+  function barred(from, to, e) {
+    if (behind('gun', from, to, e) || behind('car', from, to, e)) return true;
     _way.copy(to).sub(from);
     const long = _way.lengthSq();
     for (let i = 0; i < list.length; i++) {
@@ -93,7 +98,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
   const inSight = (e) => { axleOf(own.ship, _axle); return sees(_axle, laid(e, _axle), e); };
   const atGround = (e) => inSight(e) && !barred(_mouth, _to, e);
   const fresh = (gun) => { gun.i = 0; gun.some = null; gun.best = null; gun.rank = Infinity; };
-  /** One more of the base's things looked at; once all are, the best of those it sees with nothing in front is what it shoots at, and it stays for any it sees: what stands before one goes again. */
+  /** One more of the base's things looked at; once all are, the best of those it sees with nothing in front is what it shoots at; `finds`: any it sees. */
   function looksRound(gun) {
     const m = marks[gun.i], rank = m ? rankOf(m, own.pack) : Infinity;
     if (rank < Infinity && inSight(m.e)) {
@@ -127,7 +132,8 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
 
   /** Its light is out, whether it fired or not; the next is not on before `next`. */
   function ends(gun, next) {
-    if (gun.shot && !gun.heavy) spend(own.ship, 'skygun'); // (with none fired it is still whose turn it was)
+    if (gun.shot && !gun.heavy) spend(own.ship, 'skygun');
+    else if (own.ship.ai.marks?.skygun) own.ship.ai.marks.skygun.held = false; // (with none fired it is still whose turn it was)
     gun.shot = false;
     own.ship.skyguard.fires = null;
     gun.lit = false; gun.on = null; gun.sent = 0; gun.late = 0; gun.look = 0;
@@ -148,10 +154,12 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
   }
 
   return {
-    /** Whether the gun of `b` might shoot at `m` of the base's things, its axle at `axle`. */
-    might(b, m, axle) { own = b; return rankOf(m, b.pack) < Infinity && sees(axle, laid(m.e, axle), m.e); },
-    /** Whether there is such a thing where `b` stands, by its last look round. */
+    /** Whether the gun of `b` might shoot at `m` of the base's things, its axle at `axle`: what moves and is before it now will not be for long, a gun of the base will. */
+    might(b, m, axle) { own = b; return rankOf(m, b.pack) < Infinity && sees(axle, laid(m.e, axle), m.e) && !behind('gun', _mouth, _to, m.e); },
+    /** Whether there is such a thing where `b` stands, by its last look round, whatever is before it; its pack dead too, when it is there for the sky alone. */
     finds: ({ gun }) => Boolean(gun?.finds?.alive && !gun.finds.hidden),
+    /** Whether one of them has nothing before it. */
+    aims: ({ gun }) => Boolean(gun?.low?.alive && !gun.low.hidden),
     /** What sky guard `b` (its `ship.skyguard` told already how it stands) does with its gun in `dt`. */
     step(b, dt) {
       own = b;

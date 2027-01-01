@@ -205,6 +205,16 @@ test('it shoots at the tower once no section of the wall is left, and at nothing
   assert.equal(s.shots.length, n);
   assert.ok(s.sim.baseFight.guns.guns.some((g) => g.ship.alive && !g.ship.hidden));
 });
+test('it does not stand for ever at a section that one of the base\'s guns stands before', () => {
+  const s = stood(2, { base: BASES.full }), { b, sim } = s, away = (f) => { f.position.copy(AWAY); mended(s); };
+  for (const { ship } of sim.baseFight.guns.guns) if (ship.role === 'repairrig') ship.alive = false;
+  s.fly(8, away);
+  const { mark } = s.shots.at(-1), gun = sim.baseFight.guns.guns.find((g) => g.ship.role === 'flak').ship, from = axleOf(b.ship, new Vector3());
+  for (const e of [...sim.enemies, ...sim.wing, ...sim.standing]) if ((e.friendly || e.stand) && e !== mark && e !== gun) e.hidden = true;
+  gun.flight.position.copy(from).lerp(laidOn(sim.terrain, mark, from.y, new Vector3()), 0.5);
+  s.fly(20, away);
+  assert.notEqual(b.phase, 'stands');
+});
 test('it lays no heavy shot on a section that one of the base\'s guns stands before, and harms it once that is gone', () => {
   const s = stood(2, { base: BASES.full }), away = (f) => { f.position.copy(AWAY); mended(s); };
   for (const { ship } of s.sim.baseFight.guns.guns) if (ship.role === 'repairrig') ship.alive = false; // (or one comes to mend the section and stands before it)

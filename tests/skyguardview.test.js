@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
-import { BITES, GATHERS, createSkyguardView } from '../src/render/skyguards.js';
+import { BITES, createSkyguardView } from '../src/render/skyguards.js';
+import { SKYGUN } from '../src/sim/skygun.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { GUARD_AXLE, GUARD_BORE, GUARD_DRUM, GUARD_MOUTH, GUARD_WIDE, SKYGUARD, SKYGUARD_FAR } from '../src/gen/shipkit/skyguard.js';
 import { SKYGUARD as RULES } from '../src/sim/skyguard.js';
@@ -58,7 +59,7 @@ test('the light before a shot runs along its gun from its back end to its mouth,
   /** Units ahead of its axle the lit ones reach, and how many are lit. */
   const lit = () => { into.copy(s.where('gun')).invert(); let n = 0, on = -99; for (let i = 0; i < mesh.count; i++) if (mesh.instanceColor.getY(i) > 1) { mesh.getMatrixAt(i, at); n++; on = Math.max(on, -v.set(0, 0, 1).applyMatrix4(at).applyMatrix4(into).z); } return { n, on }; };
   s.phase('stands'); s.go(1); assert.equal(lit().n, 0);
-  s.ship.skyguard.fires = s.sim.time + GATHERS;
+  s.ship.skyguard.fires = s.sim.time + SKYGUN.light;
   const seenAt = [0.2, 0.2, 0.2, 0.2].map((t) => { s.go(t); return lit(); });
   seenAt.forEach((x, i) => assert.ok(!i || (x.n > seenAt[i - 1].n && x.on > seenAt[i - 1].on), JSON.stringify(seenAt)));
   assert.ok(seenAt[0].on < 5 && seenAt[3].on > 11 && seenAt[3].n === mesh.count, JSON.stringify(seenAt));

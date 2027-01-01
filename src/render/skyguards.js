@@ -7,12 +7,11 @@ import * as THREE from 'three';
 import { GUARD_AXLE, GUARD_BORE, GUARD_BORNE, GUARD_CORE, GUARD_DRUM, GUARD_MOUTH, GUARD_SHELL, GUARD_WIDE, SKYGUARD } from '../gen/shipkit/skyguard.js';
 import { LOST } from '../sim/bulwark.js';
 import { SKYGUARD as RULES } from '../sim/skyguard.js';
+import { SKYGUN } from '../sim/skygun.js';
 import { ENDS, earthMaterial, lumps, sodShape } from './diggers.js';
 
 /** Drawn at once, the dead among them. */
 export const MOST = 6;
-/** s the light gathers in its bore before a shot. */
-export const GATHERS = 0.8;
 /** How far its shells bite into the ground they open on (units). */
 export const BITES = 0.5;
 /** Units from the eye past which it is drawn in fewer faces; one drawn so stays so till it is this share nearer. */
@@ -220,7 +219,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
     const sunk = 7 * smoothstep(t, rests, rests + LOST.sinks), dead = st.died === null ? 0 : min(1, t * 4), up = max(0, st.up - 0.5 * FALL * t * t), apart = t - sqrt((2 * st.up) / FALL), off = eye.distanceTo(st.at[CRADLE]);
     st.whole = off < FAR * (st.whole ? 1 : KEEPS);
     st.hurt = ship.dmg.hull < st.hull ? 1 : max(0, st.hurt - 4 * dt); st.hull = ship.dmg.hull;
-    const gathers = st.died === null && guard.fires != null && !guard.stunned ? clamp(1 - (guard.fires - now) / GATHERS, 0, 1) : 0, flicker = lerp(1, 0.12 + 0.9 * rand(Math.floor(now * 13), st.salt), st.limp);
+    const gathers = st.died === null && guard.fires != null && !guard.stunned ? clamp(1 - (guard.fires - now) / SKYGUN.light, 0, 1) : 0, flicker = lerp(1, 0.12 + 0.9 * rand(Math.floor(now * 13), st.salt), st.limp);
     const bright = (1.05 + 0.08 * sin(time * 1.4 + st.salt) + 0.5 * st.hurt + 0.5 * gathers) * flicker, herds = st.whole ? near : far;
     for (let i = 0; i < NAMES.length; i++) {
       const light = i === HALF + 2;

@@ -33,7 +33,7 @@ const OFFS = [17, 20, 24, 29], ONS = [3, 9]; // units: how far to the side of it
 const TRIES = 2 * OFFS.length * ONS.length, FARTHER = 12, AGAIN = 3; // places looked at; then so many units farther on, or so many s later where it has come no farther
 const OFF_LANES = 16.4;                   // units: so far off every lane that is walked: a bulwark makes way for nobody
 const SKY = 150, SIDES = 8, ENOUGH = 5, LOW = Math.tan(Math.PI / 18), SHOT = 40; // how high over the base it has to see; you can get at it, so near the ground, from so many of so many sides (and so from higher up), from so far off
-const BLIND = 5, STUCK = 8;              // s: with nothing in its gun's sight to shoot at on the ground for so long it lifts; and held up so long on its way to its place it gives that up
+const BLIND = 5, BARRED = 15, STUCK = 8;              // s: with nothing in its gun's sight to shoot at on the ground for so long it lifts, and with something before all of that for so long; and held up so long on its way to its place it gives that up
 const DOWN_BY = 52;                       // units: so much farther on along its lane it may come down
 const HALTS = 62;                         // units short of a wall that stands, left alone
 const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3();
@@ -301,9 +301,10 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
         if (b.phase === 'goes') goes(b, dt);
         else {
           rolls(b, 0, dt);
-          if (b.phase === 'plants') { if (b.t >= SKYGUARD.plants) { to(b, 'stands'); b.seen = sim.time; } } else if (b.phase === 'stands') {
+          if (b.phase === 'plants') { if (b.t >= SKYGUARD.plants) { to(b, 'stands'); b.seen = b.aimed = sim.time; } } else if (b.phase === 'stands') {
             if (guns.finds(b)) b.seen = sim.time;
-            if (b.t >= SKYGUARD.least - SKYGUARD.plants && (packOff(b, p.x, p.z) > SKYGUARD.off || sim.time - b.seen > BLIND)) to(b, 'lifts');
+            if (guns.aims(b)) b.aimed = sim.time;
+            if (b.t >= SKYGUARD.least - SKYGUARD.plants && (packOff(b, p.x, p.z) > SKYGUARD.off || sim.time - b.seen > BLIND || sim.time - b.aimed > BARRED)) to(b, 'lifts');
           } else if (b.t >= SKYGUARD.lifts) { to(b, 'goes'); b.leg = 'back'; b.stuck = 0; }
         }
       }
