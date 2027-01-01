@@ -14,7 +14,7 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
@@ -1838,6 +1838,18 @@ function rogueCruiserComes() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
+/** Debug: a Hegemony destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer() {
+  const p = sim.player, into = view;
+  if (!p.alive) return;
+  if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
+  view.whenReady('destroyer', () => {
+    const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
+    sim.warpIn(sim.spawnEnemy('destroyerhegemony', pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side: 'hegemony' }));
+    hud.debug('DESTROYER INBOUND');
+  }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 let swarmsBrought = 0;
 function spawnBossAhead(role) {
@@ -2274,6 +2286,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
+  destroyer: callDestroyer,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

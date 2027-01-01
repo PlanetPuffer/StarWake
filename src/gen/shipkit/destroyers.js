@@ -215,7 +215,11 @@ function burnt(k, [x, y, z], w, h, salt) {
 }
 
 /** The Hegemony's: the gun laid high along its back, bare for a third of the ship ahead of it, its blunt muzzle in two blocks; two armoured shoulders lean ahead over it; the one missile lies in a cradle under the barrel; three blast plates cover either side of the waist; the charges come down a chute between the engines. */
+/** Where the Hegemony's breaks as it dies, along it: behind the shoulders, where its waist begins; and what shows there then: burnt decks, either side of the break. */
+const CUT = 1.15;
+const broken = (k) => { for (const s of SIDES) box(k, [3.1, 1.9, 0.06], [0, -0.45, CUT + s * 0.06], 'soot', { cut: 0 }); };
 function* hegemony(k, rig) {
+  rig.act('break', { when: 'gone' }, () => broken(k));
   barrel(k, rig, [-3.9, -0.2]);
   breech(k, rig, 0.9, 6.4, 1.6);
   yield;
@@ -487,6 +491,7 @@ const FITTINGS = {
     ...engines(2.5, 0.03, 9.6, [1.2, 1.5], 9.4),
     part('missile', 'bay', [0, -1.1, -3.7], [0, -1, 0], [1.1, 4]),
     part('charge', 'bay', [0, 1.42 - FALL * 4.05, 9.25], ASTERN, [0.9, 0.9]),
+    part('break', 'break', [0, 0, CUT], UP, [2.5, 1.5], [12, 24, 110], [0, 2.6, -1.5]),
   ],
   compact: [
     part('dish', 'dish', [0, 2.2, -2.8], UP, [2.4, 1.6], [10, 24, 80], [0, 1.9, -4.1]),
@@ -508,11 +513,12 @@ export const MUZZLES = Object.freeze({
 /** About as much of its paint given off as its navy's guard ships do. */
 const LIGHT = { hegemony: { paints: HEGEMONY, fill: 0.36, flame: 0xffa040 }, compact: { paints: COMPACT, fill: 0.12, flame: 0x9fd8ff } };
 const stood = (side, name, draw) => ({
-  id: `destroyer ${side}`, name, unit: UNIT, length: 20 * UNIT, fittings: FITTINGS[side], scars: [], soot: [], draw,
+  id: `destroyer ${side}`, name, unit: UNIT, length: 20 * UNIT, fittings: FITTINGS[side], scars: [], soot: [], draw, ...(side === 'hegemony' && { cuts: [CUT * UNIT] }),
   look: { ...LIGHT[side], window: 0.8, lamp: 1.4, flame: { color: LIGHT[side].flame, long: 14, radius: 60, burn: 0.45 } },
 });
 /** The two, a navy each. */
 export const DESTROYERS = Object.fromEntries([['hegemony', hegemony], ['compact', compact]].map(([side, draw]) => {
   const design = stood(side, 'Destroyer', draw);
-  return [side, { ...design, far: { ...design, plain: true } }]; // drawn from afar with the same moving parts
+  // Drawn from afar with the same moving parts; it never breaks as that (the pieces are the whole one's), so it is not cut for it.
+  return [side, { ...design, far: { ...design, plain: true, cuts: undefined, fittings: design.fittings.map((f) => (f.kind === 'break' ? { ...f, wound: undefined } : f)) } }];
 }));

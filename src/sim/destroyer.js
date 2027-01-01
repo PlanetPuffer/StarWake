@@ -31,6 +31,15 @@ export function limping(flight, lost) {
   return { ...flight, maxSpeed: flight.maxSpeed * pace, accel: flight.accel * pace, yawRate: flight.yawRate * turn, pitchRate: flight.pitchRate * turn, rollRate: flight.rollRate * turn };
 }
 
+/** How the Hegemony's dies (breakup.js): blasts along it, then it breaks across the waist, where it is drawn to (gen/shipkit/destroyers.js CUT): its bow's half and its stern's, each with the spheres that stand for it. */
+export const FALL = Object.freeze({
+  breaks: [{ center: [0, 2, -22], spheres: [[0, 6, -44, 10], [0, 3, -26, 12], [0, 2, -8, 14]] }, { center: [0, 2, 28], spheres: [[0, 2, 14, 13], [0, 2, 28, 14], [0, 1, 44, 15]] }],
+  falls: { runs: [[0.2, [0, 8, -30], 5], [0.8, [14, 4, 12], 6], [1.4, [-12, 2, 38], 6], [2, [0, 12, -8], 7]], at: [[0, 2, 6]], large: 14 },
+});
+
+/** What it does to whatever is near as it breaks in two. */
+export const LAST_BLAST = Object.freeze({ damage: 25, radius: 40 });
+
 // ---------- the plates ----------
 /** A plate's hull before the sector's scale; a blow of `heavy` or more blows it off and `through` of it reaches the hull; its `bare` place takes more. `at`: their middles along the flank, each `half` as long to either side, from `out` of the keel on. */
 export const PLATES = Object.freeze({ hull: 40, heavy: 12, through: 0.3, bare: 1.25, at: Object.freeze([7.5, 15.25, 23]), half: 3.9, out: 12 });

@@ -8,7 +8,7 @@
 // ship kit's (shipkit/raiders.js, oddraiders.js), in sidepaints.js's paint. shipplan.js has no design for these roles.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
-import { BOXES, REACH as DESTROYER_REACH } from '../sim/destroyer.js';
+import { BOXES, FALL as DESTROYER_FALL, REACH as DESTROYER_REACH } from '../sim/destroyer.js';
 import { SINK, cannon, pair, part } from './parts.js';
 import { ROGUE_RINGS, SIDE_IDS, ownSide } from '../sim/sides.js';
 import { BELLY_MOUNT, BUZZ_SAW, CRADLE_MOUNT, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, WARDEN_MOUNT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
@@ -558,7 +558,7 @@ const FRAMES = {
   shielder: shielderFrame, gunboat: gunboatFrame, warden: wardenFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The Hegemony's destroyer is drawn whole (render/destroyerview.js): its plan is what it is hit by. */
-const destroyerFrame = () => ({ parts: [], engines: [], guns: [], boxes: BOXES.hegemony, reach: DESTROYER_REACH });
+const destroyerFrame = () => ({ parts: [], engines: [], guns: [], boxes: BOXES.hegemony, reach: DESTROYER_REACH, ...DESTROYER_FALL });
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
 const OWN_FRAMES = { destroyerhegemony: destroyerFrame, aegis: aegisFrame, reaver: reaverFrame, tether: tetherFrame };
 

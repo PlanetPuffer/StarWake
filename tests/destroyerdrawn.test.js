@@ -1,0 +1,64 @@
+// The Hegemony's destroyer as a run draws it (src/render/actors.js, src/render/destroyerview.js): there as it comes, what is shot off it drifting, its breaking up.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { DT, arena, controls, openSpace } from './simkit.js';
+import { HULK_LIFE } from '../src/sim/wreck.js';
+
+// Enough of a 2D canvas for the textures, as actors.test.js has; there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+const { buildActors } = await import('../src/render/actors.js');
+const { createDestroyers } = await import('../src/render/destroyerview.js');
+const { inOneGo } = await import('../src/core/steps.js');
+
+const EYE = new THREE.Vector3();
+function drawn() {
+  const sim = openSpace(arena()), root = new THREE.Group(), all = createDestroyers(root, new THREE.Vector3(0, 0, -1)), actors = inOneGo(buildActors(sim, root, null, null, all));
+  const ship = sim.spawnEnemy('destroyerhegemony', new THREE.Vector3(0, 0, -450).add(sim.player.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side: 'hegemony' });
+  const frame = () => { sim.step(DT, controls(sim)); sim.player.dmg.hull = sim.player.dmg.hullMax; const events = actors.sync(DT, 1, sim.time); all.update(DT, sim.time, 'high', EYE); return events; };
+  frame();
+  const shoot = (at, out, damage) => {
+    const q = ship.flight.quaternion, way = new THREE.Vector3(...out).applyQuaternion(q), to = new THREE.Vector3(...at).applyQuaternion(q).add(ship.flight.position);
+    ship.dmg.shield = 0;
+    sim.projectiles.spawn({ pos: to.addScaledVector(way, 60), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+    for (let i = 0; i < 12; i++) frame();
+  };
+  return { sim, root, all, actors, ship, frame, shoot };
+}
+
+test('it stands where the sim has it, whole as it comes, and a plate and an engine shot off it drift away from it and are gone in time', () => {
+  const { root, all, actors, ship, frame, shoot } = drawn(), mesh = actors.meshOf(ship), [view] = all.ships;
+  assert.ok(mesh === view.object && mesh.visible && mesh.position.distanceTo(ship.flight.position) < 1);
+  const before = new Set(root.children);
+  for (let n = 0; n < 12 && !ship.plates.some((p) => p.off); n++) shoot([20, 2, 15.25], [1, 0, 0], 20);
+  const off = ship.plates.filter((p) => p.off).map((p) => p.name);
+  assert.ok(off.length === 1 && view.fittings[off[0]].gone, `${off} off`);
+  const adrift = root.children.filter((o) => !before.has(o) && o.children[0]?.material?.userData.u);
+  assert.equal(adrift.length, 1, 'it is drawn adrift');
+  const from = adrift[0].position.clone();
+  frame();
+  assert.ok(adrift[0].position.distanceTo(from) > 0.01, 'on its way');
+  for (let t = 0; t < 17; t += DT) frame();
+  assert.equal(all.ships.length, 1);
+  assert.equal(adrift[0].parent, null, 'gone');
+});
+
+test('dying it holds together, then goes as two pieces, and nothing of it is left after', () => {
+  const { sim, root, all, actors, ship, frame } = drawn(), mesh = actors.meshOf(ship), has = (o) => { for (; o; o = o.parent) if (o === root) return true; return false; };
+  ship.dmg.shield = 0;
+  ship.dmg.hull = 0.01;
+  for (const p of ship.plates) p.off = true;
+  sim.projectiles.spawn({ pos: new THREE.Vector3(0, 70, -33).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), vel: new THREE.Vector3(0, -900, 0), damage: 400, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+  for (let i = 0; i < 20; i++) frame();
+  assert.ok(!ship.alive && has(mesh), 'still whole');
+  const at = mesh.position.clone();
+  assert.ok(at.distanceTo(ship.flight.position) < 8, `${at.distanceTo(ship.flight.position).toFixed(1)} off where it died`);
+  const was = new Set(root.children);
+  for (let t = 0; t < 3.2; t += DT) frame();
+  assert.ok(root.children.filter((o) => !was.has(o)).length >= 2, 'two pieces');
+  for (let t = 0; t < HULK_LIFE.big; t += DT) frame();
+  assert.equal(all.ships.length, 0);
+  assert.ok(!has(mesh));
+});

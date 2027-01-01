@@ -68,7 +68,7 @@ import { createDamageable, applyDamage, clingTo, loseHull, stepDamageable } from
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
 import { openTubes } from './dreadnought.js';
-import { createFall, fallHulks, rideHulk, stepFall } from './breakup.js';
+import { createFall, fallHulks, piecePose, rideHulk, stepFall } from './breakup.js';
 import { createDeck, parkCraft, stepDeck } from './carrierfight.js';
 import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
@@ -114,7 +114,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { SMALL, createPlates, plateAt, throughPlate } from './destroyer.js';
+import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -986,6 +986,7 @@ export function createSim({
   const defending = wounded || (Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend');
   /** Whether a planned rock or derelict at `pos` of `radius` is left in the sector: none in a defend's clearing, nor near the standoff's ships. */
   const kept = ({ pos, radius }) => !starDuel && (lay ? offLine(lay, pos) - radius >= STANDOFF_ROOM : !defending || Math.hypot(...pos) - radius >= (wounded ? HULL_ROOM : STATION_ROOM));
+  const destroyerTurns = {}; // whose turn to attack it is among a side's destroyers, by side
   // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
   // A bare field's are its own, each turning slowly about the up axis.
   const asteroids = terrain ? [] : (bare
@@ -5768,7 +5769,7 @@ export function createSim({
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
-    if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns() });
+    if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()) });
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
@@ -6286,6 +6287,7 @@ export function createSim({
       mini().down(ship, by);
       return;
     }
+    ship.turns?.end(ship.id, sim.time); // another destroyer may attack
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     if (sim.ship.rack) rack.died(ship);
@@ -6672,7 +6674,13 @@ export function createSim({
       const { ship, fall } = falling[i];
       const blast = (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role });
       if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
-      if (!stepFall(ship, fall, sim.time, blast)) falling.splice(i, 1);
+      if (stepFall(ship, fall, sim.time, blast)) continue;
+      falling.splice(i, 1);
+      if (!ship.plates) continue;
+const at = new Vector3(), turn = new Quaternion();
+      piecePose(fall, 0, sim.time, at, turn);
+      at.add(new Vector3(...ship.plan.falls.at[0]).sub(fall.pieces[0].center).applyQuaternion(turn)); // where a destroyer breaks in two
+      blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], at, LAST_BLAST.radius, LAST_BLAST.damage, null);
     }
     if (!wreckHulks.length) return;
     const drag = Math.exp(-HULK_DRAG * dt);

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { DT, arena, controls, openSpace } from './simkit.js';
+import { TURN_GAP } from '../src/sim/destroyer.js';
 
 /** One in open space, `off` units from you at rest, on your `way`; you cannot die. */
 function facing(off, way = [0, 0, -1]) {
@@ -70,4 +71,30 @@ test('its small guns wear 0.5 to 1.5 a second off one who sits still at 300', ()
   let lost = 0;
   fly(s, 60, () => { lost += me.dmg.hullMax - me.dmg.hull; });
   assert.ok(lost / 60 >= 0.5 && lost / 60 <= 1.5, `${(lost / 60).toFixed(2)} a second`);
+});
+const kill = (s) => { s.ship.dmg.shield = 0; s.ship.dmg.hull = 0.01; for (const p of s.ship.plates) p.off = true; shoot(s, [0, 8, -33], [0, 1, 0], 400); };
+
+test('two that come together at you keep clear of each other', () => {
+  const s = facing(1000), f = s.ship.flight;
+  const other = s.sim.spawnEnemy('destroyerhegemony', f.position.clone().add(new Vector3(70, 0, 0)), new Quaternion(), { side: 'hegemony' });
+  let least = Infinity;
+  fly(s, 60, () => { least = Math.min(least, other.flight.position.distanceTo(f.position)); });
+  assert.ok(least > 50, `${least.toFixed(0)} between their middles`);
+});
+test('dying it gives up its turn, hangs together a while, then breaks in two with a blast that hurts whatever is near', () => {
+  const s = facing(450), { sim, ship } = s, other = sim.spawnEnemy('destroyerhegemony', new Vector3(0, 900, 0), new Quaternion(), { side: 'hegemony' });
+  sim.drainEvents();
+  assert.equal(other.turns, ship.turns, 'one turn a side');
+  assert.ok(ship.turns.take(ship.id, sim.time) && !other.turns.take(other.id, sim.time));
+  kill(s);
+  assert.equal(ship.alive, false);
+  assert.ok(!other.turns.take(other.id, sim.time) && other.turns.take(other.id, sim.time + TURN_GAP), 'the next one waits out the gap');
+  const near = sim.spawnEnemy('dart', ship.flight.position.clone().add(new Vector3(0, 25, 6)), new Quaternion(), { side: 'hegemony' }), full = near.dmg.hull + near.dmg.shield;
+  let hurt = null;
+  for (let t = 0; t < 4 && hurt === null; t += DT) {
+    near.flight.position.copy(ship.flight.position).add(new Vector3(0, 25, 6)); near.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    if (near.dmg.hull + near.dmg.shield < full - 5 || !near.alive) hurt = t;
+  }
+  assert.ok(hurt !== null && hurt > 1.5 && hurt < 3, `hurt at ${hurt}`);
 });

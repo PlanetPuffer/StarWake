@@ -15,7 +15,9 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   const lost = params.yawRate === 0 && facing(f, _to) < AHEAD;
   const c = helm.steer(ship, sim, _to, 2, _friends);
   const pace = lost ? 0 : params.maxSpeed * Math.max(0, Math.min(1, (far - middle) / (hold[1] - middle)));
-  return { ...c, throttle: helm.throttleFor(f, params, pace), boost: false, fire: false };
+  c.throttle = helm.throttleFor(f, params, pace);
+  c.boost = c.fire = false;
+  return c;
 }
 const _nose = new Vector3();
 /** How squarely `f`'s nose is on the way `to` (1: dead on). */

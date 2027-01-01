@@ -1,15 +1,23 @@
 // The navies' destroyers (docs/superpowers/specs/2026-12-31-destroyers-design.md §7), drawn: the kit's designs
 // (gen/shipkit/destroyers.js) as warships (warship.js), each whole near by and its cheap drawing farther off, with the fires
-// of their wounds. Nothing in a run makes one yet.
+// of their wounds, what is shot off them and how they break up. In a run only a debug key brings one yet.
+import { Quaternion, Vector3 } from 'three';
 import { DESTROYERS } from '../gen/shipkit/destroyers.js';
 import { buildSlices, pending, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
+import { PLACE } from './warshipview.js';
+import { piecePose } from '../sim/breakup.js';
+import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 
 export const NEAR = 620; // nearer than this it is drawn whole
 const FIRES = 60;        // tongues and trails of it at once, at the most
 const SLICE = 3;         // milliseconds of a frame their shapes take, built ahead
 const LAMPS = { 'rack-r': 'cells-r', 'rack-l': 'cells-l' }; // the lamps a rack takes with it
+
+const AWAY = { position: new Vector3(0, -6000, 0), quaternion: new Quaternion() };
+const ADRIFT = { lasts: 16, fades: 2, away: 7, spin: 0.3 }; // what is shot off one drifts this long (s), shrinking over its last, going out this fast (u/s) and turning (radians a second)
+const _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
 export function createDestroyer(side) {
@@ -28,12 +36,40 @@ export function createDestroyer(side) {
   });
 }
 
-/** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. */
+/** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
 export function createDestroyers(root, sun) {
-  const ships = [], burning = [];
+  const ships = [], burning = [], fights = new Map(), loose = [], wrecks = [];
   let fire = null;
-  const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
-  return {
+  const doused = () => fire?.sync([], 0, 'high');
+  const clear = () => { for (const s of ships.splice(0)) s.dispose(); for (const l of loose.splice(0)) l.dispose(); wrecks.length = 0; fights.clear(); doused(); };
+  /** What is loose, and the wrecks, by `time` of the sim. */
+  function drift(dt, time) {
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const l = loose[i];
+      if ((l.left -= dt) <= 0) { l.dispose(); loose.splice(i, 1); continue; }
+      l.object.position.addScaledVector(l.vel, dt);
+      l.object.quaternion.premultiply(_turn.setFromAxisAngle(l.axis, ADRIFT.spin * dt));
+      l.object.scale.setScalar(l.scale * Math.min(1, l.left / ADRIFT.fades));
+    }
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const w = wrecks[i], { ship, fall } = w, left = fall.time + HULK_LIFE.big - time;
+      if (left <= 0) { wrecks.splice(i, 1); view.remove(ship); continue; }
+      if (time < fall.time + fall.parts) {
+        piecePose(fall, 0, time, _way, ship.object.quaternion);
+        ship.object.position.copy(fall.pieces[0].center).applyQuaternion(ship.object.quaternion).negate().add(_way);
+        continue;
+      }
+      if (!w.pieces) { w.pieces = ship.breakUp(); for (const p of w.pieces) root.add(p.object); }
+      for (let n = 0; n < w.pieces.length; n++) {
+        const { object, at } = w.pieces[n];
+        piecePose(fall, n, time, _way, object.quaternion);
+        object.position.copy(at).sub(fall.pieces[n].center).applyQuaternion(object.quaternion).add(_way);
+        object.scale.setScalar(ship.design.unit * Math.min(1, left / HULK_FADE));
+      }
+      if (left <= HULK_FADE) ship.fires.length = 0;
+    }
+  }
+  const view = {
     ships, clear,
     * prepare(side) {
       for (const warship of [DESTROYERS[side], DESTROYERS[side].far]) want({ warship }, true);
@@ -51,9 +87,41 @@ export function createDestroyers(root, sun) {
     remove(ship) {
       ships.splice(ships.indexOf(ship), 1);
       ship.dispose();
-      if (!ships.length) clear();
+      if (!ships.length) doused();
     },
-    update(dt, time, quality, eye) {
+    /** One that waits unseen, for `warmWaiting` (warmup.js) to make its programs ready before one comes: `remove` it after. */
+    waiting(side) {
+      const ship = view.add(side, AWAY);
+      ship.object.visible = false;
+      ship.object.userData.waits = true;
+      return ship;
+    },
+    stand(of) {
+      const ship = view.add(of.side, of.flight), { object, flame, design } = ship;
+      for (const p of of.pieces.list) if (p.off) ship.hurt(p.name);
+      for (const p of of.plates) if (p.off) ship.hurt(p.name);
+      fights.set(of.id, ship);
+      object.userData = { ...PLACE, setEngines: (l) => flame.userData.set(l * design.look.flame.burn), dispose() { if (fights.delete(of.id)) view.remove(ship); } };
+      return object;
+    },
+    off(of, name) {
+      const ship = fights.get(of.id), piece = ship.throwOff(name), { object, at } = piece;
+      _way.copy(at).applyQuaternion(ship.object.quaternion);
+      object.position.copy(ship.object.position).add(_way);
+      object.quaternion.copy(ship.object.quaternion);
+      root.add(object);
+      loose.push({ object, left: ADRIFT.lasts, scale: object.scale.x, vel: _way.clone().setLength(ADRIFT.away).add(of.flight.velocity), axis: new Vector3(0.4, 0.8, Math.sign(at.x) || 0.5).normalize(), dispose: () => piece.dispose() });
+    },
+    fell(of, fall) {
+      const ship = fights.get(of.id);
+      fights.delete(of.id);
+      ship.veil(null);
+      ship.flame.visible = false;
+      root.add(ship.object); // (the actors let go of it as it dies)
+      wrecks.push({ ship, fall, pieces: null });
+    },
+    update(dt, time, quality, eye, now = time) {
+      drift(dt, now);
       if (!ships.length) return;
       burning.length = 0;
       for (const s of ships) { s.update(dt, eye); for (const f of s.fires) burning.push(f); }
@@ -61,4 +129,5 @@ export function createDestroyers(root, sun) {
     },
     dispose() { clear(); fire?.dispose(); },
   };
+  return view;
 }
