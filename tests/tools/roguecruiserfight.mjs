@@ -160,7 +160,7 @@ function sectorOf(number, hands, seed, way, spared, back, gun) {
   return sim.rogueCruiserDue !== way ? null : back.escapes ? made(back) : sim;
 }
 function flown(sim, hands, seed, gun, spared = false) {
-  const who = PILOTS[hands], fly = handOf(who, gun, seed), p = sim.player, w = watch(), r = { came: null, down: null, gone: null, left: null, its: 0, others: 0, kinds: {}, hull: null };
+  const who = PILOTS[hands], fly = handOf(who, gun, seed), p = sim.player, w = watch(), r = { came: null, down: null, gone: null, left: null, its: 0, others: 0, kinds: {}, hull: null, off: [] }; // `off`: when each engine went, after it came, and its hull then
   let from = flag('whole') ? 0 : null;
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     if (from === null) { if (sim.phase === 'wave' && sim.waveIndex >= Math.floor(sim.waveTotal / 2)) from = sim.time; else sim.skipWave(); }
@@ -171,12 +171,13 @@ function flown(sim, hands, seed, gun, spared = false) {
     const c = sim.waveCruiser;
     if (c?.rogue && r.came !== null && r.down === null && r.gone === null) {
       [r.hull, r.kinds] = [c.dmg.hull / c.dmg.hullMax, c.hurtBy.player];
+      while (r.off.length < 3 - c.fly.engines) r.off.push([+(sim.time - r.came).toFixed(0), +r.hull.toFixed(2)]);
       r[sim.hurtYou.by === c.id || c.parts.some((e) => e.id === sim.hurtYou.by) ? 'its' : 'others'] += Math.max(0, before - p.dmg.hull - p.dmg.shield);
     }
     if (RIVAL && sim.waveCruiser?.alive) { r.came ??= sim.time; if (spared) breakUp(sim, sim.waveCruiser); }
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'sheath' && ev.what === 'comes') r.came = sim.time;
-      if (ev.type === 'sheath' && ev.what === 'leaves' && r.left === null) { r.left = sim.time; r.fire = sim.waveCruiser.fly.fought; }
+      if (ev.type === 'sheath' && ev.what === 'leaves' && r.left === null) [r.left, r.fire, r.worn] = [sim.time, sim.waveCruiser.fly.fought, sim.waveCruiser.fly.worn];
       if (ev.type === 'sheath' && ev.what === 'gone') r.gone = sim.time;
       if (ev.type === 'cruiserDown') r.down = sim.time;
     }

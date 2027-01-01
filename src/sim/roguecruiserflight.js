@@ -24,7 +24,7 @@ export const FLIGHT = Object.freeze({
   low: 12, main: 95,     // its engines' push: the most of them while it glides, and on a run
   holds: 45,             // …and while it glides with a fin gone: they alone then hold it round its target, however fast it goes round
   run: 150, tired: 122,  // a run's top speed; and once badly hurt
-  goes: [150, 90], wears: [75, 130], // …as it leaves, all it has left: the first with no more than so many seconds of fire behind it, down to the last after that many (see `tire`)
+  goes: [150, 90], wears: [75, 130], // …as it leaves, all it has left: the first with no more than so many seconds of fire behind it, by the hull it came with, down to the last after that many (see `tire`)
   power: [1, 0.85, 0.7, 0.5], // …times this, by how many of its engines are gone
   glows: 0.55,           // a fin glows this long before it can fire: which way it will go
   cools: 0.8,
@@ -117,8 +117,8 @@ export const lose = (s, i) => { Object.assign(s.fins[i], { on: false, lit: 0, fi
 export const kick = (s, speed) => { s.vel.addScaledVector(_to.copy(Z).applyQuaternion(s.q), speed); };
 /** Its next run from within `far` of its target is a charge: straight at its target from as soon as it is shut, and off to one side of it at the last. */
 export const charge = (s) => { s.charges = true; };
-/** It has been under fire for `dt` more: how long in all tells how `worn` it is, 0 to 1, and so how much it has left to leave with. */
-export const tire = (s, dt) => { s.fought += dt; s.worn = clamp((s.fought - FLIGHT.wears[0]) / (FLIGHT.wears[1] - FLIGHT.wears[0])); };
+/** It has been under fire for `dt` more, with `hull` as much of it as a fresh one: how long in all, by that, tells how `worn` it is, 0 to 1, and so how much it has left to leave with. */
+export const tire = (s, dt, hull = 1) => { s.fought += dt / hull; s.worn = clamp((s.fought - FLIGHT.wears[0]) / (FLIGHT.wears[1] - FLIGHT.wears[0])); };
 /** It has had enough: it shuts and is off, and does not come back. */
 export const leave = (s) => { s.leaving = true; };
 /** It cannot leave after all: its run ends where any would, by `target`. */

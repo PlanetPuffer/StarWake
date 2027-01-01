@@ -316,7 +316,7 @@ export function createRogueCruisers(world) {
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     fly.hurt = c.dmg.hull < TIRED * c.dmg.hullMax;
-    if (underFire(c)) tire(fly, dt);
+    if (underFire(c)) tire(fly, dt, HULLS[c.back.escapes]);
     stepFlight(fly, target, dt, around);
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another

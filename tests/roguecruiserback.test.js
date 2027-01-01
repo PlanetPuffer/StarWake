@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PART } from '../src/gen/roguecruiserplan.js';
-import { ARMED, HULL, LEAVES } from '../src/sim/roguecruiser.js';
+import { ARMED, HULL, LEAVES, UNDER_FIRE } from '../src/sim/roguecruiser.js';
+import { noteHarm } from '../src/sim/bossquarry.js';
 import { CAGED, FRESH, HULLS, PLATED, SOONEST, afterMeeting, bountyOf, mergeSheath } from '../src/sim/roguecruiserback.js';
 import { stageOf } from '../src/sim/roguecruiserguns.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -107,6 +108,16 @@ test('it still runs below 15 in the hundred of the hull of that meeting; away, t
   const far = sim.player.flight.position;
   for (let t = 0; t < 60 && !sim.rogueCruiserEnd; t += 1) { far.copy(c.flight.position).addScaledVector(behind(c), 3000); sim.player.flight.quaternion.copy(c.flight.quaternion).multiply({ x: 0, y: 1, z: 0, w: 0 }); run(sim, 1); }
   assert.deepEqual(sim.rogueCruiserEnd, { fled: true, by: 'kinetic' });
+});
+
+test('it wears by the hull of that meeting: under fire for as long, one of half as much hull again is worn by two thirds of it, one of 70 in the hundred by more', () => {
+  const fought = [0, 1, 2, 3].map((escapes) => {
+    const { sim, c } = called(back(escapes));
+    noteHarm(c, 0, 1, sim.time);
+    run(sim, UNDER_FIRE / 2);
+    return c.fly.fought;
+  });
+  HULLS.forEach((hull, i) => assert.ok(Math.abs(fought[i] * hull - fought[0]) < 1e-9 && fought[0] > UNDER_FIRE / 2 - 0.1, `${fought}`));
 });
 
 test('destroyed, it is done with, and its bounty grows by half of it for each escape, its parts paying what they did', () => {
