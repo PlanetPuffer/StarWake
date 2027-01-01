@@ -698,8 +698,16 @@ That was before it could always come back to its lane. Measured again at sector 
 | the sky guard, before it kept to its pack's section | 196 | 127 |
 | keeping to its pack's section, its shot at the base at 22 | 203 | 126 |
 | the same, its shot at three quarters of that, 16.5 | 207 | 126 |
-| the same, soldiers getting by it as above, **as it is now** | 213 | 134 |
+| the same, soldiers getting by it as above | 213 | 134 |
 | the same, at half | 205 | 124 |
+| at three quarters, no place behind a gun and the stay as above, **as it is now** | 223 | 141 |
 
-Weak pilots so win 74 in 100 assaults (74 before) and 47 in 100 sieges (50 before): sieges become a little harder for them. Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges. Average pilots win 139 assaults and 131 sieges of 144 (seeds 1 to 144).
+Weak pilots so win 77 in 100 assaults (74 on main) and 49 in 100 sieges (50 on main). Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges, and all thirteen `tests/basebands*.test.js` files pass. Average pilots win 140 assaults and 127 sieges of 144 (seeds 1 to 144).
+
+**With no pilot** the full base is held as often as without the sky guard (seeds 1 to 72), so the guard did not change how a base does alone, where it is already outside the limit of 18 to 20 of 24 (assaults) and 10 to 14 of 24 (the siege at 12):
+
+| no pilot, full base, won of 72 | assault, 8 | assault, 12 | siege, 8 | siege, 12 |
+|---|---|---|---|---|
+| main, without the guard | 71 | 64 | 33 | 46 |
+| with it, **as it is now** | 71 | 64 | 35 | 52 |
 
