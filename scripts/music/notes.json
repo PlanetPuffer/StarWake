@@ -1,6 +1,14 @@
 {
  "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
  "notes": {
+  "Brass_FHorn_sus_MOHorn_sus_C3_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+   "sha256": "53d730723e78dce38aa8dd1c68801b4056a01885d8047453115e715db160b4bd"
+  },
+  "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
+   "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
+  },
   "Strings_CelloSection_susvib_susvib_A2_v3_1": {
    "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
    "sha256": "ba2c7323517545876964decb3d8816a782e689bd02c9ae7303ea39bf35fe2efc"
@@ -20,6 +28,10 @@
   "Strings_ViolaSection_susvib_ViolaEns_susvib_B2_v2_1": {
    "from": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
    "sha256": "b894c0aed9952825d1bdf9609e25137e84292ee97e6d4dd005bbabab2422a0b5"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_A3_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+   "sha256": "11cb1e4cbecb18c72174c286a39626393f940187b74557bfb62c0029baae494a"
   },
   "Strings_ViolinSection_susVib_VlnEns_susVib_B4_v2": {
    "from": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",

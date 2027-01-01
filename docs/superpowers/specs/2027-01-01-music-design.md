@@ -129,8 +129,22 @@ the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | 
 3. An empty bag is filled and shuffled. A shuffle is done again until no two neighbours are the same and its first is not the last one played.
 4. So: never one piece in two sectors running, and every piece within nine sectors.
 
-**Inside a calm piece (Proposed).** Bed and tick run on. The tune plays one **turn**, then rests 9 to 26 whole bars (20 to 60 s). A turn is one of: first half, second half, both, or the last three notes alone;
-never the same turn twice running. A tune that has begun finishes its phrase unless a fight comes. The first turn starts 2 to 6 bars after arrival.
+**Inside a calm piece (Built, in place of rounds of ten bars).** The owner loved one flight of 102 s, so the piece is that flight itself, cut where it breathes. Every part is played from its start to
+its own end and may ring over the next; a part that comes again starts beside its own last bars. What differs from the flight, so that it can go on for any length:
+
+| Part | In the flight | In the game |
+|---|---|---|
+| Ship's air, tick | run on; the tick sinks in the swell and comes back after it | four bars that run on; the player sinks the tick as the flight did |
+| Bed: low F, then Bb, a cello, a viola | once, and its F again 13 bars after the first | the same, again every 13 bars while no swell sounds |
+| The tune's two quiet phrases | bars 2 and 6 | the same bars of a bed; which of them, or neither, changes from bed to bed, never the same twice running |
+| Swell: strings that creep in 4 bars ahead, church, the whole tune, its dying away | once | once when something great comes near, whole, growing as far; again only after at least one bed |
+| Far horn | as the swell sinks, 16 bars after it began | the same, or on the next bar when you leave early |
+
+**How it was compared:** the parts laid out as the flight was, beside the sample, at the sample's loudness: each of 13 stretches from beat 0 to 122 lies within 1.6 dB of it, and nearly every octave from 60 Hz to 12 kHz
+within 3 dB. The tick's bands above 1 kHz in the quiet are within 2 dB. After beat 122 the flight goes into its fight, which is not in this piece.
+
+**The rate (Built): 64 kbit/s, two ears, at 24 kHz; the tick at 48 kHz.** Against the unpacked sound, band by band and moment by moment, 48 kbit/s strays by 0.2 to 0.6 dB, 64 by 0.1 to 0.4, 96 by 0.1 to 0.2; width and mean loudness stay at
+all three. 48 would do; 64 costs 0.3 MB a piece more and keeps four pieces under the 5 MB of section 11. Measured, not heard.
 
 **Fights (Plan told; the exact rule Proposed).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts.
 Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
