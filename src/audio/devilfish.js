@@ -105,7 +105,7 @@ export const DEVILFISH_SOUNDS = Object.freeze({
     }
     k.burst(t, seconds, 0.09, 'bandpass', 2400, 5200, out, { q: 4, a: seconds * 0.8 }); } },
   /** …and the two of them shutting on you for `seconds`: the notes drawn together, over the burn. */
-  rayShears: { bus: 'blasts', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.8, play(k, t, out, seconds) {
+  rayShears: { bus: 'blasts', takes: 1, dur: (seconds) => seconds, duck: 'blow', hold: 0.8, play(k, t, out, seconds) {
     k.burst(t, 0.1, 0.3, 'highpass', 3000, 1500, out);
     k.buzz('sawtooth', 220, 440, 1.01, 0.8, t, seconds, 0.12, out, { a: 0.05, hold: seconds * 0.7 });
     k.buzz('sawtooth', 660, 440, 1.01, 0.5, t, seconds, 0.07, out, { a: 0.05, hold: seconds * 0.7 });
@@ -116,7 +116,7 @@ export const DEVILFISH_SOUNDS = Object.freeze({
     k.tone('sawtooth', 110, 880, t + seconds * 0.3, seconds * 0.7, 0.06, out, { a: seconds * 0.62 });
     k.burst(t + seconds * 0.3, seconds * 0.7, 0.2, 'bandpass', 300, 2800, out, { q: 2, a: seconds * 0.62 }); } },
   /** …and shut: all of it at once, horns, wings and body. */
-  rayShuts: { bus: 'blasts', takes: 0, dur: 1.92, duck: 'warn', hold: 0.8, play(k, t, out) {
+  rayShuts: { bus: 'blasts', takes: 0, dur: 1.92, duck: 'blow', hold: 0.8, play(k, t, out) {
     k.tone('thump', 78, 22, t, 1.1, 0.62, out, { slide: 0.3 });
     k.burst(t, 0.12, 0.4, 'bandpass', 2400, 700, out, { q: 0.7 });
     k.clang(147, t, 1.4, 0.2, out);

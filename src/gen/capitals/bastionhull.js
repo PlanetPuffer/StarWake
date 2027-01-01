@@ -47,22 +47,23 @@ export const ENGINES = Object.freeze({ xs: [-7.8, -2.6, 2.6, 7.8], y: -2, mouth:
 
 const SIDES = [1, -1];
 const pair = (name, [x, y, z], [a, b, c], unit, rest, foot) => SIDES.map((s) => ({ name: `${name}-${s > 0 ? 'starboard' : 'port'}`, at: [s * x, y, z], up: [s * a + 0, b, c], unit, rest: s * rest, foot }));
-/** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its barbette is, in its units. */
+/** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its
+ * barbette is, in its units: as far as the hull under the whole of its rim, which falls away fast under one on a slope (tests/gunseats.test.js). */
 export const GUNS = Object.freeze([
   { name: 'main-fore-1', at: [0, 10.0, -23.8], up: [0, 1, 0], unit: 1.8, rest: 0, foot: 1.4 },
   { name: 'main-fore-2', at: [0, 11.3, -13.4], up: [0, 1, 0], unit: 1.95, rest: 0, foot: 1.4 },
-  { name: 'main-aft', at: [0, 10.5, 37.2], up: [0, 1, 0], unit: 1.65, rest: Math.PI, foot: 1.7 },
-  ...pair('main-shoulder', [9.7, 7.7, 32.6], [0.34, 1, 0], 1.3, -1.25, 1.5),
+  { name: 'main-aft', at: [0, 10.5, 37.2], up: [0, 1, 0], unit: 1.65, rest: Math.PI, foot: 2.5 },
+  ...pair('main-shoulder', [9.7, 7.7, 32.6], [0.34, 1, 0], 1.3, -1.25, 3.8),
   ...pair('main-prong', [6.9, 6.7, -32.0], [0, 1, 0], 1.45, 0, 1.2),
-  ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 0.9),
+  ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 1.8),
 ]);
-const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
+const both = (list) => list.flatMap(([[x, y, z], [a, b, c], foot]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], foot })));
 /**
  * Its small guns, four a section. They lean out no further than their feet need, and none faces abeam: square to it they
- * landed twice on a raider what the old ship's did (see the spec's "Built").
+ * landed twice on a raider what the old ship's did (see the spec's "Built"). The third pair's collars, out past the roots, are drawn in under them.
  */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.35, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[11.3, -5.3, -0.6], [0, -1, 0]], // …the third pair hangs under the middle claws' roots
+  [[10.1, 6.01, -23.6], [0.35, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[11.3, -5.3, -0.6], [0, -1, 0], { deep: 0.9, wide: 1, inn: 0.4 }], // …the third pair hangs under the middle claws' roots
   [[10.03, -6.77, -20], [0.35, -1, 0]], [[10.53, -6.66, 20], [0.35, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /**
@@ -72,6 +73,8 @@ export const POINTS = Object.freeze(both([
 export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0.12, 1, 0]], [[12.6, 5.0, 16.4], [0.12, 1, 0]]]));
 /** Its fire control, a section's each: the fore works' low on the face of its chin, under the overhang of its bow, so that a pilot must go down round the bow for it (nearer, the ship falls too fast: see the spec's "Built"); the after works' on its stern, between the louvres over its engines, so that one must go round behind for it. */
 export const NODES = Object.freeze([{ at: [0, -7, -43.08], up: [0, -0.42, -0.91] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [0, 3.2, 42.2], up: [0, 0, 1] }]);
+/** The collars (works.js) its small guns and its fire control stand in. */
+export const COLLARS = Object.freeze([...POINTS.map(({ at, up, foot }) => ({ at, up, u: 0.84, deep: 1.8, ...foot })), ...NODES.map(({ at, up }) => ({ at, up, u: 0.7, deep: 1.8 }))]);
 /** Its two coolant stacks, low in the cleft at opposite ends beside the furnace, each its back to an end wall and facing across: hit from in it or over it, not from beside the ship. */
 export const COOLANT = Object.freeze([{ at: [-3.9, 3.3, -5.3], up: [0, 0, 1] }, { at: [3.9, 3.3, 5.3], up: [0, 0, -1] }]);
 /** The stations of the casemate under a terrace battery at `[x, y, z]`, to starboard. */

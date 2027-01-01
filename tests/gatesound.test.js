@@ -6,6 +6,7 @@ import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { ENDS, GATE_SOUNDS } from '../src/audio/gate.js';
 import { armsGo, createGateEar, toOpen } from '../src/audio/gateear.js';
 import { createHearing } from '../src/audio/hearing.js';
+import { DUCKS } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
@@ -100,7 +101,7 @@ test('…nor nearer to any other warning of the game than 0.4', () => {
 });
 
 test('two at once: whatever else of its stage may still be sounding as a sign begins, half of what the sign is known by stands over it', () => {
-  const WARNED = 2.5; // dB a warning turns the blasts down (mix.js DUCKS)
+  const WARNED = -20 * Math.log10(DUCKS.warn.blasts); // dB a warning turns the blasts down
   // What each attack that gives way to the next while it still sounds is heard as, and the soonest after that the next sign may begin (the lid: whoever it is for has been out from under it 0.6 s).
   const LETS_GO = { wall: ['gateFire', [2.6, 0], ATTACKS.wall.does], lid: ['gateFire', [4.2, 0.45], 0.6], slot: ['gateBattery', [3.3, 1], ATTACKS.slot.does], letgo: ['gateRush', [2, 0.7], ATTACKS.letgo.does],
     millstones: ['gateClaps', [2.2], ATTACKS.millstones.does], cuts: ['gateSlash', [], FIRE.cut.swing] };
