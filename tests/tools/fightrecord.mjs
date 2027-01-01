@@ -1,17 +1,18 @@
-// A calm piece into a recorded fight and out again, as the game's own players lay it (src/audio/calm.js, fightmusic.js), off line from the real packs, to listen to: 80 s in which the fight
-// climbs 0 to 4, you are hurt and healed, and it ends. One gain for all of it, its true peak at -2 dB, 4 s of fading at the end. Says the largest fall in half a second and, from a second
+// A calm piece into a recorded fight and out again, as the game's own players lay it (src/audio/calm.js, fightmusic.js), off line from the real packs, to listen to: 86 s in which the fight
+// climbs 0 to 4, four bars or more on each from 1 on, you are hurt and healed, and it ends. One gain for all of it, its true peak at -2 dB, 4 s of fading at the end. Says the largest fall in half a second and, from a second
 // playing that stays on each level, how loud that is.
-//   node tests/tools/fightrecord.mjs <out.m4a>      needs ffmpeg
+//   node tests/tools/fightrecord.mjs <out.m4a> [--fight <score's name>] [--calm <which, from 0>]      needs ffmpeg
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { calmPack, fightPack, halves, largestFall, playScene } from '../fightscene.js';
 
-const RATE = 48000, SECONDS = 80, FADE = 4, PEAK = -2;
-const [out] = process.argv.slice(2);
+const RATE = 48000, SECONDS = 86, FADE = 4, PEAK = -2;
+const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: { fight: { type: 'string' }, calm: { type: 'string', default: '0' } } });
 if (!out) throw new Error('node tests/tools/fightrecord.mjs <out.m4a>');
-const fight = fightPack(), calm = calmPack(), work = mkdtempSync(join(tmpdir(), 'fightrecord-'));
+const fight = fightPack(values.fight), calm = calmPack(Number(values.calm)), work = mkdtempSync(join(tmpdir(), 'fightrecord-'));
 const ffmpeg = (...args) => {
   const { status, stderr } = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-y', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status) throw new Error(stderr.slice(-2000));
@@ -45,7 +46,7 @@ const sound = ['-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i'];
 try {
   const all = unpacked(), sounds = (bytes) => all.get(bytes), scene = { calm, fight, sounds, rate: RATE, wait: 0.05 };
   // the bars at which the game says what, a little before or after a bar as it comes
-  const asked = [[3.5, { pack: true }], [6.6, { level: 1 }], [8.4, { level: 2 }], [9.7, { level: 3 }], [10.5, { level: 4 }], [17.4, { hurt: true }], [20.7, { hurt: false }], [25.3, { over: true }]];
+  const asked = [[3.5, { pack: true }], [6.6, { level: 1 }], [10.6, { level: 2 }], [13.7, { level: 3 }], [18.4, { level: 4 }], [25.4, { hurt: true }], [28.7, { hurt: false }], [31.4, { over: true }]];
   let most = 0;
   const weigh = (b) => (b ? b.channels.length : 0) * 4 * 9.43 * 24000, inBar = (b) => 0.13 + b * fight.bar;
   const heard = await playScene({ ...scene, seconds: SECONDS, script: (t, game) => { for (const [b, what] of asked) if (t >= inBar(b)) Object.assign(game, what); }, each: (_, x) => { most = Math.max(most, x.fight.count(fight, weigh)); } });

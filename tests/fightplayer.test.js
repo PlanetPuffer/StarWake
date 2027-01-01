@@ -297,9 +297,9 @@ test('the bars of the calm piece and the fight are one clock\'s, and slow frames
   }
 });
 
-test('a fight that climbs, is hurt, is won, or is won and begun again holds under 40 MB of music unpacked, the calm piece that falls counted in', async () => {
-  const REAL = { fight: fightPack(), calm: calmPack() }, ONE_EAR = ['pulse', 'run', 'heart', 'hold'];
-  const MB = (name) => { const [kind, layer] = name.split(':'), { layers, piece, bar, spare } = REAL[kind]; return (Math.min(piece, layers[layer].bars) * bar + 2 * spare) * layers[layer].rate * 4 * (kind === 'fight' && ONE_EAR.includes(layer) ? 1 : 2) / 1e6; };
+for (const name of ['orchestra-fight', 'chase-fight']) test(`${name}: a fight that climbs, is hurt, is won, or is won and begun again holds under 40 MB of music unpacked, the calm piece that falls counted in`, async () => {
+  const REAL = { fight: fightPack(name), calm: calmPack() }, made = madeSounds(REAL.fight);
+  const MB = (sound) => { const [kind, layer] = sound.split(':'), { layers, piece, bar, spare } = REAL[kind]; return (Math.min(piece, layers[layer].bars) * bar + 2 * spare) * layers[layer].rate * 4 * (layers[layer].mono ? 1 : 2) / 1e6; };
   const within = (t, from, to) => t >= at(from) && t < at(to);
   const courses = [
     ...[8.2, 10.2, 12.7].map((up) => [`up at ${up}, hurt, won`, 44, (t, g) => { g.pack = t >= at(6.5); g.level = within(t, up, 30.2) ? 4 : 0; g.hurt = within(t, 19.3, 25.2); g.over = t >= at(33.5); }]),
@@ -309,7 +309,7 @@ test('a fight that climbs, is hurt, is won, or is won and begun again holds unde
   for (const [what, bars, script] of courses) {
     let most = { sum: 0 };
     // each unpacked sound its own object, as a browser's: the same piece unpacked twice is held twice
-    const s = await play(at(bars), script, { sounds: (bytes) => ({ ...made.sounds(bytes) }), wait: 0.05, each: (clock, { ctx, calm, fight }) => {
+    const s = await play(at(bars), script, { ...made, sounds: (bytes) => ({ ...made.sounds(bytes) }), wait: 0.05, each: (clock, { ctx, calm, fight }) => {
       const held = new Set(ctx.playing().map(({ buffer }) => buffer)), add = (buffer) => { if (buffer) held.add(buffer); return 0; };
       fight.count(made.fight, add);
       calm.count(made.calm, add);

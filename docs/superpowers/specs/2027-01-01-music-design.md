@@ -297,6 +297,11 @@ With six more flights by the good hand in sectors 3 to 12, all 24 reach level 3 
 
 One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
 
+| Style | Score and pack | Bar, key | What the layers are |
+|---|---|---|---|
+| Orchestra (Built) | `orchestra-fight`, 1.2 MB | four beats, D minor | the strings' run, low strings, brass, the horns' tune |
+| The chase (pack built; not yet drawn by any fight) | `chase-fight`, 0.9 MB | two bars of seven eighths to the clock's bar (182 a minute for a quarter note, 2.5 % quicker than the sample); D minor, a tone under the sample | the plucked riff with its hook, the growl and cellos, tubas and trombones, the sample's own tune on horns, trombones and violins, once every four bars of the clock; no second tune |
+
 **Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 
 **In the mix (Built).** The ducks stay (`mix.js`): the music gives way to speech and big blasts, and to warnings by their own range (section 6, "Under a warning"). Blasts have what lies under 60 Hz.
@@ -449,7 +454,7 @@ Semver: minor. Builds 3, 4 and 5 can run side by side after 2; 6 before 7 and 8.
 - The sizes of packs are reckoned from length; only the two pieces of 9.4 s were made and weighed. The memory of a fight (33 MB) is reckoned with half its layers at 48 kHz.
 - Only Chrome was tried. Safari and Firefox must be tried with these Opus files in build 1; if one cannot unpack them the packs change form, not the design.
 - The live room's cost (6% of a core) was measured with one plain 4 s room on a busy computer.
-- The orchestra's fight loops run over one join in the samples; the chase and synths as fights have never been cut into layers.
+- The synths as a fight have never been cut into layers.
 
 ## 16. For the owner
 
