@@ -5,6 +5,7 @@ import { Group, Vector3 } from 'three';
 import { SEISMIC, createCharge, stepCharge } from '../src/sim/seismic.js';
 import { BLOOM_THRESHOLD } from '../src/render/highframe.js';
 import { DIMMEST, SIDES, blinks, createSeismicRings } from '../src/render/seismicring.js';
+import { madeBy } from './madekit.js';
 import { DT } from './simkit.js';
 
 test('the edge is drawn within 1 of where it harms, in its plane, all the way out', () => {
@@ -76,4 +77,19 @@ test('the dark line opens all through the silence, and is no more once the ring 
   const seen = [0.34, 0.2, 0.05].map((t) => wide('hush', t));
   assert.ok(seen[0] > 0 && seen[1] > 2 * seen[0] && seen[2] > seen[1]);
   assert.equal(wide('ring', 0), 0);
+});
+test('drawing a drum, its silence or its ring allocates next to nothing', () => {
+  const rings = createSeismicRings(new Group());
+  const charge = { phase: 'roll', t: 0, r: 0, at: new Vector3(0, 0, -150), up: new Vector3(0.1, 1, 0.2).normalize() };
+  for (const phase of ['roll', 'hush', 'ring']) {
+    charge.phase = phase;
+    const draw = (i) => {
+      const part = (i % 200) / 200;
+      charge.t = phase === 'roll' ? SEISMIC.fuse * part : SEISMIC.hush * part;
+      charge.r = phase === 'ring' ? SEISMIC.reach * part : 0;
+      rings.begin(); rings.add(charge, i * DT); rings.end();
+    };
+    const made = madeBy(draw);
+    assert.ok(made < 0.5, `${phase}: ${made} made a frame`);
+  }
 });

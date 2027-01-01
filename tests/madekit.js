@@ -15,10 +15,10 @@ function counted(step) {
   return profile.samples.filter((s) => s.size > NUMBER).length / FRAMES;
 }
 
-/** Objects and arrays made a frame by `step(i)`: the least of up to 30 looks, as the engine makes some itself until it has compiled all of it. The look's own are some 0.05. */
-export function madeBy(step) {
+/** Objects and arrays made a frame by `step(i)`: the least of up to 30 looks (no more once one is at most `enough`, for a step known to make something), as the engine makes some itself until it has compiled all of it. The look's own are some 0.05. */
+export function madeBy(step, enough = 0.1) {
   let least = Infinity;
-  for (let look = 0; look < 30 && least > 0.1; look++) {
+  for (let look = 0; look < 30 && least > enough; look++) {
     for (let i = 0; i < 4000; i++) step(i);
     least = Math.min(least, counted(step));
   }
