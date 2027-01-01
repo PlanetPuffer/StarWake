@@ -6,12 +6,14 @@ import { RATE, biquad, clamp, db, fft } from '../musicscale/dsp.mjs';
 import { LU, finish, loudness, write } from '../musicscale/last.mjs';
 import { BPM, time as inLoop } from '../musicscale/loops.mjs';
 import { time as inTheme } from '../musicscale/theme.mjs';
-import { AT, LENGTH, OPEN } from './score.mjs';
+import { AT, LENGTH, OPEN, swell } from './score.mjs';
 
 const [groups, loops, theme, game, to, alone] = process.argv.slice(2), length = LENGTH * RATE, { opens: O, hits: [ONE, TWO, THREE], beams } = AT;
 const wav = (file) => { const raw = readFileSync(file), all = new Float32Array(raw.buffer.slice(raw.byteOffset + 44, raw.byteOffset + raw.length)); return [0, 1].map((e) => all.filter((_, i) => i % 2 === e)); };
 // How loud each is laid in, dB.
-const LEVEL = { battle: -3, sour: -4, bloom: -7, again: -5, more: -3.5, horn: -5, hornLight: -3, light: -2, theme: 4, game: 6 };
+const LEVEL = { battle: -3, sour: -4, again: -3, more: -2.5, horn: -5, hornLight: -3, light: -2, theme: 4, game: 6 };
+/** The Bloom's until the first hit, by the clock: what it plays grows by itself, this keeps the growth steady. */
+const CALM = [[0, 0.7], [14, 0.7], [16, -1.5], [18, -2], [19.3, -5.2], [20.3, 0], [21.2, -1.5], [22, -1.5], [23, -3.8], [99, -3.8]];
 const bus = [new Float32Array(length), new Float32Array(length)];
 /** `ears` read from `from` s at `start` s of the film, its loudness by the clock and its speed too (1 as it was played). */
 const lay = (ears, start, from, loud, speed = () => 1) => { let p = from * RATE; for (let i = Math.round(start * RATE); i < length; i++) { const t = i / RATE, n = Math.floor(p), f = p - n, g = loud(t); if (g && n >= 0) for (const e of [0, 1]) bus[e][i] += ((ears[e][n] ?? 0) * (1 - f) + (ears[e][n + 1] ?? 0) * f) * g; p += speed(t); } };
@@ -23,15 +25,15 @@ for (const [group, [from, gone, over, speed]] of Object.entries(FALL)) lay(wav(`
 lay(wav(`${loops}/fill.wav`), O - 0.05, inLoop(56) - 0.05, (t) => db(LEVEL.battle) * comes(t, O - 0.05, O - 0.04));
 
 const open = (spans, soft = 0.3) => (t) => { const s = spans.find(([a, b]) => t >= a - 0.1 && t < b + 0.05); return s ? comes(t, s[0], s[0] + soft) * fade(t, s[1] - 0.005, s[1] + 0.035) : 0; };
-const own = (name, loud) => lay(wav(`${groups}/${name}.wav`), 0, 0, loud), part = (points, t) => points.findLast(([at]) => t >= at)[1];
+const own = (name, loud) => lay(wav(`${groups}/${name}.wav`), 0, 0, loud);
 own('sour', (t) => db(LEVEL.sour) * fade(t, 15, 17));
-own('bloom', (t) => db(part([[0, LEVEL.bloom], [ONE + 1, LEVEL.again], [TWO + 1, LEVEL.more]], t)) * open(OPEN)(t));
-own('horn', (t) => db(t < THREE ? LEVEL.horn : LEVEL.hornLight) * open([[ONE, TWO], [TWO, THREE], [beams, 99]], 0.05)(t) * (t < THREE ? 1 : fade(t, 46, 47.5)));
+own('bloom', (t) => db(t < ONE + 1 ? swell(CALM)(t) : t < TWO + 1 ? LEVEL.again : LEVEL.more) * open(OPEN)(t));
+own('horn', (t) => db(t < THREE ? LEVEL.horn : LEVEL.hornLight) * open([[ONE, TWO], [TWO + 0.1, THREE], [beams, 99]], 0.05)(t) * (t < THREE ? 1 : fade(t, 46, 47.5)));
 own('light', (t) => db(LEVEL.light) * comes(t, beams - 0.12, beams - 0.02) * fade(t, 45, 47.5));
 lay(wav(theme), AT.theme - 0.7, inTheme(40) - 0.7, (t) => db(LEVEL.theme) * comes(t, AT.theme - 0.7, AT.theme - 0.6));
 
 // The game's sounds: wherever one rises out of its own floor, each third of an octave of the music under it gives way, up to MOST.
-const fx = wav(game).map((x) => Float32Array.from({ length }, (_, i) => (x[i] ?? 0) * db(LEVEL.game))), N = 4096, HOP = 1024, MOST = 15, OVER = 12;
+const fx = wav(game).map((x) => Float32Array.from({ length }, (_, i) => (x[i] ?? 0) * db(LEVEL.game))), N = 4096, HOP = 1024, MOST = 20, OVER = 14;
 const bands = Array.from({ length: 13 }, (_, k) => [200 * 2 ** (k / 3 - 1 / 6), 200 * 2 ** (k / 3 + 1 / 6)].map((f) => Math.round(f * N / RATE))), win = Float64Array.from({ length: N }, (_, i) => Math.sin(Math.PI * (i + 0.5) / N));
 const frames = Math.floor(length / HOP) - 3, spectrum = (x, k) => { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = (x[k * HOP + i] ?? 0) * win[i]; fft(re, im); return [re, im]; };
 const power = ([re, im], [a, b]) => { let s = 0; for (let i = a; i < b; i++) s += re[i] ** 2 + im[i] ** 2; return s + 1e-9; };

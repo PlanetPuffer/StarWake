@@ -7,7 +7,7 @@ import * as players from './players.mjs';
 export { players };
 export const LENGTH = 58; // s
 /** On the picture: the sky opens, the three hits, the beams, the theme whole. */
-export const AT = { opens: 8, hits: [27, 32, 37], beams: 38.5, theme: 45.7 };
+export const AT = { opens: 8, hits: [27, 32, 37], beams: 39, theme: 45.7 };
 export const time = (t) => t;
 /** When the Bloom is heard: from, and until (each hit ends it at once). */
 export const OPEN = [[AT.opens, AT.hits[0]], [29.3, AT.hits[1]], [34, AT.hits[2]]];
@@ -16,8 +16,8 @@ const line = (notes, slide, more = {}) => notes.map(([at, to, midi, v, w = v]) =
 // The calm tune, G F A D C D and then the high D, which is never let stand; from the second long note on each bends away at its end.
 const TUNE = [[11.6, 15.5, 67], [15.5, 16.55, 65], [16.55, 19.3, 69], [19.3, 20.45, 68.55], [20.45, 21.5, 62], [21.5, 24, 72], [24, 25.4, 71.4], [25.4, 26.45, 62], [26.45, 27.1, 74]];
 const AGAIN = [[29.5, 30.7, 74], [30.7, 31.1, 73.45], [31.1, 31.6, 72], [31.6, 32.1, 75]], MORE = [[34.2, 35, 79], [35, 35.35, 77], [35.35, 36.3, 81], [36.3, 37.1, 81.7]];
-/** Its loudness by the clock. */
-const swell = (points) => (t) => { const i = Math.max(1, points.findIndex(([x]) => x >= t)), [x0, y0] = points[i - 1], [x1, y1] = points[i]; return y0 + (y1 - y0) * Math.max(0, Math.min(1, (t - x0) / (x1 - x0))); };
+/** A level by the clock, straight between its points. */
+export const swell = (points) => (t) => { const i = Math.max(1, points.findIndex(([x]) => x >= t)), [x0, y0] = points[i - 1], [x1, y1] = points[i]; return y0 + (y1 - y0) * Math.max(0, Math.min(1, (t - x0) / (x1 - x0))); };
 const sung = (notes, points, { up = 0, late = 0, slide = 0.4, ...more } = {}) => { const v = swell([[0, 0], ...points, [99, points.at(-1)[1]]]); return line(notes.map(([a, b, m]) => [a + late, b + late, m + up, v(a), v(b)]), slide, more); };
 const CHORDS = [[11.6, 16.55, 34, [46, 53, 58, 62, 65]], [16.55, 21.5, 33, [48, 53, 57, 60, 65]], [21.5, 25.2, 31, [46, 53, 55, 62, 65]], [25.2, 27.1, 37, [49, 53, 56, 61, 65]]];
 const CLOSE = [[29.3, 30.9, 34, [46, 53, 58, 65, 70]], [30.9, 32.1, 37, [49, 53, 56, 65, 68]]], LAST = [[34, 35.6, 31, [46, 55, 58, 65, 70]], [35.6, 37.1, 37, [49, 53, 56, 65, 70]]];
@@ -40,14 +40,14 @@ export function parts() {
     'sour.cellos': { held: [sours(O, 12, 15.2, 50, 49.2, 0.6)] },
     'tune.pipes': [sung(TUNE.slice(0, 5), [[11.6, 0.6], [16, 0.7], [20, 0.4], [21.5, 0.1]], { rise: 2, fall: 0.8, sung: 0.5 })],
     'tune.voices': [sung(TUNE, [[11.6, 0.1], [16, 0.45], [21, 0.75], [26, 0.95]]), sung(AGAIN, [[29.5, 0.6], [32, 1]]), sung(MORE, [[34.2, 0.7], [37, 1]], { slide: 0.5 })],
-    'late.voices': [sung(TUNE.slice(2), [[16.5, 0.25], [26, 0.7]], { late: 0.11, up: 0.14 }), sung(TUNE.slice(2), [[16.5, 0.1], [21, 0.5], [26, 0.75]], { late: 0.42, up: -12.1 }), sung(AGAIN, [[29.5, 0.5], [32, 0.9]], { late: 0.13, up: -11.85 }), sung(MORE, [[34.2, 0.6], [37, 0.9]], { late: 0.1, up: -11.85 }), sung(MORE, [[34.2, 0.5], [37, 0.9]], { late: 0.24, up: -24.1 })],
-    'bed.voices': [...bed(CHORDS, 0.12, 0.75), ...bed(CLOSE, 0.45, 0.9), ...bed(LAST, 0.5, 1)],
+    'late.voices': [sung(TUNE.slice(2), [[16.5, 0.25], [26, 0.7]], { late: 0.11, up: 0.14 }), sung(TUNE.slice(2), [[16.5, 0.1], [21, 0.5], [26, 0.75]], { late: 0.42, up: -12.1 }), sung(AGAIN, [[29.5, 0.5], [32, 0.9]], { late: 0.13, up: -11.85 }), sung(MORE, [[34.2, 0.4], [37, 0.6]], { late: 0.1, up: -11.85 }), sung(MORE, [[34.2, 0.35], [37, 0.6]], { late: 0.24, up: -24.1 })],
+    'bed.voices': [...bed(CHORDS, 0.12, 0.6), ...bed(CLOSE, 0.45, 0.9), ...bed(LAST, 0.35, 0.7)],
     'deep.pipes': [...deep(CHORDS, 0.4, 0.75), ...deep(CLOSE, 0.5, 0.9), ...deep(LAST, 0.6, 1)],
     'under.climb': [{ at: 15, to: 27.1, v: 0.3, w: 0.9, soft: 4 }, { at: 29.3, to: 32.1, v: 0.7, w: 1, soft: 1.4 }, { at: 34, to: 37.1, v: 0.8, w: 1.1, soft: 1.4 }],
     'under.heart': [...yours(9.4, 23, 27, 0.93, 0.7), ...theirs(14, 27, 0.25, 0.9), ...yours(29.4, 30.5, 32, 0.6, 0.7), ...theirs(30.5, 32, 0.9, 1), ...yours(34.1, 35, 37, 0.5, 0.8), ...theirs(35, 37, 1, 1.1)],
     'horn.farHorn': [
       line(horn(27.5, 0.5, [[65, 1.5, 0.7], [64, 0.5, 0.66], [69, 2, 0.8]], [68, 1]), 0.14), line(horn(32.45, 0.5, [[65, 1.5, 0.75], [64, 0.5, 0.7], [69, 2, 0.85], [70, 2, 0.9]], [69.3, 1]), 0.14),
-      line(horn(40.1, 0.62, [[66, 1.5, 0.8], [64, 0.5, 0.75], [69, 2, 0.9], [71, 2, 1], [67, 1.5, 0.9], [69, 1.4, 0.95]]), 0.12)],
+      line(horn(40.1, 5.6 / 9, [[66, 1.5, 0.8], [64, 0.5, 0.75], [69, 2, 0.9], [71, 2, 1], [67, 1.5, 0.9], [69, 1.4, 0.95]]), 0.12)],
     'light.voices': chord([50, 57, 62, 66, 69, 74, 78, 81], 1),
     'light.organ': [26, 38, 50, 57, 62, 66, 69, 74].map((midi, n) => ({ at: B, to: 43.2, midi, v: n < 2 ? 0.85 : 0.6 })),
     'light.horns': chord([50, 57, 62], 0.85), 'light.trombones': chord([38, 45, 50], 0.8), 'light.tubas': chord([38], 0.9),
@@ -59,7 +59,7 @@ export const NEAR = { 'horn.farHorn': 0.7 };
 // as in mix.mjs: loudness of its loudest stretch (LU under the battle's drums), to the tail (dB), lows cut (Hz)
 export const DESK = {
   'sour.horns': [-9, -5, 90], 'sour.violins': [-11, -4, 200], 'sour.violas': [-13, -5, 150], 'sour.cellos': [-11, -6, 80],
-  'tune.pipes': [-9, -4, 120], 'tune.voices': [-3, -2, 150], 'late.voices': [-7, 0, 120], 'bed.voices': [-7, -2, 110], 'deep.pipes': [-9, -12, 26], 'under.climb': [-15, -10, 35], 'under.heart': [-10, -12, 0],
+  'tune.pipes': [-9, -4, 120], 'tune.voices': [-3, -2, 150], 'late.voices': [-12, 0, 120], 'bed.voices': [-12.5, -2, 110], 'deep.pipes': [-9, -12, 26], 'under.climb': [-15, -10, 35], 'under.heart': [-10, -12, 0],
   'horn.farHorn': [-4, -3, 120],
   'light.voices': [0, -3, 110], 'light.organ': [-4, -6, 26], 'light.horns': [-5, -5, 90], 'light.trombones': [-7, -7, 70], 'light.tubas': [-9, -9, 40], 'light.violins': [-9, -4, 200], 'light.violas': [-11, -5, 150], 'light.cellos': [-9, -7, 80], 'light.metal': [-10, -6, 90], 'light.air': [-10, -12, 0],
 };
