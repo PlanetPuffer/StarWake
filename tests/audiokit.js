@@ -46,9 +46,9 @@ export function fakeContext() {
     createWaveShaper() { return node('ceiling'); }
     createStereoPanner() { return node('pan', { pan: param() }); }
     createPeriodicWave() { return {}; }
-    createBuffer(ch, len) { const d = Array.from({ length: ch }, () => new Float32Array(len)); return { duration: len / 8000, getChannelData: (c) => d[c] }; }
+    createBuffer(ch, len) { const d = Array.from({ length: ch }, () => new Float32Array(len)); return { duration: len / 8000, getChannelData: (c) => d[c], copyToChannel: (x, c) => d[c].set(x) }; }
     createOscillator() { return source('osc', (n) => `osc:${n.type}`); }
-    createBufferSource() { return source('noise', () => 'noise'); }
+    createBufferSource() { return Object.assign(source('noise', () => 'noise'), { playbackRate: param(1) }); }
     createBiquadFilter() {
       const f = node('filter', { type: 'lowpass', frequency: param(350), Q: param() }), { connect } = f;
       f.connect = (next) => { log.push(`filter:${f.type}`); return connect(next); };

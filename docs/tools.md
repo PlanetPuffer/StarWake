@@ -317,6 +317,11 @@ whole. Each tool's own header says more.
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, the hull its parts healed (`--healed`), how far behind either side falls and how often it wins after all (`--leads`), each battle's own line with its extra waves and both bars (`--raw`), a pilot that turns on the rival's extra wave (`--answers`), with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
+- `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
+  game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
+- `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
+  game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
+  film of your guns. Needs ffmpeg.
 - `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a

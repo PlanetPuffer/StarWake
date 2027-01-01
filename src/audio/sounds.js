@@ -53,10 +53,9 @@ const GULPS = Object.freeze({
 
 export const SOUNDS = Object.freeze({
   // ---- what else is fired
-  /** An arc leaping on: a quieter crackle. */
+  /** An arc leaping on: a soft little zap, tuned. */
   arcLeap: { bus: 'hits', takes: 0, dur: 0.05, gap: STEP, play(k, t, out) {
-    k.burst(t + 0.02, 0.012, 0.025, 'bandpass', 3800, 1800, out);
-    k.burst(t + 0.036, 0.012, 0.018, 'bandpass', 2400, 1200, out); } },
+    k.tone('sine', 1760, 440, t + 0.02, 0.03, 0.02, out, { a: 0.003 }); } },
   /** A slug glancing off: the old falling whine. */
   ricochet: { bus: 'hits', takes: 0, dur: 0.23, gap: STEP, play(k, t, out) {
     k.burst(t, 0.012, 0.06, 'highpass', 6000, 3000, out);
