@@ -172,7 +172,7 @@ export function createRogueLight(root, { poseOf, calm = () => lessMotion?.matche
       brush.begin();
       for (const drawn of ships.values()) {
         const { c, ship } = drawn;
-        if (!c.rogue || !c.alive) continue;
+        if (!c.rogue || !c.alive || !c.arms) continue;
         jaws(ship, sim.time);
         for (let i = 0; i < c.arms.lines.length; i++) if (c.arms.lines[i].spec.storm) lightning(c.arms.lines[i], drawn, sim);
       }

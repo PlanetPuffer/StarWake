@@ -202,7 +202,7 @@ test('as she launches her engines are at their full burn within 0.3 s, a white-h
 test('a gun on a mark lies on it as its shot leaves, its bore lit, and its light starts at the muzzle as it is drawn, no wider than that', () => {
   const { c, ship, frame, root } = called(), { state, object } = ship, seen = new Set(), most = GUNS.map(() => 0), to = new THREE.Vector3(), at = new THREE.Vector3(), m = new THREE.Matrix4();
   let burnt = 0, parted = 0, kicked = 0;
-  for (let i = 0; i < 60 * 90 && !(burnt && parted > 0.99 && kicked && seen.size > 2); i++) {
+  for (let i = 0; i < 60 * 240 && !(burnt && parted > 0.99 && kicked && seen.size > 2); i++) {
     frame();
     c.arms.guns.forEach((g, k) => { if (g.on && g.lit === 1) seen.add(k); most[k] = Math.max(most[k], state.bores[k]); kicked = Math.max(kicked, state.guns[k].kick); });
     assert.equal(state.parted, c.arms.pose.parted);
@@ -247,7 +247,7 @@ function* corners(mesh) {
 
 /** The attacks `these` ([name, seconds it waits first]) begun on `mark`, if none is on and there is time for them: whether they are. */
 function starts({ arms, fly }, mark, these) {
-  Object.assign(arms, { rest: 9, under: null });
+  Object.assign(arms, { rest: 9 });
   if (arms.now.length || fly.state !== 'glide' || fly.act < 1 || fly.stay - fly.since <= 5) return false;
   Object.assign(arms, { yours: true, now: these.map(([name, wait]) => ({ name, wait, mark, begun: false, struck: false, lines: [], gun: -1, t: 0 })) });
   return true;
@@ -577,7 +577,7 @@ test('its lightning warns by a thin thread, then strikes once: from the nose as 
 test('the light in its opened nose stays between the prongs: never before their ends, never outside them', () => {
   const { c, ship, root, frame } = called(), { state, object } = ship, p = new THREE.Vector3(), end = new THREE.Vector3(), back = new THREE.Quaternion();
   let seen = 0;
-  for (let i = 0; i < 60 * 90 && seen < 60; i++) {
+  for (let i = 0; i < 60 * 240 && seen < 60; i++) {
     frame();
     if (!(state.spark > 0.5) || c.arms.lines.some((l) => l.ship.of === 'prow')) continue;
     const front = Math.min(...PRONGS.map((q) => prongEnd(q, state.parted, end).z)) + drawnIn(state.act), side = Math.max(...PRONGS.map((q) => Math.abs(prongEnd(q, state.parted, end).x)));
@@ -598,14 +598,14 @@ test("its lamps' light is whole as far as whom it is on, ends there if it burns 
     for (let i = 0; i < 60 * 180 && !shot; i++) { frame(); shot = c.arms.lines.find((l) => l.phase === phase && c.arms.now.some((a) => a.name === 'lamps' && a.lines.includes(l))); }
     assert.ok(shot, phase);
     const mark = c.arms.now.find((a) => a.lines.includes(shot)).mark.flight.position, near = lines().geometry.getAttribute('aNear');
-    const laid = new THREE.Line3(shot.from, shot.to), on = new THREE.Vector3(), end = new THREE.Vector3();
+    const laid = c.arms.lines.map((l) => new THREE.Line3(l.from, l.to)), on = new THREE.Vector3(), end = new THREE.Vector3();
     let past = 0, out = 0, aside = 0;
     for (let n = 0; n < lines().count; n++) {
       lines().getMatrixAt(n, m);
       at.setFromMatrixPosition(m);
       way.setFromMatrixColumn(m, 2);
       end.copy(at).add(way);
-      if (near.getX(n) < 100 && end.distanceTo(shot.from) > out) { out = end.distanceTo(shot.from); aside = end.distanceTo(laid.closestPointToPoint(end, false, on)); }
+      if (near.getX(n) < 100 && end.distanceTo(shot.from) > out) { out = end.distanceTo(shot.from); aside = Math.min(...laid.map((line) => end.distanceTo(line.closestPointToPoint(end, false, on)))); }
       // (measured along the light: a line laid still is flown off sideways, and ends as far out as whom it was on)
       const dir = way.clone().normalize(), along = (p) => Math.abs(p.clone().sub(mark).dot(dir));
       const begins = along(at), ends = along(at.clone().add(way));
@@ -613,7 +613,7 @@ test("its lamps' light is whole as far as whom it is on, ends there if it burns 
       else { past++; assert.ok(begins < 12 && near.getX(n) >= 300, `past it, from ${begins} off`); }
     }
     assert.equal(past === 0, shot.struck.size > 0, `${phase}: ${past} past it`); // (it burns whoever is first on it, and nobody behind)
-    assert.ok(aside < 2, `its far end ${aside} to the side of its line`);
+    assert.ok(aside < 2, `its far end ${aside} to the side of its line`); // (its own: two are laid)
   }
 });
 
@@ -670,4 +670,25 @@ test('nothing it fires is drawn through its own nose, a fin or another gun of it
     }
   }
   for (const own of ['gun 1', 'gun 2', 'gun 3', 'gun 4', 'gun 5', 'peak 1', 'peak 2', 'prow']) assert.ok(seen.has(own), `${own} never fired`);
+});
+
+test('asleep it is drawn dark, no flame and no gun light; awake the light comes up over a second and a half, then its engines light', () => {
+  const { sim, ship, frame, c } = called({ dark: { position: new THREE.Vector3(0, 0, -1200), quaternion: new THREE.Quaternion() } });
+  const { uWake } = ship.hull.material.userData.u, eng = () => ship.state.engine;
+  for (let i = 0; i < 30; i++) frame();
+  assert.equal(sim.darkCruiser, c);
+  assert.deepEqual([uWake.value, eng(), Math.max(...ship.state.jets), Math.max(...ship.state.heat), ship.state.spark], [0, 0, 0, 0, 0]);
+  sim.projectiles.spawn({ pos: c.flight.position.clone().add(new THREE.Vector3(0, 60, 0)), vel: new THREE.Vector3(0, -400, 0), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 60 && sim.darkCruiser; i++) frame();
+  assert.equal(sim.darkCruiser, null);
+  for (let i = 0; i < 45; i++) frame();
+  assert.ok(uWake.value > 0.3 && uWake.value < 0.7, `half up: ${uWake.value}`);
+  assert.equal(eng(), 0);
+  for (let i = 0; i < 90; i++) frame();
+  assert.equal(uWake.value, 1);
+  assert.ok(eng() > 0.1, `engines ${eng()}`);
+});
+
+test('one that never slept is drawn lit from its first frame', () => {
+  assert.equal(called().ship.hull.material.userData.u.uWake.value, 1);
 });

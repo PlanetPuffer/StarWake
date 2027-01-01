@@ -909,10 +909,10 @@ export const SCENES = {
     ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
   vigilwave: NAVY_WAVE('vigil', 'compact', '14'), // a navy's cruiser with a full last wave about it, side on from 420: the Vigil's six lamps lit on its ships…
   bombardwave: NAVY_WAVE('bombard', 'hegemony', '30, () => c.volley && c.volley.t > 5'), // …and the Bombard, its breech open and its lane lying still past you
-  crescentcharge: `${SPACE('belt', 1)} { // …and in mid-charge, both its beams meeting, from abeam of them (a build without the charge draws it going round)
+  crescentbeam: `${SPACE('belt', 1)} { // …and firing its beam, from abeam of it (a build without the beam draws it going round)
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
-    s.invincible = true; sw.advance(8); const ahead = at(-600, 30, -60); if (c.charge) { c.thorns.next = c.pack.next = Infinity; c.charge.next = 0; }
-    for (let i = 0; i < 300 && c.charge && !(c.charge.phase === 'run' && c.charge.t > 0.5); i++) { s.player.flight.position.copy(ahead); sw.advance(0.1); }
+    s.invincible = true; sw.advance(8); const ahead = at(-600, 30, -60); if (c.beam) { c.thorns.next = c.pack.next = Infinity; c.beam.next = 0; }
+    for (let i = 0; i < 300 && c.beam && !(c.beam.phase === 'fire' && c.beam.t > 0.5); i++) { s.player.flight.position.copy(ahead); sw.advance(0.1); }
     ${FACE('at(-420, 60, -260)', 'at(0, 0, -200)')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;

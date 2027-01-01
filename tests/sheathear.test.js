@@ -57,13 +57,14 @@ test('each attack has a warning of its own, as long as till it strikes', () => {
   }
 });
 
-test('a warning at a squadmate, or under a rest, is quieter than one at you; a pair is both heard', () => {
+test('a warning at a squadmate is quieter than one at you; a pair is both heard', () => {
   const { played, told } = ear();
-  told('warns', 1, { attack: 'lamps', time: 2 }); told('warns', 1, { attack: 'thorns', time: 1, mate: 7 }); told('warns', 1, { attack: 'spit', time: 1, under: true });
-  const [you, mate, under] = played;
+  told('warns', 1, { attack: 'lamps', time: 2 }); told('warns', 1, { attack: 'thorns', time: 1, mate: 7 }); told('warns', 1, { attack: 'spit', time: 1 });
+  const [you, mate, other] = played;
   assert.equal(played.length, 3);
   assert.ok(you.least === 1 && you.level === 1, 'yours from however far');
-  assert.ok(mate.least === 0 && mate.level < under.level && under.level < you.level && under.least < you.least);
+  assert.ok(mate.least === 0 && mate.level < you.level);
+  assert.ok(other.least === 1 && other.level === 1);
 });
 
 test('its thorns leaving and its spit are heard, the spit for as long as it lasts', () => {
@@ -125,6 +126,7 @@ test('a cruiser gone takes all it sounded with it', () => {
 test('the comms say it comes, that it leaves hurt, and that it breaks up', () => {
   const says = (ev) => messageFor(ev, {})?.news.text;
   assert.match(says({ type: 'sheath', what: 'comes' }), /^A ROGUE CRUISER IS HERE/);
+  assert.match(says({ type: 'sheath', what: 'comes', found: true }), /^ROGUE CRUISER LYING DARK/);
   assert.match(says({ type: 'sheath', what: 'leaves' }), /^THE ROGUE CRUISER IS HURT/);
   assert.equal(says({ type: 'cruiserDown', design: 'sheath' }), 'THE ROGUE CRUISER IS BREAKING UP');
   for (const what of ['opens', 'home', 'launch', 'jet', 'gone']) assert.equal(messageFor({ type: 'sheath', what }, {}), null, what);

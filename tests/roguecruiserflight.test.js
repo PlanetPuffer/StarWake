@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLIGHT, ROUND, charge, createFlight, meeting, kick, leave, lose, share, stay, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
+import { FLIGHT, ROUND, charge, createFlight, meeting, kick, leave, tire, lose, share, stay, stepFlight, turnsOn } from '../src/sim/roguecruiserflight.js';
 import { madeBy } from './madekit.js';
 import { AGAINST, CALM, DT, LOSSES, flown, fly, hullBy, lost, pilot } from './roguecruiserkit.js';
 
@@ -218,6 +218,14 @@ test('it has had enough: it shuts and is gone, and does not open again', () => {
   leave(s);
   fly(s, target, 25, (t) => assert.ok(t < 1 || s.state === 'shuts' || s.state === 'run'));
   assert.ok(s.pos.distanceTo(target.pos) > 1500);
+});
+
+test('the longer it has been under fire, the slower it leaves: fresh as fast as any run, after a long fight half worn out', () => {
+  const goes = (fire) => { const target = you(), s = createFlight({ seed: 4, at: [0, 0, 430] }); tire(s, fire); s.hurt = true; leave(s); fly(s, target, 25); return s.vel.length(); };
+  const [fresh, mid, worn, later] = [0, (FLIGHT.wears[0] + FLIGHT.wears[1]) / 2, FLIGHT.wears[1], 600].map(goes);
+  assert.ok(Math.abs(fresh - FLIGHT.run) < 5 && fresh > FLIGHT.tired + 10, `${fresh}`);
+  assert.ok(mid < fresh - 20 && worn < mid - 20, `${fresh}, ${mid}, ${worn}`);
+  assert.ok(Math.abs(worn - FLIGHT.goes[1]) < 5 && Math.abs(later - worn) < 1, `${worn}, ${later}`);
 });
 
 test('the same seed flies the same', () => {
