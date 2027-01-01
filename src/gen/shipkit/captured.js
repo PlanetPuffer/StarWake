@@ -3,7 +3,7 @@
 // Bloom's own flyers are. All of it is fitted to the hull as it is drawn (`survey`), so every role of every builder has it. One material a hull, as any raider.
 import { createKit } from './kit.js';
 import { mouthsOf, raiderSteps } from './raiders.js';
-import { BONE, DARK, IVORY, LIGHT, PLUM, hash, mix, shellwork } from './shellparts.js';
+import { BONE, DARK, IVORY, LIGHT, PLUM, cross, hash, mix, shellwork } from './shellparts.js';
 
 const { sin, cos, min, max, abs } = Math, DEG = Math.PI / 180;
 const add = (a, b, q = 1) => a.map((v, i) => v + b[i] * q), list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -92,10 +92,10 @@ const over = (hull, [x0, x1], [near, far]) => draped(hull, 0, (u, v) => [[mix(x0
  * Plates grown over `S(u, v, up)`: `n` of them lapped along v, each to a broad pointed lip that stands over the next, acid light under them that shows in the seams only, a plum leaf under those in `plum`; at their root the first of them and the light run into the hull.
  * `t` thick, `lift` how far a lip stands off, `base` how far off the sheet they start, `lit` how far the light runs out past their sides.
  */
-function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, plum = [1], salt = 1, nu = 3, nv = 1 } = {}) {
+function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, plum = [1], salt = 1, nu = 3, nv = 1, grown = false } = {}) {
   const facing = (P) => add(P(0.5, 0.5, 1), P(0.5, 0.5, 0), -1);
   // Far off a plate is one sheet, and what lies under its lip is not seen.
-  s.plate((u, v) => S(mix(-lit, 1 + lit, u), mix(0.02, 0.9, v), v ? base * 0.5 : -0.9 * t), { thin: true, nu, nv: 2, out: facing(S), paint: LIGHT });
+  if (!grown) s.plate((u, v) => S(mix(-lit, 1 + lit, u), mix(0.02, 0.9, v), v ? base * (s.fine ? 0.5 : 0) : -0.9 * t), { thin: true, nu, nv: 2, out: facing(S), paint: LIGHT });
   for (let i = 0; i < n; i++) {
     const lean = 0.7 * (hash(i, salt) - 0.5), a = i / n, step = 1 / n, last = i === n - 1, side = (k) => 0.05 * hash(i, salt + k);
     const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, abs(x - lean) / (1 + abs(lean))) ** 1.5; return S(mix(side(2), 1 - side(3), u), a + step * ((i ? 0.12 : 0) + w * ((last ? 0.72 : 0.78) + (last ? 0.28 : 0.4) * tip)), (i || w > 0 ? base + lift * w ** 1.5 : -0.5 * t) + up); };
@@ -103,6 +103,10 @@ function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, pl
     const point = (lean + 1) / 2, across = s.fine ? (u) => u : (u) => (u < 0.5 ? mix(0, point, 2 * u) : mix(point, 1, 2 * u - 1));
     s.plate((u, w) => P(across(u), w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
     if (plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, across(u)), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: s.fine ? 3 : 2, nv: 1, out: facing(P), paint: PLUM }); // (far off too: it stands out past the lip)
+    if (!grown) continue;
+    // Under a grown one lies plum, cut as the plate is, so that no facet of it comes through; the light is a line along its lip.
+    s.plate((u, w) => P(mix(-0.04, 1.04, across(u)), mix(0, last ? 0.97 : 1.3, w), -1.1 * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: PLUM });
+    if (!last) { const line = min(0.06, 0.7 * t / Math.hypot(...add(P(point, 1), P(point, 0), -1))); s.plate((u, w) => P(mix(0.03, 0.97, across(u)), mix(0.97, 1 + line, w), -0.6 * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: LIGHT }); }
   }
 }
 
@@ -122,7 +126,7 @@ function pieces(some, p) {
 const tally = (list) => { const n = new Map(); for (const a of list) n.set(a, (n.get(a) ?? 0) + 1); return n; };
 /**
  * `draw(k)` less what `gone(x, y, z)` says is lost, its engines there too. A moving part goes or stays whole, as its middle does, and goes with what it rides on; so does a piece of the
- * hull most of which is lost. Any other piece the cut runs through goes triangle by triangle, each by its middle, and the largest bit left of it stays: nothing of the old hull hangs
+ * hull most of which is lost. Any other piece the cut runs through goes triangle by triangle, each by its middle (a sliver, such as a seam's, by any corner: it would stand out past the rest as a needle), and the largest bit left of it stays: nothing of the old hull hangs
  * about what grew in its place. It is drawn twice, first on a kit of its own: what is there is known only when all of it is.
  */
 function* cut(k, gone, draw) {
@@ -130,7 +134,9 @@ function* cut(k, gone, draw) {
   yield* draw(first);
   yield;
   const g = yield* first.finishSteps({ flat: true }), p = g.attributes.position.array, part = list(p.length / 9, (i) => g.attributes.part.array[3 * i]), all = [...part.keys()];
-  const at = (i, c) => (p[9 * i + c] + p[9 * i + 3 + c] + p[9 * i + 6 + c]) / 3, lost = all.map((i) => gone(at(i, 0), at(i, 1), at(i, 2)));
+  const at = (i, c) => (p[9 * i + c] + p[9 * i + 3 + c] + p[9 * i + 6 + c]) / 3, corner = (i, v) => [p[9 * i + 3 * v], p[9 * i + 3 * v + 1], p[9 * i + 3 * v + 2]];
+  const sliver = (i) => { const [a, b, c] = [0, 1, 2].map((v) => corner(i, v)), e = add(b, a, -1), f = add(c, a, -1), long = max(Math.hypot(...e), Math.hypot(...f), Math.hypot(...add(c, b, -1))); return Math.hypot(...cross(e, f)) < 0.05 * long * long; };
+  const lost = all.map((i) => gone(at(i, 0), at(i, 1), at(i, 2)) || (sliver(i) && [0, 1, 2].some((v) => gone(...corner(i, v)))));
   g.dispose();
   yield;
   const of = [...pieces(all, p)], size = tally(of), went = tally(of.filter((_, i) => lost[i])), bare = new Set([...went].filter(([a, n]) => 2 * n > size.get(a)).map(([a]) => a));
@@ -170,16 +176,16 @@ function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * max(0, 1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
   // The core lies as the shell does, its chord fore and aft at each step out (a horn's would stand square to the wing's sweep, and so out past it), in and out with the three chords.
   for (const sign of [1, -1]) s.plate((u, w) => { const v = w < 0.5 ? mix(-0.05, 0.5, 2 * w) : mix(0.5, 0.93, 2 * w - 1), [x, y, z] = mid(v), a = u * Math.PI; return [x, y + sign * sin(a) * high * (0.7 - 0.4 * max(0, v)), z + cos(a) * long(max(0, v)) * 0.4]; }, { thin: true, nu: 2, nv: 2, out: [0, sign, 0], paint: DARK });
-  laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [1], salt: 5 });
+  laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [], salt: 5, grown: true });
   yield;
-  laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
+  laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6, grown: true });
 }
 /** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `last` its width there, a share of the shell's. */
-function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.96, last = 0.86, bore = 0 }) {
+function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, end = 0.96, last = 0.86, bore = 0 }) {
   cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * last));
-  laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum, salt: 7, nu: 4 });
+  laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum: [], salt: 7, nu: 4, nv: 2, grown: true });
   yield;
-  laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4 });
+  laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4, nv: 2, grown: true });
   if (bore) s.core([...mid(0), z0 + 0.5 * bore], [r(0)[0] * 0.93, r(0)[1] * 0.93, bore], { nu: 8, nv: 4 });
 }
 
@@ -194,6 +200,8 @@ const LOST = {
   back: (h) => { const z1 = mix(h.hi[2], h.lo[2], h.back); return (x, y, z) => z > z1 && abs(x) < 1.05 * h.body; },
 };
 const winged = (h) => h.hi[0] > 1.5 * h.body;
+/** What of `spec`'s ship is lost with `part` and grown again: `(x, y, z)`, whether it is there. */
+export const lostOf = (spec, part) => LOST[part](atOnce(survey(spec)));
 /** The parts `spec`'s ship could have lost: a wing if it has any, its nose, its back, but none that a turret stands on or that comes off by itself (sim/pieces.js). Which of them it does is said in gen/fusion.js. */
 export function lossesOf(spec) {
   const h = atOnce(survey(spec));
@@ -210,13 +218,13 @@ const GROW = {
   *nose(k, s, t, h) {
     const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], tip = 0.28 * min(w, high);
     const mid = () => [0, y], r = (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0 = h.lo[2] + 0.03 * L, z1 = zc + 0.05 * L;
-    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, plum: [0], bore: 0.05 * L, end: 1.35 });
+    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, bore: 0.04 * L, end: 1.35 });
     lining(s, mid, r, [z0, z1], [0.3 * w, 0.3 * high], mix(z0, z1, 0.6));
   },
   *back(k, s, t, h) {
     const zc = mix(h.hi[2], h.lo[2], h.back), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, thin = h.drives ? 2.2 * t : 0, throat = 0.8 * (min(w, high) - 0.5 * thin); // (two drives lie close under their shell: it thins by its own lips' height, and is no wider than they were)
     const mid = () => [0, y], r = (v) => [w * (1.04 - 0.12 * v) - thin * v, high * (1.04 + 0.04 * v) - thin * v], deep = z1 - 0.03 * L - 0.45 * throat;
-    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, plum: [0], end: (deep - z0) / (z1 - z0), last: 0.6 });
+    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, end: (deep - z0) / (z1 - z0), last: 0.6 });
     lining(s, mid, r, [z0, z1], [(h.drives ?? 0) + 0.88 * throat, 0.88 * throat], deep);
     for (const x of h.drives ? [h.drives, -h.drives] : [0]) iris(k, s, [x, y, z1 - 0.03 * L], throat);
   },

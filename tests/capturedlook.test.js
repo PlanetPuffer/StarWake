@@ -9,7 +9,7 @@ import { MODELS } from '../scripts/studio/kitmodels.js';
 import { CAPTURED_PALETTE } from '../src/gen/fusion.js';
 import { createKit, SLOTS } from '../src/gen/shipkit/kit.js';
 import { drawRaider } from '../src/gen/shipkit/raiders.js';
-import { drawCaptured, hullsHeld } from '../src/gen/shipkit/captured.js';
+import { drawCaptured, hullsHeld, lostOf } from '../src/gen/shipkit/captured.js';
 import { buildSlices, middleOf, pending, wantRaiders } from '../src/render/kitbuild.js';
 import { raiderLook } from '../src/render/raiderlook.js';
 
@@ -119,4 +119,57 @@ test('a grown wing’s dark core stays within its shell, seen from above', () =>
     assert.ok(looked > 20, `${looked} points of the core looked at`);
     assert.ok(bare <= 0.02 * looked, `${fine ? 'near' : 'far'}: ${bare} of ${looked} points of the core stand out past the wing`);
   }
+});
+
+// Where a grown part is looked at from: its sides, above, below, and four quarters. Not from straight ahead,
+// where a nose's lit bore is what there is to see; nor a back from behind, where its drive's throat is.
+const SIGHTS = Object.entries({ right: [1, 0, 0], left: [-1, 0, 0], above: [0, 1, 0], below: [0, -1, 0], 'ahead and above': [0.5, 0.5, -0.7], 'ahead and below': [0.5, -0.5, -0.7], 'behind and above': [0.5, 0.6, 0.6], 'behind and below': [0.5, -0.6, 0.6] });
+const DOTS = 110; // a ship's longest side in the picture
+const faceOf = (p, o) => Array.from(p.subarray(o, o + 9), (x) => x.toFixed(4)).join();
+/** The share of light in what is seen of `g` where `there(x, y, z)`, less the faces `old` has (they only hide), from `from`, and how many dots that is. */
+function lit(g, there, old, from) {
+  const p = g.attributes.position.array, slot = g.attributes.slot.array, unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const w = unit(from), u = unit(cross(Math.abs(w[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], w)), v = cross(w, u), r = Math.max(...Array.from(p, Math.abs)), wide = 2 * DOTS, dots = (x) => (x / r / 1.75 + 1) * DOTS;
+  const near = new Float32Array(wide * wide).fill(-Infinity), face = new Int32Array(wide * wide).fill(-1);
+  const q = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i += 3) [u, v, w].forEach((e, c) => { const x = p[i] * e[0] + p[i + 1] * e[1] + p[i + 2] * e[2]; q[i + c] = c < 2 ? dots(x) : x; });
+  const sweep = (o, each) => {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = q.subarray(o, o + 9), area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (area < 1e-6) return; // (its back: not drawn)
+    for (let y = Math.ceil(Math.min(ay, by, cy)); y <= Math.max(ay, by, cy); y++) for (let x = Math.ceil(Math.min(ax, bx, cx)); x <= Math.max(ax, bx, cx); x++) {
+      const b = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / area, c = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / area;
+      if (b >= 0 && c >= 0 && b + c <= 1) each(y * wide + x, az + b * (bz - az) + c * (cz - az), b, c);
+    }
+  };
+  for (let o = 0; o < p.length; o += 9) sweep(o, (i, d) => { if (d > near[i]) { near[i] = d; face[i] = o; } });
+  let all = 0, light = 0;
+  for (let o = 0; o < p.length; o += 9) if (!old.has(faceOf(p, o))) sweep(o, (i, d, b, c) => {
+    if (face[i] !== o || !there(...[0, 1, 2].map((n) => p[o + n] * (1 - b - c) + p[o + 3 + n] * b + p[o + 6 + n] * c))) return;
+    all++;
+    if (SLOTS[slot[o / 3]] === 'vein') light++;
+  });
+  return { all, share: light / all };
+}
+
+test('a part grown again is shell, its light in the seams only: every role, side and loss, near and far', () => {
+  const MOST = 0.08, LEAST = 120, over = [];
+  let looked = 0;
+  for (const m of captured) {
+    const { captured: lost, ...spec } = m.show;
+    if (lost === 'none') continue;
+    const there = lostOf(spec, lost);
+    for (const fine of [true, false]) {
+      const [g, whole] = [lost, 'none'].map((part) => { const k = createKit({ fine }); drawCaptured(k, spec, part, middleOf(spec.role)); return k.finish({ shade: false }); });
+      const p = whole.attributes.position.array, old = new Set(Array.from({ length: p.length / 9 }, (_, i) => faceOf(p, 9 * i)));
+      for (const [name, from] of SIGHTS) {
+        if (lost === 'back' && name.startsWith('behind')) continue;
+        const { all, share } = lit(g, there, old, from);
+        if (all < LEAST) continue; // (the rest of the ship hides it)
+        looked++;
+        if (share > MOST) over.push(`${m.name}, ${fine ? 'near' : 'far'}, from ${name}: ${(100 * share).toFixed(0)} in 100`);
+      }
+    }
+  }
+  assert.ok(looked > 300, `${looked} looked at`);
+  assert.ok(!over.length, `${over.length} of ${looked}:\n${over.join('\n')}`);
 });
