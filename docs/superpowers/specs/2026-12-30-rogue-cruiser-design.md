@@ -154,7 +154,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -216,7 +216,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
-6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8). Its stripes, scars, plates and cages are drawn on a branch of their own. It measures its 2,600 from you and yours only.
+6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8), its stripes, scars, plates and cages ("Built: how it looks when it comes back").
 7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner

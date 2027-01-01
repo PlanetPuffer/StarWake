@@ -153,7 +153,7 @@ function breakUp(sim, c) {
 function sectorOf(number, hands, seed, way, spared, back, gun) {
   const { level } = PILOTS[hands], run = {
     ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], WING ? matesAt('compact', 'regular', WING, seed) : []), sector: number, boss: null, planet: false, twist: null, capital: null, battle: null,
-    territory: RIVAL ? { kind: 'rival', sides: [RIVAL] } : { kind: 'border', sides: ['hegemony', 'bloom'] }, mix: WING ? { kind: 'squadron', role: 'attack', wing: WING } : { kind: 'solo' }, ...((spared || RIVAL) && { cruiserMet: true }),
+    territory: RIVAL ? { kind: 'rival', sides: [RIVAL] } : { kind: 'border', sides: ['hegemony', 'bloom'] }, mix: WING ? { kind: 'squadron', role: 'attack', wing: WING } : { kind: 'solo' }, ...((spared || RIVAL) && { sheathFrom: Infinity }),
   }, made = (sheath) => createSim({ ...sectorOptions({ ...run, sheath }), ship: shipAt(number, level, seed), tuning: { ...TUNING_DEFAULTS }, loadout: loaded(level, gun) });
   if (spared || RIVAL) return made(FRESH);
   const sim = made(FRESH);

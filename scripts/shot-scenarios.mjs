@@ -3609,7 +3609,7 @@ const BOMBARD_GUN_SHOTS = () => {
  * `both`: each moment from your seat and then from there; `at: 'you'`: in your ship's frame instead. `starts`: the attacks it begins at you, as soon as it is open and over again as they end, each `[name, seconds it waits first]`, and none but those; null, whatever it likes. `hurts`: its hits tell on you (you are made whole again each step): nothing shocks you else.
  */
 const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], fov = 50, n = 8, every = 0.25, both = false, at = 'it', starts = null, hurts = false, flies = 0, back }) => [
-  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sheathFrom: 99, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') }, // few rocks, and no freight
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, eye = ${JSON.stringify(eye)}, starts = ${JSON.stringify(starts)}, up = new V(0, 1, 0);
     sim.invincible = ${!hurts}; sim.killAllEnemies(); document.getElementById('hud').style.display = 'none';
@@ -3658,7 +3658,7 @@ const ROGUE_CRUISER = ({ till = 'true', does = '', eye = null, on = [0, 0, 0], f
  * `till`, and seen from your seat (`you` from it), or by a camera `far` from it with you left where you were.
  */
 const ROGUE_COMING = (dark, frames) => [
-  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sheathFrom: 99, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
   { call: `(() => {
     const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
     sim.invincible = true; sim.killAllEnemies();

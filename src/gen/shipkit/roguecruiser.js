@@ -144,7 +144,7 @@ function engine(k, i, { escapes }, { salt, of = STEEL, bare }) {
     // Bare works, where nobody put the plate back: a hot core in a cage of pipes.
     k.drum([x, y], [[at(0.21), r * 0.72, r * 0.72, 'lamp'], [at(0.23 + bare), r * 0.72, r * 0.72, 'lamp']], { seg: 14, both: false });
     const n = k.fine ? 12 : 4;
-    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * (k.fine ? 0.075 : 0.13), { seg: 4, ends: false, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'vein' : 'fibre', ends: false }); }
+    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * (k.fine ? 0.075 : 0.13), { seg: 4, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'vein' : 'fibre', ends: false }); }
     const drum = plated(k, [[at(0.23 + bare), oct(r)], [at(0.74), oct(r)], [z1 - r * 0.58, oct(r * 0.84)]], { across: 1, long: 4.4, salt: salt + 5, of, small: 0.06 });
     if (!escapes) near(k, () => { for (let j = 0; j < 8; j++) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: 'metal' }); });
     k.bell([x, y, z1], r * 0.86, r * 0.86, { both: false, still: true, long: 0.62, depth: 0.6, seg: k.fine ? (escapes ? 14 : 18) : 12, petals: 'metal' });
