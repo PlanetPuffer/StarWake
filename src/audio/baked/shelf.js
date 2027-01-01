@@ -52,8 +52,8 @@ export function createShelf({ start = hire, hands = globalThis.navigator?.hardwa
     }
   }
   return {
-    /** These recipes made, in this order, each once; `soon`: before those already waiting. `buffers(ears, rate)` makes an audio buffer. */
-    want(names, buffers, soon = false) {
+    /** These recipes made, in this order, each once; `soon`: before those already waiting. `buffers(ears, rate)` makes an audio buffer, as the last time where none is given. */
+    want(names, buffers = makeBuffer, soon = false) {
       makeBuffer = buffers;
       if (broken) return;
       const fresh = names.filter((name) => !kept.has(name) && (!asked.has(name) || (soon && queue.includes(name))));

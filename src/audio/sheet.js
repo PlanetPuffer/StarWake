@@ -451,7 +451,7 @@ export const BAKED_SHEET = Object.freeze({
   turretShot: 0.161,
   twinShot: [0.0989, 0.111],
   scatter: [0.347, 0.452],
-  rail: [0.323, 0.417],
+  rail: [0.336, 0.433],
   needle: [0.078, 0.103],
   needles: 0.317,
   spray: [0.1, 0.117],

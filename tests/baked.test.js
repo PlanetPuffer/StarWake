@@ -7,6 +7,7 @@ import { loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
 import { ORDER, USERS } from '../src/audio/baked/users.js';
+import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -91,6 +92,15 @@ test('the first shot is the plain one; the baked takes over at a pause, never in
   clock().currentTime = 0.6;
   audio.blaster(1);
   assert.deepEqual(shots(), [0, 2]);
+});
+
+test('a recipe not baked for everyone is asked for the first time a sound wants it, once, before those waiting', () => {
+  const { workers, start } = hands(), shelf = createShelf({ start, hands: 1 }), voices = createVoices(null, null, shelf);
+  shelf.want(['pulse', 'scatter'], buffers);
+  assert.equal(voices.of('mortar', Infinity), null);
+  assert.equal(voices.of('mortar', Infinity), null);
+  while (!workers[0].gone) workers[0].onmessage({ data: { name: workers[0].asked.at(-1), takes: [], tail: [] } });
+  assert.deepEqual(workers[0].asked, ['pulse', 'mortar', 'scatter']);
 });
 
 test('tails: eight at most, one a burst for a rapid gun, half as loud under a warning, and none takes a place on its bus', () => {

@@ -18,9 +18,10 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
     s.start(t);
   };
   return {
-    /** What sound `name` is to be played with now, `since` seconds after it last was, or null: the plain one. */
+    /** What sound `name` is to be played with now, `since` seconds after it last was, or null: the plain one. Its recipe is asked for then, if nobody has. */
     of(name, since) {
       const user = USERS[name], baked = user && shelf.ready(user.recipe);
+      if (user && !baked) shelf.want([user.recipe], undefined, true);
       if (!baked) return null;
       if (!over.has(name) && since < PAUSE) return null;
       over.add(name);
