@@ -13,7 +13,7 @@ import { ALONE, CHASE, CHASE_HOME, SYNTHS } from '../themestyles/tunes.mjs';
 export const AT = { title: 0, hangar: 20, launch: 47, space: 73, fight: 125, hurt: 161, hyper: 177, boss: 205, over: 257, again: 279, end: 294 };
 const { hangar: H, launch: L, space: S, fight: F, hurt: U, hyper: Y, boss: B, over: X, again: G, end: Z } = AT, O = X + 4, SAME = 1 / 48;
 export const time = clock([[0, 84], [14, 84], [20, 78], [L, 78], [L + SAME, 104], [X, 104], [X + SAME, 66], [G, 66], [G + 6, 78], [Z - 4, 76], [Z, 62], [Z + 20, 62]], 0.4);
-export const LENGTH = time(Z) + 3.2, GAP = [B - 1, B];
+export const LENGTH = time(Z) + 6;
 /** How loud each place is, LUFS, before the last stage. `hurt` goes with the fight. */
 export const LOUD = { title: -29, hangar: -25, launch: -17.5, space: -27, fight: -16.5, hurt: -25, hyper: -18, boss: -15.5, blow: -16, over: -26.5, again: -25 };
 
@@ -91,7 +91,7 @@ add('space.tick', 'tick', Array.from({ length: 29 }, (_, n) => S - 6 + n * 2).ma
 
 // 5 A FIGHT: under the last of space its riff runs already, shut; on the bar it opens. 6 HURT: the same riff shut again, a heart, a sinking voice.
 const FIGHT = [N, N, N, N, ...ROUND, ...ROUND, N, N, BB, BB, N, N, N, N];
-chase('fight', F - 4, FIGHT, [[4, CHASE, 0.8], [12, CHASE_HOME.slice(0, 16).concat([[49, 64, 7]]), 1]], 20, [[0, 0.6], [2, 1], [3, 1], [4, 0.78], [12, 0.9], [20, 1], [22, 0.8], [28, 0.7]], { first: 2, riff: { shut: [[F - 4, 300], [F - 0.3, 3000], [F, 9000], [U - 0.5, 9000], [U + 1, 420], [Y, 260]], level: [[F - 4, -12], [F - 0.3, -2], [F, 0], [U, 0], [U + 3, -12], [Y - 4, -13], [Y, -24]] }, bows: { level: [[F - 4, -10], [F - 0.3, -1], [F, 0], [U, 0], [U + 2, -9], [Y, -30]], shut: [[F - 4, 1200], [F, 15000], [U, 15000], [U + 1, 1400]], stretch: true } });
+chase('fight', F - 4, FIGHT, [[4, CHASE, 0.8], [12, CHASE_HOME.slice(0, 16).concat([[49, 64, 7]]), 1]], 20, [[0, 0.6], [2, 1], [3, 1], [4, 0.78], [12, 0.9], [20, 1], [22, 0.8], [28, 0.7]], { first: 2, riff: { shut: [[F - 4, 300], [F - 0.3, 3000], [F, 9000], [U - 0.5, 9000], [U + 1, 420], [Y, 260]], level: [[F - 4, -12], [F - 0.3, -2], [F, 0], [U, 0], [U + 3, -12], [Y - 4, -13], [Y, -24]] }, bows: { level: [[F - 4, -10], [F - 0.3, -1], [F, 0], [U, 0], [U + 3, -17], [Y, -30]], shut: [[F - 4, 1200], [F, 15000], [U, 15000], [U + 1, 1400]], stretch: true } });
 add('fight.metal', 'metal', [{ at: time(F) - 2.1, v: 0.5, kind: 'swell', long: 2.1 }, { at: time(F), v: 0.9, kind: 'gong' }, { at: time(F + 4), v: 0.8, kind: 'gong' }, { at: time(F + 20), v: 1, kind: 'gong' }, { at: time(U), v: 0.9, kind: 'gong' }], -14, -9, 200, { dry: 0.6 });
 add('fight.blow', 'drums', [{ at: time(U), v: 1.1, kind: 'great' }], -8, -10);
 add('hurt.heart', 'drums', Array.from({ length: 9 }, (_, n) => U + n * 2).flatMap((b, n) => [{ at: time(b), v: 0.7 - 0.25 * (n > 7), kind: 'great' }, { at: time(b) + 0.3, v: n > 7 ? 0.25 : 0.5, kind: 'great' }]), 0, -14);
@@ -100,20 +100,25 @@ add('hurt.violins', 'violins', { trem: [[note(U, 74, 16, 0.5, 0.4)], [note(U, 69
 
 // 7 HYPERSPACE: make.mjs draws out the last of the fight; the arpeggio's drops gather out of no beat into sixteenths; the tune; a run up to E.
 const LAD = [[34, [46, 53, 57, 62], [58, 62, 65, 69, 74]], [36, [48, 55, 60, 64], [60, 64, 67, 72, 76]], [38, [50, 53, 57, 60], [57, 62, 65, 69, 72]], [33, [48, 52, 55, 60], [57, 60, 64, 67, 72]], [33, [49, 52, 57, 64], [57, 61, 64, 69, 73]]], ORDER = [0, 0, 0, 1, 2, 3, 4], WALK = [0, 2, 4, 1, 3, 2, 0, 3, 4, 2, 1, 3, 2, 4, 1, 3];
+/** Nothing stops dead before the boss: each player lets go from `a` to `z` beats before it, the top first; the pad's thread and the hall stay. */
+const gone = (a, z, down = -28) => [[B - a, 0], [B - z, down]];
 const drops = []; for (let b = 0, n = 0; b < 24 - 1e-4; n++) { const step = b < 7.9 ? Math.min(8 - b, 0.9 - 0.65 * b / 8) : 0.25; drops.push({ ...note(Y + b, LAD[ORDER[Math.floor(b / 4)]][2][WALK[n % 16]], 0.2, along([[0, 0.5], [6, 0.95], [24, 1]])(b) * (b < 8 || n % 3 ? 0.8 : 1)), open: along([[0, 0.05], [8, 0.35], [24, 0.8]])(b) }); if (step < 0.05) break; b += step; }
-const climb = [57, 61, 64, 67, 69, 73, 76, 79, 81, 85, 88, 88].map((m, n) => ({ ...note(Y + 24 + n / 4, m, 0.22, 0.85 + n * 0.02), open: 0.8 + n * 0.02 })), echo = 0.75 * 60 / 104, chords = ORDER.map((k, n) => [Y + n * 4, LAD[k], n < 6 ? 4 : 2.9]);
-add('hyper.lead', code(lead, { echo }), sung(SYNTHS.filter(([b]) => b < 16), Y + 8, -4, [[Y + 8, 0.5], [Y + 12, 0.75], [Y + 24, 1]]).concat([note(Y + 24, 73, 1, 1), note(Y + 25, 76, 1.9, 1)]), -1, -10, 180, { tune: true });
-add('hyper.arp', code(arp, { echo }), [...drops, ...climb], -8, -12, 170);
-add('hyper.pad', code(pad), chords.flatMap(([b, [, notes], long], n) => notes.map((m) => note(b, m, long, 0.62 + 0.03 * n))), -8, -7, 130);
-add('hyper.bass', code(bass), chords.slice(1).flatMap(([b, [root], long], n) => (n ? Array.from({ length: Math.round(long * 2) }, (_, k) => note(b + k / 2, root, 0.42, k % 2 ? 0.66 : 0.85)) : [note(b, root, 3.9, 0.75)])), -9, -60, 30);
-add('hyper.drums', code(softDrums), chords.slice(2).flatMap(([b], n) => [[0, 'kick', 1], [1.5, 'kick', 0.7], [2, 'snare', 0.9], [2.5, 'kick', 0.9]].map(([x, kind, v]) => ({ at: time(b + x), kind, v: n ? v : v * 0.6 })).concat(Array.from({ length: n === 4 ? 6 : 8 }, (_, k) => ({ at: time(b + k / 2), kind: 'hat', v: k % 2 ? 0.8 : 1.3, side: 0.4 })))).sort((a, b) => a.at - b.at), -4, -9);
-add('hyper.air', 'air', [{ at: time(B - 1) - 4.2, v: 0.6, kind: 'riser', long: 4.2 }], -12, -12);
+const climb = [57, 61, 64, 67, 69, 73, 76, 79, 81, 85, 88, 88].map((m, n) => ({ ...note(Y + 24 + n / 6, m, 0.16, 0.85 + n * 0.02), open: 0.8 + n * 0.02 })), echo = 0.75 * 60 / 104, chords = ORDER.map((k, n) => [Y + n * 4, LAD[k], 4]);
+add('hyper.lead', code(lead, { echo }), sung(SYNTHS.filter(([b]) => b < 16), Y + 8, -4, [[Y + 8, 0.5], [Y + 12, 0.75], [Y + 24, 1]]).concat([note(Y + 24, 73, 1, 1), { ...note(Y + 25, 76, 2.7, 1), w: 0.3 }]), -1, -10, 180, { tune: true, level: gone(1.9, 0.6) });
+add('hyper.arp', code(arp, { echo }), [...drops, ...climb], -8, -12, 170, { level: gone(2.2, 0.9) });
+add('hyper.pad', code(pad), chords.flatMap(([b, [, notes], long], n) => notes.map((m) => note(b, m, long, 0.62 + 0.03 * n))), -8, -7, 130, { level: gone(1.2, 0, -13) });
+add('hyper.bass', code(bass), chords.slice(1).flatMap(([b, [root], long], n) => (n ? Array.from({ length: Math.round(long * 2) }, (_, k) => note(b + k / 2, root, 0.42, k % 2 ? 0.66 : 0.85)) : [note(b, root, 3.9, 0.75)])), -9, -60, 30, { level: gone(1.6, 0.3, -22) });
+add('hyper.drums', code(softDrums), chords.slice(2).flatMap(([b], n) => [[0, 'kick', 1], [1.5, 'kick', 0.7], [2, 'snare', 0.9], [2.5, 'kick', 0.9]].map(([x, kind, v]) => ({ at: time(b + x), kind, v: n ? v : v * 0.6 })).concat(Array.from({ length: n === 4 ? 6 : 8 }, (_, k) => ({ at: time(b + k / 2), kind: 'hat', v: k % 2 ? 0.8 : 1.3, side: 0.4 })))).sort((a, b) => a.at - b.at), -4, -9, 0, { level: gone(3, 1.8) });
+add('hyper.air', 'air', [{ at: time(B - 2) - 4.2, v: 0.6, kind: 'riser', long: 4.2 }], -12, -12, 0, { level: gone(2.6, 1.6) });
 
 // 8 THE BOSS: the battle's loops with everything, a round and a half. Its blow is the tear: all stops, one D stays.
 /** The recorded choir sings its low C and D 17 cents high and the notes round middle C 13 low: written so much the other way. */
 const tuned = (x) => (Array.isArray(x) ? x.map(tuned) : 'midi' in x ? { ...x, midi: x.midi + (x.midi < 51 ? -0.17 : x.midi > 52 && x.midi < 59 ? 0.13 : 0) } : 'at' in x ? x : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tuned(v)])));
 const full = battle.parts(), a0 = battle.time(0);
-for (const [name, [loud, far, low]] of Object.entries(battle.DESK)) if (/^(run|strings|low|brass|drums|full|tune)\./.test(name)) add(`boss.${name.replace('.', '-')}`, name.split('.')[1], lift(full[name], a0, battle.time(52), time(B)), loud, far, low, { tune: /^tune/.test(name), loud: loud + (/^tune/.test(name) ? 4.5 : 0), ducked: /^(run|low)|organ/.test(name) });
+/** Nor at the blow: who holds a note there holds on and sinks for `long` beats, the high ones shortest. */
+const lingers = (x, long) => (Array.isArray(x) ? x.map((y) => lingers(y, long)) : !('at' in x) ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, lingers(y, long)])) : x.to > time(X) - 0.3 ? { ...x, to: time(X + long), w: (x.w ?? x.v) * 0.5 } : x);
+const STAYS = [[/violins|pipes|piccolo|run/, 0.9], [/violas|trumpets|horns|choir/, 1.3], [/./, 1.7]], stays = (name) => STAYS.find(([who]) => who.test(name))[1];
+for (const [name, [loud, far, low]] of Object.entries(battle.DESK)) if (/^(run|strings|low|brass|drums|full|tune)\./.test(name)) add(`boss.${name.replace('.', '-')}`, name.split('.')[1], lingers(lift(full[name], a0, battle.time(52), time(B)), stays(name)), loud, far, low, { level: [[X, 0], [X + stays(name), -22]], tune: /^tune/.test(name), loud: loud + (/^tune/.test(name) ? 4.5 : 0), ducked: /^(run|low)|organ/.test(name) });
 for (const [name, loud] of [['drums', 0], ['metal', -6], ['air', -9]]) add(`boss.fill-${name}`, name, [...lift(full[`fill.${name}`], battle.time(30), battle.time(40), time(X - 10)), ...(name === 'metal' ? [{ at: time(B), v: 1, kind: 'gong' }] : [])], loud, -10, name === 'metal' ? 90 : 0);
 for (const [name, loud] of [['drums', 0], ['metal', -6], ['air', -8]]) add(`blow.${name}`, name, lift(full[`fill.${name}`], battle.time(56), 99, time(X)), loud, -8, name === 'metal' ? 90 : 0);
 

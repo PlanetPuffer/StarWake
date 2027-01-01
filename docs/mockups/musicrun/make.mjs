@@ -7,7 +7,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { RATE, biquad, chance, convolve, db } from '../musicscale/dsp.mjs';
-import { AT, GAP, LENGTH, LOUD, PARTS, time } from './run.mjs';
+import { AT, LENGTH, LOUD, PARTS, time } from './run.mjs';
 
 const DRY = { farHorn: 0.3, choir: 0.35, voices: 0.4, organ: 0.5, horns: 0.6, trombones: 0.75, violins: 0.85, violas: 0.85, drums: 0.9, metal: 0.6, floor: 1.3, pulse: 1.2, harp: 0.7 };
 const events = (x) => (Array.isArray(x) ? x.flatMap(events) : 'at' in x ? [x] : Object.values(x).flatMap(events));
@@ -62,7 +62,7 @@ if (isMainThread) {
     if (place === 'hyper') { // the last of the fight, drawn out nine times and lifted: grains of 0.4 s, far more slowly read than laid
       const rnd = chance(5), grain = Math.round(0.4 * RATE), start = time(AT.hyper) - 1.3, hp = [0, 1].map(() => biquad('high', 140, 0.7));
       const laid = pair();
-      for (let t = -1; t < 7; t += 0.05) { const src = Math.floor((start + (t + 1) / 9 + 0.04 * rnd.noise()) * RATE), put = Math.floor((time(AT.hyper) + t) * RATE), v = Math.min(1, (t + 1) / 1.1) * (t < 2 ? 1 : ((7 - t) / 5) ** 1.5); for (const e of [0, 1]) for (let i = 0; i < grain; i++) laid[e][put + i] += drawn[e][src + i] * v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain)) * 1.5; }
+      for (let t = -1; t < 7; t += 0.05) { const src = Math.floor((start + (t + 1) / 9 + 0.04 * rnd.noise()) * RATE), put = Math.floor((time(AT.hyper) + t) * RATE), v = Math.min(1, (t + 1) / 1.1) * (t < 2 ? 1 : ((7 - t) / 5) ** 1.5); for (const e of [0, 1]) for (let i = 0; i < grain; i++) laid[e][put + i] += drawn[e][src + i] * v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain)) * 1.2; }
       for (const e of [0, 1]) for (let i = 0; i < total; i++) { const x = hp[e](laid[e][i]) / g; bus.rest[e][i] += x; send.rest[i] += x * 0.35; }
     }
     for (const to of ['tune', 'rest']) {
@@ -72,9 +72,6 @@ if (isMainThread) {
     }
     console.log(place.padEnd(7), from.toFixed(2), 'gain', (20 * Math.log10(g)).toFixed(1));
   }
-  // the one beat of nothing
-  const [p, q] = GAP.map((b) => Math.floor(time(b) * RATE));
-  for (const s of Object.values(sums)) for (const x of s) for (let i = p; i < q; i++) x[i] *= 0.01 + 0.99 * Math.max(Math.exp(-(i - p) / (0.07 * RATE)), 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (q - i) / 960)));
   for (const [k, s] of Object.entries(sums)) write(`${out}/${k}.wav`, s);
   write(`${out}/run.wav`, finish(sums.tune.map((x, e) => x.map((y, i) => y + sums.rest[e][i])), -17));
 } else {
