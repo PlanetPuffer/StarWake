@@ -937,9 +937,10 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
           wreckage.shed(entry, entry.mesh.userData.piece([ev.piece]), entry.ship.pieces.list.find((p) => p.name === ev.piece).at);
           entry.mesh.userData.lose([ev.piece]);
         }
-        effects.pop(ev.pos, Math.max(1, entry.ship.radius * 0.3));
+        const size = isDestroyer(entry.ship) ? 12 : entry.ship.radius; // (a small part of a long hull)
+        effects.pop(ev.pos, Math.max(1, size * 0.3));
         effects.sparks(ev.pos, false, 'strong');
-        effects.debris(ev.pos, entry.ship.radius * 0.35);
+        effects.debris(ev.pos, size * 0.35);
         break;
       }
       case 'hit': {

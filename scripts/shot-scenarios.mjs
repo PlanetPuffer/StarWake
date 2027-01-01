@@ -3566,6 +3566,48 @@ const DESTROYER_SHOT = (name, ships, [eye, at, fov = 40], { beside = null, quali
   view.redraw();
   return '${name}';
 })()` }, { shot: name }];
+/**
+ * The Hegemony's destroyer as its debug key brings it into a fight (Tab+F2), flown by the sim round you, who stand where you are put: moments of what it does,
+ * each `[name, page code done first, seconds stepped (or 'until ...', page code), eye, at, fov]`, seen from your seat (`eye` null) or from `eye`, both in its own frame.
+ * In the page code `c` is the sim's ship, `put(x, y, z)` stands you there off it in its frame, `hit(at, out, damage)` a shot of yours landing at `at` of its hull from `out`, and `still` true holds it in place as it is.
+ */
+const DESTROYER_FLIES = (moments) => [
+  { call: JUMP(6, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
+  { call: `(() => { const sim = starwake.sim; sim.invincible = true; sim.killAllEnemies(); starwake.advance(1); document.getElementById('hud').style.display = 'none'; return 'alone'; })()` },
+  { key: 'Tab+F2', until: "starwake.sim.enemies.some((e) => e.plates) || new Promise((ok) => setTimeout(() => ok(starwake.sim.enemies.some((e) => e.plates)), 4000))", max: 3 },
+  { call: `(() => {
+    const sw = starwake, { sim, view, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, up = new V(0, 1, 0), stood = f.position.clone(), look = new V();
+    const c = sim.enemies.find((e) => e.plates); if (!c) return 'FAIL: it did not come';
+    window.__d = { c, stood, V,
+      step() {
+        for (const e of sim.enemies) if (e.alive && e !== c) e.alive = false;
+        f.velocity.set(0, 0, 0); f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+        sim.player.dmg.hull = sim.player.dmg.hullMax;
+        sw.advance(1 / 60);
+      },
+      on(until) { for (let i = 0; i < 3600; i++) { if (typeof until === 'number' ? i >= until * 60 : until()) return true; this.step(); } return false; },
+      put(x, y, z) { stood.set(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position); },
+      hit(at, out, damage) {
+        const to = new V(...at).applyQuaternion(c.flight.quaternion).add(c.flight.position), way = new V(...out).applyQuaternion(c.flight.quaternion);
+        c.dmg.shield = 0; c.dmg.hull = damage > 1e4 ? c.dmg.hull : c.dmg.hullMax;
+        sim.projectiles.spawn({ pos: to.addScaledVector(way, 30), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+      },
+      look(eye, at, fov) {
+        if (!eye) return;
+        const cam = gfx.camera, { position, quaternion } = c.flight, was = cam.fov;
+        cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(up); cam.lookAt(look.set(...at).applyQuaternion(quaternion).add(position));
+        cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); view.redraw(); cam.fov = was; cam.updateProjectionMatrix();
+      } };
+    return 'here';
+  })()` },
+  ...moments.flatMap(([name, does, until, eye = null, at = [0, 0, 0], fov = 45]) => [
+    { call: `(() => { const d = __d, { c, stood, V } = d, { sim } = starwake, put = d.put.bind(d), hit = d.hit.bind(d); ${does};
+      if (!d.on(${typeof until === 'number' ? until : `() => ${until}`})) return 'FAIL: never ${name}';
+      d.look(${JSON.stringify(eye)}, ${JSON.stringify(at)}, ${fov});
+      return '${name}: ' + c.flight.position.distanceTo(stood).toFixed(0) + ' off, hull ' + c.dmg.hull.toFixed(0) + ', going ' + c.flight.velocity.length().toFixed(0); })()` },
+    { shot: name },
+  ]),
+];
 /** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
 const DESTROYER_POSES = {
   hegemony: [
@@ -5256,6 +5298,35 @@ export const SCENARIOS = {
         ...[610, 630].flatMap((far) => DESTROYER_SHOT(far < 620 ? 'swap-near' : 'swap-far', alone(), [[far * 0.72, far * 0.29, -far * 0.63], [0, 0, 0], 12])),
       ];
     },
+  },
+  'destroyer-flies': {
+    describe: "the Hegemony's destroyer as its debug key brings it into a fight (Tab+F2; add --sheet): jumping in, coming on, turning after you far and near, its small guns, a plate, its gun and an engine shot off, and its end",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
+      ['01-arrives', '', 0.1],
+      ['02-comes', '', 3],
+      ['03-comes-side', '', 0.2, [150, 40, -60]],
+      ['04-nearer', '', 2],
+      ['05-far-turn', 'put(900, 120, 0)', 3],
+      ['06-far-turn-above', '', 0.2, [60, 190, 120]],
+      ['07-near-turn', 'put(170, 30, -60)', 1.5],
+      ['08-near-turn-behind', '', 1, [60, 50, 130]],
+      ['09-guns', 'put(50, 50, -230); c.small.left.fill(0.1)', '(c.small.left.some((t) => t > 1.44))'],
+      ['10-guns-side', 'c.small.left.fill(0.1)', '(c.small.left.some((t) => t > 1.46))', [110, 60, -90], [0, 0, -20]],
+      ['11-plate', 'put(230, 30, 0); hit([20, 2, 15.25], [1, 0, 0], 20)', 'c.plates.some((p) => p.off)', [110, 30, 10], [0, 0, 10]],
+      ['12-plate-gone', '', 0.8, [110, 30, 10], [0, 0, 10]],
+      ['13-gun-gone', 'hit([0, 7.5, -48], [0, 0, -1], c.dmg.hullMax * 0.6)', 0.9, [70, 40, -130], [0, 0, -30]],
+      ['14-engine-gone', 'hit([12.5, 0, 53], [1, 0, 0], c.dmg.hullMax * 0.6)', 0.7, [60, 35, 130], [0, 0, 30]],
+      ['15-dying', 'put(200, 40, -120); hit([15, 2, -33], [1, 0, 0], 1e6)', 1.5, [170, 60, 20]],
+      ['16-breaks', '', 1.6, [190, 60, 20]],
+      ['17-apart', '', 2.5, [210, 70, 20]],
+    ])],
+  },
+  'destroyer-guide': {
+    describe: "the Hegemony's destroyer on its guide page (add --fonts)",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { starwake.progress.defeated.destroyerhegemony = 1; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, { call: `(() => { document.querySelector('.enc-page-tab[data-page="hegemony"]').click(); document.querySelector('.enc-tile[data-id="destroyerhegemony"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: 'guide' },
+    ],
   },
   'rogue-cruiser': {
     describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off, and back with plates over the holes",
