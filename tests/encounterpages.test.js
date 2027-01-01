@@ -80,5 +80,8 @@ test("the rogues' cruiser has a cruiser's page: what it is, its stages, its part
   assert.deepEqual([f.hull, f.points, f.found.from], [HULL, 600, SHEATH_FROM]);
   assert.deepEqual(f.parts.map((p) => p.role), ['sheathfin', 'sheathgun', 'sheathpoint', 'sheathpeak', 'sheathengine']);
   const told = `${f.description} ${f.tip}`;
-  for (const word of ['70%', '40%', `${LEAVES * 100}%`, 'fin', 'gun', 'peak', 'point', 'engine', 'stripe', 'plate', 'cage', 'bounty']) assert.ok(told.includes(word), word);
+  for (const word of ['40%', `${LEAVES * 100}%`, 'in pairs', 'fins', 'guns', 'engines', 'stripe', 'armour', 'plate', 'cage', 'bounty']) assert.ok(told.includes(word), word);
+  // What shooting each off takes from it is told on the part's own line.
+  const gives = [/push is gone/, /attacks are over/, /lightning is over/, /one beam/, /slower/];
+  f.parts.forEach((p, i) => assert.match(p.description, gives[i], p.role));
 });
