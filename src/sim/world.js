@@ -10029,9 +10029,19 @@ const at = new Vector3(), turn = new Quaternion();
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
   });
-  const marked = [];
-  /** Whom the small guns of `ship` are for, in a list used again for the next. */
-  const smallMarks = (ship) => foesOf('enemy', firesFor(ship), marked);
+  const _markLists = []; // { side, at, ships, wing, freighters, list }
+  /** Whom the small guns of `ship` are for: its side's foes, listed once a step for all that side's guns, drones and dishes (afresh as foesFor's are). One killed since stays in it: ask `alive`. */
+  function smallMarks(ship) {
+    const side = firesFor(ship);
+    let l = null;
+    for (let i = 0; i < _markLists.length; i++) if (_markLists[i].side === side) l = _markLists[i];
+    if (!l) _markLists.push((l = { side, at: -1, ships: 0, wing: 0, freighters: 0, list: [] }));
+    if (l.at !== sim.time || l.ships !== sim.enemies.length || l.wing !== sim.wing.length || l.freighters !== sim.freighters.length) {
+      l.at = sim.time; l.ships = sim.enemies.length; l.wing = sim.wing.length; l.freighters = sim.freighters.length;
+      foesOf('enemy', side, l.list);
+    }
+    return l.list;
+  }
   /** A bolt of a destroyer's small gun (smallguns.js). */
   const smallShot = (ship, from, dir) => {
     spreadDirection(dir, SMALL.spread, ship.draws ?? rng, dir);
@@ -12150,6 +12160,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** The step's foes, listed again from the start (see foesFor). */
   function newFoes() {
     _foeLists.length = 0;
+    for (const l of _markLists) l.at = -1; // (smallMarks' too)
     _foesFrom = sim.enemies.length;
     _wingFrom = sim.wing.length;
     _freightersFrom = sim.freighters.length;

@@ -310,7 +310,7 @@ A rack fills again 20 s after the last of its three is dead. In 40 s against one
 
 ## Built: build 4, step 1 (fleet battles)
 
-Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **Off in play:** a battle brings them only when its options say `destroyers: true`, which `run.js` does not set. Without it a battle is the same to the last bit (`simtrace.mjs`, two battles, three seeds each, against the branch before). Attacks on your base: step 2, below.
+Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **In play since build 5:** every battle brings them; only the tests and tools that compare say `destroyers: false`. Without them a battle is the same to the last bit as before they were built (`simtrace.mjs`, two battles, three seeds each). Attacks on your base: step 2, below.
 
 - **Where:** `src/sim/battle.js` (how many, when), `fleetjobs.js` (`makeRoom`: what gives way), `world.js` (`bringDestroyer`, `bringLater`, who is hurt), `destroyer.js` (`AT_CAPITAL`, the turn at a capital's part).
 - **To see it:** the debug key Tab+X, in flight.
@@ -370,11 +370,11 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 
 ## Built: build 4, step 2 (attacks on your base)
 
-A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **Off in play:** it comes only when the fight says `destroyers: true`, which `run.js` does not set.
+A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **In play since build 5:** only the tests and tools that compare say `destroyers: false`.
 
 - **Where:** `src/sim/baseraiders.js` (`BIG`: when, its room, its place), `basespace.js` (it comes; it is kept), `baseboth.js` (the record of a fight on the ground and over it), `pieces.js` (what had come off it).
 - **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: it comes once the attack is 45 s old and there is room for it.
-- **To measure it:** `basefight.mjs --kind space --destroyers`, the same seeds without it beside it.
+- **To measure it:** `basefight.mjs --kind space`, and the same seeds with `--without-destroyers` beside it.
 
 **Rulings as it was built**
 - **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. From 45 s the next 3 places are held for it. A heavy one already there fights on.
@@ -402,13 +402,11 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 - **An assault is a little easier.** The 3 places it fills hold the heavies and light ships that would else be there: some 3.7 raiders up, not 4.2.
 - A siege was not measured.
 
-**Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.
+**The base bands with it on:** under build 5.
 
 ## Built: build 5 (a navy's ordinary sectors)
 
-`src/sim/destroyerwaves.js` (`withDestroyers`), the last step of `planWaves` on a random stream of its own; `sectorOptions` in `run.js` switches it (`destroyers: true`). In fleet battles and attacks on a base they stay off.
-
-**Not ready to merge: the curve bands do not hold (below).**
+`src/sim/destroyerwaves.js` (`withDestroyers`), the last step of `planWaves` on a random stream of its own; `sectorOptions` in `run.js` switches it (`destroyers: true`; a sector made by hand in a test has none unless it says so). Fleet battles and attacks on a base bring theirs unasked.
 
 **Rulings as it was built**
 
@@ -467,7 +465,7 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | Compact, 12 | average | 5% / 5% | 308 / 282 | 137 / 225 | 0.74 (0.50 to 1.17) | 64 s |
 | | good | 61% / 65% | 325 / 268 | 65 / 93 | 0.82 (0.65 to 1.03) | 28 s |
 
-**The curve bands failed at weight 7 before its work was measured: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
+**The curve bands failed at weight 7 while the model took all its hull for work: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
 
 | Space | Without | Weight 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|
@@ -478,35 +476,34 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - **Seven more sectors in twenty have one from 8, and a quarter of those a second**, all at one sector: the step.
 - **In a border with the Bloom weight alone does not do it.** Likely cause, not proved: waves there count more, smaller ships (the Bloom's crowding), so 7 of their weight is worth less than 7 elsewhere.
-- **The model and the flights disagree.** The model has a wave with one 2.4 to 3.4 times the work, the flights 0.56 to 0.84 times the time.
+- **The model and the flights disagree.** By its hull the model had a wave with one at 2.4 to 3.4 times the work; flown it is 0.56 to 0.84 times the time.
 
-**Its work in the model is measured** (`DESTROYER_WORK` in `curvekit.js`: 0.85 the Hegemony's, 0.76 the Compact's; `destroyerduel.mjs --work 1`, and a test holds it). One alone against the average hand that makes passes, 48 fights each, seconds for each 100 of its soak in the model:
+**So what the model takes it for is set from the flights** (`DESTROYER_STANDS` in `curvekit.js`). *(Ruling)* A wave with one costs the model what the same wave costs without it: 1.0 in the mean of sectors 5, 8 and 12, rounded up from the 0.56 to 0.84 of the time and 0.51 to 0.82 of the harm flown at weight 8, so never cheaper than what it replaces.
 
-| Side | Gunboat | Frigate | Cruiser | Destroyer | Factor |
-|---|---|---|---|---|---|
-| Hegemony | 3.95 | 4.49 | 4.52 | 3.68 | 0.85 |
-| Compact | 3.60 | 5.29 | 5.37 | 3.62 | 0.76 |
+- **In work, in threat and in room.** With the work alone so set, the model had the wave at a third of the threat on a field a third as full, and 799 of the curve's 1,688 checks failed, nearly all "a boss-less sector's waves are no less than its boss sector's". The wave's harm is its work times the threat of its field, so all three are set.
+- **The Hegemony's:** 0.33 of its hull's work, 13.4 times what one alone lands a second, the room of 7.6 ships. **The Compact's:** 0.27, 9.7 and 7.6. 600 seeds each:
 
-- **The factor leans on how far off the fight begins**, as it is the whole fight's time, the way to it too, and that weighs more on a small ship. Begun 350 off, 0.85 and 0.76; 200 off, 0.66 and 0.64; 600 off, 0.70 and 0.51 (`--start`). Timed from the first hit it would be over 1: 1.22 and 1.11 (the reviewer's runs, 24 fights each).
-- 350 is the distance the tool has always used, and of the three the one that lowers the work least. The flown waves above imply far less: 0.08 to 0.17.
-- With it, 628 of 1,688 bands fail at weight 7. The step from 7 to 8 by weight, as in the table above, with it: Compact 9.6, 7.0, 6.6, 4.6%; Hegemony 8.8, 6.4, 5.8, 3.9%; both 9.2, 6.8, 6.6, 4.9%; Compact and Bloom 16.8, 14.7, 12.6, 11.2%; Hegemony and Bloom 14.9, 12.8, 10.9, 9.4%.
+| The wave with one over that without | 5 | 8 | 12 |
+|---|---|---|---|
+| Hegemony, work | 1.06 | 1.02 | 0.97 |
+| Hegemony, threat | 1.01 | 1.01 | 1.01 |
+| Hegemony, room | 1.00 | 1.02 | 1.03 |
+| Compact, work | 1.06 | 1.01 | 0.96 |
+| Compact, threat | 1.01 | 1.00 | 1.01 |
+| Compact, room | 1.00 | 1.01 | 1.01 |
+
+- A test holds them. `destroyersectors.mjs` prints the model's figure beside the flown one: measure again when its weight, hull or attacks change.
+- **Why not from duels,** as first done (0.85 and 0.76): that figure leans on how far off the fight begins (0.70 and 0.51 from 600 off), and by it such a wave was 2.0 to 2.5 times the work.
+
 - **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
 
-**At weight 8, 120 of 1,688 bands still fail.** No limit was changed. What they say:
-
-| Step | Cases | By | Limit | Why |
-|---|---|---|---|---|
-| From sector 6, its boss's, into a boss-less 7 | 94 | 23.0 to 28.0% | 23% | Only a boss-less sector has a destroyer. There was little room: of the same four tests the most was 21.2% without them and is 26.3% with |
-| From 7 to 8, in a navy's space | 16 | 8.0 to 14.4% | 8% | The odds rise from 40 to 60 of 100 at once, and a second one comes |
-| From 7 to 8, in a border with the Bloom | 6 | 12.2 to 14.7% | 8% | The same, and as above weight takes less away there |
-
-The other four were not sorted. Squadrons' mixes (`squadmix.mjs`, both navies, with and without your capital) hold in all 11,466 cases.
+**The curve bands and the base bands with it on** are being flown.
 
 **Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
 
 **The load of a step** (`tests/capitalperf.test.js`, this Mac): the busiest boss's fight 0.187 ms; a belt sector without one 0.039; with two of the Compact's, their drones and a salvo up, 0.079; with two of the Hegemony's 0.062. The limits are 15% over the boss's fight, and half of it for what they add.
 
-**What is made each step:** the same sector makes 200 to 650 objects a step with or without one, by who is in it. Of a destroyer's own code, two parts' look-ups made one or two a step and no longer do; its small guns (`smallguns.js`) make 1 to 4 in the sector, cause not found.
+**What is made each step:** the same sector makes 200 to 650 objects a step with or without one, by who is in it. Of a destroyer's own code, two parts' look-ups made one or two a step and no longer do; its small guns and its drones made 1 to 6, the list of whom they may fire at, emptied and filled anew each step, and now make none but their bolts (`tests/destroyerguns.test.js`).
 
 **The kinds of gun** (one against one, the average hand, 24 fights each, seconds, Hegemony's / Compact's): pulse 31.8 / 33.0, beam carbine 31.1 / 33.3, scatter 14.9 / 26.3, needlegun 25.5 / 39.3, acid sprayer 22.4 / 21.6. **Accepted** (the coordinator's ruling): the best kind's time over the slowest's is 0.48 and 0.65, under the two thirds aimed at. The scatter gun lands every pellet in a hull that size, and must come close to do it. The test holds these figures. Explosives have no gun and were not measured.
 
@@ -514,9 +511,8 @@ The other four were not sorted. Squadrons' mixes (`squadmix.mjs`, both navies, w
 
 **What remains**
 
-- The 120 bands: a ruling on the two steps.
-- Switching on in fleet battles and attacks on a base, with the base bands listed under build 4, step 2.
-- The load of a frame with one in a sector; the film, the codex pages and the sounds.
+- Build 6: their guide pages, own sounds and comms.
+- The load of a frame with one in a sector; the film.
 
 ## 11. Doubts about the drawing
 

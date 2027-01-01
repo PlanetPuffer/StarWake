@@ -6,10 +6,12 @@ import { REACH } from './destroyer.js';
 
 const ROOM = REACH + 14; // what it keeps between its middle and the face of anything: it can turn on the spot there
 const SEES = 420;        // how far off it starts round what is in its way
+const ASKS = 15;         // steps from one look at the rock about it to the next: nothing drifts far in those, and the grid's box so wide is some hundred cells
+const DRIFT = 20;        // and how much farther than it sees it looks, for what comes near meanwhile
 const AHEAD = Math.cos(Math.PI / 3); // one that cannot turn goes on only while its mark is this far ahead of it
 const TIGHT = REACH + 4; // what it makes do with where ROOM leaves it no way at all
 const ROAM = 100;        // how far off its station a battle's goes after its mark; twice as far off, it goes back, to half as far
-const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _off = new Vector3(), _near = [], _friends = [];
+const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _off = new Vector3(), _friends = [];
 /** What is about it this step, in plain numbers (a number handed back from a call is made on the heap): five to each, the way to its middle, how far off that is and how far its face reaches. */
 const _seen = [];
 let _count = 0, _along = 0, _room = 0; // how far on, and how wide of a face, `clear` is asked to look
@@ -33,13 +35,18 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   if (!ship.returns && off > ROAM && _off.dot(_to) > 0) pace = 0;
   _way.copy(_to);
   if (pace > 0) {
-    _friends.length = _near.length = 0;
+    _friends.length = 0;
     for (let i = 0; i < sim.enemies.length; i++) { // (by number, as in `look`: walked by its iterator, a list makes it anew each step)
       const e = sim.enemies[i];
       if (e !== ship && e.alive && e.turns) _friends.push((e.bulk ??= { pos: e.flight.position, velocity: e.flight.velocity, radius: e.radius }));
     }
-    sim.obstacleGrid.query(f.position, SEES, _near);
-    look(f, sim.bodies, look(f, _near, 0));
+    const about = (ship.about ??= { rocks: [], left: 0 });
+    if (about.left-- <= 0) {
+      about.left = ASKS - 1;
+      about.rocks.length = 0;
+      sim.obstacleGrid.query(f.position, SEES + ROOM + DRIFT, about.rocks);
+    }
+    look(f, sim.bodies, look(f, about.rocks, 0));
     const room = wayRound((ship.way ??= _to.clone()), far - middle);
     pace = short(pace, params, room);
     // The push off what is about (its own kind, a capital's hull) bends that way, but never into what the way was chosen to miss.
