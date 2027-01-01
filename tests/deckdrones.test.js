@@ -11,13 +11,15 @@ import { messageFor } from '../src/ui/messages.js';
 import { createDestroyers } from '../src/render/destroyerview.js';
 import { DECK_DRONE_UNIT, DRONE_GUN } from '../src/gen/warships/swarm.js';
 import { Object3D } from 'three';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { starterBrood } from '../src/sim/brood.js';
 import { sixOut } from './deckdronekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const _at = new Vector3(), _turn = new Quaternion();
 /** One in open space with its other attacks still, you `off` from it and kept there, whole; `spin`: how fast it is turned round (radians a second). */
-function beside(off = [0, 60, 260], { spin = 0, seed = 5, yours = false } = {}) {
-  const sim = openSpace(arena({}, {}, seed)), me = sim.player, home = me.flight.position.clone();
+function beside(off = [0, 60, 260], { spin = 0, seed = 5, yours = false, options = {} } = {}) {
+  const sim = openSpace(arena({}, {}, seed, options)), me = sim.player, home = me.flight.position.clone();
   sim.invincible = false;
   if (yours) me.side = 'compact';
   const ship = sim.spawnEnemy('destroyercompact', home.clone(), new Quaternion(), 1, { side: 'compact' });
@@ -167,6 +169,37 @@ test('a rack is full again 20 s after its last is gone, the new ones up in the l
   assert.equal(s.out.length, 0, 'no racks, no drones');
   const said = s.events.filter((e) => e.type === 'destroyerDrones').map((e) => messageFor(e, s.sim)).filter(Boolean);
   assert.equal(said.length, 1);
+});
+
+test('the Bloom has none of them: a Rider beside one that is out never latches', () => {
+  const s = beside();
+  s.until(() => s.out.some((e) => e.deck.there));
+  const a = s.out.find((e) => e.deck.there), by = new Vector3(0, 6, 0);
+  const rider = s.sim.spawnEnemy('rider', a.flight.position.clone().add(by), new Quaternion(), 1, { side: 'bloom' });
+  s.step(3, () => { if (!rider.latch) rider.flight.position.copy(a.flight.position).add(by); });
+  assert.ok(rider.alive && a.alive);
+  assert.equal(rider.latch?.host, undefined, 'the Rider has the drone');
+  assert.equal(a.side, 'compact');
+});
+
+test('one shot down by a third side counts for nobody: no score, log or food for your brood', () => {
+  const s = beside([0, 60, 260], { options: { sector: sectorOptions(createRun(11, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, { members: starterBrood(7), slots: 2 })).sector } }), { sim } = s;
+  const third = sim.spawnEnemy('strafer', s.ship.flight.position.clone().add(new Vector3(0, 0, -900)), new Quaternion(), 1, { side: 'rogue' });
+  /** `ship` killed by a bolt of `third`'s, your brood all beside it: what has been counted after. */
+  const shot = (ship) => {
+    const at = ship.flight.position;
+    for (const w of sim.wing) w.flight.position.copy(at).add(new Vector3(30, 0, 0));
+    sim.projectiles.spawn({ pos: at.clone().add(new Vector3(0, ship.radius + 2, 0)), vel: new Vector3(0, -600, 0), damage: 1000, owner: 'enemy', side: 'rogue', source: third.id, life: 0.1, radius: 0.6 });
+    s.step(DT);
+    assert.ok(!ship.alive, `the ${ship.role} is down`);
+    return { score: sim.score, kills: sim.kills, defeated: { ...sim.defeated }, pilots: structuredClone(sim.pilotLog), fed: [...sim.brood.fed] };
+  };
+  s.until(() => s.out.some((e) => e.deck.there));
+  assert.ok(sim.wing.length, 'your brood flies');
+  const before = { score: sim.score, kills: sim.kills, defeated: { ...sim.defeated }, pilots: structuredClone(sim.pilotLog), fed: [...sim.brood.fed] };
+  assert.deepEqual(shot(s.out.find((e) => e.deck.there)), before);
+  const other = sim.spawnEnemy('dart', s.ship.flight.position.clone().add(new Vector3(600, 0, 0)), new Quaternion(), 1, { side: 'compact' });
+  assert.notDeepEqual(shot(other).fed, before.fed, 'another ship downed so does feed them: the check can tell');
 });
 
 test('its ship gone, they are dead at once', () => {
