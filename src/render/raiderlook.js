@@ -71,13 +71,18 @@ function flyerLook(role) {
   };
 }
 
-/** How a captured raider is seen in `palette` (gen/fusion.js CAPTURED_PALETTE, or its wreck's): its edge as the Bloom's own flyers', all its light its veins', its engines' and its lamps'. */
-function capturedLook(palette) {
+/** Hide of `v`, `plan`'s raider as built (kitship.js assembleKitShip), the bounty rings its plan has not. */
+function showRings(v, plan) {
+  for (let i = plan.parts.filter((p) => p.bounty).length; i < RINGS; i++) v.moves.hide(`bounty${i + 1}`);
+}
+
+/** How captured raider `plan` is seen in `palette` (gen/fusion.js CAPTURED_PALETTE, or its wreck's): its edge as the Bloom's own flyers', all its light its veins', its engines' and its lamps'. */
+function capturedLook(plan, palette) {
   const paints = paintsOf(palette);
   for (const slot of SLOTS) if (palette[slot] !== undefined) paints[slot] = new THREE.Color(palette[slot]);
   return {
     paints,
-    dress(v) { const { u } = v.hull.material.userData; u.uFill.value = 0; u.uShare.value = SLOTS.map((slot) => (OLD_BONE.includes(slot) ? CAPTURED_FILL.old : CAPTURED_FILL.grown)); },
+    dress(v) { const { u } = v.hull.material.userData; u.uFill.value = 0; u.uShare.value = SLOTS.map((slot) => (OLD_BONE.includes(slot) ? CAPTURED_FILL.old : CAPTURED_FILL.grown)); showRings(v, plan); },
     risen: (away) => share(away, RISES),
     edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
     lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + LAMP.far * risen),
@@ -89,10 +94,9 @@ function capturedLook(palette) {
 /** How `plan`'s raider, drawn as `role` (kitbuild.js raiderOf), is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function raiderLook(plan, palette, role) {
   if (FLYER_PLATE[role]) return flyerLook(role);
-  if (plan.captured) return capturedLook(palette);
+  if (plan.captured) return capturedLook(plan, palette);
   const { paints, tone } = raiderPaints(palette, role), hard = BOSS_WEAR[role];
   const [close, off] = hard ? HARD_EDGE : EDGE[tone];
-  const rings = plan.parts.filter((p) => p.bounty).length;
   // A worn boss and what is mounted on it, and a dropship over your base, are big enough to be seen: their lamps are lit machinery, never brighter far off.
   const big = role === 'lander' || Object.keys(BOSS_WEAR).some((boss) => BOSS_PARTS[boss].includes(role));
   return {
@@ -104,7 +108,7 @@ export function raiderLook(plan, palette, role) {
     /** A version of it as built (kitship.js assembleKitShip): as much of its paint given off as it needs, and as many rings as its bounty has. */
     dress(v) {
       v.hull.material.userData.u.uFill.value = hard ? HARD_FILL : FILL[tone];
-      for (let i = rings; i < RINGS; i++) v.moves.hide(`bounty${i + 1}`);
+      showRings(v, plan);
     },
     /** How far its edge and its lamps have risen, `away` off. */
     risen: (away) => share(away, RISES),

@@ -399,6 +399,15 @@ test('a fusion’s part is its host’s builder’s, not the Bloom’s', () => {
   actors.dispose();
 });
 
+test('a captured rogue wears the bounty rings it has and no more, near and far: none as the Bloom fields it, its own where a rider took it', () => {
+  const plan = planOf('dart', 'rogue'), bare = { ...plan, parts: plan.parts.filter((p) => !p.bounty) };
+  for (const [host, rings] of [[plan, plan.parts.filter((p) => p.bounty).length], [bare, 0]]) {
+    const taken = capture(host, paletteOf(1, 'rogue', 'dart'), 1), hidden = [];
+    raiderLook(taken.plan, taken.palette, 'dart').dress({ hull: { material: { userData: { u: { uFill: {}, uShare: {} } } } }, moves: { hide: (name) => hidden.push(name) } });
+    assert.deepEqual(hidden, ['bounty1', 'bounty2', 'bounty3'].slice(rings));
+  }
+});
+
 test('only what draws it is new: every raider’s plan is a kit ship’s, and a creature, a carrier or a ground target is not', () => {
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) assert.ok(isKitPlan(planOf(role, side)), role);
   for (const role of ['leech', 'jelly', 'carrier', 'relay', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);

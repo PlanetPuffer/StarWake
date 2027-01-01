@@ -4376,8 +4376,8 @@ export function createSim({
   }
 
   /**
-   * A Raise raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
-   * overgrown again (its paint too, but a wingman's), at the ability's `hull` share of its fused toughness, `woken` (it
+   * A Raise raises fallen `f`: it rises at once where it died, a fusion of its host on your side, its own hull
+   * captured (fusion.js capture; a wingman's its own design overgrown, in its own paint), at the ability's `hull` share of its fused toughness, `woken` (it
    * never rises again), its hulk gone with it. No pilot, kit or elite comes back.
    */
   function raiseWreck(a, f) {
@@ -6622,7 +6622,7 @@ export function createSim({
 
   /**
    * Husk `h`'s wreck rises: the husk and its hulk go, and a fusion of what it claimed takes their place, in the dead
-   * ship's own hull overgrown again (its paint too, but a wingman's, which wears its host build's), at WAKE_HULL of
+   * ship's own hull captured (fusion.js capture; a wingman's or a rival's overgrown, in its own paint), at WAKE_HULL of
    * its fused toughness, `woken` (it never wakes again) and of the husk's wave. No pilot, kit, elite or bounty comes
    * back: a named pilot's fate was settled as they fell.
    */
