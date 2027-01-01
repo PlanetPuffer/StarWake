@@ -7,3 +7,4 @@
 
 - **The game now has a folder beside its page.** `music/` (5.8 MB) belongs next to `starwake.html`. Each piece, about 1.5 MB, is fetched when it is needed and the next one ahead of its sector. Without the folder, or opened
   straight from disk, the game plays as before with its old calm music.
+- **Warnings stand clear of the music.** While a missile, an enemy's lock, a lost shield or a low hull warns you, the music leaves out the narrow range the warning sounds in, and takes it back gently after.

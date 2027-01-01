@@ -227,6 +227,8 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 **Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
 
+**Under a warning (Built; `MUSIC_DIP`, `mix.js`).** A tune plays right where the warnings do, so turning it down alone left them lost in it. Every warning that cuts a piece out of the fight also takes one out of the music, both kinds: 24 dB deep and narrow (q 3), twice in a row, at 0.92 and 1.08 times the warning's own pitch. The rest of the music stays as full as it was, and its share is what it was (0.7 under a lock, 0.6 under the others). Down in a tenth of a second, back over three quarters of one or so; a lock said again and again holds it. With no warning the music passes untouched.
+
 ### What nobody planned (Proposed)
 
 | What | What happens |
@@ -270,7 +272,7 @@ One level up a bar, and a drum fill under a step to 3 or 4; down one level every
 
 **Hurt (Plan told; numbers Proposed).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 
-**In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts. Blasts have what lies under 60 Hz.
+**In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts, and to warnings also their own range (section 6, "Under a warning", Built). Blasts have what lies under 60 Hz.
 
 ## 8. Bosses
 
