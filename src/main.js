@@ -501,7 +501,7 @@ function* makeSector(r, known = null) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
-  const made = yield* buildView(next, gfx, onBase(r) ? base : null);
+  const made = yield* buildView(next, gfx, onBase(r) ? base : null, r.sheath);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
@@ -1375,7 +1375,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base, foesOf(progress));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base, foesOf(progress), progress.sheath);
   way = [];
   sightings = {};
   domeTaught = wallTaught = false;

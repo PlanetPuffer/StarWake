@@ -7,6 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear, peaksReach } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { FLASH, addLine } from './lineshot.js';
+import { opensIn } from './roguecruiserback.js';
 import { FLIGHT, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
 
@@ -60,6 +61,8 @@ export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 2
 export const STAGES = Object.freeze([
   { above: 0.7, rest: [5, 5], pairs: 0, charges: 3 }, { above: 0.4, rest: [3, 3], pairs: 2, charges: 3 }, { above: 0, rest: [2.5, 3], pairs: 1, charges: 2 },
 ].map(Object.freeze));
+/** The stage cruiser `c` fights in, by the share of its hull left, and never one before that it opens in. */
+export const stageOf = (c) => Math.max(opensIn(c.back), STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0));
 /** You have at least this long from the end of one at you to the next one's warning, whatever it did to a squadmate between; and so long it rests in the last stage with no two left to go together. */
 export const FLOOR = 2.5;
 const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); // s of a glide before its first; s till it looks again with nobody to fire at; s the second of two may begin late, its way not clear before; how far off, and how far off its prow, it goes for anybody
@@ -533,7 +536,6 @@ export function createRogueGuns(world) {
   /** Whether the lightning is on, and its thread not let go of: its nose's prongs stay parted. */
   const parts = (now) => { for (let i = 0; i < now.length; i++) if (now[i].name === 'lightning' && now[i].begun && !(now[i].lies && now[i].lines[0] && now[i].lines[0].phase !== 'follow')) return true; return false; };
 
-  const stageOf = (c) => STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0);
   /** Whether a charge is due: it has made its other runs. */
   const owed = (c) => c.arms.runs >= STAGES[stageOf(c)].charges - 1 && rows.charge.can(c);
   /** Whom its next is at, of those it has something to begin at: one of yours by the shared rule, but a charge that is due at whom it flies round; with none of you to be had, the nearest of its other foes. */

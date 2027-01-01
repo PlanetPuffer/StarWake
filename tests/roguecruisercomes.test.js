@@ -255,6 +255,16 @@ test('with no clear place on the edge it comes with the raid, and the run has me
   assert.equal(came, 1);
 });
 
+test('one that has got away comes back with a raid, never lying dark, and as the run remembers it', () => {
+  const seed = due('edge'), back = { escapes: 2, plated: 'energy' }, sim = sectorAt(seed, { sheath: back });
+  Object.assign(sim.player.dmg, { hull: 1e9, hullMax: 1e9 });
+  assert.ok(sectorAt(seed).darkCruiser);
+  assert.equal(sim.darkCruiser, null);
+  assert.equal(sim.rogueCruiserDue, 'raid');
+  for (let i = 0; i < 60 * 240 && !sim.waveCruiser; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); if (!sim.waveCruiser) sim.killAllEnemies(); }
+  assert.deepEqual(sim.waveCruiser.back, back);
+});
+
 test('with no clear place on the edge and a rival flight drawn, it still comes with the raid', () => {
   const cast = castFor(newWar(4).campaign, 'compact'), flown = { territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, pilots: { cast, due: [cast[0].id], forced: false } };
   let seed = due('edge', flown);

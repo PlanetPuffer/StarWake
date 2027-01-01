@@ -1,0 +1,209 @@
+# The two navies' destroyers
+
+**Status:** build 1 of section 10 is built (the two models, drawn only: no run brings one yet; see "Built: build 1"). Builds 2 to 6 (their flight, fights, fleets, sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+
+**In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
+
+Each line is marked: *(Owner)* their words or choice; *(Ruling)* the coordinating session's; *(Proposed)* this document's, a builder may tune it inside the bounds given.
+
+## 1. What was asked
+
+- *(Owner)* "a destroyer is something that we see less of than an ordinary ship, but we still have 2-3 in say a fleet battle, or 1 or 2 in regular fights."
+- *(Owner)* Look: "I like H1 with how H2 opens its tip"; orange clear (`0xf07818`), not brownish. Compact: C1's body, C2's fan dish, arms short and blunt: "Reduce the horned effect on the body".
+- *(Owner)* Railgun: "Sure burning line works. Make sure the railgun whilst shape looks similar to Ironmaw, the design should vary too to indicate difference."
+- *(Owner)* Seismic charge: "ensure it differs enough from mines". Plates: "Add the plates".
+- *(Owner)* Penetrating missile: "No one penetration as in it does it in rotation with the other attacks". Turning your missile: "make it so it's every 20s".
+- *(Ruling)* One for each navy; none for the Bloom or the rogues. The attack is picked by where you are. In a group they take turns. Only one jams at a time.
+- *(Owner)* Out: a hanging ring of missiles; friends all firing together.
+- *(Owner, standing)* Any order, any weapon, any ship can win. They also go for squadmates and whatever hurts them. Sitting out must not pay. No single attack takes over a third of a weak pilot's healthy ship. A shot, its flame and its smoke are never wider than what it comes out of. Only super deadly warnings stand in the middle of the screen. Nothing is seen to appear or change as you fly near. Computer only. High plays smoothly.
+- *(Owner)* The Compact's drones: "they just attack right? Nothing fancy like the swarm. And they pretty much hover around shooting, instead of flying and strafing." And: "Make the drone last a bit longer too. Otherwise they are kind of useless? Or let the ship drop more drones?" *(Ruling)* Both.
+- *(Owner, agreed)* How often you meet one (section 3). A wave at most 10% harder. The railgun and the ring hurt its own friends in full. Your own navy's flies with you in fleet battles only. Jamming takes the whole radar near it until the dish breaks. The Bloom cannot capture one.
+
+## 2. The figures
+
+Today's, from `ROLE_STATS` (`src/sim/ai.js`), `POINTS` (`world.js`), `WAVE_WEIGHT` (`run.js`), `HULL`, `CHASE` (`cruiserwave.js`). The two right columns are *(Proposed)*.
+
+| | Gunboat | Dropship | Cruiser leading a wave | **Hegemony's destroyer** | **Compact's destroyer** |
+|---|---|---|---|---|---|
+| Length *(Ruling: about 100)* | under 20 | 44 | 320 to 360 | 100 | 100 |
+| Hull, before the sector's scale | 140 | 240 | 1,250 Vigil, 1,050 Bombard | 480 | 420 |
+| Shield | 60 | 100 | none | 60 | 160 |
+| Top speed | 50 | 42 | 28 | 36 | 40 |
+| Turn (yaw, rad a second) | 0.8 | 0.9 | 0.2 | 0.32 | 0.4 |
+| Pays, in all | 300 | 450 | 600 | 500 | 500 |
+| Wave weight | 2 | not listed (1) | leads: the wave is 0.9 (Bombard) or 0.8 (Vigil) of its size | 7 | 7 |
+
+- **Hull by sector:** the usual scale (`difficulty(s).hull`): 1.48 at sector 5, 1.60 at 6, then 0.06 a sector to 2.5. The plates' 40, the parts' shares and the drones' hull grow with it. The shield is scaled and comes back as every role's does (`ROLE_STATS`, `createDamageable`).
+- **Weight 7** is work in proportion to a gunboat's (540 to 580 against 200) and one more for plates and parts. Bounds 6 to 9, set by the bands. As with the flyers, it is the first gun's work that counts.
+- **Pay:** 380 for the ship, 120 for its parts (20 a plate; or 60 the dish, 30 a rack), each once. The ships it replaces pay about as much together: a sector's credits may not fall or rise by more than 5% (bounds 450 to 590, always between the dropship and the cruiser).
+- **How long it lasts**, aimed at and to be measured: average hand 20 to 40 s, weak 45 to 75 s, good 12 to 25 s, once they shoot at it and not at its drones. If it is too easy or too hard, change its hull or how often it attacks, never the harm of one blow.
+- **Its shape for hits** is boxes along the hull (`src/sim/hullboxes.js`), never one sphere: at 100 long a sphere would take shots 40 wide of it.
+- **It flies** nose on its mark, slowly: the Hegemony's holds 350 to 600 off, the Compact's 450 to 750. Farther off than that it comes in at full speed. It keeps clear of bodies and of its friends' hulls by the shared rule (`bodyclear.js`). It never rams and never flees.
+
+## 3. When you meet it
+
+All *(Proposed)* but the counts, which are the owner's.
+
+| Where | From | How many | In place of |
+|---|---|---|---|
+| Ordinary sectors in a navy's space, with a wave in space; planet skies high enough for it; never in a ground fight | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 7 of its wave's weight, gunboats and frigates first |
+| Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
+| Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 7 of weight |
+| Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | your capital's `BATTLE_ESCORT` pair |
+| An attack on your base, the ships above | sector 7 | 1 | the heavies of one group (`baseraiders.js`, `HEAVIES`) |
+
+- **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.
+- **Cap:** `WAVE_CAP` 1. The first of two may still be alive when the second comes. In a fleet battle three a side, five in all at the most.
+- **How the draw gets to 40 and 60.** They are the result, not a first throw that is then refused. One throw a sector at 0.40 (0.60 from 8). It then takes a wave that weighs at least 9, so that 2 are left beside it: by `waveSize` the four waves weigh 9, 10, 12, 13 at sector 5 and 10, 12, 13, 15 from 6, so there is always one before the last. A wave without a lone elite is taken first. Where every one has an elite, it takes that elite's place: the elite flies as a plain ship. A second throw, at 0.25 from sector 8, gives the second one another wave by the same rule.
+- **What leaves the wave:** whole groups until 7 are free, gunboats and frigates first, then the heaviest; what is freed over 7 comes back as darts.
+- **Counted** with `planWaves`, 2,000 seeds a line, boss-less sectors of a navy's space, before groups are taken out:
+
+| Sector | Has one | Has two | Took an elite's place (of all sectors; with a bounty) |
+|---|---|---|---|
+| 5 | 40.9% | 0 | 1.0% (4.5%) |
+| 6 | 40.0% | 0 | 3.9% (8.0%) |
+| 8 | 61.1% | 14.7% | 20.2% (29.8%) |
+| 9 | 60.5% | 14.8% | 18.6% (27.9%) |
+
+- **No wave is harder by more than 10%** in the average hand's harm taken or time, over 100 seeds with and without; the bands are never loosened. If it is, raise the weight, then lower the odds, then report.
+- The draw has its own stream, `rng.fork('destroyers')`, last, so no other draw shifts.
+- It jumps in as any big ship does, or is loaded with the sector; it is drawn whole from the first frame.
+- **Captured by the Bloom: no** *(Proposed)*. Its fight is its fan and its gun; grown over, both would go.
+
+## 4. What breaks
+
+Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`): a hit takes the hull as always, and the piece its line meets is hurt as much out of its own `share` of the hull; that spent, it comes off. So a shot at one of these parts is never wasted. The plates are not pieces: they keep harm off the hull. *(Proposed)*, but for the plates.
+
+| Part | Share | Its loss |
+|---|---|---|
+| Hegemony: the gun's sliding muzzle | 0.25 | no more railgun; the charge, the missile and the small guns are left |
+| Hegemony: each of its 2 engines | 0.2 | one: half its turn. Both: 0.35 of its speed, no turn; the gun still fires down its nose |
+| Hegemony: 3 plates a side | own hull 40 each | see below |
+| Compact: the fan dish | 0.22 | no jamming, nothing of yours turned back, and its missiles follow 1 s instead of 4 |
+| Compact: each rack of 3 drones | 0.12 | those still in it are gone, and it lets out no more |
+| Compact: its engines, two sides | 0.2 | as above |
+
+- **The plates** *(Owner; ruling)*. Three a side, over the waist; none at bow or stern. The shield takes a hit first; what gets past it meets the plate. If that is 12 or more at once (missile, rail, lance, cannon, mine; 12 at every sector), the hull takes 30% of it and the plate blows off, whatever was left of it: the other 70% is lost, and buys the bare place. Less than 12 wears the plate alone, till its 40 (times the sector's scale) is gone; what is over goes to the hull. The bare place takes 1.25 times. With two or three gone on a side, that side is its weak spot.
+- **Dish off early:** the Compact's destroyer is a missile boat with a blind salvo and the penetrating missile; it comes nearer (300 to 500) and lets a rack out at someone within 500 after 0.5 s. **Late or never:** it is beaten all the same; your missiles still count, since one in 20 s is turned.
+- **It always has something to fire:** the big missile, the salvo, the penetrating missile and the small guns cannot be shot off.
+
+## 5. Its attacks
+
+**Shared rules** *(Ruling where marked)*.
+- One attack at a time a ship. *(Ruling)* In a group they take turns: one token a side for all destroyers alive; the next may start its warning 2.5 s after the last one's harm is over.
+- Rest from the end of one attack to the next warning *(Proposed)*: 7 s in sectors 5 and 6, 6 s in 7 to 9, 5 s after. Bounds 4 to 8: this is the first number to tune.
+- **When two fit.** The Hegemony's: the charge, then the railgun, then the big missile; never the same twice in a row while another fits. The Compact's: a full rack when someone is close, else C1 and C2 by turns; beyond 900, C2 alone.
+- **No safe place** *(Ruling)*. Within 1,600 of it at least one attack reaches you, whatever is broken and on whatever side you are: the Hegemony's big missile from 300 to 1,600 and its small guns inside 500; the Compact's penetrating missile from 0 to 1,600. Farther off it comes in; with its engines gone it cannot, and whoever stays beyond 1,600 cannot hurt it from there without coming back.
+- **Small guns, both ships** *(Ruling: that there are some)*. Four: one on each flank, one above, one below, so that one or two bear on any place. The drawing (`round3.js`) names no turrets: they fire out of small ports flush in the hull, a flash and a bolt, nothing added to the look. Each fires at the nearest it can see within 500: a bolt of 2 before scale, 240 a second, 1.5 degrees of spread, one each 1.5 s, also between and during the attacks. They wear on you: to be measured, 0.5 to 1.5 hull a second for one who sits still at 300. They cannot be shot off and are not in the cap below.
+- Whom: `markFor`, `restAfter`, `spend` of `src/sim/bossquarry.js`: mostly you, a quarter of them a squadmate, sooner whoever hurts it. Whoever has not been shot at for longest counts as nearer, so one who sits far off is chosen too.
+- **The cap** *(Ruling)*. The thinnest ship is the Interceptor (`src/sim/progress.js`): hull 75, 71 with its Slipstream perk, and the Rapid shield's 35: 106 to 110. Enemy damage grows to 1.30 times by sector 6 and stays (`difficulty`). So no attack, all its parts together (slug and burning line, all six, all eight; all of a ship's drones over any 6 s), does more than **27** before scale to one ship: 35 after it, a third. One that passes the shield is held to a third of the hull alone: **18**, 23 after it. A test works both out from every ship frame, shield and perk in the game; a thinner ship lowers the harm, not the test.
+
+| Attack | When | Warning | What comes | Harm before scale | Sector 5 / 6 and on |
+|---|---|---|---|---|---|
+| **H1 Railgun** | its mark within 700 and within 20 degrees of its nose | the muzzle slides apart, the rail lights from the breech forward, 2.6 s; a thin orange lane from the muzzle follows its nose, then lies still for the last 0.9 s | the slug, at once, half width 2.5, 1,500 long; from 0.5 s after it its line burns for 3 s | 21, and the burning 1 each half second you are in it, 6 at most a ship: 27 | 26 + 7 / 27 + 8 |
+| **H2 Seismic charge** | someone has been 80 to 400 behind it, within 50 degrees of its stern, for 1 s | the charge drops off the chute, two orange lamps on it, fuse 1.5 s; then 0.35 s of silence | one ring, flat in the ship's own plane as it was rolled; out at 140 a second to 420; it cuts whatever part of a ship is within 5 of its plane, above or below | 27, once | 33 / 35 |
+| **H3 Big missile** | its mark 300 to 1,600 off, on any side | the cradle lights 1.2 s; the missile warning | speed 90, turning 1.0, 30 hull, life 10 s; halfway to its mark, or at 250 from it if that comes first, it opens into six, evenly round a cone of 12 degrees; each flies 110, chases 1.2 s at 0.6 rad a second, then flies straight, life 8 s | 4.5 each, 27 in all | 33 / 35 |
+| **C1 Eight missiles** | its mark within 900 | hatches lift in pairs, 1.2 s; the missile warning | eight, speed 95, turning 1.2 as `ENEMY_MISSILE`, but life 10 s (950); steered 4 s; at 60% of the way each jumps once, 45 along its line, in 0.2 s, never to nearer than 120 | 9 each at one, two or three on one mark; more than three share 27 | 33 / 35 at most |
+| **C2 Penetrating missile** | its mark within 1,600, on any side; after each C1 | the great hatch opens and its rim lights blue, 1.6 s; the missile warning, with its own word | one, speed 85, turning 1.0, 18 hull, life 19 s (1,615) | 18, past the shield to the hull | 22 / 23 |
+| **C3 Yours turned back** | 20 s since the last, dish standing, a missile of yours within 500 | the dish lights 1.2 s before | the nearest one turns round on whoever sent it and flies on as an enemy's | its own, at most 27 | 33 / 35 at most |
+| **C4 Jamming** | while its dish stands and you are within 900 | a line in the comms as it starts; the dish's face glows low | your radar shows snow: no dots but the destroyer's own | none | |
+| **C5 Drones** | a rack is full and someone is within 350 for 1.5 s; the second rack 10 s after the first | the cells' lamps light 0.8 s | three a rack, six in the air at most; they spread out and hover round their ship, turn to face you and fire small aimed bolts | 2 a bolt, one each 3.2 s a drone: six do 24 at most in any 6 s | 30 / 31 at most in any 6 s |
+
+- Letting a rack out is a turn; the drones then fire by themselves beside the other attacks. C3 and C4 run beside them on clocks of their own, because neither hurts by itself. C3 never begins within 1.5 s of a missile's warning at you.
+- **H1's slug goes through everything** *(Owner)*: rocks, wrecks, ships of either side, its own friends for full harm. It stops only on a planet or moon and in a capital's or station's hull. Its friends do not move out of the lane and it does not wait for them: leading it on to them is meant to work.
+- **H1 is not the Ironmaw's** *(Owner)*. Shared: only the look of a bolt out of an open rail. The world's `fireRail` hits you and your wing alone, so the hit is new. Different: the Ironmaw charges by banks, 6 s, 100 harm. Here two halves of the tip slide apart, the light runs forward along one rail, and after the shot separate embers drift and die along the line, thinner than the muzzle. No solid beam stays.
+- **H2 is not a mine** *(Owner)*: nothing sets it off but its fuse, it cannot be shot, it does not hunt, it leaves nothing. A step up or down clears the ring: with your whole ship more than 5 from its plane you are safe. It cuts its own friends for the same harm and breaks small rocks. It is not the pulse drone's shell (`emitWave`, `sim.rings`), which is a ball; the pool can be shared, the test for a hit is new: distance to the plane, and to the edge.
+- **H3** shot before it opens takes all six with it.
+- **C1 with the dish broken:** missiles in the air stop turning 1 s later, and new ones follow 1 s (C2 as well; it then flies straight). They still jump.
+- **C5, how they fly** *(Owner)*. They attack, no more: no passes, no ramming, no latching, no formation. Each has a place of its own 40 to 150 from the ship's hull, flies there at 45, drifts gently in it and turns at 1.5 rad a second. First bolt 2 s after it is there, then at whoever is nearest within 350 of it, 220 a second, 2 degrees of spread. They never leave their ship: fly off and you are rid of them. They stay until they are shot; when the ship dies they go dead at once and drift.
+- **C5, how much they take** *(Ruling)*. Hull 62 before the sector's scale, class `armoured`, no shield. The stock pulse gun does 8 bolts of 10 a second (`arsenal.js`, `pulse.l1`), and energy counts once on armour: 92 hull at sector 5, 99 at 6, 107 at 8, so 1.2 to 1.4 s held on one; the best pulse gun (192 a second) 0.5 to 0.8 s. **Any one explosive hit takes a drone whole**, a direct one or a blast's (`damageKind`): a rocket (45), a flak burst (48) or a mine (50) would not at every sector by harm alone. A blast takes every drone in it.
+- **C5, more of them** *(Ruling)*. 20 s after the last drone of a rack is gone the rack is full again, and lets out three more when someone is close. For the last 3 s of the 20 the new ones are seen to come up out of the hull into their cells, lamps dark until they sit. **Shoot the racks off and no more come:** that is the way to stop them; the comms and the guide say so.
+- **C2** is drawn to flares as any missile is, and one shot from a rack of yours kills it. It carries no breach (`breach.js` is yours alone).
+- **C4** never hides a missile warning, a lane, the objective's arrow or the arrow to the destroyer. Your squad is not hindered. Only one jams at a time; the nearest standing dish does.
+
+**What you can do, by weapon.** None is needed; none is shut out.
+
+| You bring | Against the Hegemony's | Against the Compact's |
+|---|---|---|
+| Pulse, carbine, needles | wear a plate, or its bow and stern; shoot H3 before it opens | the dish from ahead and above; C2; the drones, which hang still |
+| Cannon, rail, lance | one plate a hit, then the bare side | dish in two or three hits |
+| Beam | the bare side while it turns after you | the drones one by one; the dish |
+| Missiles, torpedoes | a plate each; two at the same side | send two: it turns one. Or fire from within 170: a missile of 140 to 150 is there before the 1.2 s of its dish are over |
+| Flak, bursts | the six after they open; the engines | the eight as they bunch; the drones |
+| Mines | in its way: it turns slowly | the same; its drones set them off |
+| Flares, decoys | H3 | C1 and C2 |
+| A slow ship | lie off its beam: it turns 0.32 a second | shoot the salvo down: at most three at you with a squad |
+
+## 6. Who fights whom
+
+- **Each other's navy:** in a fleet battle they use the same attacks on ships of the other side, at `FLEET_FIRE` (3 times) as all fleet ships do; one in three of H1, H3, C1 and C2 goes for a capital's part; the ring, the drones and the small guns never do. The Compact's drones go for small ships only.
+- **What the dish turns:** the enemy's turns missiles of yours, your squad's and, in a fleet battle, your side's small ships'. Your own navy's turns those of the other side's small ships and destroyers on whoever fired them. None turns a capital's or a cruiser's, or anything of the Bloom's. Your own navy's jams nobody.
+- **The Bloom:** both navies' fight it where the game already has them meet; H1 cuts a whole pack.
+- **Rogues:** a raid's ships shoot at it and it at them, by the same rule. The rogues' cruiser counts it as a big ship.
+- **Your own side's** does all this for you, and answers no order. Its slug and its ring hurt you too, at half, and it does not fire while you are in its lane.
+
+## 7. What is seen and heard
+
+- **Far form:** at most 6,000 triangles, drawn with the same moving parts. As built: Hegemony 5,907, Compact 5,446.
+- **Triangles.** At most 14,000 near (the hull; engine flames, 904 a ship, are on top). As built: Hegemony 12,803 near with its flames (hull 11,899), Compact 13,564 (hull 12,660). A racked drone is drawn without what its cell hides (390; at most 400). As it leaves, the Swarm's whole drone takes its place in the same step and pose, so that only what was hidden is new. Two draws a ship, and one instanced draw for shots and embers.
+- **Wreck:** it breaks across the waist in two pieces and burns out as a cruiser's do (`breakUp`, `comeApart` in `cruiser.js`), at a third of the size; its blast 25 within 40. The pieces fade out of your sight only.
+- **Sounds**, from the library, each its own: the rail's rising whine and one flat crack; the charge's drop, true silence for 0.35 s (only the world's sounds, never voices or warnings), then a low thump; six small pops; eight soft hatch knocks and a tick at each jump; one long low note for the penetrating missile; the dish's rising hum; static while jammed.
+- **Comms,** few words, each at most once a fight. Nothing of it in the middle of the screen but the missile warning the game already has, for H3, C1 and C2.
+  - "Destroyer on the field.": an enemy's has arrived.
+  - "Its sides are bare.": the second plate of one side is gone.
+  - "Our radar is jammed. Break that dish.": the snow begins.
+  - "It turned our missile.": the first of yours or your squad's to be turned.
+  - "More drones. Shoot the racks off.": a rack lets out its second three.
+- **Radar and names:** its own mark, between a gunboat's and a cruiser's in size. It reads DESTROYER.
+- **Guide:** one page each in Ships (`src/sim/encounterfacts.js`, the list in `encounters.js`), open once met. The Compact's says: no racks, no more drones.
+- **Medals and counts:** whatever a gunboat's kill counts for, the same; no new medal. Places: `sim.defeated` and `sideDefeats` (`world.js`), the rows of `encounters.js`, `encounterfacts.js`, `POINTS`. Drones pay and count nothing: they come back.
+
+## 8. What it may cost
+
+- The frame on High in a fleet battle with five of them (three and two), all drones out and their attacks: at most 1 ms more than the same scene without, and under the 12 of the budget (`npm run gpuframe`). Build 4 measures it; if High does not hold it says so, and the number of them is then the owner's to decide. The drones in the air are one instanced draw.
+- In the sim: nothing allocated a step; all five together, 30 drones and their bolts with them, at most 0.25 ms a step; `perf`, `fleetperf` and `squadronperf` hold with their limits as they are.
+- *(Proposed, not measured)* All of this section. Pools fixed, for five ships: 5 lanes with 24 embers each, 5 rings, 40 missiles, 30 drones (six a ship), 60 small bolts (some 28 of the guns and 15 of the drones fly at once).
+
+## 9. What is shared, what is new
+
+| Attack | Shared | New |
+|---|---|---|
+| H1 | a lane as `lineshot.js` lays it | the hit through everything on every side (`fireRail` meets only you and your wing), the burning line |
+| H2 | the pool `sim.rings` | flat ring, chute, silence |
+| H3 | enemy missiles of `ordnance.js` | opens into six |
+| C1 | the same; the hatches' rhythm as `launchdoors.js` | the jump, the steering that ends with the dish |
+| C2 | the same; the `pastShield` parameter of `applyDamage` (`damage.js`); `flares.js` | none |
+| C3 | the same pool: the missile changes `owner` and target | the turn itself |
+| C4 | nothing | all of it, in the radar's drawing. Call it `snow`: `jam` is already a gear jamming (`world.js`) |
+| C5 | the drone's drawing (`droneswarmview.js`) | hovering in a place by the ship, turning to face, firing, the rack filling: the Swarm's flock (`droneswarm.js`) is a formation and is not reused |
+| Small guns | enemy bolts | four ports, each with its own mark |
+
+Turns and marks: `bossquarry.js`. Plates: a rule of its own in the new file.
+
+## 10. The builds, in order
+
+Each is one PR, off in play until build 5: until then only a debug key brings one (`src/input/debugkeys.js`). *Full* tier unless said.
+
+1. **The two models.** Opus. `src/gen/shipkit/destroyers.js`, `src/render/destroyerview.js`, a shot scenario; round three redrawn in the game's kit, moving parts (muzzle, plates, hatches, fan, racks), far form, racked drones cut. Run `modelcheck` on both at rest and through every travel, `gpuframe`. Tests: `destroyermodel.test.js` (limits of section 7, muzzle and hatches clear of the hull). Film: each opening and shutting, all round, from the side too.
+2. **The Hegemony's in flight and fight.** Opus. `src/sim/destroyer.js` (stats, flight, parts, plates, turns), `src/sim/destroyerhegemony.js`, small lines in `ai.js`, `world.js`. Tests: each attack's warning, cap and way out; a friend is cut; above and below the ring is safe; shot early, no six; plates; with gun and engines gone, one who sits still at any place within 1,600 is hurt. Film: all three attacks, a plate blown off, a kill from the bare side.
+3. **The Compact's.** Opus. `src/sim/destroyercompact.js`, the radar's snow in `src/ui/radar.js` and `radarmodel.js`. Tests: shares of eight; dish off at once and in mid flight; one turned each 20 s, never under 1.2 s of warning; one jams of two; six drones at most, hovering by their ship, 24 at most in any 6 s, dead with it; a rack full again after 20 s, never once it is shot off; one explosive hit a drone; dish and engines gone, nobody within 1,600 is safe. Film: the same, with the dish broken half way, and a rack seen to fill.
+4. **In fleets and at your base.** Opus. `battle.js`, `baseraiders.js`, your own side's rules, what the dish turns. Run `battlesim`, `fleetperf`, `baseperf`. Film: a fleet battle with two of theirs and one of yours. Measure the frame and the step with three and two (section 8).
+5. **In ordinary sectors, on for all.** Opus. `run.js` (weight, cap, stream, the wave it takes), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the count of section 3 as a test (40 and 60 within 3); the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
+6. **Pages, sounds, comms, changelog.** Sonnet, *small*. `encounterfacts.js`, `encounters.js`, `messages.js`, `src/audio/sounds.js`. Run `encounterpages`, `soundevents`, `mix`. Film: none; the two pages as pictures.
+
+Builds 2 and 3 use sounds the game has; 6 gives them their own.
+
+## Built: build 1
+
+The two models, drawn only: no run brings one yet.
+
+- **Where:** `src/gen/shipkit/destroyers.js` (shapes, fittings, `MUZZLES`), `src/render/destroyerview.js` (near and far form, parts shot off and thrown off), `npm run shot -- destroyers --side compact|hegemony`, `docs/mockups/destroyers/built.js` (beside the approved round three), `tests/destroyermodel.test.js`.
+- **Checked:** `modelcheck` clean on both at rest and through every travel; every muzzle and hatch has a clear way out.
+- **Frame** (`gpuframe`, best of 5, High / Low): two destroyers 5.2 / 1.5 ms against 4.7 / 1.0 without; from afar 4.7 / 1.0. Where the far form takes over, 0.082% of the picture changes.
+- **Making a shape** (best of 3 fresh processes, on a busy machine): all slices under 8 ms but one of each near form (Hegemony 10, Compact 9.4), both in the kit's shared finishing, not in these drawings; under 6 ms once warm.
+
+## 11. Doubts about the drawing
+
+- **The folded fan stands like a glasshouse from the side.** Build 1 lowers it: the drum under it 25% flatter, no lit panes on it when shut. If its approved outline from above changes at all, it goes back to the owner.
+- **The open poses never went through `modelcheck`.** `round3.js` hands them out as `OPEN`, and the check reads `MODELS` only. Build 1 checks them, and every pose between, before anything else.
+- The Hegemony's plate that blows off is drawn on the right only; all six must be able to.

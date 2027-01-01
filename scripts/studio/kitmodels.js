@@ -43,6 +43,7 @@ import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { DIVERS } from '../../src/gen/divers/index.js';
+import { DESTROYERS } from '../../src/gen/shipkit/destroyers.js';
 import { FORTS } from '../../src/gen/forts/index.js';
 import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
@@ -240,7 +241,8 @@ const ALL = [
   ...Object.entries(SHORE_KINDS).map(([name, { draw, unit, paints }]) => ({ name: `shore ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf, fibre: 0xc3cacf } })),
   ...Object.entries(LITTER).map(([name, { draw, unit, paints }]) => ({ name: `litter ${name}`, draw, unit, paints: { ...paints, accent: 0xc3cacf } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
-  { name: 'rogue cruiser', draw: rogueCruiser, unit: 3, palette: SHEATH_PALETTE, paints: SHEATH_PAINTS, travel: SHEATH_TRAVEL, base: { parted: 0, lean: 0 } },
+  ...[null, { escapes: 1, plated: 'energy' }, { escapes: 2, plated: 'kinetic' }, { escapes: 3, plated: 'explosive' }, { escapes: 3, plated: 'acid' }].map((back) => ({ name: back ? `rogue cruiser back ${back.escapes} ${back.plated}` : 'rogue cruiser',
+    draw: (k) => rogueCruiser(k, back ?? undefined), unit: 3, palette: SHEATH_PALETTE, paints: SHEATH_PAINTS, travel: SHEATH_TRAVEL, base: { parted: 0, lean: 0 } })),
   ...Object.entries({ ...DRAW_RIVAL_SAT, ...DRAW_BLOOM_SAT }).map(([id, draw]) => ({ name: `rivalsat ${id}`, draw, show: { kind: 'cruiser', id }, travel: RIVAL_SAT_TRAVEL, base: Object.fromEntries(Object.keys(RIVAL_SAT_TRAVEL).map((d) => [d, 0])) })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
@@ -301,6 +303,7 @@ const ALL = [
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
   ...Object.entries(FORTS).map(([side, warship]) => ({ name: `sky fortress ${side}`, warship })),
+  ...Object.entries(DESTROYERS).map(([side, warship]) => ({ name: `destroyer ${side}`, warship, allow: (side === 'compact' ? ['rack-r', 'rack-l'] : ['missile', 'charge']).map((p) => ({ kind: 'loose', part: p, why: 'it has just been let go and is on its way' })) })),
   ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
