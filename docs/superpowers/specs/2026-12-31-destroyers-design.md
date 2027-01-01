@@ -235,7 +235,7 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 | | climbs or dives | 0 | 0 | 0 |
 | Great missile | flies straight on | 98 | 26.5 | 27 |
 | | turns hard as it opens | 2 | 0.2 | 9 |
-| | shoots it, average hand, stock gun | 40 (60 shot down whole) | 7.6 | 27 |
+| | shoots it, average hand, stock gun | 40 (60 shot down whole) | 10.3 | 27 |
 
 **No safe place.** A pilot who keeps still at 26 places round it (eight round about, eight above, eight below, overhead and underneath), its engines whole:
 
@@ -248,7 +248,7 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 **Frame** (`gpuframe`, High): the six just opened 5.6 ms, with main's trails 5.5; the Arsenal's volley of 24 missiles 5.6 against 5.7; a barge's rockets 7.3 against 7.2. The first great missile of a run adds at most 1.4 ms to its frame, so it is not warmed up beforehand.
 
 **Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
-- **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six drawn as six lights that spread to a flower 32 out in 0.4 s and come back over 0.6 s (`FLOWER` in `greatmissile.js`). *(Ruling)* The flower is a look alone: the six fly, are shot and strike where they did before it, so the hit table above stands to the figure (straight 98, turns 2, shoots 40 of 100 and 7.6 a missile). Made first in the flight itself, it drew the six out from in front of the shots that opened them, and a pilot who shot took 10.3 instead of 7.6. The price: in that second a shot must go where they fly, up to 32 inside where they are seen. On a pilot who flies in the missile may open far nearer than 250, and then the flower is narrower and sooner over by the time the six have left to him, so that each is drawn where it flies (within 2) when it strikes. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
+- **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six flying out as six lights to a flower 32 out in 0.4 s and back over 0.6 s (`PETAL.flower` in `bigmissile.js`). *(Ruling)* The flower is flown, not only drawn: what is seen, shot at, marked and hit is one place. It lies on top of the way each steers, so they arrive when and where they would have. A pilot who flies on or turns is hit as before (98, 2 of 100), and one who shoots as often (40, with 60 brought down whole), but for 10.3 a missile over all instead of 7.6, since the six are no longer bunched in front of the shots that opened them; accepted. On a pilot who flies in it may open far nearer than 250: of 52 opened within 180 of him 28 hurt him, for 9.2 each, against 26 and 13.0 had it stayed whole, so the flower is as wide there. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
 
 ## 11. Doubts about the drawing
 
@@ -265,7 +265,7 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 | ring: climbs or dives 0.3 s after the lamps | 100 | 0 | 0.0 |
 | missile: flies straight on | 100 | 98 | 26.5 |
 | missile: turns hard as it opens | 100 | 2 | 0.2 |
-| missile: shoots it, an average hand, a stock gun | 100 | 40 | 7.6; 60 brought down whole |
+| missile: shoots it, an average hand, a stock gun | 100 | 40 | 10.3; 60 brought down whole |
 
 - *(Ruling)* H3 takes 55 to bring down, not 30, so that an average hand with a stock gun does it in about half his tries: 103 of 200 from 54 to 60, 83 of 200 at 62, 72 of 100 at 50.
 - *(Ruling)* It does not let go at a mark it cannot catch: `cradleFits` asks whether the great one and then its six have the way in them to come to him, by how fast he draws away along the line between them. So 31 of 131 who flew straight on were not shot at, and 98 of the 100 it was let go at were hit. One who circles draws away not at all, and has his first shot within 6 s anywhere from 700 to 1,200 off.

@@ -1,6 +1,6 @@
 // The Hegemony's destroyer's great missile as it flies (sim/bigmissile.js; the destroyers' design, §5, H3): the very one that lay in its cradle
 // (gen/shipkit/destroyers.js GREAT_BODY); its shell parting in six round a short hard flash, in a ring of its bolts, its engine falling behind; and the six small ones that were in it,
-// lights drawn in a flower that spreads and bends in, which is a look alone: they fly as they did, and are shot and strike where they fly. One draw for each of the four in one paint that keeps some light of its own, as the ship's does, and one for the bolts;
+// lights that spread in a flower and bend in. One draw for each of the four in one paint that keeps some light of its own, as the ship's does, and one for the bolts;
 // none while there are none; nothing is made a frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -15,16 +15,8 @@ const SMALL = Object.freeze({ r: 0.72, long: 4.2, rounds: [[0, 0.02, 'accent'], 
 /** The fires, all narrower than what they drive: the glow at a tail, across, and how wide a ribbon is (half of it, where it is young). */
 export const GREAT_FIRE = Object.freeze({ glow: 7.5, ribbon: 2.6 }), SMALL_FIRE = Object.freeze({ glow: 1.2, ribbon: 0.36 });
 const CATCHES = 0.3; // s it drops and swings round before its motor lights
-/** The flower of the six as they come out: each drawn `wide` off where it flies by `out` s and back on it `back` s later, its glow `glow` wider while furthest out: you see six lights spread from 600 off. All of it less, and sooner over, where they come out nearer their mark than that: each is where it is seen by the time it can strike. */
-export const FLOWER = Object.freeze({ wide: 32, out: 0.4, back: 0.6, glow: 9 });
-/** How far off its way one of the six is drawn `age` s after it came out with `room` s till it may strike; `_spread.grows`: how fast that grows. */
-function spread(age, room) {
-  const share = Math.min(1, room / (FLOWER.out + FLOWER.back)), wide = FLOWER.wide * share, out = FLOWER.out * share, back = FLOWER.back * share;
-  const a = (age / out) * (Math.PI / 2), b = ((age - out) / back) * Math.PI;
-  if (age >= out + back) return 0;
-  _spread.grows = age < out ? (wide * Math.cos(a) * Math.PI) / (2 * out) : (-wide * Math.sin(b) * Math.PI) / (2 * back);
-  return age < out ? wide * Math.sin(a) : (wide * (1 + Math.cos(b))) / 2;
-}
+/** How much wider the glow of one of the six is while it is furthest out in the flower: you see six lights spread from 600 off. */
+const SPREADS = 9;
 /** The shell parting: how long it is seen (s), how fast its pieces go out (u/s) and turn (radians a second), how soon they fall behind; the flash, its heart and all of it, across and for how long. */
 const PARTS = Object.freeze({ lasts: 0.8, out: 62, turn: 7, drag: 1.1, heart: 20, hot: 0.1, flash: 54, flashes: 0.15 });
 /** Its bolts, flung out in a ring: how many, how long they are seen (s), how far out they come, how long each is, how unlike one another, and how wide (softlines.js). */
@@ -33,7 +25,6 @@ const BOLTS = Object.freeze({ count: 40, lasts: 0.6, out: 66, long: 7, unlike: 0
 const WARNS = Object.freeze({ from: 4, to: 2 * R, ahead: LONG / 2 + 0.5, down: Object.freeze([0, -13, -6]) }), LAMP = new THREE.Color(1.9, 0.72, 0.13);
 const FILL = 0.36; // how much of its paint shows with no light on it, as the destroyer's (gen/shipkit/destroyers.js)
 const FIRE = new THREE.Color(3, 1.45, 0.5), FLASH = new THREE.Color(2.2, 1.15, 0.42), HEART = new THREE.Color(5, 4.4, 3.4), BOLT = new THREE.Color(1, 0.6, 0.24);
-const _at = new THREE.Vector3(), _spread = { grows: 0 }; // (`grows`: how fast what `spread` gave last does)
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _turn = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 
@@ -89,9 +80,8 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
   const six = made('greatMissileSmall', turned(SMALL), small);
   const meshes = [whole, shell, engine, six], bolts = createSoftLines(scene, OPENINGS * BOLTS.count, 'greatMissileBolts');
   const open = Array.from({ length: OPENINGS }, () => ({ age: Infinity, at: new THREE.Vector3(), turn: new THREE.Quaternion() }));
-  /** Its fire, its middle drawn at `_at`. */
   const fire = (o, long, { glow, ribbon }, wider = 0) => {
-    _p.copy(_at).addScaledVector(_z, -long / 2);
+    _p.copy(o.pos).addScaledVector(_z, -long / 2);
     effects.flame(_p, FIRE, glow + wider, 0.04);
     ribbons.follow(o, _p, ribbon);
   };
@@ -112,12 +102,10 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
     add(o) {
       const mesh = o.big ? whole : six;
       if (mesh.count === mesh.instanceMatrix.count) return;
-      _at.copy(o.pos); _s.copy(o.vel);
-      const off = o.petal ? spread(PETAL.life - o.life, o.room) : 0;
-      if (off) { _at.addScaledVector(o.aside, off); _s.addScaledVector(o.aside, _spread.grows); } // (its nose the way it is seen to go)
+      if (o.flower && o.pos.distanceToSquared(o.prev) > 1e-6) _s.copy(o.pos).sub(o.prev); else _s.copy(o.vel); // (in the flower it goes another way than it steers)
       lay(_s, _q);
-      mesh.setMatrixAt(mesh.count++, _m.compose(_at, _q, _s.setScalar(1)));
-      if (o.big) { if (o.life < GREAT_MISSILE.life - CATCHES) fire(o, LONG, GREAT_FIRE); } else fire(o, SMALL.long, SMALL_FIRE, (FLOWER.glow * off) / FLOWER.wide);
+      mesh.setMatrixAt(mesh.count++, _m.compose(o.pos, _q, _s.setScalar(1)));
+      if (o.big) { if (o.life < GREAT_MISSILE.life - CATCHES) fire(o, LONG, GREAT_FIRE); } else fire(o, SMALL.long, SMALL_FIRE, o.flower ? (SPREADS * o.flung) / PETAL.flower.wide : 0);
     },
     /** `ship` has one lit in its cradle, `t` s from leaving it. */
     lights({ flight: { position, quaternion }, attacks: { cradle: { t } } }) {
