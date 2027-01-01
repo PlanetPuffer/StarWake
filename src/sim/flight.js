@@ -112,6 +112,7 @@ export function createFlightState({ position, quaternion, params = FLIGHT_DEFAUL
     knock: 0,          // seconds of knock left
     knockMax: 0,       // the knock's full length
     spin: new Vector3(), // the tumble: angular velocity in world space, rad/s
+    slides: false,     // flown last where its mind set, whatever way its nose points (see below)
     held: false,       // pushed off something that never breaks since it last flew (see stepAtmosphere)
   };
   forwardOf(state.quaternion, state.velocity).multiplyScalar(lerp(params.minSpeed, params.maxSpeed, state.throttle));
@@ -290,7 +291,8 @@ function fly(s, c, p, dt, yawScale, authority, align, brakeTo) {
 
   // Slid where its mind sets (`c.drift`, a velocity: a great ship that keeps its face on you), its velocity eases there
   // at its acceleration, whatever way its nose points; its throttle then only lights its engines.
-  if (c.drift) {
+  s.slides = !!c.drift;
+  if (s.slides) {
     const gap = _dir.copy(c.drift).sub(s.velocity).length(), most = p.accel * dt;
     if (gap <= most) s.velocity.copy(c.drift);
     else s.velocity.addScaledVector(_dir, most / gap);

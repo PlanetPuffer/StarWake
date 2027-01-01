@@ -8,6 +8,7 @@ import { noteHarm } from '../src/sim/bossquarry.js';
 import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
+import { stepLines } from '../src/sim/lineshot.js';
 import { POINTS } from '../src/sim/world.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { squadronSim } from './handskit.js';
@@ -321,7 +322,7 @@ test('its opening is told as it begins, and a jet with how hard it will push', (
 
 test('flying it makes nothing anew a step, its hull and its parts stood with it', () => {
   const player = { id: 1, alive: true, flight: { position: V(), velocity: V(0, 0, -40), quaternion: new Quaternion() } };
-  const sim = { time: 0, player, wing: [], enemies: [], cruisers: [], solidHulls: [], waveCruiser: null, difficulty: { hull: 1 }, lastSeen: V(), lines: [], ordnance: { forEachActive() {} }, projectiles: { spawn() {} }, boss: null, station: null };
+  const sim = { time: 0, player, wing: [], enemies: [], cruisers: [], solidHulls: [], waveCruiser: null, difficulty: { hull: 1 }, lastSeen: V(), lines: [], ordnance: { forEachActive() {}, spawn: () => null }, projectiles: { spawn() {} }, boss: null, station: null };
   let ids = 2;
   const its = createRogueCruisers({
     sim, seed: 3, emit() {}, newId: () => ids++, bodies: [], wreck: null, sees: () => true, foes() {}, shock() {}, grind() {}, withdraw() {},
@@ -331,8 +332,8 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
       return part;
     },
   });
-  const c = its.stand({ palette: {} }), states = new Set();
-  const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); states.add(c.fly.state); });
+  const c = its.stand({ palette: {} }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
+  const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); stepLines(sim.lines, DT, io); states.add(c.fly.state); });
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)
 });
