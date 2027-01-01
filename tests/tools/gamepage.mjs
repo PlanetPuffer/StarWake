@@ -581,8 +581,8 @@ const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.gro
     const V = sim.player.flight.position.constructor, spot = (i) => { const u = 520 + (i * 53) % 210, v = -150 + (i * 97) % 300, x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + 60 + (i * 41) % 130, z); };
     up().forEach((e, i) => e.flight.position.copy(spot(i)));
     for (let i = 0; i < 5; i++) { const [e] = sim.spawnGroup('strafer', spot(20 + i), 1, undefined, i, { side: theirs, radius: 7 }); e.falls = true; sw.advance(1 / 60); sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 0.1, radius: 5 }); sw.advance(0.1); } }`;
-/** Page code: the Compact's destroyer 230 ahead of you in the sim, nothing else of it at work, its drones hung or all six `out` at their places. */
-const COMPACT = (out) => SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, at = f.position.clone(), turn = f.quaternion.clone();
+/** Page code: the Compact's destroyer 230 ahead of you, for the Hegemony, in the sim, nothing else of it at work, its drones hung or all six `out` at their places. */
+const COMPACT = (out) => `sw.progress.side = sw.run.side = 'hegemony'; ${SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, at = f.position.clone(), turn = f.quaternion.clone();
     s.killAllEnemies(); sw.advance(1); const place = new V(0, -30, -230).applyQuaternion(turn).add(at), q = turn.clone().multiply(turn.clone().setFromAxisAngle(new V(0, 1, 0), 2.3));
     const e = s.spawnEnemy('destroyercompact', place, q.clone(), undefined, { side: 'compact' }), { racks } = e.attacks; e.small.left.fill(Infinity); s.invincible = true;
     const six = () => racks.list.flatMap((r) => r.out).filter((d) => d.deck.there).length === 6;
@@ -590,7 +590,7 @@ const COMPACT = (out) => SPACE('belt', 12, `{ const s = sw.sim, f = s.player.fli
       f.position.copy(at); f.quaternion.copy(turn); f.velocity.set(0, 0, 0); e.flight.position.copy(place); e.flight.quaternion.copy(q); e.flight.velocity.set(0, 0, 0);
       if (e.attacks.now !== 'drones') { e.attacks.rest = 0; e.attacks.salvo.phase = e.attacks.breach.phase = null; } if (!${out}) racks.near = 0;
       sw.advance(1 / 60); }
-    if (${out} && !six()) throw new Error('they never came out'); sw.view.redraw(); }`);
+    if (${out} && !six()) throw new Error('they never came out'); sw.view.redraw(); }`)}`;
 /** Page code: the navies' destroyers stood ahead of you, each `[side, its place in your ship's frame]`, a quarter turned to you. */
 const DESTROYERS = (ships) => SPACE('belt', 12, `{ const f = sw.sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor; sw.view.destroyers.clear();
     for (const [side, at] of ${JSON.stringify(ships)}) sw.view.destroyers.add(side, { position: new V(...at).applyQuaternion(f.quaternion).add(f.position), quaternion: f.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), 2.3)) });
