@@ -8,6 +8,7 @@ import { sanitizeSave } from '../src/platform/savemerge.js';
 import { createSaveClient } from '../src/platform/saveclient.js';
 import { createStorage } from '../src/platform/storage.js';
 import { mergeProgress } from '../src/sim/progress.js';
+import { mergeVolume } from '../src/audio/volume.js';
 
 /** A localStorage stand-in with the parts the save code uses. */
 function fakeBacking(initial = {}) {
@@ -131,7 +132,7 @@ test('a load goes through the merge functions: junk and old saves repair to a va
   assert.ok(keys.loadouts.wayfarer);
   assert.equal(keys.quality, 'high');
   assert.equal(keys.frameRate, '60');
-  assert.deepEqual(keys.volume, { music: 1, effects: 1, off: true }, 'it starts silent');
+  assert.deepEqual(keys.volume, mergeVolume(null, true), 'it starts silent');
   assert.equal(keys.lastRun, null);
   assert.equal('mystery' in keys, false);
   assert.ok(keys.tuning && typeof keys.tuning === 'object');
@@ -147,10 +148,10 @@ test('a save keeps its frame rate setting, and one from before it gets the defau
 
 test('a save keeps its volume, and one from before the sliders comes back as loud as it was, or as silent', () => {
   const kept = (keys) => sanitizeSave(buildSave('s', { progress: richProgress(), ...keys }, 5), 1).keys;
-  assert.deepEqual(kept({ volume: QUIET, muted: true }).volume, QUIET);
-  assert.deepEqual(kept({ muted: false }).volume, { music: 1, effects: 1, off: false });
-  assert.deepEqual(kept({ muted: true }).volume, { music: 1, effects: 1, off: true });
-  assert.deepEqual(kept({}).volume, { music: 1, effects: 1, off: true });
+  assert.deepEqual(kept({ volume: QUIET, muted: true }).volume, mergeVolume(QUIET), 'the two sliders of old');
+  assert.deepEqual(kept({ muted: false }).volume, mergeVolume(null, false));
+  assert.deepEqual(kept({ muted: true }).volume, mergeVolume(null, true));
+  assert.deepEqual(kept({}).volume, mergeVolume(null, true));
   assert.ok(!('muted' in kept({ muted: false })));
 });
 

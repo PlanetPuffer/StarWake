@@ -1768,7 +1768,7 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
 const BY_FLOATING = (pick, off, turn = 0.7, up = 0.25) => `(() => {
   const sw = starwake, { sim } = sw, c = sw.gfx.camera, V = c.position.constructor, it = ${pick};
   if (!it) return 'FAIL: none here';
-  for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  for (const id of ['hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   const at = new V().copy(it.pos.isVector3 ? it.pos : new V(...it.pos)), star = sim.plan.star ? new V(...sim.plan.star.pos) : new V(1, 0.6, 0.4).multiplyScalar(1e5);
   const lit = star.sub(at).normalize(), side = new V(0, 1, 0).cross(lit).normalize();
   c.position.copy(at).addScaledVector(lit.multiplyScalar(Math.cos(${turn})).addScaledVector(side, Math.sin(${turn})).add(new V(0, ${up}, 0)).normalize(), it.radius * ${off});
@@ -1848,7 +1848,7 @@ const LIGHTNESS = (name) => `(() => {
 /** The mimic of STILL_SPACE, `open` of the way burst (0: asleep) with `say` done to its handle `u`, its middle `V`, radius `r`; seen from `off` radii, `turn` (radians) round from straight ahead of it. */
 const MIMIC = (open, off, turn, say = '') => `(() => {
   const sw = starwake, { ship } = window.__still.mimic, c = sw.gfx.camera, V = c.position.constructor, r = ship.radius;
-  for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  for (const id of ['hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   let mesh = null;
   sw.gfx.scene.traverse((o) => { if (o.userData.wake && o.position.distanceTo(ship.flight.position) < 1) mesh = o; });
   if (!mesh) return 'FAIL: not drawn';
@@ -3451,7 +3451,7 @@ const CRUISER = (name, show, [eye, at, fov = 50], { star = 0.9, seconds = 0.4, c
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }
-  for (const id of ['screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   camera.position.copy(local(${JSON.stringify(eye)}));
   camera.up.copy(up);
   camera.lookAt(local(${JSON.stringify(at)}));
@@ -4963,7 +4963,7 @@ const TURRET_SHOTS = [
 /** Over your base in the air (--gpu): `air(state)` takes off from it in one of BASE_STATES, all screens away; `from(shot, hour, eye, at, fov, on)` a picture from there, `on` s later. */
 const OVER_CAIRN = (() => {
   const air = (state) => ({ call: `(() => { const sw = starwake; sw.showBase('${state}', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60);
-    for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.sim.invincible = true; return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: ' + sw.takeoff?.phase; })()` });
+    for (const id of ['dock', 'screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.sim.invincible = true; return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: ' + sw.takeoff?.phase; })()` });
   const from = (shot, hour, eye, at, fov, on = 0) => [{ call: `(() => { const sw = starwake, f = sw.sim.player.flight, c = sw.gfx.camera; sw.day.set(${hour}); if (${on}) sw.view.frame(${on}, 1, f.quaternion);
     for (let i = 0; i < 20; i++) { f.position.set(900, 320, 900); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
     f.position.set(900, 320, 900); c.position.set(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
@@ -6089,11 +6089,15 @@ export const SCENARIOS = {
     ],
   },
   pause: {
-    describe: 'the pause screen with its two volumes: the sound off, on, and turned down (take it narrow too, --size 390x800)',
+    describe: 'the title and the pause screen, and the settings page from each and from the hangar\'s corner button: its three tabs (take it at --size 1440x900 and 1920x1080)',
     steps: ({ side, sector }) => [
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, ...launchFromDock(sector),
-      { key: 'Escape' }, { wait: 400 }, { shot: 'off' }, { key: 'KeyM' }, { shot: 'on' },
-      { call: `(() => { for (const [name, to] of [['music', 35], ['effects', 70]]) { const s = document.querySelector('#volume [name=' + name + ']'); s.value = to; s.dispatchEvent(new Event('input')); } return JSON.stringify(starwake.audio.volume); })()` }, { shot: 'down' },
+      { shot: '1-title' }, { click: '#btn-settings' }, { wait: 300 }, { shot: '2-title-settings' }, { key: 'Escape' },
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: '2-hangar-corner' },
+      { click: '#btn-corner' }, { wait: 300 }, { shot: '2-hangar-settings' }, { key: 'Escape' }, { wait: 300 }, ...launchFromDock(sector),
+      { key: 'Escape' }, { wait: 400 }, { shot: '3-paused' }, { key: 'KeyM' }, // M: sound on, for the page
+      { click: '#btn-settings' }, { wait: 300 }, { shot: '4-sound' },
+      { click: '#set-tab-graphics' }, { shot: '5-graphics' },
+      { click: '#set-tab-controls' }, { shot: '6-controls' },
     ],
   },
   dock: {
@@ -6103,7 +6107,7 @@ export const SCENARIOS = {
   base: {
     describe: 'your base, Cairn: the dock over your ship on its strip; then the free start, a middle base, the full one and a broken one, from the strip, from out over the drop and from over the wall; and the nine buildings one by one at level III',
     steps: ({ side }) => {
-      const bare = `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()`;
+      const bare = `(() => { for (const id of ['dock', 'screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()`;
       const seen = (state, from, shot = `${from}-${state}`) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot }];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }, { call: bare },
@@ -6238,7 +6242,7 @@ export const SCENARIOS = {
       const NEAR = [150, 190, 340, 520], OFF = { near: [-0.5, 0.3, 1], far: [-1.4, 0.7, 2.6] };
       /** It in space, seen from `way` (right, up, toward them) of it. */
       const over = (shot, level, [x, y, z]) => [{ call: `(() => { const sw = starwake, c = sw.gfx.camera, s = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, d = ${NEAR[level - 1]}; if (!s) return 'FAIL: no satellite';
-        for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+        for (const id of ['hud']) document.getElementById(id)?.style.setProperty('display', 'none');
         const at = (p) => new V(...p).applyQuaternion(s.quaternion).add(s.position), l = ${level === 4 ? -45 : 0}; c.position.copy(at([${x} * d, ${y} * d + l, ${-z} * d])); c.up.copy(new V(0, 1, 0).applyQuaternion(s.quaternion)); c.lookAt(at([0, l, 0])); c.fov = 42; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
       const space = sats.flatMap(([name, sat]) => hours.flatMap(([h, hour]) => [
         { call: `(() => { starwake.loop.setPaused(true); starwake.day.set(${hour}); starwake.satellite(${sat}); return starwake.attackBase('full', 'hegemony', 'assault', null, 'space') ? 'ok' : 'FAIL'; })()` }, { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 60); return 'ok'; })()" },
@@ -6315,7 +6319,7 @@ export const SCENARIOS = {
       const till = (until, shot, say, way = null, to = [0, 0, 0], fov = 46) => [{ call: `(() => { const sw = starwake, s = sw.sim, f = s.baseFight, sat = f.sat, p = s.player.flight; let n = 0; s.invincible = true;
         for (; n < 16000 && !(${until}); n++) { sw.held ??= p.position.clone(); p.position.copy(sw.held); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; }
         if (n === 16000) return 'FAIL: never ${shot}';
-        ${way ? `const c = sw.gfx.camera, o = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, at = (q) => new V(...q).applyQuaternion(o.quaternion).add(o.position); for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden');
+        ${way ? `const c = sw.gfx.camera, o = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, at = (q) => new V(...q).applyQuaternion(o.quaternion).add(o.position); for (const id of ['hud']) document.getElementById(id)?.style.setProperty('visibility', 'hidden');
         c.position.copy(at([${way}])); c.up.copy(new V(0, 1, 0).applyQuaternion(o.quaternion)); c.lookAt(at([${to}])); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw();` : "document.getElementById('hud')?.style.setProperty('visibility', 'visible');"} return 'ok'; })()` }, { shot, say }];
       const hurtOne = { call: `(() => { const o = starwake.sim.baseFight.ships.own.filter((x) => x.at === 'up' && !x.w.withYou); for (const x of o.slice(0, 3)) x.w.dmg.hull = 0.3 * x.w.dmg.hullMax; return 'ok'; })()` };
       return [
@@ -6323,7 +6327,7 @@ export const SCENARIOS = {
         ...(parts.includes('levels') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', `${l}-0`, ''), hurtOne, ...till(l > 1 ? 'sat.berths.some((b) => b.held) && sat.guns.some((g) => g.kick > 0.95)' : 'sat.berths.some((b) => b.held)', `level-${l}`, ['Level I: a berth', 'Level II: four guns', 'Level III: four berths, missiles, your dock', 'Level IV: eight guns, the great gun'][l - 1], [-0.55 * D[l - 1], 0.3 * D[l - 1], -D[l - 1]])]).filter((st) => !st.shot?.endsWith('-0')) : []),
         ...(parts.includes('claws') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', 'up', '').slice(0, 1), hurtOne, ...till("(sw.lies = sat.berths.find((b) => b.held && b.jaw === 1 && b.ship.taxi?.at === 'lies'))", 'held', '').slice(0, 1),
           { call: `(() => { const sw = starwake, c = sw.gfx.camera, b = sw.lies, o = sw.gfx.scene.getObjectByName('satellite'), up = b.pos.clone().set(0, 1, 0).applyQuaternion(o.quaternion), side = up.clone().cross(b.out);
-            for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden'); c.position.copy(b.pos).addScaledVector(b.out, 34).addScaledVector(up, 40).addScaledVector(side, 28); c.up.copy(up); c.lookAt(b.pos); c.fov = 40; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot: `claws-${l}`, say: `Level ${['I', 'II', 'III', 'IV'][l - 1]}: a ship in its claws` }]) : []),
+            for (const id of ['hud']) document.getElementById(id)?.style.setProperty('visibility', 'hidden'); c.position.copy(b.pos).addScaledVector(b.out, 34).addScaledVector(up, 40).addScaledVector(side, 28); c.up.copy(up); c.lookAt(b.pos); c.fov = 40; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot: `claws-${l}`, say: `Level ${['I', 'II', 'III', 'IV'][l - 1]}: a ship in its claws` }]) : []),
         ...(parts.includes('gun') ? [...start(4),
           ...till("(s.drainedStruck ??= f.cruiser?.volley?.shells[0].state === 'away' ? s.time : null) && sat.dmg.shield === 0", 'shield', 'Its shield takes the first shot', [-260, 120, -420], [0, -20, 0]),
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),
@@ -6351,7 +6355,7 @@ export const SCENARIOS = {
     describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those in the Hangar's halls, broken ones, and the shop: all of them, and one's own page",
     sheet: { columns: 3, kb: 1150 },
     steps: ({ side }) => {
-      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
       const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
       const press = (what) => ({ call: `(() => { const b = document.querySelector('${what}'); if (!b) return 'FAIL: no ${what}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
       const own = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 60000; Object.assign(p.base, ${what}); return 'ok'; })()` });
@@ -6491,7 +6495,7 @@ export const SCENARIOS = {
     sheet: { columns: 3, kb: 1150 },
     steps: ({ side }) => {
       const LEVELS = [['works1', 'I'], ['works2', 'II'], ['full', 'III']], NAMES = { builders: "Builders' yard", gunnery: 'Gunnery school', beacon: 'Beacon', tower: "The tower's armour" };
-      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
       const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
       const flyTo = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, first = sw.sim.baseFight.ships.ships.find((w) => w.beat >= 16)?.flight.position; f.position.${to ? `set(${at})` : 'copy(first).add({ x: 30, y: 14, z: 30 })'}; f.velocity.set(0, 0, 0);
         const to = ${to ? `new V(${to})` : 'first.clone().add({ x: 9, y: 3, z: -9 })'}; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
@@ -8972,5 +8976,35 @@ export const SCENARIOS = {
       { settle: 3 },
       { shot: 'city' },
     ],
+  },
+  'fused-raiders': {
+    describe: "each navy's raiders, plain (left) and fused by the Bloom (right), close and from 250; then fused ones among the Bloom's own flyers in its raid over your base",
+    steps: ({ side }) => {
+      // Stand ships before the eye, the sim held: `list` of [role, how (spawnEnemy's opts: no group, so no Reaver's escorts), look, x, y] at `far` from a camera looking a little down.
+      const pose = (list, far, fov = 60) => ({ call: `(() => { const { sim } = starwake, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+        starwake.loop.setPaused(true); for (const e of sim.enemies) e.alive = false; for (const w of sim.wing) w.alive = false; starwake.advance(1 / 60);
+        const eye = new V(0, 60, 0).add(starwake.posedAt ??= f.position.clone()), ahead = new V(0, 0.8, -0.6).normalize(), right = new V(1, 0, 0), up = right.clone().cross(ahead); const made = [];
+        f.position.copy(eye).addScaledVector(ahead, -60); f.velocity.set(0, 0, 0);
+        // seen from over them (the eye looks up, off the planet), so each is rolled to show its back, where the growth is
+        const quat = new Q().setFromAxisAngle(new V(1, 0, 0), 1.9).multiply(new Q().setFromAxisAngle(new V(0, 1, 0), -1.9));
+        for (const [role, how, look, x, y] of ${JSON.stringify(list)}) { const e = sim.spawnEnemy(role, eye.clone().addScaledVector(ahead, 300), quat, look, how); if (!e) return 'FAIL ' + role; const k = ${far} ? 1 : e.radius, at = eye.clone().addScaledVector(ahead, ${far} || 3.1 * k).addScaledVector(right, x * k).addScaledVector(up, y * k); made.push([e, at]); }
+        const hold = () => { for (const [e, at] of made) { e.flight.position.copy(at); e.flight.quaternion.copy(quat); e.flight.velocity.set(0, 0, 0); e.arrival = 0; } }; hold(); starwake.advance(1 / 60); hold();
+        const cam = starwake.gfx.camera; cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.copy(up); cam.lookAt(eye.clone().add(ahead)); cam.updateMatrixWorld(); for (let i = 0; i < 30; i++) { starwake.advance(1 / 120); hold(); cam.position.copy(eye); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.copy(up); cam.lookAt(eye.clone().add(ahead)); cam.updateMatrixWorld(); starwake.view.redraw(); } starwake.gfx.render(); return 'ok'; })()` });
+      const ROLES = ['dart', 'strafer', 'gunboat'];
+      return [
+        ...launchRun(side, 10), ...invincible,
+        { call: "starwake.attackBase('fight', 'bloom', 'raid', null, 'space') || 'FAIL: no attack'" },
+        { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 20); document.getElementById('hud').style.display = 'none'; return 'ok'; })()" },
+        ...[...['compact', 'hegemony'].flatMap((navy) => ROLES.map((role) => [navy, role])), ['compact', 'aegis'], ['hegemony', 'tether'], ['rogue', 'reaver']].flatMap(([navy, role]) => {
+          const pair = (gap) => [[role, { side: navy }, 7, -gap, 0], [role, { host: navy }, 7, gap, 0]];
+          return [pose(pair(1.15), 0), { wait: 150 }, { shot: `${navy}-${role}-near` }];
+        }),
+        ...['compact', 'hegemony'].flatMap((navy) => [
+          pose(ROLES.flatMap((role, i) => [[role, { side: navy }, 7, -30, 34 - i * 34], [role, { host: navy }, 7, 30, 34 - i * 34]]), 250), { wait: 150 }, { shot: `${navy}-far250` },
+        ]),
+        pose([['dart', { host: 'hegemony' }, 7, -34, 10], ['striker', {}, 3, -14, -8], ['strafer', { host: 'hegemony' }, 8, 2, 14], ['gunner', {}, 4, 20, -4], ['gunboat', { host: 'hegemony' }, 9, 38, 8], ['shutter', {}, 5, 8, -20]], 75), { wait: 150 }, { shot: 'raid-together-75' },
+        pose([['dart', { host: 'hegemony' }, 7, -80, 24], ['striker', {}, 3, -38, -16], ['strafer', { host: 'hegemony' }, 8, 4, 34], ['gunner', {}, 4, 48, -6], ['gunboat', { host: 'hegemony' }, 9, 90, 20], ['shutter', {}, 5, 16, -42]], 250), { wait: 150 }, { shot: 'raid-together-250' },
+      ];
+    },
   },
 };

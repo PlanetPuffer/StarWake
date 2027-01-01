@@ -2,18 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
 import { KINDS } from '../src/audio/arrivals.js';
+import { KINDS as VOLUME_KINDS } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { SECTOR } from '../src/audio/score.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { SHEET, levelOf } from '../src/audio/sheet.js';
+import { gainsOf, mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer, heardFrom } from './audiokit.js';
 
-const ON = Object.freeze({ music: 1, effects: 1, off: false }), OFF = Object.freeze({ music: 1, effects: 1, off: true });
+const ON = Object.freeze(mergeVolume({ music: 1, effects: 1, off: false })), OFF = Object.freeze(mergeVolume({ music: 1, effects: 1, off: true }));
 /** Where a sound of someone else's comes from (hearing.js), `near` 0 to 1. */
 const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 
 const METHODS = [
-  'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
+  'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'setPage', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'shieldTears', 'jetsTell', 'jetLeap', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'engineStart', 'liftOff', 'intoCloud', 'setTunnel', 'heatRoar', 'pickup',
   'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
@@ -399,7 +401,7 @@ test('both sliders at nothing is off: no context, no timer', () => {
   const fake = fakeContext(), timer = fakeTimer();
   const audio = live(fake.Ctx, timer);
   audio.setMusic(3, 'belt');
-  audio.setVolume({ music: 0, effects: 0, off: false });
+  audio.setVolume(mergeVolume({ music: 0, effects: 0, off: false }));
   assert.equal(fake.contexts[0].state, 'closed');
   assert.equal(timer.timers.length, 0);
 });
@@ -408,9 +410,9 @@ test('with one slider at nothing, nothing of its own is made: no notes queued, n
   const fake = fakeContext(), timer = fakeTimer();
   const audio = live(fake.Ctx, timer);
   audio.setMusic(3, 'belt');
-  audio.setVolume({ music: 0, effects: 1, off: false });
+  audio.setVolume(mergeVolume({ music: 0, effects: 1, off: false }));
   assert.equal(timer.timers.length, 0, 'the music ticks unheard');
-  audio.setVolume({ music: 1, effects: 0, off: false });
+  audio.setVolume(mergeVolume({ music: 1, effects: 0, off: false }));
   assert.equal(timer.timers.length, 1);
   fake.log.length = 0;
   audio.blaster();
@@ -457,36 +459,152 @@ test("a menu's own sound wakes it, with no music, and it is asleep again 2 s aft
   timer.pass();
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended');
+  audio.pickup('hull');
+  audio.resume();
+  assert.equal(timer.due.length, 0, 'a run flown on is put to sleep by what a menu had asked');
 });
 
-test('a slider moved on the pause screen is heard: some of the music, or one sound; a run flown on stays awake', async () => {
+test('on the settings page an example is heard: some of the music, or one sound, on a context of its own', async () => {
   const fake = fakeContext(), timer = fakeTimer();
   const audio = live(fake.Ctx, timer);
   audio.setMusic(3, 'belt');
   audio.suspend();
+  audio.setPage(true);
   audio.sample('music');
   await heardFrom();
-  assert.equal(fake.contexts[0].state, 'running');
+  assert.equal(fake.contexts[1].state, 'running');
   assert.equal(timer.timers.length, 1);
-  audio.sample('effects');
-  assert.equal(timer.timers.length, 0, "the music's slider goes on being heard over the other's");
-  audio.resume();
-  assert.equal(timer.due.length, 0, 'the pause screen puts the fight to sleep after it');
-  assert.equal(timer.timers.length, 1);
-  audio.suspend();
-  audio.setVolume({ music: 0, effects: 1, off: false });
+  audio.sample('menus');
+  assert.equal(timer.timers.length, 0, "the music's example gives way to the next");
+  audio.setVolume(mergeVolume({ music: 0, effects: 1, off: false }));
+  timer.due.at(-1).fn();
   audio.sample('music');
   await heardFrom();
-  assert.equal(fake.contexts[0].state, 'suspended', 'woken to play nothing');
+  assert.equal(fake.contexts[1].state, 'suspended', 'woken to play nothing');
 });
 
 test('a slider dragged is not a sound a step', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
   audio.suspend();
+  audio.setPage(true);
   fake.log.length = 0;
-  for (let i = 0; i < 5; i++) audio.sample('effects');
-  assert.equal(fake.log.filter((l) => l === 'osc:triangle').length, 2, 'one pickup is two notes');
+  for (let i = 0; i < 5; i++) audio.sample('menus');
+  assert.equal(fake.log.filter((l) => l === 'osc:triangle').length - heldTriangles(), 2, 'one pickup is two notes');
+});
+
+/** The triangle notes a sound is built with, before it has played anything. */
+function heldTriangles() {
+  const fake = fakeContext();
+  live(fake.Ctx, fakeTimer()).resume();
+  return fake.log.filter((l) => l === 'osc:triangle').length;
+}
+
+test('the page opened over a game in play quiets it where it stands, plays its examples, and shutting it brings it back', async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.resume(); // aboard, in the warp, on your base after a landing: in play all the while
+  audio.setEngine(1, true);
+  audio.setPage(true);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended', 'what was in flight runs on under the page');
+  assert.equal(timer.timers.length, 0, 'the music plays on');
+  const began = fake.starts.length;
+  audio.blaster(0);
+  assert.equal(fake.starts.length, began, "the game's own sound is queued under the page");
+  audio.sample('yours');
+  await heardFrom();
+  assert.ok(audio.playing('yours') > 0, 'no example');
+  assert.equal(fake.contexts[1].state, 'running');
+  assert.equal(fake.contexts[0].state, 'suspended');
+  audio.setPage(false);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'running');
+  assert.equal(timer.timers.length, 1);
+});
+
+// On a way from a sound to the speaker past the room: its bus's volume, the bus's duck, the sum and the trim.
+const BUS_FROM_END = 4, ROOM_WET = 0.29;
+
+test('on the run-over screen every example is heard over the ending, and the ending goes on after', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.resume();
+  audio.setScene({ scene: 'iron', stage: 1, theirs: 'hegemony' });
+  playFor(fake, timer, 2);
+  audio.endMusic(false, 'hegemony');
+  audio.setScene(null);
+  playFor(fake, timer, 2);
+  audio.finish();
+  audio.setPage(true);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended');
+  for (const id of ['yours', 'guns', 'hits', 'ships', 'warn', 'menus']) {
+    const before = new Set(fake.nodes);
+    audio.sample(id);
+    const heard = fake.nodes.filter((n) => n.began !== undefined && !before.has(n)).flatMap((n) => ways(n)).filter((way) => !way.includes(ROOM_WET));
+    assert.ok(heard.some((way) => way.at(-BUS_FROM_END) > 0), `${id}: silent`); // what its bus lets through
+  }
+  const before = fake.nodes.length;
+  audio.sample('music');
+  await heardFrom();
+  playFor(fake, timer, 2);
+  assert.ok(fake.nodes.slice(before).some((n) => n.began !== undefined), 'no music example on a run over');
+  timer.pass(); // past the ending's time, the page still open
+  audio.setPage(false);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'running', 'the ending is lost');
+});
+
+test('an example made before the music is told plays it once it is', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = createAudio(fake.Ctx, { volume: ON, ...timer });
+  audio.setPage(true);
+  audio.sample('music');
+  const before = fake.nodes.length;
+  audio.setMusic(3, 'belt');
+  await heardFrom();
+  playFor(fake, timer, 2);
+  assert.ok(fake.nodes.slice(before).some((n) => n.began !== undefined), 'silent');
+});
+
+test('an example follows a volume change, rests on a hidden tab and ends with the sound', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.suspend();
+  audio.setPage(true);
+  const before = fake.nodes.length;
+  audio.sample('ships');
+  await heardFrom();
+  const notes = fake.nodes.slice(before).filter((n) => n.began !== undefined);
+  const letThrough = () => notes.flatMap((n) => ways(n)).filter((way) => !way.includes(ROOM_WET)).map((way) => way.at(-BUS_FROM_END));
+  const was = Math.max(...letThrough());
+  audio.setVolume(mergeVolume({ ...ON, ships: 0.5 }));
+  assert.ok(was > 0 && Math.max(...letThrough()) < was / 2, 'still at the old volume');
+  audio.setHidden(true);
+  await heardFrom();
+  assert.equal(fake.contexts[1].state, 'suspended', 'heard on a hidden tab');
+  audio.setHidden(false);
+  await heardFrom();
+  assert.equal(fake.contexts[1].state, 'running');
+  audio.setVolume(OFF);
+  timer.pass();
+  assert.equal(fake.contexts[1].state, 'closed', 'outlives the sound');
+});
+
+test('shutting the page fades its example out, then closes its context', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.suspend();
+  audio.setPage(true);
+  audio.sample('ships');
+  await heardFrom();
+  const before = fake.targets.length;
+  audio.setPage(false);
+  assert.ok(fake.targets.slice(before).some((t) => (t.v ?? t) === 0), 'cut off, not faded');
+  assert.equal(fake.contexts[1].state, 'running', 'closed before the fade');
+  assert.ok(timer.due.at(-1).ms >= 60 && timer.due.at(-1).ms <= 200);
+  timer.due.at(-1).fn();
+  assert.equal(fake.contexts[1].state, 'closed');
+  assert.equal(audio.playing(), 0);
 });
 
 test('noise lasts as long as its sound, however long that is, and a big ship is not heard breaking up for ever', () => {
@@ -593,4 +711,50 @@ test('acid on the plates bolted to you, twenty drops a second, is heard four tim
   for (let i = 0; i < 40; i++) { ctx.currentTime += 0.05; const before = fake.starts.length; audio.dropOnPlate(); if (fake.starts.length > before) n++; }
   assert.ok(n > 0 && n <= 8, `${n} in 2 s`);
   assert.ok(!SOUNDS.dropOnPlate.sure && SOUNDS.plateHit.sure);
+});
+
+/** The gains on each way from node `n` to the speaker, no node passed twice (the room feeds itself). */
+const ways = (n, through = [], seen = new Set()) => (n.kind === 'out' ? [through] : n.to.filter((next) => next.kind && !seen.has(next))
+  .flatMap((next) => ways(next, next.gain ? [...through, next.gain.events.at(-1)?.v ?? next.gain.value] : through, new Set([...seen, n]))));
+
+test('a held sound is as loud as the level it follows, its own bus or another', () => {
+  // Levels apart, so each gain (a level's square) says whose it is.
+  const volume = { ...mergeVolume(null, false), yours: 0.7, guns: 0.6, ships: 0.5 }, gains = gainsOf(volume);
+  const followed = (n) => ways(n).map((way) => ['yours', 'guns', 'ships'].filter((id) => way.includes(gains[id])).join());
+  for (const [name, on, level] of [[null, null, 'ships'], ['setWind', 0.5, 'ships'], ['setBurner', 1, 'ships'], ['setChord', 0.5, 'ships'], ['setTunnel', true, 'ships'], ['setGuns', 1, 'guns'], ['setFlare', true, 'yours'], ['setCharge', 0.5, 'yours'], ['setCarbine', 0.2, 'yours'], ['setSnare', 3, 'yours']]) {
+    const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume, every: fakeTimer().every, later: () => () => {} });
+    audio.resume();
+    const playing = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && ways(n).length);
+    const engine = name ? playing() : [];
+    if (name) audio[name](on);
+    const sources = playing().filter((n) => !engine.includes(n));
+    assert.ok(sources.length, `${name ?? 'the engine'}: nothing heard`);
+    for (const source of sources) assert.deepEqual([...new Set(followed(source))], [level], name ?? 'the engine');
+  }
+});
+
+test('an example in a menu is heard without the engine, whichever level the engine follows', () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume(null, false), every: fakeTimer().every, later: () => () => {} });
+  const loudest = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined)
+    .filter((n) => !flown.has(n)).flatMap((n) => ways(n)).map((way) => way.reduce((a, b) => a * b, 1));
+  audio.resume();
+  audio.setEngine(1, true); // flown flat out before the page is opened
+  const flown = new Set(fake.nodes);
+  for (const id of ['yours', 'ships', 'guns']) {
+    audio.setPage(true);
+    audio.sample(id);
+    assert.ok(loudest().every((gain) => gain === 0), `${id}: something held is heard`);
+  }
+});
+
+test("each kind's play button makes its sound, and the overall one the menus'", () => {
+  for (const id of ['yours', 'guns', 'hits', 'ships', 'warn', 'menus', 'overall']) {
+    const audio = createAudio(fakeContext().Ctx, { volume: mergeVolume(null, false), every: fakeTimer().every, later: () => () => {} });
+    const { buses } = VOLUME_KINDS[id === 'overall' ? 'menus' : id];
+    const playing = () => buses.reduce((n, bus) => n + audio.playing(bus), 0);
+    audio.setPage(true);
+    assert.equal(playing(), 0, id);
+    audio.sample(id);
+    assert.ok(playing() > 0, `${id}: silent`);
+  }
 });

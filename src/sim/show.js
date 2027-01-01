@@ -15,6 +15,7 @@ import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { SHEATH_FROM } from './run.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { OPENING, showControls } from './showpilot.js';
 import { WAR_UNITS, stageUnits } from './warunits.js';
@@ -173,17 +174,18 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
   else if (section === 'Cruisers') { // jumping in: the Crescent with a wreck on two of its lines
-    const from = new Vector3(0, 0, -1), cruiser = Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
+    const from = new Vector3(0, 0, -1), cruiser = id === 'sheath' ? sim.callRogueCruiser(SHEATH_FROM) : Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
     cruiser.flight.position.setLength(CRUISER_AT);
     if (COVERED[id]) sim.spawnGroup(COVERED[id], new Vector3(0, 0, -AHEAD), Infinity, undefined, designLooks(COVERED[id], sim.raiders)[0]);
   }
   else if (sat) sim.showSatellite(sat.design, { pos: new Vector3(0, 0, -SAT_AT * sat.length), quaternion: new Quaternion().setFromEuler(new Euler(0.2, Math.PI, 0)) });
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
-  const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
+  // The rogues' cruiser fires from its hull, not its parts: the hull is a ship of its show, though not one of the sim's list.
+  const staged = { ships: [...sim.enemies.filter((e) => e.alive), ...(id === 'sheath' ? [sim.waveCruiser] : [])], structures: [...sim.structures], rocks: [...sim.asteroids] };
   sim.player.dmg.floor = FLOOR;
   for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
-  if (sim.waveCruiser) sim.waveCruiser.dmg.floor = FLOOR; // no ship of the list
+  if (sim.waveCruiser) sim.waveCruiser.dmg.floor = FLOOR; // a navy's or the Bloom's is no ship of the list
   for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
 
   const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);

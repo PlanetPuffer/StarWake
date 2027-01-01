@@ -52,8 +52,8 @@ async function drawn(dir) {
 /** Everything the game builds in the checkout at `dir`, by name: a fingerprint of it, near and far. */
 async function built(dir) {
   const from = (path) => import(pathToFileURL(join(resolve(dir), path)).href);
-  const [{ MODELS }, { get, raiderSpec, specOf }, { RAIDER_ROLES, buildersFor, layoutsOf }, { GROUND }, { KIT_DESIGNS }, { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS }, { planShip }, { createRng }, { DRAW }, { createKit }] = await Promise.all(
-    ['scripts/studio/kitmodels.js', 'src/render/kitbuild.js', 'src/gen/shipkit/raiders.js', 'src/gen/shipkit/ground.js', 'src/gen/shipkit/fit.js', 'src/sim/arsenal.js', 'src/gen/shipplan.js', 'src/core/rng.js', 'src/gen/shipkit/ships.js', 'src/gen/shipkit/kit.js'].map(from));
+  const [{ MODELS }, { get, raiderSpec, specOf }, { RAIDER_ROLES, buildersFor, layoutsOf }, { GROUND }, { KIT_DESIGNS }, { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS }, { planShip }, { createRng }, { DRAW }, { createKit }, { lossesFor }] = await Promise.all(
+    ['scripts/studio/kitmodels.js', 'src/render/kitbuild.js', 'src/gen/shipkit/raiders.js', 'src/gen/shipkit/ground.js', 'src/gen/shipkit/fit.js', 'src/sim/arsenal.js', 'src/gen/shipplan.js', 'src/core/rng.js', 'src/gen/shipkit/ships.js', 'src/gen/shipkit/kit.js', 'src/gen/fusion.js'].map(from));
   const nth = (list, i) => list[i % list.length], fits = Math.max(PRIMARY_IDS.length, SECONDARY_IDS.length, SHIELD_IDS.length, MODULE_IDS.length);
   /** How many secondaries and modules ship `id` has places for. */
   const seats = (id) => { const { secondary, hardpoints } = DRAW[id](createKit(), specOf(planShip(createRng(3), id, null, null))); return [secondary.length, hardpoints.module.length]; };
@@ -61,7 +61,7 @@ async function built(dir) {
     const slots = [0, 1, 2, 3].slice(0, racks).map((n) => ({ id: nth(SECONDARY_IDS, i + 2 * n), level: 5 })), spec = specOf(planShip(createRng(3), id, null, { primary: { id: nth(PRIMARY_IDS, i), level: 5 }, secondaries: slots, secondarySlots: racks, shield: { id: nth(SHIELD_IDS, i) }, moduleSlots: bays, modules: [0, 1, 2].slice(0, bays).map((n) => ({ id: nth(MODULE_IDS, i + n) })) }));
     return [`${id} fitted ${i}`, { ...spec, growth: id !== 'grafter' && i % 2 === 1, ...(i % 3 === 2 && { plated: true }) }];
   }));
-  const raiders = RAIDER_ROLES.flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).flatMap((alt) => [false, true].map((growth) => [`${side} ${role}${alt ? ' other layout' : ''}${growth ? ' grown over' : ''}`, raiderSpec(role, side, { alt, growth })]))));
+  const raiders = RAIDER_ROLES.flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).flatMap((alt) => [null, ...lossesFor(role, side, alt) ?? []].map((captured) => [`${side} ${role}${alt ? ' other layout' : ''}${captured ? ` captured, lost ${captured}` : ''}`, raiderSpec(role, side, { alt, captured })]))));
   const all = [...yours, ...raiders, ...Object.keys(GROUND).map((ground) => [`ground ${ground}`, { ground }]), ...['drone', 'command', 'flag'].map((swarm) => [`swarm ${swarm}`, { swarm }])];
   const print = (shape) => {
     const h = createHash('sha256');
