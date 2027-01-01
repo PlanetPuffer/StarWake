@@ -6,7 +6,7 @@ import { RATE, biquad, bodied, chance, clamp, db, fft, hz, through } from './dsp
 import { loudness } from './last.mjs';
 import { drums as codedDrums, metal as codedMetal } from './struck.mjs';
 
-const PITCH = [['SusNV_E0', 28], ['Tuba3_sus_D3', 62], ['ViolaEns_susvib_C2', 48], ['MOHorn_sus_A0', 33]]; // where an overtone was taken for the note
+const PITCH = [['SusNV_E0', 28], ['Tuba3_sus_D3', 62], ['ViolaEns_susvib_C2', 48], ['MOHorn_sus_A0', 33], ['VlnEns_susVib_B4', 82.94]]; // where an overtone was taken for the note, or its vibrato misled
 const REACH = 3.2; // semitones a note may be moved
 const STEP = RATE / 100;
 
