@@ -37,7 +37,7 @@ export const ORGAN_SOUNDS = Object.freeze({
     k.tone('triangle', f, f * 1.03, t, 0.2, 0.09, out, { a: 0.07, rel: 0.09 });
     for (const [up, peak] of [[2.01, 0.05], [4.02, 0.035]]) k.tone('sine', f * up, f * up * 1.03, t, 0.2, peak, out, { a: 0.07, rel: 0.09 }); } },
   /** It goes through your hull, which rings like a struck bell: the knock, and its notes dying away one by one. The deeper it bit (`deep`, 1 to 6, sim/organfront.js RINGING), the harder. */
-  hullRings: { bus: 'hits', takes: 1, dur: 2.4, gap: 0.12, duck: 'warn', hold: 0.5, play(k, t, out, deep) {
+  hullRings: { bus: 'hits', takes: 1, dur: 2.4, gap: 0.12, duck: 'blow', hold: 0.5, play(k, t, out, deep) {
     const hard = 1 + 0.16 * (deep - 1);
     k.tone('thump', 130, 60, t, 0.2, 0.3 * hard, out, { slide: 0.1 });
     const f = 233 * k.about(0.015);
