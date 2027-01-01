@@ -58,6 +58,8 @@ export const GUNS = Object.freeze([
   ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 1.8),
 ]);
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
+/** The unit of the collar (works.js) each kind of its parts stands in. */
+export const COLLARS = Object.freeze({ pdturret: 0.84, firenode: 0.7 });
 /**
  * Its small guns, four a section. They lean out no further than their feet need, and none faces abeam: square to it they
  * landed twice on a raider what the old ship's did (see the spec's "Built").

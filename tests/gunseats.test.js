@@ -10,9 +10,17 @@ import { buildCapitalMesh } from '../src/render/capital.js';
 import { mainPieces, mountPieces } from '../src/render/capitalguns.js';
 import { mainGuns } from '../src/sim/mainguns.js';
 import { pointMounts } from '../src/render/pointguns.js';
+import { get, gunOf, specOf } from '../src/render/kitbuild.js';
+import { bossParts } from '../src/sim/bossparts.js';
+import { createMount, pin } from '../src/sim/boss.js';
+import { COLLARS as BASTION_COLLARS } from '../src/gen/capitals/bastionhull.js';
+import { COLLARS as MERIDIAN_COLLARS } from '../src/gen/capitals/talonhull.js';
+import { COLLAR_FOOT } from '../src/gen/capitals/works.js';
+import { UNIT } from '../src/gen/capitals/loft.js';
 
 const ROUND = 24;
-/** A fitting that is a part of its own is drawn apart from the hull: its foot is this wide, and may hang this deep to meet it (bastion.js collar). */
+const COLLARS = { bastion: BASTION_COLLARS, meridian: MERIDIAN_COLLARS }, SIDE = { bastion: 'hegemony', meridian: 'compact' };
+/** A Hive-ark's part stands in a seat of its hull (hivefittings.js mount): its foot is this wide, and may hang this deep to meet it. */
 const PART = { r: 9, deep: 6 };
 
 /** The corners of `mesh`'s hull, its guns left out, nine numbers a triangle. */
@@ -71,14 +79,34 @@ function ringOf(piece, pos, up) {
   return { deep: -low, r: Math.max(...at.filter(([h]) => h < low + 0.5).map(([, r]) => r)) };
 }
 
+/** The live guns of navy capital `plan` (its parts), each where the sim pins it and as deep as its own model's ring goes. */
+function liveGuns(plan, fine) {
+  const host = { flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() } }, at = new THREE.Vector3();
+  return bossParts(plan, 1).filter((p) => gunOf(p.plan)).map(({ plan: gun, mount }) => {
+    const part = { radius: gun.radius, mount: createMount(host, mount), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() } };
+    pin(part);
+    const { position, part: piece } = get(specOf(gun, SIDE[plan.design]), fine).geometry.attributes, ring = [];
+    for (let v = 0; v < position.count; v++) if (piece.getX(v) < 0) ring.push(...at.fromBufferAttribute(position, v).applyQuaternion(part.flight.quaternion).add(part.flight.position));
+    const still = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ring, 3)).setAttribute('aGun', new THREE.Float32BufferAttribute(new Float32Array(ring.length / 3), 1));
+    const pos = new THREE.Vector3(...mount.pos), up = new THREE.Vector3(...mount.normal);
+    return { name: `live ${mount.mount}`, pos, up, ...ringOf(still, pos, up) };
+  });
+}
+
+/** The collars its hull carries under its parts, each from its own foot down: what it stands on is the hull under it, not itself. */
+const collars = (plan) => plan.partMounts.filter((m) => COLLARS[plan.design][m.kind]).map((m, i) => {
+  const u = COLLARS[plan.design][m.kind] * UNIT, up = new THREE.Vector3(...m.normal);
+  return { name: `collar ${i + 1} ${m.kind}`, pos: new THREE.Vector3(...m.pos).addScaledVector(up, -COLLAR_FOOT.deep * u - 0.01), up, r: COLLAR_FOOT.wide * u, deep: 0 };
+});
+
 /** Everything `plan` is fitted with, its guns as drawn `fine` or far. */
 function fittings(plan, fine) {
   const out = [], guns = plan.living ? [] : mainGuns(plan), small = plan.living ? [] : pointMounts(plan);
   const rings = (pieces) => pieces.filter((p) => p.attributes.aGun.array[0] === 0), code = () => 1;
   rings(mainPieces(plan, guns, fine, code, code)).forEach((p, i) => out.push({ name: plan.mounts.filter((m) => m.kind === 'main')[i].name, pos: p.userData.at, up: guns[i].up, ...ringOf(p, p.userData.at, guns[i].up) }));
   rings(mountPieces(plan, small, 0, fine, code, code)).forEach((p, i) => out.push({ name: `small gun ${i + 1} ${small[i].kind ?? ''}`, pos: p.userData.at, up: small[i].up, ...ringOf(p, p.userData.at, small[i].up) }));
-  const parts = plan.living ? [...plan.mounts, ...plan.partMounts] : plan.partMounts;
-  for (const m of parts) if (m.up) out.push({ name: `part ${m.name}`, pos: new THREE.Vector3(...m.pos), up: new THREE.Vector3(...m.up), ...PART });
+  if (!plan.living) return [...out, ...liveGuns(plan, fine), ...collars(plan)];
+  for (const m of plan.mounts) out.push({ name: `part ${m.name}`, pos: new THREE.Vector3(...m.pos), up: new THREE.Vector3(...m.up), ...PART });
   return out;
 }
 
@@ -89,7 +117,6 @@ for (const plan of [BASTION, MERIDIAN, HIVE]) {
       for (const fine of quality === 'high' ? [true, false] : [false]) {
         for (const f of fittings(plan, fine)) {
           const gap = gapUnder(hull, f);
-          if (process.env.SEATS) console.log(plan.design, quality, fine ? 'near' : 'far', f.name, `r ${f.r.toFixed(1)} deep ${f.deep.toFixed(1)} gap ${gap.toFixed(1)}`);
           if (gap > 0) floating.push(`${f.name} (${fine ? 'near' : 'far'}) ${gap.toFixed(1)} over it`);
         }
       }

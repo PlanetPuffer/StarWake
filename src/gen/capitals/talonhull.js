@@ -134,6 +134,8 @@ const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j +
  */
 const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
+/** The unit of the collar (works.js) each kind of its parts stands in. */
+export const COLLARS = Object.freeze({ pdturret: 0.5 });
 /** Its small guns (`on`: the shell it stands on, from 1, or 0), six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
   { at: add(prowGun(-30.5, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),

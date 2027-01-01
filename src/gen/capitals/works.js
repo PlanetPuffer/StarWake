@@ -235,7 +235,9 @@ export function mainBattery(k, side, foot) {
   if (foot > 0.8) for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; brick(k, [0.24, foot - 0.5, 0.24], [Math.sin(a) * 1.66, -0.46 - (foot - 0.5) / 2, Math.cos(a) * 1.66], 'dark'); }
   heavy(own, side, { axis: TALL, long: LONG, xs: XS, back: 0, masts: false });
 }
+/** How deep a collar goes under what stands in it, and how wide its foot is, in its units. */
+export const COLLAR_FOOT = Object.freeze({ deep: 0.9, wide: 1.7 });
 /** The collar a small gun stands in on a slope, about its foot, its unit 1. */
 export function collar(k, at, up, u) {
-  stand(k, at, up, 0, u, () => k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false }));
+  stand(k, at, up, 0, u, () => k.drum([0, 0], [[-COLLAR_FOOT.deep, COLLAR_FOOT.wide, COLLAR_FOOT.wide, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false }));
 }

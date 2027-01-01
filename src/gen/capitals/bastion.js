@@ -4,7 +4,7 @@
 // render/capitallife.js); here are what they stand on. In the ship kit's units.
 import { hash } from '../warships/fittings.js';
 import { bow } from './bastionbow.js';
-import { BAYS, CLAWS, COOLANT, ENGINES, FORGE, HULL, NODES, POINTS, SECTION, STACKS, TERRACES, casemateKeys } from './bastionhull.js';
+import { BAYS, CLAWS, COLLARS, COOLANT, ENGINES, FORGE, HULL, NODES, POINTS, SECTION, STACKS, TERRACES, casemateKeys } from './bastionhull.js';
 import { SIDES, bay, bolts, brick, clutter, collar, curve, dish, frames, lattice, mix, pipes, rail, slabs, soup, spot, strap, tinyGun, trench } from './works.js';
 
 const inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);
@@ -181,8 +181,8 @@ export function* bastion(k) {
   clutter(k, (a, b) => [mix(1.4, 2.8, a), 11.75, mix(8.4, 15, b)], 8, 61, { tall: 0.5 });
   k.drum([0, 0], [[8.4, 4.0, 4.0, 'dark'], [9.9, 3.8, 3.8, 'patch'], [10.1, 3.5, 3.5, 'dark'], [10.1, 0.1, 0.1, 'dark']], { stand: [0, -13.4], ring: 'square', both: false }); // the step the second battery stands on, over the first
   yield;
-  for (const { at, up } of POINTS) collar(k, at, up, 0.84);
+  for (const { at, up } of POINTS) collar(k, at, up, COLLARS.pdturret);
   for (const { at } of TERRACES) casemate(k, at);
   for (const { at } of COOLANT) coolant(k, at);
-  for (const { at, up } of NODES) collar(k, at, up, 0.7);
+  for (const { at, up } of NODES) collar(k, at, up, COLLARS.firenode);
 }
