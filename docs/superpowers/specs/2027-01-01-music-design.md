@@ -37,6 +37,28 @@ On a MacBook that was busy with other work (load 14 to 20), Node 22 and headless
 | The same with one live hall (4 s convolver) | 58 ms (6%) |
 | 60 notes at once through that hall; 120 notes | 138 ms (14%); 202 ms (20%) |
 
+### What calm space costs in the game
+
+The game's sound module alone in headless Chrome, the calm pack played for 40 to 60 s with the swell, on a busy computer (load 10), three runs:
+
+| What | Figure | Limit |
+|---|---|---|
+| Longest task as the pack comes in | 7.6 ms, in two of three runs; 7.4 ms was also seen once without the pack, so it may be the building of the sound | 8 ms |
+| Every later task of the music | 3 ms at most | 8 ms |
+| Main thread | 6.6 ms a second, about 1.2 of it the measurement's own collecting of memory and 0.5 the building of the sound; 7.1 to 7.3 with the band's calm music | 0.1 ms a frame, 6 a second |
+| Unpacked music in memory, at most | 18.7 MB, 14 to 17 pieces | 48 MB |
+| Audio thread | 22.7 to 23.8 ms a second; 26.6 to 28.9 with the band's calm music | 1.5% of a core over a scene without music: not measured against silence |
+
+How calm space plays, as built:
+
+- Recorded music comes in after 6 s without a fight; a shorter breather between two waves stays the band's.
+- A pack still on its way is waited for 4 s in silence, or under what plays already. After that this stretch of calm flight is the band's. So is every stretch with a pack
+  missing or broken, and a game opened from a file.
+- A pause takes the music 9 dB down and under a 900 Hz lowpass within 0.4 s, and it goes on; with music at 0 the sound sleeps. The settings page, a hidden tab and the sound
+  turned off fade in 0.3 s, then the sound sleeps.
+- Near is under 700 units from the skin of a planet, the dead ship or a giant ship, and ends past 900; only in calm flight or at the open gate, never on a planet's ground.
+- The settings page's example of music is the band's.
+
 ### The ways weighed
 
 | Way | To fetch | In memory | Heat | To the ear |
