@@ -7697,7 +7697,7 @@ const at = new Vector3(), turn = new Quaternion();
     shoots(drone, from, dir) {
       const { speed, damage, spread } = DRONES.bolt;
       spreadDirection(dir, spread, drone.draws ?? rng, dir);
-      if (flyerShot(drone, from, dir, { speed, damage, life: (DRONES.reach * 1.2) / speed })) emit({ type: 'shot', owner: 'enemy', friendly: drone.friendly, id: drone.id, pos: from.clone(), dir: dir.clone() });
+      if (flyerShot(drone, from, dir, { speed, damage, life: (DRONES.reach * 1.2) / speed })) emit({ type: 'shot', owner: 'enemy', friendly: drone.friendly, id: drone.id, kind: voiceOf(drone), pos: from.clone(), dir: dir.clone() });
     },
   });
   const _droneFrom = new Vector3(), _droneTo = new Vector3(), _droneTurn = new Quaternion(), _dronePort = [0, 0, 0];

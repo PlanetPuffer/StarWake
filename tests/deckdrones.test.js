@@ -7,6 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { DRONES, createRacks, risen, stepRacks } from '../src/sim/deckdrones.js';
 import { BOXES, dishStands } from '../src/sim/destroyer.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
+import { FOES } from '../src/audio/fight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createDestroyers } from '../src/render/destroyerview.js';
 import { DECK_DRONE_UNIT, DRONE_GUN } from '../src/gen/warships/swarm.js';
@@ -124,7 +125,11 @@ test('the first bolt 2 s after it is there, and all six do 24 at most in any 6 s
     t += DT;
     if (s.lost > lost) hurts.push([t, s.lost - lost]);
     lost = s.lost;
-    for (const e of s.events.splice(0)) if (e.type === 'shot' && e.owner === 'enemy') shots.push(t);
+    for (const e of s.events.splice(0)) {
+      if (e.type !== 'shot' || e.owner !== 'enemy') continue;
+      assert.ok(FOES[e.kind], `heard as ${e.kind}`);
+      shots.push(t);
+    }
   });
   assert.ok(shots[0] >= 1.9, `the first after ${shots[0]}`);
   const scale = s.sim.difficulty.damage, most = Math.max(...shots.map((a) => shots.filter((b) => b >= a && b < a + 6).length * 2));
