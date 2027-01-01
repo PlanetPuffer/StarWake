@@ -89,7 +89,7 @@ function dipped(x, warned) {
 }
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
- * those of later builds as loud as the plain one they stand for. A bus that is full plays no more, as in mix.js `open`. `draw` says which take of a sound
+ * those of later builds as loud as the plain one they stand for. A bus that is full plays no more (mix.js `open`, which also lets one that is `sure` replace the quietest: none here is). `draw` says which take of a sound
  * each time plays.
  */
 export function fight(list, seconds, draw) {
