@@ -1,6 +1,6 @@
 // Fleet battles with destroyers in them against the same seeds without: who wins, how long it takes, how long a destroyer lives,
 // how much of the harm is theirs (a Compact one's drones' counted to it), what of it reaches the enemy capital's parts, the harm you take a minute
-// and from whom, by role, how many of the enemy's are out at once (its drones, guns and capital apart), how full the field is, and how
+// and from whom, by role (a `rival` is a named pilot of theirs, a `pdturret` a gun of their capital's, the `capital` its broadsides), how many of the enemy's are out at once (its drones, guns and capital apart), how full the field is, and how
 // it goes for you while one of the rival's destroyers lives and while none does. `--only ours` or `--only theirs`: one side's alone.
 //   node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1] [--only ours]
 // One process, some 11 s a seed here; 48 seeds and more on GitHub: npm run remote -- destroyerwar --branch <b> -- --sector 8 --side compact --seeds 48 -- ...
@@ -28,7 +28,7 @@ const { flyBattle } = await import('../battlepilots.js');
 /** One battle: how it ended, its harm by whom and to what, and each destroyer's life. */
 function battle(seed, destroyers) {
   const all = new Map(), roles = new Map(), from = {}, r = { you: 0, youBy: 0, ships: 0, shipsBy: 0, parts: 0, partsBy: 0 };
-  const facing = { steps: 0, near: 0, harm: 0, caps: 0 }, clear = { ...facing }; // while one of the rival's destroyers lives, and while none does
+  const facing = { steps: 0, near: 0, harm: 0, guns: 0, pilots: 0 }, clear = { ...facing }; // while one of the rival's destroyers lives, and while none does
   let steps = 0, out = 0, most = 0, near = 0, full = 0, now = clear;
   globalThis.harmed = (ship, fell, source, player) => {
     const to = ship === player ? 'you' : ship.mount?.host.battle ? 'parts' : ship.task ? 'ships' : null;
@@ -39,12 +39,14 @@ function battle(seed, destroyers) {
     if (to !== 'you') return;
     from[role] = (from[role] ?? 0) + fell;
     now.harm += fell;
-    if (role === 'rival' || role === 'pdturret') now.caps += fell;
+    if (role === 'pdturret' || role === 'capital') now.guns += fell;
+    if (role === 'rival') now.pilots += fell;
   };
   const { margin, length, over } = flyBattle({ hands: opts.hands, side: opts.side, number: Number(opts.sector), seed, destroyers, each(sim, t) {
     const cap = sim.capitals.find((c) => c.side !== opts.side);
     if (cap && cap.flight.position.distanceTo(sim.player.flight.position) < NEAR) { near++; now.near++; }
     now.steps++;
+    for (const c of sim.capitals) roles.set(c.id, 'capital');
     let count = 0, held = 0;
     for (const e of sim.enemies) {
       if (!roles.has(e.id)) roles.set(e.id, e.role);
@@ -52,8 +54,11 @@ function battle(seed, destroyers) {
       if (!e.mount && !e.moored && e.role !== 'deckdrone') held++;
     }
     steps++; out += count; most = Math.max(most, count); full = Math.max(full, held / sim.fieldMax);
-    for (const e of sim.enemies) if ((e.role === 'destroyerhegemony' || e.role === 'destroyercompact') && !all.has(e.id)) all.set(e.id, { e, yours: e.side === opts.side, came: t, fell: null });
-    for (const d of all.values()) if (!d.e.alive) d.fell ??= t;
+    for (const e of sim.enemies) if ((e.role === 'destroyerhegemony' || e.role === 'destroyercompact') && !all.has(e.id)) all.set(e.id, { e, yours: e.side === opts.side, came: t, fell: null, off: 0, steps: 0 });
+    for (const d of all.values()) {
+      if (!d.e.alive) d.fell ??= t;
+      else { d.steps++; d.off += d.e.flight.position.distanceTo(sim.capitals.find((c) => c.side === d.e.side)?.flight.position ?? d.e.flight.position); }
+    }
     now = [...all.values()].some((d) => !d.yours && d.e.alive) ? facing : clear;
   } });
   return { ...r, from, out: out / steps, most, near: near / steps, full, facing, clear, margin, length, over, all: [...all.values()] };
@@ -72,7 +77,7 @@ for (const [name, rs] of Object.entries(flown)) console.log(`  ${name.padEnd(3)}
 console.log(`  the field at its fullest: ${(100 * Math.max(...on.map((r) => r.full))).toFixed(0)}% of its most with them, ${(100 * Math.max(...off.map((r) => r.full))).toFixed(0)}% without`);
 for (const [when, name] of [['facing', 'while one of the rival\'s lives'], ['clear', 'while none does']]) {
   const all = (key) => on.reduce((n, r) => n + r[when][key], 0), long = all('steps') / 3600; // a battle is flown at 60 steps a second
-  if (long) console.log(`  with them, ${name}: ${(long / on.length).toFixed(1)} min a battle, harm to you a minute ${(all('harm') / long).toFixed(0)}, its capital and guns' ${(all('caps') / long).toFixed(0)}, near it ${((100 * all('near')) / all('steps')).toFixed(0)}%`);
+  if (long) console.log(`  with them, ${name}: ${(long / on.length).toFixed(1)} min a battle, harm to you a minute ${(all('harm') / long).toFixed(0)}, its capital's guns' ${(all('guns') / long).toFixed(0)}, its named pilots' ${(all('pilots') / long).toFixed(0)}, near it ${((100 * all('near')) / all('steps')).toFixed(0)}%`);
 }
 const turned = (won) => on.filter((r, i) => r.margin > 0 === won && off[i].margin > 0 !== won).length;
 console.log(`  the same seed won only with them ${turned(true)}, only without ${turned(false)}`);
@@ -81,6 +86,8 @@ for (const yours of [true, false]) {
   const ds = on.flatMap((r) => r.all.filter((d) => d.yours === yours).map((d, i) => ({ ...d, i, end: r.length })));
   for (const i of [0, 1, 2]) {
     const nth = ds.filter((d) => d.i === i), lives = nth.map((d) => (d.fell ?? d.end) - d.came);
-    if (nth.length) console.log(`  ${yours ? 'your side' : 'the rival'}'s ${['first', 'second', 'third'][i].padEnd(6)}: in ${nth.length} battles, came at ${mean(nth.map((d) => d.came)).toFixed(0)} s, lived ${mean(lives).toFixed(0)} s (middle ${middle(lives).toFixed(0)}), outlived the battle in ${nth.filter((d) => d.fell === null).length}`);
+    if (nth.length) console.log(`  ${yours ? 'your side' : 'the rival'}'s ${['first', 'second', 'third'][i].padEnd(6)}: in ${nth.length} battles, came at ${mean(nth.map((d) => d.came)).toFixed(0)} s, lived ${mean(lives).toFixed(0)} s (middle ${middle(lives).toFixed(0)}), ${mean(nth.filter((d) => d.steps).map((d) => d.off / d.steps)).toFixed(0)} off its capital, outlived the battle in ${nth.filter((d) => d.fell === null).length}`);
   }
 }
+// Each seed's: margin, minutes and your harm a minute, with and without, to pool sets by.
+console.log(`  seeds ${JSON.stringify(seeds.map((seed, i) => [seed, ...[on[i], off[i]].flatMap((r) => [r.margin, r.length / 60, (60 * r.you) / r.length].map((x) => Number(x.toFixed(3))))]))}`);
