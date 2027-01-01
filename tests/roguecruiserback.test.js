@@ -64,15 +64,32 @@ test('its plates take a quarter off the one kind, on its hull and on its parts, 
   }
 });
 
-test('at 150 in the hundred it skips its opening stage; before that it does not; later stages come by share as ever', () => {
-  for (const [escapes, first] of [[0, 0], [1, 0], [2, 0], [3, 1]]) {
+test('back, it skips its opening stage every time; later stages come by share as ever, and at 150 in the hundred it is in its last from the start', () => {
+  for (const [escapes, ...stages] of [[0, 0, 1, 2], [1, 1, 1, 2], [2, 1, 1, 2], [3, 2, 2, 2]]) {
     const { c } = called(back(escapes));
-    assert.equal(stageOf(c), first);
-    c.dmg.hull = 0.5 * c.dmg.hullMax;
-    assert.equal(stageOf(c), 1);
-    c.dmg.hull = 0.2 * c.dmg.hullMax;
-    assert.equal(stageOf(c), 2);
+    for (const [i, share] of [1, 0.5, 0.2].entries()) {
+      c.dmg.hull = share * c.dmg.hullMax;
+      assert.equal(stageOf(c), stages[i], `${escapes} away, ${share} of its hull left`);
+    }
   }
+});
+
+test('at 150 in the hundred it begins nothing alone, its hull whole; at its first return it does', () => {
+  const alone = (escapes) => {
+    const { sim, c } = called(back(escapes));
+    let n = 0, one = 0, was = 0;
+    run(sim, 90, () => {
+      c.dmg.hull = c.dmg.hullMax;
+      if (c.arms.count === was) return;
+      was = c.arms.count; n++;
+      if (!c.arms.last.includes(' ')) one++;
+    });
+    return { n, one };
+  };
+  const most = alone(3), first = alone(1);
+  assert.ok(most.n >= 5, `${most.n} attacks`);
+  assert.equal(most.one, 0);
+  assert.ok(first.one > 0);
 });
 
 test('it still runs below 15 in the hundred of the hull of that meeting; away, the sector says so, and what hurt it most', () => {
