@@ -17,6 +17,7 @@ const MUZZLE = 1.185;         // a mount's muzzles are this many times its size 
 const HIGHEST = 6;            // no mount stands higher over its hull than this, as none did: nothing is drawn far off a ship's solids
 const RAISE = 1.2;            // a mount's ring is at least this much deeper than the family's, to clear the plating laid on its hull
 const PITCH = 0.8, PITCH_SIZE = 4.9; // a mount's guns pitch this share of its size over its foot, by the size of no more than a terrace battery's: where its shots are seen to leave (world.js COVER_MUZZLE)
+const SEAT = 3;               // a mount's ring goes this much deeper than the family's, into the hull that falls away under its rim (most in the plain hull of Low)
 const LOW = 0.65, SQUAT_PD = 0.85; // a terrace battery sits low on its roof, a point defence a little
 
 /** The outline `plan`'s guns are drawn to: its side's. */
@@ -42,10 +43,10 @@ export function mountFit(m) {
 
 /**
  * A gun drawn by `draw(kit)` on its own, `fine` or far, its paint baked: its ring, its house and its barrels apart (each
- * null if none). `raise`: its ring is this much deeper, and all above its foot stands this much higher.
+ * null if none). `raise`: all above its foot stands this much higher, on a ring as much taller; `sink`: its ring goes this much deeper.
  */
 const bakes = new Map();
-function bake(key, plan, fine, draw, raise = 0) {
+function bake(key, plan, fine, draw, raise = 0, sink = 0) {
   const id = `${plan.design} ${fine} ${key}`;
   if (bakes.has(id)) return bakes.get(id);
   const k = createKit({ fine });
@@ -73,7 +74,7 @@ function bake(key, plan, fine, draw, raise = 0) {
       piece.setAttribute(attribute, new THREE.BufferAttribute(array, size, ironNormalized(attribute)));
     }
     const stands = piece.attributes.position;
-    for (let v = 0; v < stands.count; v++) if (name !== 'ring' || stands.getY(v) > 0) stands.setY(v, stands.getY(v) + raise);
+    for (let v = 0; v < stands.count; v++) stands.setY(v, stands.getY(v) + (name !== 'ring' || stands.getY(v) > 0 ? raise : -sink));
     return [name, piece];
   }));
   g.dispose();
@@ -93,7 +94,7 @@ const mountBake = (plan, m, fine) => {
   const { terrace, along, up, axis, raise } = mountFit(m), side = sideOf(plan);
   return bake(`${m.kind} ${m.size}`, plan, fine, (k) => k.place([0, 0, 0], [along, up, along], () => (terrace
     ? heavy(k, side, { axis, long: 2.2, xs: [-0.35, 0.35], tips: true, back: 0, masts: false })
-    : pointDefence(k, side, { axis: axis - 0.1, quad: false, x: 0.16, back: 0 }))), raise);
+    : pointDefence(k, side, { axis: axis - 0.1, quad: false, x: 0.16, back: 0 }))), raise, SEAT);
 };
 
 /** `piece` of a gun stood at `foot`, its guns along `fwd`, its top along `up`: a copy. */
