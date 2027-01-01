@@ -75,13 +75,15 @@ const ASKED = 48;
 /**
  * Asks it of a file's attacks: `answers` has two answers or more for each, done after the first warning that lies still by
  * who flew straight on or held a turn, and each clears it nine times in twelve; and whoever does nothing, over `few`
- * battles, is hit. `how` is what `answered` takes, `all` every answer named. Returns what it did to whoever did nothing.
+ * battles, is hit. `how` is what `answered` takes, `all` every answer named. `apart` names an attack and an answer whose two
+ * ways of flying are counted by themselves as well, each to its own share: `{ [key]: { [does]: { [flies]: share } } }`.
+ * Returns what it did to whoever did nothing.
  */
-export function asks(name, answers, how, few, all) {
+export function asks(name, answers, how, few, all, apart = {}) {
   const flown = (what, does, n) => {
     const keys = Object.keys(FLIES).flatMap((flies) => Array.from({ length: n }, (_, i) => ({ flies, seed: i + 1 })));
     const runs = sample(`${name}, ${what}`, keys, (key) => answered({ ...key, ...how, does }));
-    return () => runs().flat();
+    return (by) => runs().filter((_, i) => !by || keys[i].flies === by).flat();
   };
   const none = flown('nothing', null, few), by = Object.fromEntries(all.map((does) => [does, flown(does, does, ASKED)]));
   for (const [key, named] of Object.entries(answers)) test(`${key}, ${name}: whoever changes how they fly as the warning shows is clear of it nine times in twelve, each of ${named.length} ways`, () => {
@@ -89,6 +91,12 @@ export function asks(name, answers, how, few, all) {
     const got = named.map((does) => by[does]().filter(([k]) => k === key)), says = named.map((does, i) => `${does}: ${Math.round(clean(got[i]) * got[i].length)} of ${got[i].length}`).join('; ');
     assert.ok(got.every((tries) => tries.length >= ASKED && clean(tries) >= 9 / 12), says);
   });
+  for (const [key, ways] of Object.entries(apart)) for (const [does, shares] of Object.entries(ways)) for (const [flies, share] of Object.entries(shares)) {
+    test(`${key}, ${name}, ${does}: clear of it ${share * 100} times in 100 from flying ${flies}`, () => {
+      const tries = by[does](flies).filter(([k]) => k === key);
+      assert.ok(tries.length >= ASKED / 2 && clean(tries) >= share, `${Math.round(clean(tries) * tries.length)} of ${tries.length}`);
+    });
+  }
   test(`${name}, they hit whoever holds one turn as they do whoever flies straight on: two times in three at least`, () => {
     const tries = none();
     assert.ok(tries.length >= 60 && clean(tries) <= 1 / 3, `${clean(tries)} of ${tries.length} clean`);
