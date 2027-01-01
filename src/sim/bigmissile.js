@@ -12,7 +12,7 @@ export const OPENS = Object.freeze({ count: 6, cone: (12 * Math.PI) / 180, near:
  * whole, the six's together. In its ship's frame: `from` where its middle lies as it leaves, and `via` what it makes for first, out from under the hull.
  */
 export const GREAT_MISSILE = Object.freeze({
-  near: 300, far: 1600, light: 1.2, speed: 90, turnRate: 1, skin: 30, life: 10, damage: PETAL.damage * OPENS.count, size: 6,
+  near: 300, far: 1600, light: 1.2, speed: 90, turnRate: 1, skin: 50, life: 10, damage: PETAL.damage * OPENS.count, size: 6,
   from: Object.freeze([0, -18.5, -24.5]), via: Object.freeze([0, -75, -150]),
 });
 const OVER = 1e-9;

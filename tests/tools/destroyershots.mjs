@@ -3,16 +3,20 @@
 //   node tests/tools/destroyershots.mjs [--shots 100]
 // A row: how many were let go, how many hurt the pilot, and the harm each, its mean and its most, before the sector's scale; for the missile how many opened.
 // The ring: a pilot on its tail 90 to 300 behind who sits there, weaves, or climbs or dives 0.3 s after its lamps light. The missile, from 450 to 950: one who
-// flies straight on, turns hard and goes on turning 0.3 s after it opens, or turns to it as its cradle lights and shoots at it, his aim off by up to 1.5 degrees.
+// flies straight on, turns hard and goes on turning 0.3 s after it opens, or turns to it as its cradle
+// lights and shoots at it with a stock gun and an average hand (handskit.js), `down` how many he brought down whole. `--misses`: of those who flew straight on and were not hit, from how far it was let go, and how it ended.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../../src/core/rng.js';
-import { GREAT_MISSILE } from '../../src/sim/bigmissile.js';
+import { GREAT_MISSILE, PETAL } from '../../src/sim/bigmissile.js';
+import { leadTarget } from '../../src/sim/ai.js';
+import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
+import { HANDS, handAim } from '../handskit.js';
 import { DT, arena, controls, openSpace } from '../simkit.js';
 
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]; };
-const SHOTS = Number(arg('shots', 100)), PARTS = 4, SEES = 0.3, OFF = 0.026, GOES = 40;
+const SHOTS = Number(arg('shots', 100)), PARTS = 4, SEES = 0.3, GOES = 40, { boltSpeed: BOLT, boltLife } = TUNING_DEFAULTS, { average: HAND } = HANDS;
 const ROWS = [['ring', 'sits'], ['ring', 'weaves'], ['ring', 'climbs or dives'], ['missile', 'straight'], ['missile', 'turns'], ['missile', 'shoots']];
 const NOSE = new Vector3(0, 0, -1);
 
@@ -24,7 +28,7 @@ function shots(part) {
   ship.small.left.fill(Infinity);
   sim.invincible = false;
   for (const [what, pilot] of ROWS) {
-    const row = out[`${what}: ${pilot}`] = { shots: 0, hit: 0, opened: 0, harm: 0, most: 0 }, ring = what === 'ring';
+    const row = out[`${what}: ${pilot}`] = { shots: 0, hit: 0, opened: 0, down: 0, harm: 0, most: 0, misses: [], never: [] }, ring = what === 'ring';
     for (let n = part; n < SHOTS; n += PARTS) {
       const cone = rng.next() * (ring ? 0.25 : 0.3), round = rng.next() * Math.PI * 2, far = ring ? 90 + 210 * rng.next() : 450 + 500 * rng.next(), phase = rng.next() * 2.4;
       off.set(Math.sin(cone) * Math.cos(round), Math.sin(cone) * Math.sin(round), ring ? Math.cos(cone) : -Math.cos(cone));
@@ -35,7 +39,7 @@ function shots(part) {
       if (ring) aim.copy(off).negate(); else aim.copy(some()).addScaledVector(off, -err.dot(off)).normalize().addScaledVector(off, rng.next() - 0.5).normalize();
       axis.copy(some()).cross(aim).normalize();
       f.quaternion.setFromUnitVectors(NOSE, aim); f.velocity.copy(aim).multiplyScalar(ring ? GOES : 60); f.throttle = ring ? 0.6 : 1;
-      let t = 0, lost = 0, went = false, opened = false, answers = 0, big = null;
+      let t = 0, lost = 0, went = 0, opened = false, answers = 0, big = null, age = 0, near = Infinity, when = '', aims = handAim(HAND, n);
       for (; t < 25; t += DT) {
         if (t >= 3 && !went && ship.attacks.rest > 1) { ship.attacks.rest = 0; ship.attacks.last = ring ? 'missile' : 'railgun'; ship.turns.end(ship.id, -99); }
         charge.behind = ring && t >= 3 ? 5 : 0;
@@ -50,11 +54,11 @@ function shots(part) {
         } else if (pilot === 'turns' && answers > SEES) aim.copy(NOSE).applyQuaternion(f.quaternion).applyAxisAngle(axis, 1.2);
         else if (pilot === 'shoots' && answers > SEES) {
           const { position: from } = big?.active && big.big ? { position: big.pos } : ship.flight;
-          off.copy(from).sub(f.position);
-          if (big?.active) off.addScaledVector(big.vel, off.length() / 420).addScaledVector(f.velocity, -off.length() / 420);
-          if (Math.round(t / DT) % 15 === 0) some();
-          aim.copy(off).normalize().addScaledVector(err, OFF).normalize();
-          pace.fire = Boolean(big?.active) && off.length() < 700;
+          const seen = Boolean(big?.active && leadTarget(f.position, from, err.copy(big.vel).sub(f.velocity), BOLT, off));
+          if (!seen) off.copy(from);
+          off.sub(f.position);
+          pace.fire = seen && off.length() < BOLT * boltLife && aim.copy(NOSE).applyQuaternion(f.quaternion).angleTo(off) < (HAND.cone * Math.PI) / 180;
+          aim.copy(aims(sim, off.normalize()));
         }
         const keys = controls(sim, pace);
         keys.aimDir.copy(aim);
@@ -63,16 +67,23 @@ function shots(part) {
         at.z -= GOES * DT;
         ship.flight.position.copy(at); ship.flight.quaternion.identity(); ship.flight.velocity.set(0, 0, -GOES);
         sim.step(DT, keys);
-        for (const e of sim.drainEvents()) opened ||= e.type === 'missileOpens';
+        for (const e of sim.drainEvents()) {
+          if (e.type !== 'missileOpens') continue;
+          opened = true;
+          off.copy(f.position).sub(e.pos);
+          when = `opened ${off.length().toFixed(0)} from him, ${age.toFixed(1)} s old, the six closing at ${(PETAL.speed - f.velocity.dot(off.normalize())).toFixed(0)}`;
+        }
         lost += (me.dmg.hullMax - me.dmg.hull) / sim.difficulty.damage;
         big = null; let flies = false;
-        sim.ordnance.forEachActive((o) => { if (o.source === ship.id) { flies = true; if (o.big) big = o; } });
-        went ||= ring ? charge.phase !== null : flies;
+        sim.ordnance.forEachActive((o) => { if (o.source === ship.id) { flies = true; near = Math.min(near, o.pos.distanceTo(f.position)); if (o.big) big = o; } });
+        if (!went && (ring ? charge.phase !== null : flies)) went = ship.flight.position.distanceTo(f.position);
+        if (went) age += DT;
         if (went) ship.attacks.rest = 99;
         if (went && !flies && charge.phase === null) break;
       }
-      if (!went) continue;
-      row.shots++; row.hit += lost > 0.5; row.opened += opened; row.harm += lost; row.most = Math.max(row.most, lost);
+      if (!went) { row.never.push(Math.round(far)); continue; }
+      row.shots++; row.hit += lost > 0.5; row.opened += opened; row.down += !ring && !opened; row.harm += lost; row.most = Math.max(row.most, lost);
+      if (lost <= 0.5) row.misses.push(`${went.toFixed(0)} off, ${when || 'never opened'}, gone after ${age.toFixed(1)} s, ${near.toFixed(0)} from him at its nearest`);
     }
   }
   return out;
@@ -89,6 +100,9 @@ else {
   console.log(`(the ring does 27, the six ${GREAT_MISSILE.damage} between them)`);
   for (const key of Object.keys(parts[0])) {
     const rows = parts.map((p) => p[key]), sum = (k) => rows.reduce((n, r) => n + r[k], 0);
-    console.log(`${key.padEnd(23)} ${sum('shots')} let go, ${sum('hit')} hurt him, harm ${(sum('harm') / sum('shots')).toFixed(1)} each, ${Math.max(...rows.map((r) => r.most)).toFixed(1)} at most${key[0] === 'm' ? `, ${sum('opened')} opened` : ''}`);
+    console.log(`${key.padEnd(23)} ${sum('shots')} let go, ${sum('hit')} hurt him, harm ${(sum('harm') / sum('shots')).toFixed(1)} each, ${Math.max(...rows.map((r) => r.most)).toFixed(1)} at most${key[0] === 'm' ? `, ${sum('opened')} opened, ${sum('down')} down whole` : ''}`);
+    const never = rows.flatMap((r) => r.never);
+    if (never.length) console.log(`  never let go: he began ${never.sort((a, b) => a - b).join(', ')} off`);
+    if (key === 'missile: straight' && process.argv.includes('--misses')) for (const r of rows) for (const miss of r.misses) console.log(`  ${miss}`);
   }
 }

@@ -54,7 +54,7 @@ test('its cradle lights at a mark 300 to 1,600 off on any side, 1.2 s, and then 
   s.until(() => s.cradle.phase === 'light', 1);
   assert.ok(Math.abs(s.until(() => s.big()) - 1.2) < 0.05);
   const o = s.big();
-  assert.equal(o.skin, 30);
+  assert.equal(o.skin, 50);
   assert.ok(incomingMissiles(s.sim).length === 1);
   const cue = s.events.find((e) => e.type === 'destroyerCradle');
   assert.equal(cue.lasts, GREAT_MISSILE.light);
@@ -143,7 +143,7 @@ test('shot before it opens it takes all six with it, and a shot of less than wha
   s.until(() => s.big());
   s.step(2);
   const o = s.big(), shoot = (damage) => { s.sim.projectiles.spawn({ pos: o.pos.clone().add(new Vector3(0, 0, 20)), vel: new Vector3(0, 0, -900), damage, life: 1, owner: 'player', radius: 0.3 }); s.step(0.1); };
-  shoot(20);
+  shoot(40);
   assert.ok(o.active && Math.abs(o.skin - 10) < 1e-6, `${o.skin}`);
   shoot(20);
   assert.equal(s.seen().length, 0);
