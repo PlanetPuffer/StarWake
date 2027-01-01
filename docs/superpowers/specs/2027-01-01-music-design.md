@@ -225,6 +225,8 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 26 | Hangar, base attacked; base held, hangar | the hangar's pulse is the defence's; on the way back it slows again | next bar | 1 bar; 4 bars back | the alarm |
 | 27 | Landing, hangar | the calm piece's bed under the piano's first notes | touching down | 2 bars | touch-down |
 
+**Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
+
 ### What nobody planned (Proposed)
 
 | What | What happens |
