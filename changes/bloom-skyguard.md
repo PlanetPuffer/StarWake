@@ -2,7 +2,7 @@
 
 - **The sky guard, the Bloom's gun on a drum, in its attacks on Cairn**, from sector 8, never in a raid. It climbs out of
   a pod in the place of three soldiers, rolls in beside its pack, then opens its drum into the ground and stands there. It
-  fires bursts at whoever flies near it, and one heavy shot at a time at your base when nobody does: at the wall, what stands
+  fires bursts at whoever flies near it, and one heavy shot at a time at your base when nobody does: at the wall its soldiers are at, what stands
   near it and the tower, never at your guns.
 - **You can see and hear a shot coming.** A green light gathers in its gun for most of a second first, small for a burst,
   large for a heavy shot. The light and each kind of shot have their own sound.
