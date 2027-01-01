@@ -5,9 +5,10 @@ import { over } from '../docs/mockups/soundweight/measure.js';
 import { HEAVY } from '../docs/mockups/soundweight/sounds.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
+import { MESSAGES } from '../src/audio/baked/messages.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
 import { DUCKS } from '../src/audio/mix.js';
-import { bakedLevel, levelOf } from '../src/audio/sheet.js';
+import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
 const { exp, log, max, min, PI, sin } = Math;
@@ -50,7 +51,7 @@ export function plain(name, args) {
 }
 const kept = {};
 /** Recipe `of`, made once. */
-export const baked = (of) => (kept[of] ??= bake(of, 1, HEAVY));
+export const baked = (of) => (kept[of] ??= bake(of, 1, { ...HEAVY, ...MESSAGES }));
 const full = (x) => Float32Array.from({ length: x.length * 2 }, (_, i) => x[i >> 1]);
 
 /** How far what is on `bus` is turned down through `n` samples by the warnings `warned`, a `tail` to that share of it again: as fast as mix.js turns it, and back. */
@@ -72,7 +73,8 @@ export function fight(list, seconds) {
   for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
     if (SOUNDS[game].bus !== 'warn') continue;
-    put(warns, plain(game, args), 1, t);
+    const user = userOf(game, ...args);
+    put(warns, USERS[user] && BAKED_SHEET[user] ? baked(USERS[user].recipe).takes[0].map((v) => v * bakedLevel(user, ...args)) : plain(game, args), 1, t);
     warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05, DUCKS[SOUNDS[game].duck] ?? DUCKS.warn]);
   }
   for (const [t, name, place] of list) {
@@ -107,5 +109,6 @@ export function clearOf(warning, where) {
 export const WARNINGS = {
   'a missile': every(0.22, 2, 4, 'missileWarn'), 'a missile, urgent': every(0.09, 2, 4, 'missileWarn', true),
   'your shield down': [[2, 'shieldDown']],
+  'your hull low': [[2, 'lowHull']],
   "an enemy's lock begun": every(0.27, 2, 4, 'lockWarn', 0.15), "an enemy's lock all but on": every(0.1, 2, 4, 'lockWarn', 0.9),
 };

@@ -164,6 +164,9 @@ export const SOUNDS = Object.freeze({
   shieldDown: { bus: 'warn', takes: 0, dur: 0.34, duck: 'bared', play(k, t, out) {
     k.tone('square', 880, 860, t, 0.12, 0.06, out);
     k.tone('square', 440, 430, t + 0.16, 0.18, 0.06, out); } },
+  /** Your hull falls under a quarter (lowhull.js): three even calls on one low note, where your shield going down is two that fall. */
+  lowHull: { bus: 'warn', takes: 0, dur: 0.68, duck: 'warn', play(k, t, out) {
+    for (const [at, long] of [[0, 0.11], [0.2, 0.11], [0.4, 0.27]]) k.tone('triangle', 311, 305, t + at, long, 0.09, out); } },
   /** A shell coming in for its marked ring: a whistle falling till it bursts. */
   shellWarn: { bus: 'warn', takes: 0, dur: 0.75, play(k, t, out) {
     k.tone('sine', 1700, 480, t, 0.75, 0.07, out);

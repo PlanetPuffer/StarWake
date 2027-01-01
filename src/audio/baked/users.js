@@ -7,7 +7,7 @@ import { BIG } from '../fight.js';
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'hailCompact', 'hailHegemony', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -56,11 +56,22 @@ export const USERS = Object.freeze({
   rocket: use('missileHit', 1.15),
   section: use('bigBlast', 0.95),
   frameBlows: use('bigBlast', 1.1),
+  missileWarn: use('missileWarn'),
+  'lockWarn.0': use('lockWarn0'),
+  'lockWarn.1': use('lockWarn1'),
+  'lockWarn.2': use('lockWarn2'),
+  'lockWarn.3': use('lockWarn3'),
+  shieldDown: use('shieldDown'),
+  lowHull: use('lowHull'),
+  'hail.compact': use('hailCompact'),
+  'hail.hegemony': use('hailHegemony'),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
 const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' || surface === 'creature' ? null : surface === 'shield' ? 'hit.shield' : effect === 'strong' ? 'hit.heavy' : 'hit.light');
 const KINDS = {
+  lockWarn: (progress) => `lockWarn.${Math.round(Math.max(0, Math.min(1, progress)) * 3)}`, // the nearest of its heights
+  hail: (side) => (side === 'hegemony' ? 'hail.hegemony' : 'hail.compact'),
   hit: struck,
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),

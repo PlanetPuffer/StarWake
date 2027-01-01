@@ -108,6 +108,7 @@ export const SHEET = Object.freeze({
   missileWarn: 1,
   paint: 1,
   shieldDown: 1.15,
+  lowHull: 1.15,
   shellWarn: 1,
   sacTell: 1,
   groan: 1.1,
@@ -495,6 +496,15 @@ export const BAKED_SHEET = Object.freeze({
   rocket: 0.109,
   section: 0.645,
   frameBlows: 0.595,
+  missileWarn: 0.0941,
+  'lockWarn.0': 0.0267,
+  'lockWarn.1': 0.0272,
+  'lockWarn.2': 0.0275,
+  'lockWarn.3': 0.0284,
+  shieldDown: 0.108,
+  lowHull: 0.117,
+  'hail.compact': 0.151,
+  'hail.hegemony': 0.154,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {
