@@ -90,8 +90,8 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
   /** What those are drawn in: each hides itself while there is none of it, but the lines, which are hidden until a cruiser of theirs has come. */
   const guns = () => [lamplight.mesh, lightning.ready(), rockets.mesh, charge.beams.rods, charge.beams.star];
   /** A cruiser of `design` made before it comes, in slices, and all it is drawn with, unseen: what warms the view then has it on the GPU with the rest (warmup.js), and it comes without a stop. */
-  function* prepare(design) {
-    yield* cruisers.prepare(design);
+  function* prepare(design, back) {
+    yield* cruisers.prepare(design, back);
     if (design !== ROGUE_CRUISER || lamplight) return;
     arm();
     lamplight.mesh.count = rockets.mesh.count = 1; // with none of it to draw the GPU would make nothing ready
@@ -103,10 +103,10 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
       arm();
       lamplight.mesh.visible = true;
       for (const mesh of guns()) mesh.userData.waits = false;
-      drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, fired: GUNS.map(() => -Infinity), spits: GUNS.map(() => -Infinity), left: null });
+      drawn.set(c.id, { c, ship: cruisers.add(drawnAs(c.plan), c.flight, c.back), prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: 0, prevAct: c.fly.act, prevLean: c.fly.lean, fired: GUNS.map(() => -Infinity), spits: GUNS.map(() => -Infinity), left: null });
       return;
     }
-    const ship = cruisers.add(drawnAs(c.plan), c.flight), named = (name) => c.parts.find((p) => p.of === name);
+    const ship = cruisers.add(drawnAs(c.plan), c.flight, c.back), named = (name) => c.parts.find((p) => p.of === name);
     const on = (kind) => c.plan.mounts.filter((m) => m.kind === kind).map((m) => ({ mount: m, part: named(m.name) }));
     drawn.set(c.id, {
       c, ship, guns: on('twin'), lamps: on('lamp').map((l) => ({ ...l, lamp: c.lamps.find((k) => k.part === l.part) })),
@@ -283,7 +283,7 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
     /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
     *build() {
       for (const c of sim.cruisers) {
-        yield* prepare(drawnAs(c.plan));
+        yield* prepare(drawnAs(c.plan), c.back);
         if (!drawn.has(c.id)) add(c);
         yield;
       }

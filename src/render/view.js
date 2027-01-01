@@ -222,9 +222,10 @@ function standIn(base, root, scene) {
 /**
  * The view of `sim`, made in steps: a generator that yields between them and returns the view, with nothing compiled and
  * not yet on screen (see `enter`), so another can go on drawing meanwhile. With your `base` (see base.js) the ship
- * stands there, seen from the base's own still camera; the base outlives the view.
+ * stands there, seen from the base's own still camera; the base outlives the view. `sheath`: what the rogues' cruiser remembers of you in this run
+ * (sim/roguecruiserback.js), for how it looks.
  */
-export function* buildView(sim, gfx, base = null) {
+export function* buildView(sim, gfx, base = null, sheath = null) {
   const { camera } = gfx;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
@@ -408,7 +409,7 @@ export function* buildView(sim, gfx, base = null) {
   /** A cruiser of `design` made ready while this is on screen: its steps. */
   function* ready(design) {
     if (design === 'destroyer') yield* destroyers.prepare('hegemony');
-    else yield* cruiserFight.prepare(design);
+    else yield* cruiserFight.prepare(design, sheath);
     const waits = design === 'destroyer' ? destroyers.waiting('hegemony') : null;
     yield* warmWaiting(gfx, scene);
     if (waits) destroyers.remove(waits);
@@ -583,7 +584,7 @@ export function* buildView(sim, gfx, base = null) {
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
-      else if (sim.rogueCruiserDue) yield* cruiserFight.prepare('sheath');
+      else if (sim.rogueCruiserDue) yield* cruiserFight.prepare('sheath', sheath);
       else if (sim.baseFight?.cruiserDue) yield* cruiserFight.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
