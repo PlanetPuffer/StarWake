@@ -53,7 +53,7 @@ Two states. You can tell them apart from far off.
 - **The charge's line is fixed as it launches**, to where you will be, going as you are, when what its beams meet at gets there. Its beams run along that line and it is never moved. The ship bears off it to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 87 if you stay still, 88 if you fly straight, 91 if you weave, 16 if you come at it, 67 if you circle. Its tests hold 60 still or straight and 35 weaving or coming at it, on 22 seeds: one who comes at it falls under that on a few of the 100. Its beams hit one who flies straight on 9 times in 10, and one who breaks aside as their line is seen once in 52. On the boost you can still fly into it: an ordinary knock, as with any great ship.
 - **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
-- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
+- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. The times go by the hull it came with (0.7, 1 or 1.5 of them, section 8), so a longer fight against a bigger one wears it no more. For as long as the last hit was of the kind its plates are against, time counts at the 0.75 they let through: it wears by the fire it has truly taken. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -81,7 +81,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 | Hull left | What it does | From the end of one to the next warning |
 |---|---|---|
-| All to 70% | one attack at a time | 5 s |
+| All to 70% | one attack at a time (only a fresh one: section 8) | 5 s |
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
@@ -154,7 +154,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -163,6 +163,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 | Escapes so far | None | One | Two | Three or more |
 |---|---|---|---|---|
 | Hull | 100% | 70% | 100% | 150% |
+| Destroyed by an average hand, its weapon unchanged (section 18) | 46% | 60% | 23% | 5% |
 
 - **It comes back whole.** *(Ruling)* What you shot off has been bolted on again, rough and unlike the rest, because its last stage needs all its guns. Its scars stay.
 - **When:** *(Ruling)* with a raid that would have one anyway, in the same run or a later one, never sooner than two sectors on.
@@ -170,15 +171,20 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 - **The 15% it runs below** is of the hull it has at that meeting. *(Ruling)*
 - **When it comes back:**
   - plates are bolted on against the weapon that hurt it most: a quarter less from that one;
-  - cages stand round its engines;
-  - it skips the opening stage;
-  - at 150% it makes combined attacks only.
+  - cages stand round its engines: they stand 1.4 times as much *(Ruling)*;
+  - it skips the opening stage, every time: it begins in its second;
+  - at 150% it makes combined attacks only, from the start: it is in its last stage all through, rests and all *(Ruling)*.
+- **The plates are against a kind of weapon** (energy, kinetic, explosive, acid), on its hull and its parts alike. *(Ruling)* The kind that did it the most harm at its last meeting: yours, or your squadmates' if you did it none. If none of you did, the old plates stay.
+- **A caged engine still costs less to shoot off than it takes off the hull** (1.4 against the one and a half an engine takes of a hit). *(Ruling)*
+- **When an escape counts:** *(Ruling)* once the sector it got away in is cleared with you alive. Lost, left or died in, all is as it was. Destroyed, it is forgotten at once, however the sector ends, and does not come again in that run.
+- **It is kept** in the save as `sheath` (`escapes`, 0 to 3, and `plated`). A save from before it, or a spoiled one, reads as never met. Starting over keeps it: it was not bought.
+- **Back, it never lies asleep on the edge:** it comes with the raid. *(Ruling)*
 - **How you know:** a stripe on its fin for each escape, its scars, a line in the comms, a bounty that grows.
 - **Not:** it does not learn which way you dodge.
 
 ## 9. Pay and sounds
 
-- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once.
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once: 240 for a fresh one, and half as much again for each escape, so 360, 480 and 600. Its parts pay the same at every meeting.
 - **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
 
 ## 10. What holds it fair
@@ -199,7 +205,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 
 ## 11. What it may cost
 
-- 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots. Built: 17,802 near, 3,964 far off. The change between them can be seen at any distance the ship is met at, so it is drawn whole out to 5,500, past the width of a sector: that costs nothing that can be measured.
+- 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots. Built: 17,114 near as you first meet it, 17,954 at the most when it comes back; 3,982 far off. The change between them can be seen at any distance the ship is met at, so it is drawn whole out to 5,500, past the width of a sector: that costs nothing that can be measured.
 - The frame with a raid, your squadron and all its attacks: under 7 ms on High (M2 Pro). The budget is 12.
 - In the sim its flying allocates nothing a step. (The mockup's `share` does: PR 2 rewrites it.)
 
@@ -210,7 +216,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
-6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
+6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8), its stripes, scars, plates and cages ("Built: how it looks when it comes back").
 7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner
@@ -222,14 +228,14 @@ Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the
 
 ## 14. Built: PR 1, the model
 
-`src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `patch`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
+`src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
 
 What differs from the picture the owner picked, and why:
 
 - **The guns stand further out and forward,** each on an arm that runs out as the skin slides back, and **the point draws in by 30** as it opens. In the rough model every gun fired through its own nose.
 - **The guns turn on pins** in their mounts, not at the arm's foot: turned at the foot, a muzzle swung across the point.
 - **The jets leave a mouth** in each fin's end. In the rough model they stood beside it.
-- **New:** the two Bloom peaks on the skin, the four prongs in the point, stumps, and the rough plates of its return.
+- **New:** the two Bloom peaks on the skin, the four prongs in the point, and stumps.
 - **The peaks lie flat** (the owner, 30 Dec 2026, of the horns they were: "Flatter"): each a low, broad fairing in three lapping plates along a shoulder of the skin, its light at the skin's lip. Their beams clear the point by 1.2 beyond a beam's own half width with a target 60 off its nose and as far aside as it looks, by more at every range it fights at (`peakClear`, which now thins a prong toward its tip as it is drawn).
 
 ## 15. Built: PR 2, its flying
@@ -287,7 +293,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **A run has met it** only once it is there.
 - **The sector is not clear** while it is alive and has not got away.
 - **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
-- **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
+- **Not built:** its page, its last sounds, its film.
 
 **Its strength, measured** (`tests/tools/roguecruiserfight.mjs`, 48 seeds a row, the hand dodging; "met" of the 48; destroyed is of those met; won is the sector, with a cruiser and with none). The last nine rows are a navy's cruiser in the same tool.
 
@@ -326,3 +332,46 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **A weak hand at 12, by the raid,** destroys it 7% of the time. 15 was wanted; 7 is accepted.
 - **Fights that end neither way at 600 s** happen without it too (weak hands: 19 to 31%) and are more with it (29 to 48%).
 - **Its harm a minute** is higher in its second stage than its first for every hand. Its third, some 10 s a fight, does not always add to that: a strong hand takes less there than in the second in four of the six kinds of fight.
+
+**Its strength when it comes back, measured** (31 December 2026; the same tool with `--back`, by the raid, sectors 9 and 12, 96 seeds each, the hand dodging; shares are of the 181 to 192 fights it was met in; the rest ended neither way at 600 s). The hand's pulse and seeker do nearly all their harm as energy, and its plates are against that. Seconds: from its coming to its end, where it was destroyed. Largest: the most one attack took of a healthy ship.
+
+| Hand | It comes | Destroyed | Got away | You lost | Seconds | Largest |
+|---|---|---|---|---|---|---|
+| weak | fresh | 14% | 25% | 40% | 351 | 33% |
+| weak | at 70% | 25% | 15% | 41% | 289 | 35% |
+| weak | at 100% | 13% | 26% | 40% | 381 | 35% |
+| weak | at 150% | 2% | 36% | 41% | 453 | 46% |
+| weak | at 150%, engines first | 14% | 0% | 41% | 499 | 35% |
+| weak | at 150%, a needlegun instead | 18% | 48% | 22% | 382 | 42% |
+| average | fresh | 46% | 45% | 8% | 198 | 23% |
+| average | at 70% | 60% | 33% | 7% | 199 | 23% |
+| average | at 100% | 23% | 69% | 7% | 230 | 25% |
+| average | at 150% | 5% | 86% | 8% | 318 | 29% |
+| average | at 150%, engines first | 90% | 0% | 8% | 281 | 26% |
+| average | at 150%, a needlegun instead | 29% | 70% | 1% | 192 | 30% |
+| strong | fresh | 76% | 24% | 0% | 103 | 18% |
+| strong | at 70% | 74% | 24% | 1% | 95 | 18% |
+| strong | at 100% | 60% | 39% | 2% | 116 | 18% |
+| strong | at 150% | 21% | 79% | 1% | 131 | 18% |
+| strong | at 150%, engines first | 98% | 0% | 2% | 160 | 20% |
+| strong | at 150%, a needlegun instead | 64% | 35% | 1% | 105 | 17% |
+
+- **Its engines first** is the surest way at 150% for an average or strong hand; a weapon it is not plated against is the next, for every hand.
+- **At 150%, its weapon unchanged,** an average hand seldom stops it: it is fresh as it leaves, because its wear goes by its hull and its plates (section 3).
+- **Over a third in one attack** happens to weak hands alone: 46% at the worst, at 150%. A third was wanted for every hand. Open.
+
+## Built: how it looks when it comes back
+
+`src/gen/shipkit/roguecruiserback.js` draws it from what it remembers of you (`sim/roguecruiserback.js`): `escapes`, 1 to 3, and `plated`, the kind of weapon that hurt it most. `rogueCruiserSteps(back)` keeps one shape, for the memory the run has (`buildView` is handed it), so nothing is drawn anew in a fight. Far off it has its stripes, plates and cages too.
+
+- **Stripes:** an ivory one right across each fin for each escape, on both broad faces, five units wide.
+- **Scars:** two burnt places in its skin at the first escape, two more at each after it, always the same ones, each with a crooked plate nailed over a part of it.
+- **Bolted on again:** bronze boards over a burnt band at the root of a fin, one more fin each time. Its first engine is of other metal from the second escape, its third from the third.
+- **Plates,** seven of them, each standing off the skin, told apart by shape and by light:
+  - against energy, bright mirrors in a thin dark frame;
+  - against solid shot, thick dark slabs, one on another, with bronze bolts;
+  - against rockets, pale grids of bars held well off the hull;
+  - against acid, pale tiles lapping aft like a roof's.
+- **Cages:** bars round each engine, open where another engine stands. One goes with its engine.
+- **What it costs:** nothing that can be measured on High (5.4 ms a frame in its fight, as before). The ship is now drawn a part at a time: no step over 4.2 ms once warm, where the whole drawing was one of 14.
+- **To see it:** `npm run shot -- rogue-cruiser-back` (all kinds in a row), `rogue-cruiser-returned` and `rogue-cruiser-returned-seat` (in the fight).

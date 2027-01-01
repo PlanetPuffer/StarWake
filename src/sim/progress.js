@@ -17,6 +17,7 @@ import { unbought } from './pilots.js';
 import { mergeBase, newBase } from './base.js';
 import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
+import { FRESH, mergeSheath } from './roguecruiserback.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
 import { relicFitted } from './storyrelics.js';
 
@@ -315,12 +316,13 @@ export function startingProgress(shipSeed) {
     voyage: newVoyage(), // how far you are in the Starwake's story (see voyage.js)
     capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each side's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
     warsWon: {}, // `{ [side]: n }`: the wars won flying for each navy
+    sheath: FRESH, // what the rogues' cruiser remembers of you (see roguecruiserback.js); none in an older save: never met
   };
 }
 
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
- * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
+ * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, what the rogues' cruiser remembers, and what you have
  * heard on the radio and of the Starwake's story, with the ship it gives and its own best and the relic fitted, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
  * stay. Every capital is whole again, with nothing improved; the wars won stay.
@@ -330,7 +332,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...newBase(), starts: progress.base.starts }, // what was built there is bought; how to fly is not forgotten
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, sheath: progress.sheath, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...newBase(), starts: progress.base.starts }, // what was built there is bought; how to fly is not forgotten
     ...(progress.voyage.ship && { bestGiven: progress.bestGiven ?? 0 }),
     ...(progress.relic && { relic: progress.relic }),
     ...(progress.fronts && { fronts: true }), // it has been told how two armies fight (see warwords.js): how to is not bought
@@ -506,6 +508,7 @@ export function mergeProgress(saved, shipSeed) {
     voyage: mergeVoyage(src.voyage),
     capitals: mergeCapitals(src.capitals),
     warsWon: mergeWarsWon(src.warsWon, war.history),
+    sheath: mergeSheath(src.sheath),
   };
   const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
   if (brood) merged.brood = brood;
