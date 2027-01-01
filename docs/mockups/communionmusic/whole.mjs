@@ -13,7 +13,9 @@ const wav = (file) => { const raw = readFileSync(file), all = new Float32Array(r
 // How loud each is laid in, dB.
 const LEVEL = { battle: -3, sour: -4, again: -3, more: -2.5, horn: -5, hornLight: -3, light: -2, theme: 4, game: 6 };
 /** The Bloom's until the first hit, by the clock: what it plays grows by itself, this keeps the growth steady. */
-const CALM = [[0, 0.7], [14, 0.7], [16, -1.5], [18, -2], [19.3, -5.2], [20.3, 0], [21.2, -1.5], [22, -1.5], [23, -3.8], [99, -3.8]];
+const CALM = [[0, 0.7], [14, 0.3], [16, -1.5], [18, -2], [19.3, -4.5], [20.3, 1], [21.2, -0.5], [22, -0.5], [23, -3.5], [99, -3.8]];
+/** The game's own sounds stand higher while the Bloom sings, for the names in them. */
+const NAMES = swell([[0, 0], [12, 0], [14, 3], [THREE, 3], [THREE + 1, 0], [99, 0]]);
 const bus = [new Float32Array(length), new Float32Array(length)];
 /** `ears` read from `from` s at `start` s of the film, its loudness by the clock and its speed too (1 as it was played). */
 const lay = (ears, start, from, loud, speed = () => 1) => { let p = from * RATE; for (let i = Math.round(start * RATE); i < length; i++) { const t = i / RATE, n = Math.floor(p), f = p - n, g = loud(t); if (g && n >= 0) for (const e of [0, 1]) bus[e][i] += ((ears[e][n] ?? 0) * (1 - f) + (ears[e][n + 1] ?? 0) * f) * g; p += speed(t); } };
@@ -32,18 +34,20 @@ own('horn', (t) => db(t < THREE ? LEVEL.horn : LEVEL.hornLight) * open([[ONE, TW
 own('light', (t) => db(LEVEL.light) * comes(t, beams - 0.12, beams - 0.02) * fade(t, 45, 47.5));
 lay(wav(theme), AT.theme - 0.7, inTheme(40) - 0.7, (t) => db(LEVEL.theme) * comes(t, AT.theme - 0.7, AT.theme - 0.6));
 
-// The game's sounds: wherever one rises out of its own floor, each third of an octave of the music under it gives way, up to MOST.
-const fx = wav(game).map((x) => Float32Array.from({ length }, (_, i) => (x[i] ?? 0) * db(LEVEL.game))), N = 4096, HOP = 1024, MOST = 20, OVER = 14;
+// The game's sounds: while one rises out of its floor, the music gives way in each third of an octave that it sounds in, up to MOST.
+const fx = wav(game).map((x) => Float32Array.from({ length }, (_, i) => (x[i] ?? 0) * db(LEVEL.game + NAMES(i / RATE)))), N = 4096, HOP = 1024, MOST = 26, OVER = 17;
 const bands = Array.from({ length: 13 }, (_, k) => [200 * 2 ** (k / 3 - 1 / 6), 200 * 2 ** (k / 3 + 1 / 6)].map((f) => Math.round(f * N / RATE))), win = Float64Array.from({ length: N }, (_, i) => Math.sin(Math.PI * (i + 0.5) / N));
 const frames = Math.floor(length / HOP) - 3, spectrum = (x, k) => { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = (x[k * HOP + i] ?? 0) * win[i]; fft(re, im); return [re, im]; };
 const power = ([re, im], [a, b]) => { let s = 0; for (let i = a; i < b; i++) s += re[i] ** 2 + im[i] ** 2; return s + 1e-9; };
 const gains = bands.map(() => new Float64Array(frames)), middle = (x) => Float32Array.from(x[0], (v, i) => (v + x[1][i]) / 2), [m, g] = [middle(bus), middle(fx)];
 const heard = bands.map(() => new Float64Array(frames)), under = bands.map(() => new Float64Array(frames));
 for (let k = 0; k < frames; k++) { const a = spectrum(m, k), b = spectrum(g, k); bands.forEach((band, n) => { under[n][k] = power(a, band); heard[n][k] = power(b, band); }); }
+const most = Array.from({ length: frames }, (_, k) => Math.max(...heard.map((h) => h[k]))), rises = most.map((loudest, k) => heard.some((h) => { // (its floor is the quietest fifth of the two seconds round it)
+  const near = h.slice(Math.max(0, k - 50), k + 50).sort(); return h[k] > loudest / 12 && h[k] > near[Math.floor(near.length / 5)] * 2.5;
+}));
 bands.forEach((_, n) => { let now = 0; const want = Array.from({ length: frames }, (_, k) => {
-  const t = (k * HOP + N / 2) / RATE; if (t < O || t > AT.theme || (t > THREE && t < AT.theme)) return 0;
-  const near = heard[n].slice(Math.max(0, k - 50), k + 50).sort(), loudest = Math.max(...heard.map((h) => h[k])); // (its floor is the quietest fifth of the two seconds round it)
-  return heard[n][k] > near[Math.floor(near.length / 5)] * 2.5 && heard[n][k] > loudest / 12 ? -clamp(OVER - 10 * Math.log10(heard[n][k] / under[n][k]), 0, MOST) : 0;
+  const t = (k * HOP + N / 2) / RATE; if (t < O || t > THREE) return 0;
+  return rises[k] && heard[n][k] > most[k] / 12 ? -clamp(OVER - 10 * Math.log10(heard[n][k] / under[n][k]), 0, MOST) : 0;
 }); for (let k = 0; k < frames; k++) { const w = Math.min(...want.slice(k, k + 6)); now += (w - now) * (w < now ? 0.45 : 0.06); gains[n][k] = db(now); } });
 const made = bus.map((x) => { const out = new Float32Array(length); for (let k = 0; k < frames; k++) {
   const [re, im] = spectrum(x, k), g = (i) => { const p = clamp(3 * Math.log2(Math.max(1, i) * RATE / N / 200), -1, 13), a = Math.floor(p), at = (n) => (n < 0 || n > 12 ? 1 : gains[n][k]); return at(a) + (at(a + 1) - at(a)) * (p - a); };
