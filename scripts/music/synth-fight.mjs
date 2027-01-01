@@ -11,7 +11,7 @@ const SYNTHS = [[0, 73, 2], [2, 78, 1], [3, 76, 1], [4, 71, 3], [7, 69, 0.5], [7
 const HOME = [...SYNTHS.slice(0, -2), [27, 83, 1], [28, 81, 4]];
 // A bar each, as the sample has them: the low note, the pad's notes, the arpeggio's ladder.
 const D = [38, [50, 57, 61, 66], [62, 66, 69, 73, 78]], E = [40, [52, 59, 64, 68], [64, 68, 71, 76, 80]], F = [42, [54, 57, 61, 64], [61, 66, 69, 73, 76]], C = [37, [52, 56, 59, 64], [61, 64, 68, 71, 76]];
-const G = [32, [52, 56, 59, 64], [64, 68, 71, 76, 80]], S = [28, [52, 57, 59, 64], [64, 69, 71, 76, 81]], A = [33, [52, 57, 61, 64], [64, 69, 73, 76, 81]], B = [35, [54, 57, 62, 66], [62, 66, 69, 73, 78]];
+const G = [32, [52, 56, 59, 64], [64, 68, 71, 76, 80]], S = [28, [52, 57, 59, 64], [64, 69, 71, 76, 81]], A = [33, [52, 57, 61, 64], [64, 69, 73, 76, 81]], B = [35, [54, 57, 62, 66], [62, 66, 69, 73, 78]], DA = [33, [54, 57, 62, 66], [62, 66, 69, 74, 78]];
 const BARS = [D, E, F, C, D, G, F, S, D, E, F, C, D, G, B, A];
 /** Every bar written, `write(its chord, its first beat, which bar of the round)`: the round's second half, then from its start. */
 const bars = (write) => Array.from({ length: WRITTEN / 4 }, (_, n) => { const k = (n + HALF / 4) % BARS.length; return write(BARS[k], n * 4, k); }).flat();
@@ -54,9 +54,9 @@ export function parts() {
     'fill.softDrums': [...toms([[16, 50, 0.6], [16.5, 50, 0.45], [17, 47, 0.65], [17.5, 47, 0.5], [18, 50, 0.6], [18.5, 47, 0.7], [19, 45, 0.85], [19.5, 40, 1], [19.75, 40, 0.8]]), ...beaten(16, '.... ..o. ..o. oxxX', 'snare', 0.5),
       ...toms([[32, 50, 0.6], [33, 47, 0.6], [34, 45, 0.7], [35, 47, 0.7], [35.25, 47, 0.6], [35.5, 43, 0.9], [36, 50, 0.7], [36.5, 50, 0.55], [37, 47, 0.75], [37.5, 47, 0.6], [38, 50, 0.7], [38.5, 47, 0.8], [39, 45, 0.95], [39.5, 40, 1.1], [39.75, 40, 0.9], [40, 40, 1]]),
       ...beaten(32, '.... .... ..X. ....' + 'X... ..X. X.x. X.XX', 'kick', 0.8), ...beaten(32, '.... .... .... ....' + 'o.o. o.o. oooo xxXX', 'snare', 0.6), { at: time(40), v: 1.2, kind: 'kick' }, { at: time(40), v: 1, kind: 'snare' }],
-    // The end, as the sample's: one last blow, and over the chord of home the arpeggio shuts and is gone. The calm piece's warm low synthesiser holds its D until the calm has come.
-    'end.softDrums': [{ at: time(0), v: 1, kind: 'kick' }, ...toms([[0, 40, 0.6]])], 'end.pad': chord(F, 0, 1.7, 0.9), 'end.bass': [note(0, 1.7, F[0], 0.8)],
-    'end.arp': [0, 4].flatMap((b) => walk(F, b, (u) => 0.8 - (b / 4 + u) * 0.38, (u) => 0.4 - 0.16 * (b / 4 + u))),
+    // The end, as the sample's: one last blow, and over its two closing chords the arpeggio shuts and is gone. The calm piece's warm low synthesiser holds its D until the calm has come.
+    'end.softDrums': [{ at: time(0), v: 1, kind: 'kick' }, ...toms([[0, 40, 0.6]])], 'end.pad': [...chord(DA, 0, 4, 0.9), ...chord(A, 4, 4, 0.55)], 'end.bass': [0, 4].map((b) => note(b, 3.9, A[0], b ? 0.7 : 0.9)),
+    'end.arp': [0, 4].flatMap((b) => walk(b ? A : DA, b, (u) => 0.8 - (b / 4 + u) * 0.3, (u) => 0.4 - 0.16 * (b / 4 + u))),
     'hold.warm': [[0, 1, 0.45, 0.6], [1, 7, 0.6, 0.42], [8, 5, 0.42, 0.12]].map(([b, long, v, w]) => ({ at: time(b), to: time(b + long), midi: 50, v, w })),
   };
 }
@@ -65,7 +65,7 @@ export const DESK = {
   'bed.pad': [-9, -7, 130, 23], 'bed.bass': [-9, -60, 40, 23], 'pulse.bass': [-12, -30, 45, 23], 'pulse.softDrums': [-30, -9, 0, 23], 'run.arp': [-9, -12, 170, 23], 'strings.bass': [-7, -60, 40, 23],
   'soft.softDrums': 'drums.softDrums', 'drums.softDrums': [-4, -9, 0, 23], 'brass.pad': [-9, -7, 130, 23], 'tune.lead': [-1, -10, 180, 23], 'tune.second.lead': [-11, -8, 180, 23],
   'heart.softDrums': [-12, -14, 0, 23], 'choir.pad': [-16, -5, 60, 23], 'lead.arp': 'run.arp', 'lead.pad': 'bed.pad', 'lead.softDrums': 'drums.softDrums', 'fill.softDrums': 'drums.softDrums',
-  'end.softDrums': 'drums.softDrums', 'end.pad': 'brass.pad', 'end.bass': 'strings.bass', 'end.arp': 'run.arp', 'hold.warm': [-14, -6, 80, 23],
+  'end.softDrums': 'drums.softDrums', 'end.pad': 'brass.pad', 'end.bass': 'bed.bass', 'end.arp': 'run.arp', 'hold.warm': [-14, -6, 80, 23],
 };
 // What is cut for the pack: bars. All that has notes goes round in the chords' sixteen, the drums in eight. Not the bass but the arpeggio, which walks from side to side, has two ears.
 const ONE = { from: 9, bars: 8, every: 8, loop: true }, TWO = { from: 9, bars: 16, every: 16, loop: true };

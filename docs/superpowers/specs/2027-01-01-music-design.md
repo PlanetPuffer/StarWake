@@ -101,7 +101,7 @@ What is played once starts `spare` (0.1 s) before its beat, at the very start of
 ### One file or not
 
 **(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and has a folder `music/` beside it, 7.0 MB with the four calm pieces and the fight's. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+So the page stays one file and has a folder `music/` beside it, 8.5 MB with the four calm pieces and two fights'. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
 Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
@@ -298,7 +298,7 @@ With six more flights by the good hand in sectors 3 to 12, all 24 reach level 3 
 One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
 
 **The synths' ordinary fight (pack made, not yet in turn): `synth-fight`, 1.5 MB.** The approved sample cut into the same layers, its notes and chords unchanged but for the key: D minor, four half steps down, and 104 where it had 106, for all pieces share one clock of bars.
-Its level 4 has the sample's own tune. Low strings are its eighth-note bass, brass its pad wide open. Made from its material, for it had none: the pulse, the fills, the heartbeat, the low choir and the last chord. Its levels are within 1 dB of the orchestra's.
+Its level 4 has the sample's own tune. Low strings are its eighth-note bass, brass its pad wide open. Made from its material, for it had none: the pulse, the fills, the heartbeat and the low choir. Its levels are within 1 dB of the orchestra's.
 
 **Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 

@@ -59,8 +59,8 @@ for (const name of fightPacks()) {
       assert.ok(long > bars, layer);
       assert.ok(own[0] && Math.min(...own.map(({ at }) => at)) < (from + 0.5) * BAR, `${layer} begins with its bars`);
       assert.ok(own.some(({ at }) => at < beat - 0.01 && at > beat - BAR / 8 - 0.01), `${layer} plays on to its beat`);
-      for (const { at, long } of own.filter(({ kind }) => kind === 'swell')) near(at + long, beat);
     }
+    if ('lead.metal' in DESK) for (const [layer, n] of [['lead', 0], ['fill', 0], ['big', 1]]) { const { at, long } = parts()[`${LEADS[layer]}.metal`][n]; near(at + long, (LAYERS[layer].from + TOLD.before[layer]) * BAR); }
     const loudest = flat(all.filter(([part]) => part.startsWith('fill.') && !part.endsWith('.metal')).map(([, notes]) => notes)).reduce((a, b) => (b.v > a.v ? b : a));
     near(loudest.at, (LAYERS.big.from + TOLD.before.big) * BAR);
     assert.ok(all.some(([part, notes]) => part.startsWith('drums.') && flat(notes).some(({ at }) => Math.abs(at - time(32)) < 1e-6)), 'the full drums strike as their round begins');
