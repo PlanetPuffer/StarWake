@@ -96,7 +96,7 @@ test('calm flight is the recorded piece; a fight is the band, and after it the p
 test("called away for a fight: a swell ends its phrase over two bars of the fight's beat, a bed is gone in one of its own; the fight's drums wait for neither", async (t) => {
   const theirs = 240 / 96;
   for (const swelling of [true, false]) {
-    const { audio, to, calm, band } = await flown(t);
+    const { audio, to, calm, band, recorded, product } = await flown(t);
     audio.setNear(swelling);
     await to(40);
     audio.setScene(WAVE);
@@ -107,6 +107,7 @@ test("called away for a fight: a swell ends its phrase over two bars of the figh
     if (swelling) assert.ok(over[2] > 0.5 && over[3] > 0.25 && over.every((v, i) => !i || v <= over[i - 1] + 1e-9), `a swell's fall: ${over}`);
     else assert.ok(over[2] < 0.01, `a bed's fall: ${over}`);
     assert.ok(share(2.05) < 0.01, `still there after two bars: ${share(2.05)}`);
+    for (const { way, began, ends } of recorded()) for (const s of [0.3, 0.6, 0.9, 1.2, 2]) if (began <= 40 && ends > 40 + s) assert.ok(product(way, 40 + s) <= product(way, 40) + 1e-9, `called away, a sound rose from ${product(way, 40)} to ${product(way, 40 + s)}`);
   }
 });
 

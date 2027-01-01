@@ -40,7 +40,9 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       g.linearRampToValueAtTime(from, t);
       for (const [when, loud] of way) g.linearRampToValueAtTime(loud, when);
     };
-    return { node, value, go };
+    /** From `t` on down through `way`, each a share of how loud it is there: what is silent stays so. */
+    const sink = (t, way) => { const from = value(t); go(t, way.map(([when, share]) => [when, share * from])); };
+    return { node, value, go, sink };
   }
 
   let origin = null, bar = 0;    // the clock time of bar 0, and a bar's seconds
@@ -169,7 +171,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     });
   }
   function leave(piece, t, way) {
-    piece.all.go(t, way);
+    piece.all.sink(t, way);
     leaving.push({ piece, end: way.at(-1)[0] });
   }
   /** `piece` is called away at `t`. A swell sounding, and its horn, go out over two bars of `theirs` s, if there is such; all else within a bar, its beat first. */
@@ -181,11 +183,11 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       if (timeOf(x.start) > t) { // not begun, though it may be on its way to: it stays away
         x.to.go(t, [[t + SEAM, 0]]);
         x.out = x.start;
-      } else if (x.name === 'swell' || x.name === 'horn') x.to.go(t, slow);
-      else if (!LOOPS.includes(x.name)) x.to.go(t, soon);
+      } else if (x.name === 'swell' || x.name === 'horn') x.to.sink(t, slow);
+      else if (!LOOPS.includes(x.name)) x.to.sink(t, soon);
     }
-    piece.tick.go(t, soon);
-    piece.air.go(t, slow);
+    piece.tick.sink(t, soon);
+    piece.air.sink(t, slow);
     leaving.push({ piece, end: slow.at(-1)[0] });
   }
   /** What `pack` starts with. */
