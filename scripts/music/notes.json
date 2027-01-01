@@ -1,4 +1,5 @@
 {
+ "library": { "name": "VSCO 2 Community Edition", "by": "Versilian Studios", "address": "https://github.com/sgossner/VSCO-2-CE", "licence": "CC0 1.0" },
  "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
  "notes": {
   "Brass_FHorn_sus_MOHorn_sus_C3_v1_1": {
