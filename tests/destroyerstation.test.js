@@ -13,7 +13,7 @@ const capOf = (sim, e) => sim.capitals.find((c) => c.side === e.side);
 const offTurrets = (cap, at) => Math.min(...cap.parts.filter((p) => p.role === 'pdturret').map((p) => p.flight.position.distanceTo(at)));
 const offRocks = (sim, at) => Math.min(...sim.asteroids.filter((o) => o.alive).map((o) => o.pos.distanceTo(at) - o.radius));
 
-for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: each comes in out of both capitals' turrets, in sight of you or the middle, on top of nobody and clear of rocks, and fights there`, () => {
+for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: each comes in out of both capitals' turrets, within 1000 of the middle, on top of nobody and clear of rocks, and fights there`, () => {
   for (const seed of [3, 4]) {
     const sim = battleSector({ seed, side, rival: OTHER[side], number: 10, destroyers: true }), seen = new Set(), steps = { all: 0, under: 0 };
     for (let t = 0; t < 200; t += DT) {

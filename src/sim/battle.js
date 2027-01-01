@@ -38,7 +38,7 @@ export const BATTLE_ESCORT_SPREAD = 160;
  * reserve, your side's and the rival's (see fleetjobs.js makeRoom).
  */
 export const DESTROYERS_AT = Object.freeze([0, 45, 120]);
-export const DESTROYER_WEIGHT = Object.freeze({ ours: 4, theirs: 11 });
+export const DESTROYER_WEIGHT = Object.freeze({ ours: 1, theirs: 14 });
 /**
  * A destroyer leads out ahead of its fleet: its station is `off` its capital's middle (its turrets reach 500, and who fights a
  * destroyer does it from some 300 off; its leash is 200), `toward` of the way to the foe's, the rest over or under that way, the third `aside` along it.
