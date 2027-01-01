@@ -9,7 +9,7 @@ import { MODELS } from '../scripts/studio/kitmodels.js';
 import { CAPTURED_PALETTE } from '../src/gen/fusion.js';
 import { createKit, SLOTS } from '../src/gen/shipkit/kit.js';
 import { drawRaider } from '../src/gen/shipkit/raiders.js';
-import { hullsHeld } from '../src/gen/shipkit/captured.js';
+import { drawCaptured, hullsHeld } from '../src/gen/shipkit/captured.js';
 import { buildSlices, middleOf, pending, wantRaiders } from '../src/render/kitbuild.js';
 import { raiderLook } from '../src/render/raiderlook.js';
 
@@ -95,4 +95,28 @@ test('the hulls surveyed to lay the Bloom on are freed once the ships wanted are
   while (pending() > 0) { buildSlices(0); most = Math.max(most, hullsHeld()); }
   assert.ok(most > 0, 'none was surveyed');
   assert.equal(hullsHeld(), 0);
+});
+
+test('a grown wing’s dark core stays within its shell, seen from above', () => {
+  for (const fine of [true, false]) {
+    const k = createKit({ fine });
+    drawCaptured(k, { role: 'sniper', side: 'compact', alt: false, captured: 'wing' }, 'wing', middleOf('sniper'));
+    const g = k.finish(), p = g.attributes.position.array, slot = g.attributes.slot.array, part = g.attributes.part.array;
+    const faces = Array.from({ length: slot.length / 3 }, (_, i) => ({ dark: SLOTS[slot[3 * i]] === 'dark', still: part[3 * i] < 0, at: [0, 1, 2].map((v) => [p[9 * i + 3 * v], p[9 * i + 3 * v + 2]]) }));
+    const side = ([ax, az], [bx, bz], [x, z]) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+    const covered = (q) => faces.some(({ dark, at: [a, b, c] }) => { if (dark) return false; const s = [side(a, b, q), side(b, c, q), side(c, a, q)]; return s.every((v) => v >= 0) || s.every((v) => v <= 0); });
+    const far = Math.max(...faces.flatMap((f) => f.at.map(([x]) => x)));
+    let bare = 0, looked = 0;
+    for (const { dark, still, at: [a, b, c] } of faces) {
+      if (!dark || !still) continue;
+      for (let i = 0; i <= 8; i++) for (let j = 0; i + j <= 8; j++) {
+        const q = [0, 1].map((n) => a[n] + (b[n] - a[n]) * i / 8 + (c[n] - a[n]) * j / 8);
+        if (q[0] < 0.4 * far) continue; // (out on the wing: nearer in it is the old hull's)
+        looked++;
+        if (!covered(q)) bare++;
+      }
+    }
+    assert.ok(looked > 20, `${looked} points of the core looked at`);
+    assert.ok(bare <= 0.02 * looked, `${fine ? 'near' : 'far'}: ${bare} of ${looked} points of the core stand out past the wing`);
+  }
 });

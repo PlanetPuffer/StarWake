@@ -168,7 +168,8 @@ const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [
 function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   const mid = (v) => { const p = mix(root, tip, v); return [p[0], p[1] + bow * sin(v * Math.PI), p[2]]; }, long = (v) => mix(mix(chord[0], chord[1], min(1, v * 2)), chord[2], max(0, v * 2 - 1));
   const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * max(0, 1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
-  cord(s, mid(-0.05), mid(0.93), [chord[0] * 0.4, high * 0.7], [chord[2] * 0.35, high * 0.3], [0, 0, 1]);
+  // The core lies as the shell does, its chord fore and aft at each step out (a horn's would stand square to the wing's sweep, and so out past it), in and out with the three chords.
+  for (const sign of [1, -1]) s.plate((u, w) => { const v = w < 0.5 ? mix(-0.05, 0.5, 2 * w) : mix(0.5, 0.93, 2 * w - 1), [x, y, z] = mid(v), a = u * Math.PI; return [x, y + sign * sin(a) * high * (0.7 - 0.4 * max(0, v)), z + cos(a) * long(max(0, v)) * 0.4]; }, { thin: true, nu: 2, nv: 2, out: [0, sign, 0], paint: DARK });
   laps(s, S(1), { n, t, lift: t, base: 0.5 * t, plum: [1], salt: 5 });
   yield;
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
