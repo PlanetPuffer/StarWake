@@ -63,8 +63,8 @@ export function createOrdnance(max = 160) {
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
     steers: Infinity, // seconds it still turns after its mark; then it flies straight on
     opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
-    flower: null, aside: new Vector3(), age: 0, flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, since when, and how far it is now
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
+    aside: new Vector3(), // which way off the great one's each of the six lay as it opened, for how they are drawn (render/greatmissile.js): nothing here flies by it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -117,15 +117,6 @@ export function createOrdnance(max = 160) {
     turnToward(s.vel, s.pos, at, s.turnRate * dt, s.speed);
   }
 
-  /** `s`, moved along its own way, set as far off it as it is thrown by now; its flower is over once it is back. */
-  function fling(s, dt) {
-    const { wide, out, back } = s.flower;
-    s.age += dt;
-    if (s.age >= out + back) { s.flower = null; return; }
-    s.flung = s.age < out ? wide * Math.sin((s.age / out) * (Math.PI / 2)) : (wide * (1 + Math.cos(((s.age - out) / back) * Math.PI))) / 2;
-    s.pos.addScaledVector(s.aside, s.flung);
-  }
-
   /** Whether `s`, one that opens, does now: out from under its ship, near enough its mark and pointed to meet it, or too old to wait for that. */
   function due(s) {
     if (s.life <= s.late) return true;
@@ -149,8 +140,8 @@ export function createOrdnance(max = 160) {
     api.kill(s);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * 2 * Math.PI;
+      _part.vel.copy(_ahead).multiplyScalar(Math.cos(cone)).addScaledVector(_out, Math.sin(cone) * Math.cos(a)).addScaledVector(_side, Math.sin(cone) * Math.sin(a)).multiplyScalar(each.speed);
       _part.aside.copy(_out).multiplyScalar(Math.cos(a)).addScaledVector(_side, Math.sin(a));
-      _part.vel.copy(_ahead).multiplyScalar(Math.cos(cone)).addScaledVector(_part.aside, Math.sin(cone)).multiplyScalar(each.speed);
       api.spawn(_part);
     }
   }
@@ -217,11 +208,9 @@ export function createOrdnance(max = 160) {
       s.opens = spec.opens ?? null;
       s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
       s.late = s.opens ? s.life - s.opens.by : 0;
-      s.flower = (spec.aside && spec.flower) ?? null;
-      if (s.flower) s.aside.copy(spec.aside);
-      s.age = s.flung = 0;
       s.big = spec.big ?? false;
       s.petal = spec.petal ?? false;
+      if (spec.aside) s.aside.copy(spec.aside);
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;
@@ -263,8 +252,6 @@ export function createOrdnance(max = 160) {
           api.kill(s);
           continue;
         }
-        s.prev.copy(s.pos);
-        if (s.flower) s.pos.addScaledVector(s.aside, -s.flung); // (it steers from its own way)
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade' && (s.out -= dt) <= 0) s.damage = 0; // a blade past its reach tumbles on, harmless
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
@@ -272,8 +259,8 @@ export function createOrdnance(max = 160) {
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on
+        s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
-        if (s.flower) fling(s, dt);
         if (s.fall > 0) {
           s.pos.y -= (s.fall * dt * dt) / 2;
           s.vel.y -= s.fall * dt;

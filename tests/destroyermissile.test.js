@@ -159,25 +159,17 @@ test('it opens into six, evenly round a cone of 12 degrees about its way', () =>
   assert.ok(way.dot(s.at.clone().sub(s.petals()[0].pos).normalize()) > OPENS.faces);
 });
 
-test('the six fly out in a wide flower, seen from ahead, and bend back to the ways they would have flown without it, in the same time', () => {
-  const t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -400), velocity: new Vector3(30, 0, 0) } };
-  const flown = (opens) => {
-    const pool = createOrdnance(20), six = [];
-    pool.spawn({ kind: 'missile', big: true, opens, pos: new Vector3(), vel: new Vector3(0, 0, -90), life: 9, damage: 27, target: t, targetId: 1, owner: 'enemy', side: 'hegemony', source: 7 });
-    for (let n = 0; n < 600 && !six.length; n++) { pool.step(DT); pool.forEachActive((o) => { if (o.petal) six.push(o); }); }
-    return { six, on: (s) => { for (let n = Math.round(s / DT); n > 0; n--) pool.step(DT); } };
-  };
-  const a = flown(OPENS), b = flown({ ...OPENS, each: { ...PETAL, flower: null } }), apart = (i) => a.six[i].pos.distanceTo(b.six[i].pos);
-  a.on(0.4 - DT); b.on(0.4 - DT);
-  for (let i = 0; i < 6; i++) {
-    const wide = Math.hypot(a.six[i].pos.x, a.six[i].pos.y), next = a.six[(i + 1) % 6].pos;
-    assert.ok(wide > 35 && wide < 50, `${wide.toFixed(1)} wide`); // (ten degrees from 230 off)
-    assert.ok(Math.abs(apart(i) - PETAL.flower.wide) < 0.5 && a.six[i].vel.distanceTo(b.six[i].vel) < 1e-6, `${apart(i)}`);
-    assert.ok(a.six[i].pos.distanceTo(next) > 30);
+test('the flower they open in is a look alone: from the step they come out each goes where its own speed takes it, out on a straight cone', () => {
+  const t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -400), velocity: new Vector3(30, 0, 0) } }, pool = createOrdnance(20), six = [], was = new Vector3(), from = new Vector3(), way = new Vector3();
+  const big = pool.spawn({ kind: 'missile', big: true, opens: OPENS, pos: new Vector3(), vel: new Vector3(0, 0, -90), life: 9, damage: 27, target: t, targetId: 1, owner: 'enemy', side: 'hegemony', source: 7 });
+  for (let n = 0; n < 600 && !six.length; n++) { from.copy(big.pos); way.copy(big.vel).normalize(); pool.step(DT); pool.forEachActive((o) => { if (o.petal) six.push(o); }); }
+  assert.equal(six.length, 6);
+  for (const o of six) assert.ok(Math.abs(o.aside.length() - 1) < 1e-9 && Math.abs(o.aside.dot(way)) < 0.05, 'which way it is drawn off it');
+  for (let n = 0; n < 60; n++) {
+    const at = six.map((o) => o.pos.clone());
+    pool.step(DT);
+    six.forEach((o, i) => assert.deepEqual(o.pos.toArray(), was.copy(at[i]).addScaledVector(o.vel, DT).toArray(), `step ${n}`));
   }
-  a.on(PETAL.flower.back + DT); b.on(PETAL.flower.back + DT);
-  for (let i = 0; i < 6; i++) assert.ok(apart(i) < 1e-6 && a.six[i].prev.distanceTo(a.six[i].pos) < 3, `${apart(i)} apart`);
-  assert.ok(PETAL.flower.out + PETAL.flower.back < (OPENS.near - 20) / (PETAL.speed + 100), 'over before they come to one who flies at them');
 });
 test('each of the six turns for 1.2 s and then flies straight, a threat till it is past, and lives 8 s', () => {
   const pool = createOrdnance(20), t = { id: 1, alive: true, flight: { position: new Vector3(300, 0, -400), velocity: new Vector3() } };

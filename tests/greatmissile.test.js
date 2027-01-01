@@ -16,7 +16,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildActors } = await import('../src/render/actors.js');
 const { createDestroyers } = await import('../src/render/destroyerview.js');
 const { createHeavyFire } = await import('../src/render/heavyfire.js');
-const { GREAT_FIRE, SMALL_FIRE, createGreatMissiles } = await import('../src/render/greatmissile.js');
+const { FLOWER, GREAT_FIRE, SMALL_FIRE, createGreatMissiles } = await import('../src/render/greatmissile.js');
 const { inOneGo } = await import('../src/core/steps.js');
 
 const NAMES = ['greatMissile', 'greatMissileShell', 'greatMissileEngine', 'greatMissileSmall'];
@@ -160,16 +160,17 @@ test('it opens with a short hard flash and a ring of bolts, wide enough to see f
   assert.ok(!bolts.visible && mesh('greatMissileShell').count === 0);
 });
 
-test('the six are six wide lights nose along the flower while it lasts, and small fires again after', () => {
+test('the six are drawn as six wide lights in a flower, nose along it while it lasts, and then where they fly, small fires again', () => {
   const glows = [], pool = createOrdnance(1), { frame, mesh } = alone(pool, { ...flat, flame: (p, c, size) => glows.push(size) }), way = new THREE.Vector3(0, 0, -PETAL.speed);
-  const o = fly(pool, way.clone(), { ...SMALL, flower: PETAL.flower, aside: new THREE.Vector3(1, 0, 0) }), m = new THREE.Matrix4(), nose = new THREE.Vector3();
-  const step = () => { pool.step(DT, []); frame(); mesh('greatMissileSmall').getMatrixAt(0, m); nose.setFromMatrixColumn(m, 2); };
+  const o = fly(pool, way.clone(), { ...SMALL, aside: new THREE.Vector3(1, 0, 0) }), m = new THREE.Matrix4(), nose = new THREE.Vector3(), at = new THREE.Vector3();
+  const step = () => { pool.step(DT, []); frame(); mesh('greatMissileSmall').getMatrixAt(0, m); nose.setFromMatrixColumn(m, 2); at.setFromMatrixPosition(m); };
   for (let t = 0; t < 0.1; t += DT) step();
   assert.ok(nose.x > 0.5, `${nose.toArray()}`);
-  for (let t = 0.1; t < PETAL.flower.out; t += DT) step();
-  assert.ok(Math.max(...glows) > 6, `${Math.max(...glows)} wide`);
-  for (let t = 0; t < PETAL.flower.back + 0.1; t += DT) step();
+  for (let t = 0.1; t < FLOWER.out; t += DT) step();
+  assert.ok(Math.max(...glows) > 6 && Math.abs(at.x - FLOWER.wide) < 0.5 && o.pos.x === 0, `${Math.max(...glows)} wide, ${at.x} off`);
+  for (let t = 0; t < FLOWER.back + 0.1; t += DT) step();
   glows.length = 0;
   step();
-  assert.ok(Math.abs(nose.x) < 1e-6 && Math.max(...glows) === SMALL_FIRE.glow, `${nose.toArray()}, ${glows}`);
+  assert.ok(Math.abs(nose.x) < 1e-6 && at.distanceTo(o.pos) < 1e-4 && Math.max(...glows) === SMALL_FIRE.glow, `${nose.toArray()}, ${glows}`);
+  assert.ok(FLOWER.out + FLOWER.back < (OPENS.near - 20) / (PETAL.speed + 100), 'over before they come to one who flies at them');
 });
