@@ -132,7 +132,7 @@ test('flying it allocates next to nothing, round a rock too', () => {
   const s = facing(1100), helm = { ROLE_STATS, avoidance, steerToward, throttleFor };
   past(s, [[[s.at.x + 4, s.at.y, s.at.z - 900], 60]], 2);
   const step = () => flyDestroyer(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
-  const made = madeBy(step);
+  const made = madeBy(step, 1.1);
   assert.ok(made < 1.5, `${made} made a step`); // (one, as for every ship: the store of the grid query's list, emptied for each query and made anew at the first thing put in it)
 });
 test('dying it gives up its turn, hangs together a while, then breaks in two with a blast that hurts whatever is near', () => {
