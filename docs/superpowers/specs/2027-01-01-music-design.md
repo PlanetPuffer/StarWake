@@ -71,7 +71,7 @@ The built game served as it is played, in headless Chrome, a real run from its l
 | What | Figure | Limit |
 |---|---|---|
 | The fight's pack is here | as the game opens, before the first run | before the first fight |
-| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. Every other sound of the game holds 17.3 beside it, on both builds | 40 MB |
+| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. With the three styles, one a sector: the orchestra 37.6, the chase 37.2, the synths **38.6**, the chase's and the synths' most as the fight comes in over two calm pieces still held. Every other sound of the game holds 17.3 to 19.2 beside it, on both builds | 40 MB |
 | Audio thread, seven ships of a wave about you, music at its top level (`soundlive.mjs thread`) | 44.8 and 41.4 ms a second, one after the other with a build without this music: 43.5 and 42.0. A busier half hour gave 49.3 and 43.6 against 33.3 and 47.4 | no more than 15% over that build |
 | Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
 

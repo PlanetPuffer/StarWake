@@ -3,7 +3,7 @@
 //   node tests/tools/soundlive.mjs memory [--html build.html] [--each 0.4]      one a while: what is held, piece by piece, at the most of each stage
 //   node tests/tools/soundlive.mjs thread [--html build.html] [--seconds 20] [--parts yes] [--fight synth-fight]    the same fight for any build, main's too: run both one after the other, on a quiet machine
 //
-// memory: each sector is 6 s of calm flight, a real wave whose music is taken up through its levels, you badly hurt at 3 and at 4, and 16 s of calm again. What no one holds any more is
+// memory: each sector has a seed of its own (so its own calm piece, and its fight a style), and is 6 s of calm flight, a real wave whose music is taken up through its levels, you badly hurt at 3 and at 4, and 16 s of calm again. What no one holds any more is
 // collected before each count, so this is what the game itself keeps: `music`, what was unpacked from a pack; `others`, every other buffer made. thread: the seven ships of a wave about
 // you, which you cannot be shot down by nor shoot, the music of a build that has it recorded held at its top level; the time is the audio thread's own, by Chrome's trace. --fight: this style in every fight.
 import { readFileSync, readdirSync } from 'node:fs';
@@ -25,7 +25,7 @@ const COUNTED = `{
   BaseAudioContext.prototype.createBuffer = function (...a) { return know(createBuffer.apply(this, a), 0); };
   globalThis.heldNow = () => made.filter(({ ref }) => ref.deref()).map(({ from, size }) => [from, size]);
 }`;
-const SECTOR = (n) => `if (!sw.jumpToSector(${n}, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;
+const SECTOR = (n) => `if (!sw.jumpToSector(${n}, { sectorSeed: ${n}, boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;
   sw.sim.phaseTimer = 1e3;`;
 const WAVE = "sw.sim.phase = 'breather'; sw.sim.waveIndex = sw.sim.waveTotal - 2; sw.sim.phaseTimer = 0;";
 /** Page code: the music's heat and your wounds are the tool's to say. */

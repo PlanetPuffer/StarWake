@@ -39,7 +39,7 @@ export function createFightTurns(packs, rng) {
   return {
     now: () => now,
     next: () => next,
-    /** `seconds` flown, and, `met`, an ordinary fight's enemies there: kept here, as a sound may be turned off and built again meanwhile. */
+    /** `seconds` flown with the sound on, and, `met`, an ordinary fight's enemies there: kept here, as a sound may be turned off and built again meanwhile. */
     fly(seconds) { apart += seconds; },
     met() { apart = 0; },
     /** A fight starts: whether there is a style for it. One that goes on has its own; another the next card's, which waits for its pack while a third style stands in, or the last one's, if nothing else is there. */
