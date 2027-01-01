@@ -259,11 +259,12 @@ export function* shapeSteps(design) {
   for (const { rest } of lots ?? []) rest.boundingSphere = geometry.boundingSphere;
   return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, lots, thrown: new Map() };
 }
-/** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */
-export function thrownOf({ geometry, thrown }, name, i) {
+/** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it: its own pieces, and all of the moving part it `rides` (if it has one) with whatever rides on that. */
+export function thrownOf({ geometry, parts, thrown }, name, i, rides) {
   if (!thrown.has(name)) {
-    const { act, position } = geometry.attributes, picked = pick(geometry);
-    for (let v = 0; v < position.count; v += 3) if (act.getX(v) === i && act.getY(v) === WHEN.whole) picked.add(v);
+    const { act, position, part } = geometry.attributes, picked = pick(geometry);
+    const on = parts.map((p) => { for (let q = p; q; q = parts[q.on]) if (rides && q.name === rides) return true; return false; });
+    for (let v = 0; v < position.count; v += 3) if (on[part.getX(v)] || (act.getX(v) === i && act.getY(v) === WHEN.whole)) picked.add(v);
     thrown.set(name, picked.done());
   }
   return thrown.get(name);

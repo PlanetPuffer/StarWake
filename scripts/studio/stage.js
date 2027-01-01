@@ -76,7 +76,7 @@ function build(model) {
     const breaks = Object.fromEntries(model.warship.fittings.filter((f) => f.kind === 'break').map((f) => [f.name, true])); // gone, once it has come apart
     let hurt = new Set(), pieces = null;
     const object = new THREE.Group().add(ship.object);
-    // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
+    // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; one under `spent <name>` is the share of its rounds gone; what is in the list `gone` is shot off, its wound burning.
     // `dress(ship, state)` is the design's own last touch: how a body that bends stands (`ship.flying`), or a finish tried on its material before the game has it.
     const set = (state = {}) => {
       if (pieces && !(state.broken > 0)) { // whole again: a ship come apart does not mend, so another
@@ -86,9 +86,9 @@ function build(model) {
         pieces = null;
         hurt = new Set();
       }
-      const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
+      const { open = 0, turretYaw = 0, turretPitch = 0, gone = false } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
       for (const name of hurt) if (!lost.has(name)) ship.mend(name);
-      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) || (Boolean(pieces) && name in breaks) });
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, spent: state[`spent ${name}`] ?? 0, heat: state[`heat ${name}`] ?? state.heat ?? model.warship.fittings.find((w) => w.name === name).heat ?? 0, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) || (Boolean(pieces) && name in breaks) });
       for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
       hurt = lost;
       model.dress?.(ship, state);
