@@ -1,7 +1,7 @@
 // The Hegemony's destroyer as it is met (src/sim/destroyerhegemony.js, hegemonyattacks.js), a fight with it from your seat,
 // flown by a scripted hand (as tests/handskit.js's good one): it jumps in and comes on, its railgun, its seismic charge, its great
 // missile (answered, then shot down), and the kill from the side whose plates are off. For a change to any of those.
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../../../src/core/rng.js';
 import { rightOf, upOf } from '../../../src/sim/flight.js';
 import { seedFor } from '../../../src/gen/scene.js';
@@ -12,7 +12,7 @@ const UP = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1), RAIL = 1400;
 /** Teal clouds with a blue ringed planet in them, and the way to look for it to lie before you, the star behind. */
 const SKY = seedFor('ringed', 1015), PLANETWARD = (-50 * Math.PI) / 180;
 const look = new Quaternion(), want = new Vector3(), lead = new Vector3(), above = new Vector3();
-let c, hand, aim, n, home, turned, marks;
+let hand, c, aim, n, home, turned, marks;
 
 /** A hand's aim, which wanders about where he wants to point and trails it: tests/handskit.js `handAim`, which a page cannot load. */
 function handAim(seed, wander = 0.5, lag = 0.06) {
@@ -62,14 +62,14 @@ function met(x, y, z, way, seed) {
   aim = c.flight.position.clone().sub(f.position).normalize();
 }
 function point(to) {
-  look.setFromRotationMatrix(new (sw.gfx.camera.matrix.constructor)().lookAt(f.position, to, UP));
+  look.setFromRotationMatrix(new Matrix4().lookAt(f.position, to, UP));
   f.quaternion.copy(look); sw.aim.reset(look); f.velocity.copy(NOSE).applyQuaternion(look).multiplyScalar(55);
 }
 /** One frame of the hand: it eases its mind toward `to` (a point) at `rate`, the ship following by its own flight. */
 function pilot(to, { throttle = 0.5, fire = false, rate = 0.08 } = {}) {
   aim.lerp(want.copy(to).sub(f.position).normalize(), rate).normalize();
   const way = hand(want.copy(aim));
-  look.setFromRotationMatrix(new (sw.gfx.camera.matrix.constructor)().lookAt(f.position, lead.copy(f.position).add(way), UP));
+  look.setFromRotationMatrix(new Matrix4().lookAt(f.position, lead.copy(f.position).add(way), UP));
   sw.aim.reset(look);
   f.throttle = throttle;
   sw.input.fire = fire;
