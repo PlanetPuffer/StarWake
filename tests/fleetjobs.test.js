@@ -2,7 +2,7 @@
 // twelve; and a goal held, dropped when shot at within range, taken up again, deaf for a while, given up. Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import {
   ATTACKS, DEAF_TIME, FLEET_LAST, GROUP_EVERY, GUARD_REACH, HEAVY, JOBS, MIDDLE_REACH, SCREEN_REACH, TURN_REACH, TURN_TIME,
   createTask, createWar, fleetGroups, groupFor, groupGap, loseShare, partFor, postOf, rejoin, stepTasks, wasHit,
@@ -73,7 +73,7 @@ test('a bay lost takes half its share of the reserve, a bay and its twin about e
 
 let nextId = 1;
 const at = (x, y = 0, z = 0) => ({ position: new Vector3(x, y, z), velocity: new Vector3() });
-const capital = (side, x) => ({ id: nextId++, side, alive: true, flight: at(x), hullBar: { hp: 100, max: 100 }, parts: [], plan: { bays: [{}, {}] } });
+const capital = (side, x) => ({ id: nextId++, side, alive: true, flight: { ...at(x), quaternion: new Quaternion() }, hullBar: { hp: 100, max: 100 }, parts: [], plan: { bays: [{}, {}] } });
 /** A part of `cap`'s, facing the other capital, at `x`. */
 function part(cap, role, x, y = 0, bay = null) {
   const p = { id: nextId++, role, alive: true, hidden: false, mount: { host: cap, up: new Vector3(x < 0 ? 1 : -1, 0, 0), bay }, flight: at(x, y) };

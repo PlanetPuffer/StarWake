@@ -12,13 +12,13 @@ import { SEATS } from '../gen/warships/crescent.js';
 import { BURNS } from './crescentbeam.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
 import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, podsMore, satBreaks, wavesOf } from './baseattack.js';
-import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
+import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, destroyerAgain, destroyerKept, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
 import { errandGun } from './cruiserwave.js';
 import { ABOVE, makesUp } from './cruiserabove.js';
-import { createRaiders } from './baseraiders.js';
+import { BIG, createRaiders } from './baseraiders.js';
 import { raidersOf } from './baseroster.js';
 import { createShipsUp } from './baseshipsup.js';
 import { createSatellite, satBegins } from './satellite.js';
@@ -98,7 +98,7 @@ export function spaceStart(seed) {
  * `both`: the attack is fought on the ground as well (baseboth.js), this its record so far, which is changed: what gets by lands there and is the base's to stop, the cruiser keeps the pace and the count of shots it has seen from below,
  * and two of the base's ships are up with you, no more.
  */
-export function createBaseSpace(world, { seed, sector, by, base: attacked, size = 'assault', quiet = false, both = null }) {
+export function createBaseSpace(world, { seed, sector, by, base: attacked, size = 'assault', quiet = false, both = null, destroyer = false }) {
   const base = both ? baseNow(both) : attacked;
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), sent = by !== 'bloom' ? null : both ? podsOf(both) : podsFor(sector, size, rng.fork('pods apart'), false, false, lastOfAll(seed, levelStands(attacked.sat)), podsMore(size, levelStands(attacked.sat))), list = sent ? sent.waves : both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), total = sent ? list.flat().length : both ? bothDrops(sector, size) : drops(sector, size), force = forceAt(sector, size);
@@ -276,7 +276,21 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const waves = createWaves(list, both ? { ...(sent ? podWavesAt : wavesAt)(size), from: both.waves } : { first: withShip ? 0 : FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || tells(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
-  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, ups: both ? undefined : ups, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, sat: () => (sat?.whole && sat.seared === 0 ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
+  const big = both ? both.destroyer ?? null : destroyer ? { at: 'due' } : null, bigRng = rng.fork('their destroyer');
+  let bigShip = null; // (with its place full as you come back up, it is there as soon as there is room)
+  /** Their destroyer comes in high over the base, far out their way, or stands as you left it. */
+  const bigComes = {
+    due: () => bigShip === null && big.at !== 'gone' && clock >= BIG.after,
+    bring() {
+      const at = way.clone().multiplyScalar(bigRng.range(...BIG.far)).addScaledVector(OUT, bigRng.range(...BIG.high)).addScaledVector(across, bigRng.range(-BIG.aside, BIG.aside));
+      return world.destroyer(at, big.at === 'here' ? big : null);
+    },
+    joins(ship) {
+      bigShip = ship;
+      if (big.at === 'here') destroyerAgain(ship, big);
+    },
+  };
+  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, together, room, ups: both ? undefined : ups, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up, big: big && bigComes, sat: () => (sat?.whole && sat.seared === 0 ? sat.body : null), borne: withShip ? () => cruiser?.pack.born ?? [] : undefined }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
   const forceLeft = () => (pods ? podsLeft() > 0 || cruiserLeft() : !waves.spent) || comeDown.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft() || (both !== null && ground.left() > 0);
   const up = () => (pods ? pods.up : landings.reduce((n, k) => n + k.ship.alive, 0));
@@ -287,6 +301,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     if (over) return;
     if (sent) { if (both.pods.ship.at === 'here') bringCruiser(); } else for (const d of both.drops) if (d.at === 'crosses') send(null, d.w, d);
     if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
+    if (big?.at === 'here') raiders.bringBig();
     emit({ type: 'bothCrossed', to: 'space', names: pods ? POD_NAMES : NAVY_NAMES, vehicles: vehiclesDown(both), drops: both.drops.filter((d) => d.at === 'lands').length });
   }
   /** The raiders that fought you below come after you. */
@@ -331,7 +346,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
-      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...(cruiser.alive ? cruiser.pack.born.map((b) => b.ship) : []), ...cruiser.raiders] : [])].filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
+      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...(cruiser.alive ? cruiser.pack.born.map((b) => b.ship) : []), ...cruiser.raiders] : [])].filter((e) => e.alive && e !== bigShip).map(raiderKept)], ...(bigShip && { destroyer: bigShip.alive ? destroyerKept(bigShip) : { at: 'gone' } }), ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
     });
   }
 

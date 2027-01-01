@@ -6,8 +6,8 @@ import { FLIGHT_DEFAULTS } from './flight.js';
 const flight = (maxSpeed, yawRate) => Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed, minSpeed: 0, pitchRate: yawRate, yawRate, rollRate: 0.5, alignRate: 0.6 });
 /** Each navy's: its hull and shield before the sector's scale, its flight, and the nearest and farthest it holds off its mark (`blind`: with its dish gone). */
 export const DESTROYERS = Object.freeze({
-  hegemony: Object.freeze({ hull: 480, shield: 60, flight: flight(36, 0.32), hold: Object.freeze([350, 600]) }),
-  compact: Object.freeze({ hull: 420, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]), blind: Object.freeze([300, 500]) }),
+  hegemony: Object.freeze({ hull: 860, shield: 60, flight: flight(36, 0.32), hold: Object.freeze([350, 600]) }),
+  compact: Object.freeze({ hull: 920, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]), blind: Object.freeze([300, 500]) }),
 });
 
 /** The boxes each is hit by (centre, half sizes). The Hegemony's: its gun, its bow, its waist, its stern's two houses, the block on the higher one's roof and its low end, and its engines. The Compact's: its bow and its shoulders, its waist, a rack on either flank, the dish folded on its back in two steps, its stern, and its tower in two steps with the mast. */
@@ -130,6 +130,12 @@ export function createTurns() {
 // ---------- one attack after another ----------
 /** A navy's attacks by name, in the order they are chosen, as `stepTurn` takes them. Each: whether it `fits` now, whether it `catches` you if begun now (none: it picks its marks), how it `starts`, and its `step`, true when its harm is over. */
 export const inOrder = (of) => Object.freeze({ of: Object.freeze(of), names: Object.freeze(Object.keys(of)) });
+/** In a fleet battle one in this many of a ship's attacks that `breaks` parts is for one of the enemy capital's. */
+export const AT_CAPITAL = 3;
+/** Whether the next of them is, by its `attacks`. */
+export const atCapital = (attacks) => attacks.shots % AT_CAPITAL === AT_CAPITAL - 1;
+/** Whether `ship`'s attack now is one on the part `it`, which then takes its harm. */
+export const strikesPart = (ship, it) => ship.attacks?.part === it;
 /** Whether `ship` may begin `attack`: it fits, and would not catch you if you are of its side. Its side's ships it never waits for (§5). */
 function may({ fits, catches }, ship, mark, io) {
   const you = io.friend(ship);
@@ -150,6 +156,10 @@ export function stepTurn(ship, attacks, mark, dt, io, able = true) {
     const next = choose(attacks, ship, mark, io);
     if (next === null || !ship.turns.take(ship.id, io.time())) return;
     a.now = next;
+    if (attacks.of[next].breaks) {
+      a.part = ship.ai.quarry?.mount ? ship.ai.quarry : null;
+      if (a.part || !atCapital(a)) a.shots++; // (with no part in its sight its turn at one waits)
+    }
     attacks.of[next].starts(ship, mark, io);
   } else if (attacks.of[a.now].step(ship, mark, dt, io)) {
     a.last = a.now;

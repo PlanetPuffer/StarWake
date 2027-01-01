@@ -1,5 +1,5 @@
 // How a navy's destroyer flies (the destroyers' design, §2; its figures: destroyer.js): its nose on its mark, slowly in to where it holds, and there it
-// stops and turns with them. It never backs off, rams or flees. What lies in its way it goes round, and it never comes on faster than it can stop short of it.
+// stops and turns with them. In a fleet battle it keeps its station (battle.js stationOf) meanwhile. It never backs off, rams or flees. What lies in its way it goes round, and it never comes on faster than it can stop short of it.
 // What the Hegemony's does while it attacks: destroyerhegemony.js. Nothing here imports ai.js, which hands it its `helm`. Nothing is made a step.
 import { Vector3 } from 'three';
 import { REACH } from './destroyer.js';
@@ -8,7 +8,8 @@ const ROOM = REACH + 14; // what it keeps between its middle and the face of any
 const SEES = 420;        // how far off it starts round what is in its way
 const AHEAD = Math.cos(Math.PI / 3); // one that cannot turn goes on only while its mark is this far ahead of it
 const TIGHT = REACH + 4; // what it makes do with where ROOM leaves it no way at all
-const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
+const ROAM = 100;        // how far off its station a battle's goes after its mark; twice as far off, it goes back, to half as far
+const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _off = new Vector3(), _near = [], _friends = [];
 /** What is about it this step, in plain numbers (a number handed back from a call is made on the heap): five to each, the way to its middle, how far off that is and how far its face reaches. */
 const _seen = [];
 let _count = 0, _along = 0, _room = 0; // how far on, and how wide of a face, `clear` is asked to look
@@ -21,11 +22,15 @@ const WAYS = Object.freeze(Array.from({ length: 128 }, (_, i) => {
 /** Its controls for this step, its `mark` a flight, holding off it as `hold` says ([nearest, farthest]). */
 export function flyDestroyer(ship, sim, helm, mark, hold) {
   const f = ship.flight, params = ship.pieces?.flight ?? helm.ROLE_STATS[ship.role].flight, c = (ship.helm ??= { boost: false, fire: false });
-  const far = _to.copy(mark.position).sub(f.position).length(), middle = (hold[0] + hold[1]) / 2;
+  const station = ship.task ? ship.post.position : null, off = station ? _off.copy(f.position).sub(station).length() : 0;
+  ship.returns = off > ROAM * (ship.returns ? 0.5 : 2);
+  const at = ship.returns ? station : mark === ship.post ? ship.task.foe.flight.position : mark.position; // with nobody to fight, its nose to the enemy's capital
+  const far = _to.copy(at).sub(f.position).length(), middle = ship.returns ? 0 : (hold[0] + hold[1]) / 2, most = ship.returns ? ROAM : hold[1];
   _to.divideScalar(far || 1);
   _nose.set(0, 0, -1).applyQuaternion(f.quaternion);
   const lost = params.yawRate === 0 && _nose.dot(_to) < AHEAD;
-  let pace = lost ? 0 : params.maxSpeed * Math.max(0, Math.min(1, (far - middle) / (hold[1] - middle)));
+  let pace = lost ? 0 : params.maxSpeed * Math.max(0, Math.min(1, (far - middle) / (most - middle)));
+  if (!ship.returns && off > ROAM && _off.dot(_to) > 0) pace = 0;
   _way.copy(_to);
   if (pace > 0) {
     _friends.length = _near.length = 0;
@@ -45,8 +50,8 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   c.throttle = helm.throttleFor(f, params, pace);
   return c;
 }
-/** How far the face of `o` reaches: a big body's heat or ground, a rock's side. */
-const faceOf = (o) => o.harm ?? o.radius;
+/** How far the face of `o` reaches: a big body's heat or ground, and the air over your base's planet, which an enemy keeps out of (ai.js bodyPush); a rock's side. */
+const faceOf = (o) => (o.harm ?? o.radius) + (o.air ?? 0);
 /** Takes down what of `list` is near enough to matter, after the `n` already taken; returns how many there are now. */
 function look(f, list, n) {
   const p = f.position;

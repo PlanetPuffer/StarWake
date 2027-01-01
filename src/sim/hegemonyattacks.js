@@ -15,7 +15,7 @@ const _from = new Vector3(), _to = new Vector3(), _nose = new Vector3(), _at = n
 
 /** One ship's: seconds to its next warning, the attack it is at and the last it made, its charge, its cradle, and its lane (`phase`: null, 'follow', 'hold', 'wait' or 'burn', `t` seconds left of it). */
 export const createAttacks = (ship) => ({
-  rest: TURN_GAP, now: null, last: null, charge: createCharge(ship), cradle: createCradle(),
+  rest: TURN_GAP, now: null, last: null, shots: 0, part: null, charge: createCharge(ship), cradle: createCradle(),
   lane: { ship, phase: null, t: 0, scale: 1, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), met: new Map(), next: new Map() },
 });
 
@@ -28,11 +28,12 @@ const ATTACKS = inOrder({
     step: (ship, mark, dt, io) => stepCharge(ship.attacks.charge, dt, io),
   }),
   railgun: Object.freeze({
+    breaks: true,
     fits(ship, mark, io) {
       const f = ship.flight, far = _to.copy(mark.position).sub(f.position).length();
       if (!gunStands(ship) || far > RAILGUN.range || _to.dot(_nose.set(0, 0, -1).applyQuaternion(f.quaternion)) < far * RAILGUN.cone) return false;
       muzzleOf(ship, _at);
-      return !io.stops(_at, mark.position, _back, ship);
+      return io.reaches(ship, _at, mark.position);
     },
     catches(ship, you, io, mark) { // (both it and its mark going on as they do)
       const { velocity } = you.flight;
@@ -52,6 +53,7 @@ const ATTACKS = inOrder({
     step: stepRail,
   }),
   missile: Object.freeze({
+    breaks: true,
     fits: cradleFits,
     starts: (ship, mark, io) => lightCradle(ship, io),
     step: (ship, mark, dt, io) => stepCradle(ship, dt, io),
@@ -67,7 +69,7 @@ export function leadOf(lane, mark, out) {
 
 /**
  * `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none. `io`: `time()`, `sector()`, `scale(ship)` (of its harm), `stops(from, to, out, ship)` (a
- * planet, a moon or a great hull on a line, with where), `cuts(from, to, width)` (rocks), `warns(ship, lane, seconds)`, `fires(ship, lane)`, `ships(each)`, `meets(who, from, to, width)` (how far along, or null) and `hurt(who, amount, at, back, ship)`;
+ * planet, a moon or a great hull on a line, with where), `cuts(from, to, width)` (rocks), `warns(ship, lane, seconds)`, `fires(ship, lane)`, `ships(each, ship)` (with `ship`, the part it goes for too), `reaches(ship, from, to)` (whether its fire comes to its mark at `to`), `meets(who, from, to, width)` (how far along, or null) and `hurt(who, amount, at, back, ship)`;
  * `friend(ship)` (you, if of its side, or null); for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`;
  * for its great missile `lights(ship, at, seconds)`, `launches(ship, from, vel, via)` (whether one left) and `comes(ship)` (whether any of it still comes at someone).
  */
@@ -127,7 +129,7 @@ function fire(lane, io) {
   io.fires(lane.ship, lane);
   io.cuts(lane.from, lane.to, RAILGUN.width);
   _lane = lane; _io = io;
-  io.ships(struck);
+  io.ships(struck, lane.ship);
 }
 /** Its line after the slug, over `dt`: dark for a moment, then it burns whoever is in it. */
 function stepEmbers(lane, dt, io) {
@@ -137,7 +139,7 @@ function stepEmbers(lane, dt, io) {
   if (lane.phase !== 'burn') return;
   if (lane.t <= OVER) { lane.phase = null; return; }
   _lane = lane; _io = io;
-  io.ships(singed);
+  io.ships(singed, lane.ship);
 }
 /** Harms `who` by `amount` if it is on the line, where it enters it; whether it is. */
 function harm(who, amount) {
