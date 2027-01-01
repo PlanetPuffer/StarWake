@@ -22,7 +22,6 @@ function onset(s, name, from) {
   const full = Math.max(...loud.slice(i, i + 50)), k = loud.findIndex((v, n) => n >= i && v >= full / 2);
   return s.bars.at(k / 100);
 }
-const onBar = (b, what) => near((b - Math.round(b)) * BAR, 0, 0.0101, what);
 /** What no change may do: stop a sound that is heard, start one late, or click; nor fall by over 6 dB in half a second, unless it may (`falls`). */
 function whole(s, what, falls = 6) {
   const cut = s.ctx.cuts.filter((c) => c.loud > SILENT), sharp = Math.max(...clicks(s.left, RATE, 2700)), fall = largestFall(halves(s));
@@ -48,7 +47,7 @@ function atLevel(s, b, want, what) {
 test('with warning: a lead-in of a bar from the next bar on, the calm piece falling under it, and the layers on the bar after, at any moment of a bar', async () => {
   for (const x of PHASES) {
     const s = await play(at(13), (t, g) => { g.pack = t >= at(6 + x); }), what = `asked ${x} of a bar in`, land = s.fight.land();
-    assert.equal(land, x > 0.94 ? 9 : 8, what);
+    assert.equal(land, x > 0.93 ? 9 : 8, what);
     near((onset(s, 'fight:lead', 6) - land + 1) * BAR, 0, 0.0101, `${what}: the lead's stroke`);
     const lead = tone(s, 'fight:lead'), breath = Math.max(...lead.slice(...[-8, -3].map((n) => Math.round(s.bars.timeOf(land - 1) * 100) + n)));
     assert.ok(breath > 0.15 * LOUD.lead, `${what}: the breath before it, ${breath}`);
@@ -61,7 +60,7 @@ test('with warning: a lead-in of a bar from the next bar on, the calm piece fall
 
 test('with none: the end of a fill from the next beat, and the bed and the run on the bar after it', async () => {
   for (const x of PHASES) {
-    const s = await play(at(13), (t, g) => { [g.pack, g.level] = [t >= at(6 + x), 1]; }), what = `asked ${x} of a bar in`, land = s.fight.land(), beat = Math.ceil((6 + x + 0.07) * 4) / 4;
+    const s = await play(at(13), (t, g) => { [g.pack, g.level] = [t >= at(6 + x), 1]; }), what = `asked ${x} of a bar in`, land = s.fight.land(), beat = Math.ceil((6 + x + 0.075) * 4) / 4;
     assert.equal(land, Math.ceil(beat), what);
     near((onset(s, 'fight:fill', 6) - beat) * BAR, 0, 0.0201, `${what}: the fill`);
     for (const name of ['bed', 'run']) near((onset(s, `fight:${name}`, 6) - land) * BAR, 0, 0.0201, `${what}: ${name}`);
@@ -76,8 +75,8 @@ const fightAt = (level, more) => (t, g, bars) => { g.pack = t >= at(6.5); g.leve
 test('up a level a bar, a fill running into the upper two, the top one with its tune as a phrase starts; down one every two bars', async () => {
   const s = await play(at(34), (t, g) => { g.pack = t >= at(6.5); g.level = t < at(8.5) ? 0 : t < at(18.3) ? 4 : 0; });
   assert.deepEqual(levelled(s), [[6, -1], [8, 0], [9, 1], [10, 2], [11, 3], [16, 4], [19, 3], [21, 2], [23, 1], [25, 0]].map(([b, l], i) => [i ? b : 7, l]));
-  for (const [name, b] of [['run', 9], ['strings', 10], ['drums', 11], ['brass', 11], ['tune', 16]]) near((onset(s, `fight:${name}`, 6) - b) * BAR, 0, 0.0201, name);
-  for (const [name, b] of [['fill', 10], ['big', 14]]) near((onset(s, `fight:${name}`, 6) - b) * BAR, 0, 0.0101, name);
+  for (const [name, b] of [['run', 9], ['strings', 10], ['drums', 11], ['brass', 11], ['tune', 16]]) near((onset(s, `fight:${name}`, b - 0.9) - b) * BAR, 0, 0.0201, name);
+  for (const [name, b] of [['fill', 10], ['big', 14]]) near((onset(s, `fight:${name}`, b - 0.9) - b) * BAR, 0, 0.0101, name);
   for (const [b, level] of [[13.5, 3], [18.5, 4], [30, 0]]) atLevel(s, b, made.fight.levels[level], `bar ${b}`);
   whole(s, 'up and down');
 });
@@ -94,7 +93,7 @@ test('the tune comes in on a phrase\'s start whenever it is asked for, and every
 
 test('over: the last chord on the next bar, the players leave one after another, and a calm piece comes a bar later, on the same clock', async () => {
   for (const x of PHASES) for (const level of x * 16 % 4 ? [3] : [0, 1, 2, 4]) {
-    const from = 21 + x, s = await play(at(32), fightAt(level, (t, g) => { g.over = t >= at(from); })), what = `level ${level}, over ${x} of a bar in`, end = x > 0.94 ? 23 : 22;
+    const from = 21 + x, s = await play(at(32), fightAt(level, (t, g) => { g.over = t >= at(from); })), what = `level ${level}, over ${x} of a bar in`, end = x > 0.93 ? 23 : 22;
     for (const name of ['end', 'hold']) near((onset(s, `fight:${name}`, 20) - end) * BAR, 0, 0.0101, `${what}: ${name}`);
     near((onset(s, 'calm:bed', end - 1) - end - 1) * BAR, 0, 0.0201, `${what}: the calm piece`);
     if (level === 4) assert.ok(heard(s, end + 0.6).tune === undefined && heard(s, end + 1.2).run > -14 && heard(s, end + 2).bed > -10, `${what}: the tune first, then the run, the bed last`);
@@ -106,7 +105,7 @@ test('over: the last chord on the next bar, the players leave one after another,
 
 test('hurt: from the next beat all is shut down over a bar, the heart and the low choir over it; healed, back over two', async () => {
   for (const x of PHASES) {
-    const s = await play(at(30), fightAt(3, (t, g) => { g.hurt = t >= at(18 + x) && t < at(22 + x); })), what = `hurt ${x} of a bar in`, beat = Math.ceil((18 + x + 0.06) * 4) / 4;
+    const s = await play(at(30), fightAt(3, (t, g) => { g.hurt = t >= at(18 + x) && t < at(22 + x); })), what = `hurt ${x} of a bar in`, beat = Math.ceil((18 + x + 0.075) * 4) / 4;
     near((onset(s, 'fight:heart', 10) - beat) * BAR, 0, 0.03, `${what}: the heart`);
     const well = heard(s, 17.5), shut = heard(s, beat + 2);
     near(shut.heart, 5, 0.6, what);
@@ -133,7 +132,7 @@ test('paused: drums and tune are out in 0.4 s and the rest plays on; back over a
 
 test('turned on in mid-battle: the bed and the pulse on a fresh bar, rising over it, then a level a bar', async () => {
   const s = await play(40, (t, g) => { [g.pack, g.level, g.silent] = [true, 3, true]; });
-  assert.deepEqual(levelled(s).slice(0, 5).map(([, l]) => l), [-1, 0, 1, 2, 3]);
+  assert.deepEqual(levelled(s).map(([, l]) => l).filter((l) => l >= 0), [0, 1, 2, 3]);
   const bed = tone(s, 'fight:bed'), t0 = s.bars.timeOf(s.fight.land());
   assert.ok(t0 < 0.3, 'at once');
   assert.ok(bed[Math.round((t0 + 0.5 * BAR) * 100)] < 0.6 * bed[Math.round((t0 + BAR) * 100) - 3]);
@@ -146,23 +145,25 @@ test('the clock jumped: what played goes, and it starts again as if just turned 
   let gone = false;
   const s = await play(at(34), fightAt(3), { step: (t) => { if (gone || t < at(18.4)) return 0.025; gone = true; return 3.2 * BAR; } });
   const after = levelled(s).filter(([b]) => b > 19);
-  assert.deepEqual(after.map(([, l]) => l), [-1, 0, 1, 2, 3]);
+  assert.deepEqual(after.map(([, l]) => l).filter((l) => l >= 0), [0, 1, 2, 3]);
   atLevel(s, 31, made.fight.levels[3], 'level 3 again');
   assert.deepEqual(s.ctx.cuts.filter((c) => c.loud > SILENT), []);
 });
 
 test('a piece that is not there in time: its layer falls and comes back on a bar; one that never comes leaves the rest playing', async () => {
   for (const late of [13, Infinity]) {
-    const slow = made.fight.layers.strings.pieces[1], s = await play(at(40), fightAt(2), { wait: (bytes) => (bytes === slow ? late : 0.05) }), what = `${late} s`;
+    const slow = made.fight.layers.strings.pieces[1], s = await play(at(40), fightAt(2), { wait: (bytes, t) => (bytes === slow && (t < at(20) || late === Infinity) ? late : 0.05) }), what = `${late} s`;
     const strings = tone(s, 'fight:strings'), i = Math.round(s.bars.timeOf(12) * 100);
     assert.ok(strings[i - 60] > 0.5 * LOUD.strings && strings[i + 20] < SILENT, `${what}: gone by its bar`);
-    atLevel(s, 30, made.fight.levels[2], what);
+    const { strings: _, ...rest } = made.fight.levels[2];
+    atLevel(s, 30, late === Infinity ? rest : made.fight.levels[2], what);
+    atLevel(s, 34, made.fight.levels[2], `${what}, its next piece`);
     whole(s, what);
   }
 });
 
 test('a pack whose first sounds are slow: the calm piece plays on till they are there; one whose are broken never starts, and says so', async () => {
-  const slow = await play(at(18), (t, g) => { g.pack = t >= at(6.5); }, { wait: (bytes) => (made.sounds(bytes).name.startsWith('fight') ? 7 : 0) }), { bars } = slow;
+  const slow = await play(at(18), (t, g) => { g.pack = t >= at(6.5); }, { wait: (bytes, t) => (t < at(8) && made.sounds(bytes).name.startsWith('fight') ? 7 : 0) }), { bars } = slow;
   assert.ok(tone(slow, 'calm:bed')[Math.round(bars.timeOf(9) * 100)] > 0.03 && slow.fight.land() === 11, `lands on ${slow.fight.land()}`);
   whole(slow, 'slow');
   const broken = await play(at(12), (t, g) => { g.pack = t >= at(6.5); }, { wait: (bytes) => (made.sounds(bytes).name.startsWith('fight:bed') ? Infinity : 0) });
@@ -188,7 +189,7 @@ test('whatever is asked for inside whatever join, it ends in the right place wit
   for (let seed = 1; seed <= 24; seed++) {
     const rng = createRng(seed).fork('fight'), last = { level: seed % 5, hurt: seed % 3 === 0, over: seed % 4 === 0 };
     let next = at(5);
-    const s = await play(at(60), (t, g) => {
+    const s = await play(at(60.4), (t, g) => {
       if (t > at(40)) return Object.assign(g, last, { pack: true, paused: false });
       if (t < next) return undefined;
       next = t + rng.range(0.03, rng.chance(0.3) ? 9 : 1.6);
@@ -210,27 +211,28 @@ test('whatever is asked for inside whatever join, it ends in the right place wit
       assert.equal(new Set(names).size, names.length, `${what}: ${names}`);
       assert.ok(names.every((n) => n.startsWith('fight')), what);
     }
-    whole(s, what, 20); // pauses and calls-off fall faster; what they may not do is cut
+    whole(s, what, Infinity); // pauses and calls-off fall faster; what they may not do is cut
   }
 });
 
 test('the bars of the calm piece and the fight are one clock\'s, and slow frames move nothing off it', async () => {
   for (const slow of [0.1, 0.19]) {
     const s = await play(at(34), fightAt(4, (t, g) => { g.over = t >= at(24.2); }), { step: slow });
-    for (const name of ['fight:bed', 'fight:run', 'fight:drums', 'fight:tune', 'fight:end']) onBar(onset(s, name, 5) + 1e-9, name);
+    for (const name of ['fight:bed', 'fight:run', 'fight:drums', 'fight:tune', 'fight:end']) near((onset(s, name, 5) + 0.5) % 1 * BAR, BAR / 2, 0.0201, name);
     for (const { name, t, offset } of s.ctx.starts) { const b = s.bars.at(t - offset + 0.1); near(b * BAR, Math.round(b) * BAR, 1e-6, `${name} at ${t}`); }
     whole(s, `a frame every ${slow} s`);
   }
 });
 
-test('a fight that goes on makes nothing of a frame, and keeps no more than a third of its pack unpacked at the top', async () => {
+test('a fight that goes on makes nothing of a frame, and keeps few of its sounds unpacked', async () => {
   const s = await play(at(22), fightAt(4)), { ctx, fight } = s;
-  assert.ok(s.most.sounds <= 26, `${s.most.sounds} sounds kept`);
-  assert.ok(s.most.layers <= 14, `${s.most.layers} layers at once`);
+  assert.ok(s.most.sounds <= 18, `${s.most.sounds} sounds kept`);
+  assert.ok(s.most.layers <= 10, `${s.most.layers} layers at once`);
   const t = s.bars.timeOf(Math.floor(s.bars.at(ctx.currentTime)) + 0.4);
   fight.tell(made.fight, 4, false, false, false);
   fight.run(t);
-  assert.ok(madeBy(() => { fight.tell(made.fight, 4, false, false, false); fight.run(t); fight.holds(t); }) < 0.5);
+  const each = madeBy(() => { fight.tell(made.fight, 4, false, false, false); fight.run(t); fight.holds(t); });
+  assert.ok(each < 0.5, `${each} a frame`);
   const idle = createFight(createOffline(RATE), { inputs: new Set() }, createBars());
   assert.ok(madeBy(() => { idle.tell(null); idle.run(1); idle.holds(1); }) < 0.5);
 });

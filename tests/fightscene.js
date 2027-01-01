@@ -14,13 +14,13 @@ export const packOf = (file) => { const b = readFileSync(file); return readPack(
 export const calmPack = () => packOf(new URL(`../music/${CALM[0].file}`, import.meta.url));
 
 /** Plays `seconds` of music: `script(t, game)` sets what the game is at each step of `step` s (a number, or what gives the next): `{ pack, level, hurt, paused, over }`, as fightmusic.js is told it.
- *  `wait`, the seconds a piece takes to unpack, or what gives them by its bytes. */
+ *  `wait`, the seconds a piece takes to unpack, or what gives them by its bytes and the time; Infinity, it cannot be. */
 export async function playScene({ calm: quiet, fight: loud, sounds, rate, seconds, script, step = 0.025, wait = 0, each = null }) {
   const ctx = createOffline(rate), bars = createBars(), out = ctx.createGain(), waiting = [];
   out.connect(ctx.destination);
   const unpack = (bytes) => new Promise((ok, no) => {
     const s = typeof wait === 'number' ? wait : wait(bytes, ctx.currentTime);
-    waiting.push({ at: ctx.currentTime + s, done: () => (s === Infinity ? no() : ok(sounds(bytes))) });
+    waiting.push({ at: ctx.currentTime + (s === Infinity ? 0 : s), done: () => (s === Infinity ? no() : ok(sounds(bytes))) });
   });
   const calm = createCalm(ctx, out, createRng(5), unpack, bars), fight = createFight(ctx, out, bars, unpack), game = { pack: null, level: 0, hurt: false, paused: false, over: false };
   const [left, right] = [new Float32Array(Math.ceil(seconds * rate)), new Float32Array(Math.ceil(seconds * rate))], levels = [], most = { layers: 0, sounds: 0 };

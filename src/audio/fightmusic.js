@@ -7,7 +7,7 @@ import { SEAM, SOON, createRecorded, wayOf } from './recorded.js';
 
 const NOTICE = 0.14;  // s from now to the earliest sound: one played once draws breath 0.1 before its bar
 const LEAST = 0.13;   // s before a bar at which what starts there can still be settled,
-const NEAR = 0.25;    // and how long before it that is done
+const NEAR = 0.25;    // and how long before it that is done, or as much earlier as frames are far apart
 const RISE = 0.035;   // s a layer comes in over, whole on the bar
 const FALL = 2;       // bars it goes over,
 const SHAPE = [[0.25, 0.888], [0.5, 0.595], [0.75, 0.237], [0.9, 0.062], [1, 0]]; // slowly at first: what is left of it by that share of the time
@@ -22,7 +22,7 @@ const THREAD = 1.6, THREAD_HOLDS = 1, THREAD_FALLS = 3.5; // while the pulse car
 const OUT = 5;        // bars till all of it is out
 const DROPPED = [[0.5, 0.5], [1, 0.25], [1.5, 0]]; // called off altogether: s, and what is left
 const PUSHED = [[0.4, 0.25], [1, 0]];   // the last of a fight under the start of another: bars
-const SLIPPED = 0.3;  // s what played goes in when the clock has jumped
+const SLIPPED = [[0.3, 0]]; // and what played when the clock jumped
 const gainOf = (dB) => 10 ** (dB / 20);
 
 /** The player on `ctx`, out to `out`, on the clock `bars` (recorded.js). `unpack(bytes, rate)` gives a promise of a piece's sound. */
@@ -100,16 +100,20 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   /** The first bar after `b` that the tune may come in on: its phrase is as long as the bed. */
   const phraseAfter = ({ pack: { layers: { bed } }, land }, b) => land + (Math.floor((b - land) / bed.every) + 1) * bed.every;
   const isReady = ({ buffer, failed }) => buffer || failed;
-  const ready = (fight, level, b) => Object.keys(fight.pack.levels[level]).every((name) => isReady(soundOf(fight.pack, name, pieceAt(fight, name, b))));
-  /** Only what may be heard within the next bars is kept unpacked, and that is. */
+  /** Whether what `level` has more than the fight has now is there to come in on bar `b`. */
+  const ready = (fight, level, b) => Object.keys(fight.pack.levels[level]).every((name) => name in (fight.pack.levels[fight.level] ?? {}) || isReady(soundOf(fight.pack, name, pieceAt(fight, name, b))));
+  /** Of what does not play, only what may come in within the next bars is kept unpacked, and that is; of what plays, its next piece. */
   function keep(fight, b) {
-    const { pack, level } = fight, needed = new Set();
-    const need = (name, n) => { soundOf(pack, name, n); needed.add(pack.layers[name].pieces[n]); };
-    const near = pack.levels.slice(Math.max(0, level), level + (level === STRUCK - 2 ? 3 : 2)); // the fill into the struck ones may run as the one below them starts
-    for (const name of new Set(['pulse', ...[pack.hurt, ...near].flatMap(Object.keys)])) {
-      for (const at of [b, b + FALL, ...(level === pack.levels.length - 2 ? [phraseAfter(fight, b)] : [])]) need(name, pieceAt(fight, name, at));
+    const { pack } = fight, { levels, hurt, layers } = pack, needed = new Set(fight.takes.map(({ layer: { pieces }, next }) => pieces[next % pieces.length])), level = Math.max(0, fight.level), top = levels.length - 1;
+    const need = (name, n) => { soundOf(pack, name, n); needed.add(layers[name].pieces[n]); };
+    const near = levels.slice(fight.level + 1, level + (level === STRUCK - 2 ? 3 : 2)); // the fill into the struck ones may run as the one below them starts
+    for (const name of new Set(['pulse', ...[hurt, ...near].flatMap(Object.keys)])) {
+      if (name in (levels[fight.level] ?? {})) continue;
+      need(name, pieceAt(fight, name, b + 1));
+      if (name in hurt) need(name, pieceAt(fight, name, b)); // from any beat
+      else if (level >= STRUCK - 1 && !(name in levels[top - 1])) need(name, pieceAt(fight, name, phraseAfter(fight, b)));
     }
-    for (const name of ['end', 'hold', ...(level > 0 ? ['fill'] : []), ...(level >= STRUCK - 1 ? ['big'] : [])]) need(name, 0);
+    for (const name of ['end', 'hold', ...(level > 0 && level < top ? ['fill'] : []), ...(level >= STRUCK - 1 && level < top ? ['big'] : [])]) need(name, 0);
     letGo((x) => x === pack || leaving.some((l) => l.fight.pack === x), (bytes) => needed.has(bytes));
   }
 
@@ -127,9 +131,9 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     else if (warned) once(now, 'lead', b);
     else once(now, 'fill', land - pack.before.fill).from = timeOf(b);
     for (const x of leaving) {
-      if (x.end <= now.since) continue;
+      if (x.end <= timeOf(b + 1)) continue; // it is out by itself
       x.fight.all.sink(now.since, PUSHED.map(([n, left]) => [timeOf(b + n), left]));
-      x.end = Math.min(x.end, timeOf(b + 1));
+      x.end = timeOf(b + 1);
     }
     keep(now, land);
   }
@@ -197,6 +201,18 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     leaving.push({ fight, end });
     now = null;
   }
+  /** The fight playing falls from `t` by `way`. */
+  function drop(t, way) {
+    now.all.sink(t, way.map(([s, left]) => [t + s, left]));
+    leave(now, t + way.at(-1)[0]);
+  }
+  /** What has left is silent: nothing of it stays. */
+  function clear(i) {
+    const [{ fight }] = leaving.splice(i, 1);
+    for (const one of fight.takes) for (const s of one.sources) s.stop();
+    fight.all.node.disconnect();
+    if (!now) letGo((pack) => pack === told.pack || leaving.some((x) => x.fight.pack === pack));
+  }
 
   /** What is aside in `fight` for a wound or a pause goes there from `t`, in `secs`, and what is not comes back. */
   function setAside(fight, t, secs) {
@@ -252,34 +268,23 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     broken: () => Boolean(told.pack && !now && firstOf(told.pack).some((s) => s.failed)),
     /** Lays out and starts all that is due; asked every few ms, whatever plays, `clock` the context's time. */
     run(clock) {
-      const slept = bars.origin === null || clock - ranAt > 2 * bars.bar, wanted = told.pack !== null && !told.over;
+      const frame = clock - ranAt, slept = bars.origin === null || frame > 2 * bars.bar, wanted = told.pack !== null && !told.over;
       ranAt = clock;
       if (slept) cold = true;
       else if (!wanted && !now) cold = false;
-      if (now && slept) {
-        now.all.sink(clock + SEAM, [[clock + SEAM + SLIPPED, 0]]);
-        leave(now, clock + SEAM + SLIPPED);
-      } else if (now && !told.pack) {
-        now.all.sink(clock + SEAM, DROPPED.map(([s, left]) => [clock + SEAM + s, left]));
-        leave(now, clock + SEAM + DROPPED.at(-1)[0]);
-      }
+      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : DROPPED);
       if (!now && wanted) begin(clock);
       if (now) {
         if (now.level >= 0 && now.hurt !== told.hurt) setHurt(now, clock);
         setPaused(now, clock);
         const b = Math.floor(bars.at(clock)) + 1, left = timeOf(b) - clock;
-        if (b > now.decided && left <= NEAR && left >= LEAST) settle(now, b);
+        if (b > now.decided && left >= LEAST && (left <= NEAR || left - 1.5 * frame < LEAST)) settle(now, b);
       }
       if (now) feed(now.takes, now.pack, clock);
       for (let i = leaving.length - 1; i >= 0; i--) {
         const { fight, end } = leaving[i];
         if (clock <= end) feed(fight.takes, fight.pack, clock);
-        else {
-          for (const one of fight.takes) for (const s of one.sources) s.stop();
-          fight.all.node.disconnect();
-          leaving.splice(i, 1);
-          if (!now) letGo((pack) => pack === told.pack || leaving.some((x) => x.fight.pack === pack));
-        }
+        else clear(i);
       }
     },
     /** For the tests and the tools: the level playing (-1, its lead-in; null, no fight), the bar it landed on, `[layer, out]` of what is laid, and the packs and the number of sounds kept. */

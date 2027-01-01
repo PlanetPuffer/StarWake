@@ -346,6 +346,8 @@ whole. Each tool's own header says more.
 - `npm run music <name> -- --notes <folder> [--rate 64] [--work <folder>]`: makes one pack of recorded music from its score in `scripts/music/` and puts it in `music/`
   in place of the last; then name the new file in `src/audio/turns.js`. Needs ffmpeg and the recorded notes, which are not in the repository (`scripts/music/notes.json` lists those used).
   A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds the score and the seams.
+- `node tests/tools/fightrecord.mjs <fight.pack> <out.m4a>`: 80 s of a calm piece into a recorded fight and out again, as the game's own players lay it off line (`src/audio/fightmusic.js`), to listen to,
+  with the largest fall in half a second and how loud each level is (`tests/fightplayer.test.js` holds the same with made sounds).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

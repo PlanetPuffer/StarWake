@@ -125,8 +125,8 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
         else if (needed) for (const bytes of sounds.keys()) if (!needed(bytes)) sounds.delete(bytes);
       }
     },
-    /** The packs with sounds kept, for the tests and the tools; and how many of `pack`. */
+    /** The packs with sounds kept, for the tests and the tools; and how many of `pack`, or their sum by `weigh(buffer)`. */
     held: () => [...kept.keys()],
-    count: (pack) => kept.get(pack)?.size ?? 0,
+    count: (pack, weigh = () => 1) => [...kept.get(pack)?.values() ?? []].reduce((sum, { buffer }) => sum + weigh(buffer), 0),
   };
 }
