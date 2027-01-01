@@ -430,7 +430,7 @@ Build 6, messages and warnings:
   | a lock begun | 20.4 | 20.2 | 15.1 | 14.8 |
   | a lock half on | 24.9 | 25.5 | 21.0 | 22.2 |
   | a lock all but on | 20.9 | 22.7 | 19.9 | 20.3 |
-  Under the 20 dB of section 5 in Chrome, all in a fleet battle: a lock begun, your shield going down, and by a hair the missile and a lock all but on. Each but the missile (20.8 in build 2's maths) is clearer there than build 2 left it.
+  Under the 20 dB of section 5 in Chrome, all in a fleet battle: a lock begun, your shield going down, and by a hair the missile and a lock all but on. In the maths every warning is clearer than build 2 left it. The gate of section 15 is so met but for your shield going down in a fleet battle, 2.3 dB short, and the missile and a lock all but on, 0.6 and 0.1.
   Chrome is within 2.8 dB of the maths but for your shield going down in a fleet battle (-4.8): the limiter is still held down by the hits that broke it, and the maths has no limiter.
 - **Loudness** in Chrome: the fleet battle -22.4 to -22.5 LUFS, the dogfight -26.9 to -27.1. **Cost** in the sample battle: audio thread 42.4 ms a second, main's 43.2, the best of five in turns; game thread 2.5 and 2.4.
 - **Apart** (0 is the same; the Devilfish's two nearest signs are 0.54): the hegemony's hail and the growl of a short tell 0.43, their horn and the hegemony's arrival 0.45, the two hails 0.49, your own lock and a far missile 0.50, all others 0.59 and over.
