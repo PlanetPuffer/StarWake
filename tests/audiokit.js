@@ -21,7 +21,7 @@ export function fakeContext() {
   };
   const source = (kind, name) => {
     const n = node(kind, { frequency: param(440), detune: param(), loop: false, setPeriodicWave() { n.type = 'wave'; } });
-    n.start = (t, offset) => { n.began = t ?? clock.currentTime; n.offset = offset; log.push(name(n)); starts.push({ t: n.began, now: clock.currentTime }); };
+    n.start = (t, offset) => { if (t < 0 || offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`); n.began = t ?? clock.currentTime; n.offset = offset; log.push(name(n)); starts.push({ t: n.began, now: clock.currentTime }); };
     n.stop = (t) => { n.ends = t; };
     return n;
   };

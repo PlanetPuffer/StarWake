@@ -75,7 +75,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
     source.buffer = buffer;
     source.connect(edge.node);
     edge.go(t, [[t + rise, 1], [end - SEAM / 2, 1], [end + SEAM / 2, 0]]);
-    source.start(t, t - begin + spare);
+    source.start(t, Math.max(0, t - begin + spare)); // from its very first sound the sum may come out a hair under 0, which a browser refuses
     source.onended = () => {
       edge.node.disconnect();
       one.sources.delete(source);
