@@ -25,7 +25,8 @@ const chordAt = (b) => CHORDS[Math.floor(b / SEVEN) % CHORDS.length];
 const bars = (write, from = 0, to = WRITTEN) => Array.from({ length: (to - from) / SEVEN }, (_, n) => from + n * SEVEN).flatMap((b) => write(b, ...chordAt(b), (b / SEVEN) % 8));
 const rises = (from, to, a, z) => (b) => a + (z - a) * (b - from) / (to - from);
 
-// The driven string, in half beats: the hand comes off on two, two and three. It pushes for a bar and runs up its hook in the next, where the tune holds.
+// The driven string, in half beats: the hand comes off on two, two and three. It pushes for a bar and runs up its hook in the next, where the
+// tune mostly holds (the sample keeps the hook for where there is no tune). Over a major chord the hook is in its key: here the tune and its harmony sound with it.
 const PUSH = [[0, 0, 1], [2, 0], [3, 0], [4, 0, 1], [6, 0], [7, 0], [8, 0, 1], [10, 0], [11, 0], [12, 0], [13, 0]];
 const hook = (third, fifth, last) => [[0, 0, 1], [2, 0], [3, 0], [4, third, 1], [6, 0], [7, 0], [8, fifth, 1], [10, 0], [11, 0], [12, last]];
 const HOOKS = new Map([[N, hook(3, 5, 1)], [A, hook(3, 5, 2)], [G, hook(4, 5, 2)], [C, hook(4, 7, 2)], [D, hook(4, 7, 2)]]);
@@ -52,8 +53,8 @@ const swell = (b, v, lasts) => ({ at: time(b) - lasts, v, kind: 'swell', long: l
 /** When the great drums are hit: the low parts make way, as the sample's glue made them. */
 export const blows = GREAT.map(({ at }) => at);
 
-// Struck together: [beat, how far over the key, seconds]. The way in to the tune climbs by the hook, for the string plays on under it.
-const STOP = [[133, 0, 0.16], [135, 3, 0.16], [137, 5, 0.16]], LAST = [[0, 0, 0.16], [2, 0, 0.16], [4, 0, 0.16], [7, 0, 1.3]];
+// Struck together: [beat, how far over the key, seconds]. The way in to the tune is the sample's.
+const STOP = [[133, 0, 0.16], [135, 0, 0.16], [137, 3, 0.16]], LAST = [[0, 0, 0.16], [2, 0, 0.16], [4, 0, 0.16], [7, 0, 1.3]];
 const struck = (hits, low, v = 1) => hits.map(([b, rise, lasts]) => ({ at: time(b), to: time(b) + (lasts > 1 ? 1.5 : 0.22), midi: near(N[1], low) + rise, v, w: v }));
 const nipped = (hits, midi) => hits.map(([b, rise]) => ({ at: time(b), to: time(b) + 0.3, midi: midi + rise, v: 1, w: 0.5 }));
 const both = (hits, v = 1) => hits.flatMap(([b]) => ['great', 'war'].map((kind) => ({ at: time(b), kind, v })));
@@ -65,7 +66,7 @@ const inKey = (x) => (Array.isArray(x) ? x.map(inKey) : 'at' in x ? ('midi' in x
 export function parts() {
   const nearer = rises(0, BEATS, 0.3, 0.85);
   return inKey({
-    // the sample's quiet place, held: the bass's lowest note, cellos and far horns
+    // made for this, the sample has nothing held: the growl's lowest note, cellos and far horns on the bar's chord
     'bed.growl': bars((b, root) => [{ at: time(b), to: time(b + SEVEN) - 0.06, midi: up(root, 26), v: 0.4 }]), 'bed.cellos': { held: [long(43, 0.45), long(52, 0.4)] }, 'bed.horns': [long(55, 0.39)],
     'pulse.riff': bars((b, root) => [0, 2, 4].map((s) => ({ at: time(b + s), to: time(b + s) + 0.13, midi: up(root, 28), v: s ? 0.5 : 0.62, short: 0.85 }))), 'pulse.drums': bars((b) => beat(b, 'rim', 'x... x... x... ..', 0.35)),
     'run.riff': bars((b, root, tones, n) => driven(n % 2 ? HOOKS.get(chordAt(b)) : PUSH, b, root, 0.85)), 'run.shaker': bars((b) => [...'X.o.X.o.X.ooX.'].flatMap((c, n) => (c === '.' ? [] : [{ at: time(b + n / 2), v: 0.8 * (c === 'X' ? 1 : 0.5) }]))),

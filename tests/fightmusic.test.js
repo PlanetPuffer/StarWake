@@ -49,6 +49,10 @@ for (const [style, { BEATS, DESK, DUCKS, HURT, LAYERS, LENGTH, LEVELS, TOLD, WAS
   });
 }
 
+test('the chase plays the tune of its approved sample, a tone lower', () => {
+  const FIRST = [64, 71, 67, 69, 62, 69, 66, 67, 64, 71], SAMPLE = [...FIRST, 74, 72, 71, 67, 69, 66, 64, ...FIRST, 76, 74, 72, 71, 72, 74, 76];
+  assert.deepEqual(flat(chase.parts()['tune.horns']).filter(({ at }) => at < chase.time(8 * chase.BEATS) - 0.01).map(({ midi }) => midi + 2), SAMPLE);
+});
 test('a round cut from what goes on has no corner at its seam, and holds what rang on over its end', () => {
   const n = 48000, a = 50000, x = Float32Array.from({ length: a + n + 10 }, (_, i) => Math.sin(i * 0.0531) + 0.4 * Math.sin(i * 0.0173)), y = looped(x, a, n);
   const bend = (i) => Math.abs(y[(i + 1) % n] - 2 * y[i % n] + y[(i - 1 + n) % n]);
