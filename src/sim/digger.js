@@ -316,8 +316,14 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, cars,
     under(b, dt) {
       const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1);
       b.spin += SPINS * dt;
-      const go = DIGGER.down * dt, left = (b.up >= 0 ? b.up : last) - b.far;
-      b.far += Math.sign(left) * Math.min(Math.abs(left), go);
+      const go = DIGGER.down * dt, p = b.ship.flight.position, on = along(lane, b.far, b.i), dx = on.x - p.x, dz = on.z - p.z, off = hypot2(dx, dz);
+      if (off > go) { // (it went under beside what stood on its lane: back to that first, at the same pace)
+        b.yaw = Math.atan2(-dx, -dz);
+        stands(b, p.x + dx / off * go, p.z + dz / off * go, dt, false);
+        return;
+      }
+      const left = (b.up >= 0 ? b.up : last) - b.far;
+      b.far += Math.sign(left) * Math.min(Math.abs(left), go - off);
       const { x, z, i, nx, nz } = along(lane, b.far, b.i);
       b.i = i;
       b.yaw = Math.atan2(-nz, nx);

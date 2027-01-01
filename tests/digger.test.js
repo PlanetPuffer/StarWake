@@ -326,6 +326,24 @@ test('it goes round what drives for the base where that has parked across its wa
   assert.ok(b.phase === 'rises' && flat(at(b), on) > radius + DIGGER.radius, `up ${flat(at(b), on).toFixed(1)} off it`);
 });
 
+test('one that goes under beside what stands on its lane bores back to that, and never jumps there', () => {
+  const sim = assault({ seed: 1, base: baseWith({ i6: 'repairrig' }, { free: false }) }), b = first(sim, 'rolls'), { points, went, breach } = b.pack.lane;
+  const i = went.findIndex((w) => w > went[breach] - 44);
+  alone(sim, b);
+  b.ship.dmg.hull = b.ship.dmg.hullMax = 1e5;
+  const car = parked(sim, 'repairrig', points[i].x, points[i].z), was = at(b).clone();
+  let off = 0, most = 0, near = Infinity;
+  fly(sim, 60, () => {
+    if (b.phase === 'cuts') off = flat(at(b), points[i]);
+    if (b.phase === 'under') most = Math.max(most, flat(at(b), was));
+    if (b.phase === 'rises') near = flat(at(b), car.flight.position);
+    was.copy(at(b));
+    return b.phase === 'rises' || b.phase === 'thrown';
+  });
+  assert.ok(b.phase === 'rises' && off > 8 && near > car.radius + DIGGER.radius, `${b.phase}, under ${off.toFixed(1)} off it, up ${near.toFixed(1)} off it`);
+  assert.ok(most <= DIGGER.down * DT + 0.01, `${most.toFixed(2)} in a step`);
+});
+
 test('a rig of the base that drives at one that stands still stops, and gets by it', () => {
   const sim = assault({ seed: 1, base: BASES.full }), b = first(sim, 'goes'), p = at(b).clone(), rig = sim.enemies.find((e) => e.alive && e.friendly && e.role === 'repairrig');
   alone(sim, b);
