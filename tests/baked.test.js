@@ -27,7 +27,7 @@ for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked,
 });
 
 test('every user has a recipe, a sound of the game and a level, and every recipe a user', () => {
-  for (const [name, { recipe }] of Object.entries(USERS)) assert.ok(RECIPES[recipe] && SOUNDS[name] && BAKED_SHEET[name], name);
+  for (const [name, { recipe }] of Object.entries(USERS)) assert.ok(RECIPES[recipe] && SOUNDS[name.split('.')[0]] && BAKED_SHEET[name], name);
   assert.deepEqual(Object.keys(BAKED_SHEET), Object.keys(USERS));
   assert.deepEqual(Object.keys(RECIPES).filter((name) => !Object.values(USERS).some(({ recipe }) => recipe === name)), []);
   assert.deepEqual(ORDER.filter((name) => !RECIPES[name]), []);
@@ -119,17 +119,49 @@ test('the first shot is the plain one; the baked takes over at a pause, never in
   assert.deepEqual(shots(), [0, 2]);
 });
 
+/** Which sounds of the game play recipe `of`, by [name, its arguments]; and those of the same names that keep the plain one. */
+const WIRED = {
+  shield: [['hit', 'shield', null], ['hit', 'shield', 'strong'], ['hitYou', true], ['dropOnYou', true]],
+  hullLight: [['hit', 'light', null], ['hit', 'armoured', null], ['plateHit'], ['dropOnPlate'], ['ricochet']],
+  hullHeavy: [['hit', 'light', 'strong'], ['dropOnYou', false], ['plateOff'], ['breach', 0], ['broadsideHit']],
+  youHull: [['hitYou', false]],
+};
+const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1]];
+
+/** What sound `name` plays with its recipes `ready` or not: the recipes of its takes (a tail has none), and whether any of it is the plain one. */
+function heardOf([name, ...args], ready) {
+  const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), asked = [];
+  const shelf = { want: (names) => asked.push(...names), ready: (of) => (ready ? { takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { duration: 1 }, rapid: false } : null) };
+  const audio = createAudio(Ctx, { volume: { music: 0, effects: 1, off: false }, every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  clock().currentTime = 1;
+  const from = nodes.length;
+  audio[name](...args);
+  const began = nodes.slice(from).filter((n) => n.began !== undefined), baked = began.filter((n) => n.buffer?.duration && !n.loop && n.playbackRate);
+  return { recipes: [...new Set(baked.map((n) => n.buffer.of).filter(Boolean))], plain: began.some((n) => !baked.includes(n)), asked };
+}
+for (const [of, sounds] of Object.entries(WIRED)) test(`${of}: what plays it does once it is baked, and the plain sound before, asking for it`, () => {
+  for (const sound of sounds) {
+    const before = heardOf(sound, false), after = heardOf(sound, true);
+    assert.ok(before.plain && before.recipes.length === 0 && before.asked.includes(of), `${sound} before`);
+    assert.deepEqual([after.recipes, after.plain], [[of], false], `${sound} after`);
+  }
+});
+test('a hit on living flesh, a weak or a sealed one, and an arc of a breach stay plain', () => {
+  for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
+});
+
 test('what is many shots or a long burst is as many takes, and as long, as the plain one', () => {
   const { Ctx, nodes } = fakeContext(), ctx = new Ctx(), takes = [0, 1, 2].map(() => ({ duration: 0.2 })), shelf = { want() {}, ready: () => ({ takes, tail: { duration: 1 }, rapid: false }) };
   const voices = createVoices(ctx, { tail: () => null }, shelf, () => 0.5);
   // The EMP and the arc burst are one take each: their recipes are one event (a pull and its wave; three strikes in one take).
-  for (const [name, x, count] of [['swarm', 0, 6], ['swarm', 1, 12], ['emp', 0, 1], ['emp', 1, 1], ['arcburst', undefined, 1], ['blaster', 1, 1]]) {
+  for (const [name, x, count] of [['swarm', 0, 6], ['swarm', 1, 12], ['emp', 0, 1], ['emp', 1, 1], ['arcburst', undefined, 1], ['blaster', 1, 1], ['broadsideHit', undefined, 3]]) {
     const voice = voices.of(name, Infinity), rate = voices.rate(voice, x), from = nodes.length, { dur } = SOUNDS[name];
     voices.play(voice, 1, rate, x, ctx.destination, 'yours', 1);
     const played = nodes.slice(from).filter((n) => n.playbackRate);
     assert.equal(played.length, count, name);
     assert.ok(played.every((n, i) => i === 0 || n.buffer !== played[i - 1].buffer), `${name}: the same twice running`);
-    if (voice.run) assert.ok(Math.abs(voices.long(voice, rate, x) - (typeof dur === 'function' ? dur(x) : dur)) < 0.1, `${name}: ${voices.long(voice, rate, x)} s`);
+    if (voice.run?.hold) assert.ok(Math.abs(voices.long(voice, rate, x) - (typeof dur === 'function' ? dur(x) : dur)) < 0.1, `${name}: ${voices.long(voice, rate, x)} s`);
   }
 });
 

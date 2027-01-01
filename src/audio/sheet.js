@@ -471,11 +471,30 @@ export const BAKED_SHEET = Object.freeze({
   emp: [0.509, 0.661],
   acidspit: 0.454,
   tendril: 0.141,
+  'hit.shield': 0.141,
+  'hit.light': 0.165,
+  'hit.heavy': 0.176,
+  'hitYou.shield': 0.257,
+  'hitYou.hull': 0.4,
+  'dropOnYou.shield': 0.28,
+  'dropOnYou.hull': 0.413,
+  plateHit: 0.343,
+  dropOnPlate: 0.232,
+  plateOff: 0.352,
+  ricochet: 0.125,
+  breach: 0.266,
+  broadsideHit: 0.569,
 });
+/** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
+const BAKED_BY = {
+  'hit.shield': (surface, effect) => (effect === 'strong' ? 1.38 : 1), // the plain one has its ring on top
+};
 /** A number, or a pair's at level `x` (0 to 1, or whether it is the heavy one). */
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));
+/** How loud entry `user` of baked/users.js plays, asked with the same. */
+export const bakedLevel = (user, a, b) => at(BAKED_SHEET[user], a) * (BAKED_BY[user]?.(a, b) ?? 1);
 /** The held sounds' level (the engine and its like) into the mix's bus of yours. */
 export const HELD = 1.1;
 /** Each layer of the band's own loudness (band.js), under what its scene asks of it (score.js); and your heart's, heard over it. */
