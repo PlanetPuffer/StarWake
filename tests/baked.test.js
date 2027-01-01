@@ -198,3 +198,20 @@ const PICKED = {
   arcburst: ['2463ba52c4e2', '091d88500d77', '843f79c5ef3f'],
   emp: ['fbb8a4fb3ee4', '9713a06ab3c6'],
 };
+
+// The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
+test('the hits and blasts sound as the samples the owner approved', () => {
+  const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
+  assert.deepEqual(Object.fromEntries(Object.keys(HITS).map((name) => { const { takes, tail } = bake(name); return [name, [...takes, ...tail].map(print)]; })), HITS);
+});
+const HITS = {
+  shield: ['e909863a780f', '060a2e653037', '5552351cd629', '1bb09976e5bf', 'd8be023d2500', '9054119fc178'],
+  hullLight: ['3d80a20b9be5', '5765e23e7f63', '478627d66f74', '30f877f20cc3', 'b4e722f0c32b', '224149c1c31c', '6f896a020a14'],
+  hullHeavy: ['53fc7192dbcd', '52b0497a34da', '0b7a3102ccab', '4de7e1bebeca', '87b5ac9fb868', 'e948a5e1ef81'],
+  youHull: ['ecbac6c79f3c', '5196c1f36e47', 'c30e1178c413', 'f24a3094c95a', 'c6c6daff6f4b', '8af3f1e4dff3'],
+  passing: ['469b011bd2aa', 'c76960678b66', '2aef4d107319', 'a3d901853231', '7e9dcd1dff06'],
+  missileHit: ['92cb93b75e20', '304cc5cc9c54', 'f0521e03db01', '9d2b5c32c1ab', '77e8676c3a2c', 'd9afa3fa8fbc'],
+  smallBlast: ['ada8e071d902', '7bde11f1edcb', '18c4d516112a', '3f6b935925f6', '5c66c85d35b7', '73710e3a8484'],
+  bigBlast: ['07b51c8225b3', '1ec477571fd5', '6a1f7165f25b', '622a79fcd7d4', 'a1b839b4f080'],
+  boom: ['79f2569070a5', 'a85decc9bbf9', 'b841c08b3872', 'c6507d44b570'],
+};
