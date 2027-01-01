@@ -5,13 +5,13 @@ import { readFileSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, createTurns } from '../src/audio/turns.js';
+import { CALM, FIGHT, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 
-test('each calm pack is there and whole, and its pieces cover its layers\' bars', () => {
-  for (const piece of CALM) {
+test('each pack is there and whole, and its pieces cover its layers\' bars', () => {
+  for (const piece of [...CALM, FIGHT]) {
     const bytes = bytesOf(piece), pack = readPack(bytes);
     for (const [name, { bars, pieces }] of Object.entries(pack.layers)) {
       assert.equal(pieces.length, Math.ceil(bars / pack.piece), name);
@@ -31,10 +31,16 @@ test('all four calm pieces come, none twice running, and the Bloom\'s the common
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
 async function player(unpack = async () => ({})) {
   const starts = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
-  const calm = createCalm({ createGain: node, createBufferSource: () => { const own = { ...node(), start: (t) => { starts.push(t); sounds.push([own.buffer.of, t]); }, stop: () => stops.push([own.buffer.of, t]) }; return own; } }, {}, createRng(5), unpack);
-  const sounds = [], stops = []; // `[its sound, when]` of each source started, and stopped
+  const calm = createCalm({ createGain: node, createBufferSource: () => {
+    const own = { ...node(),
+      start: (at, from = 0) => { starts.push(at); sounds.push([own.buffer.of, at]); playing.set(own, at + (own.buffer.duration ?? Infinity) - from); },
+      stop: () => { if (playing.has(own)) stops.push([own.buffer.of, t]); over(own); } };
+    return own;
+  } }, {}, createRng(5), unpack);
+  const playing = new Map(), over = (source) => { if (playing.delete(source)) source.onended(); }; // each source that plays, and when it ends
+  const sounds = [], stops = []; // `[its sound, when]` of each source started, and stopped before its end
   let t = 0;
-  const to = async (end) => { for (; t < end; t += 0.1) { calm.run(t); await null; } };
+  const to = async (end) => { for (; t < end; t += 0.1) { for (const [source, at] of playing) if (t >= at) over(source); calm.run(t); await null; } };
   return { calm, pack: readPack(bytesOf(CALM[0])), starts, sounds, stops, to };
 }
 
@@ -113,9 +119,14 @@ test('a piece whose tick lies in its bed plays, its horn and its next bed where 
 const PACKS = CALM.map((piece) => readPack(bytesOf(piece)));
 /** Whose the packed `bytes` are, by their place in PACKS. */
 const ownerOf = (bytes) => PACKS.findIndex(({ layers }) => Object.values(layers).some(({ pieces }) => pieces.includes(bytes)));
+/** What they unpack to: whose it is, and its seconds, a layer's last piece as long as what is left of it. */
+const unpacked = async (bytes) => {
+  const of = ownerOf(bytes), { layers, piece, bar, spare } = PACKS[of], { bars, pieces } = Object.values(layers).find((layer) => layer.pieces.includes(bytes));
+  return { of, duration: Math.min(piece, bars - pieces.indexOf(bytes) * piece) * bar + 2 * spare };
+};
 
 test('of five sectors\' pieces only the one that plays stays unpacked, with what still falls; one that comes back plays again', async () => {
-  const { calm, sounds, stops, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), bar = Math.max(...PACKS.map((p) => p.bar));
+  const { calm, sounds, stops, to } = await player(unpacked), bar = Math.max(...PACKS.map((p) => p.bar));
   for (const [sector, n] of [0, 1, 2, 3, 0].entries()) {
     const from = sector * 60;
     calm.play(PACKS[n]);
@@ -130,7 +141,7 @@ test('of five sectors\' pieces only the one that plays stays unpacked, with what
 });
 
 test('a sector left within the second: what played falls out whole, and only the last sector\'s piece is kept', async () => {
-  const { calm, sounds, stops, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), { bar } = PACKS[0];
+  const { calm, sounds, stops, to } = await player(unpacked), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(30);
   calm.play(PACKS[1]);
@@ -144,20 +155,20 @@ test('a sector left within the second: what played falls out whole, and only the
   assert.ok(stops.every(([, t]) => t > 30 + 2 * bar), 'cut short');
 });
 
-test('through a fight the sector\'s piece stays unpacked, and comes back after it', async () => {
+test('of a piece called away for a fight nothing stays unpacked once it is out; asked for again it starts on the next bar, however slow to unpack', async () => {
   let asked = 0;
-  const { calm, sounds, to } = await player(async (bytes) => { asked++; return { of: ownerOf(bytes) }; });
+  const { calm, sounds, to } = await player((bytes) => { asked++; return unpacked(bytes); }), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(20);
-  calm.leave(20);
-  await to(50);
-  assert.deepEqual(calm.held(), [PACKS[0]]);
+  calm.leave(20, 2);
+  await to(30);
+  assert.deepEqual(calm.held(), []);
   const before = asked;
   calm.play(PACKS[0]);
-  await to(50.3);
-  assert.equal(asked, before, 'unpacked a second time');
-  await to(60);
-  assert.ok(sounds.some(([, t]) => t > 50));
+  await to(40);
+  assert.ok(asked > before, 'not unpacked again: something held it');
+  const [, back] = sounds.find(([, t]) => t > 30);
+  assert.ok(back < 30 + bar + 0.2, `back at ${back}`);
 });
 
 /** A gain's loudness with its automation, by the Web Audio rules; `jumps()`, where it steps. */
@@ -221,7 +232,7 @@ test('a sound that is over is let go, not held until its layer ends', async () =
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
   const [piece, next] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
-  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
+  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : file === FIGHT.file ? { ok: true, arrayBuffer: async () => bytesOf(FIGHT) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
   packs.turn(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
@@ -231,9 +242,8 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   assert.deepEqual(asked, [piece.file], 'the next one asked for beside it');
   await settled();
   assert.ok(packs.of(piece).layers.swell && !packs.coming(piece));
-  packs.turn(piece, next);
-  packs.fetch();
-  assert.deepEqual(asked, [piece.file, next.file]);
+  assert.ok(packs.of(FIGHT).levels.length, "the fight's pack was not there by itself");
+  assert.deepEqual(asked, [piece.file, FIGHT.file, next.file]);
   packs.drop(piece);
   for (const bad of [async () => ({ ok: false }), async () => { throw new TypeError('no line'); }, async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece).slice(0, 5000) })]) {
     const before = of(piece.file);
@@ -269,14 +279,14 @@ test('a game without its music folder asks once in all; one pack that is not the
 test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
-  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); };
+  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); waiting.get(FIGHT.file)?.(); await settled(); };
   const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {
     enter(n);
     await come(n);
     assert.ok(packs.of(CALM[n]));
     await come((n + 1) % 4);
-    assert.ok(packs.of(CALM[(n + 1) % 4]) && kept().length <= 3, kept().join(' '));
+    assert.ok(packs.of(CALM[(n + 1) % 4]) && packs.of(FIGHT) && kept().length <= 3, kept().join(' '));
   }
   enter(2, 3); // and on, before it has come
   enter(3, 0);

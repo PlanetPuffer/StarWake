@@ -25,17 +25,17 @@ const LOUD_SPARE = 2, LOUD = 0.6;
  */
 export const DIP = Object.freeze({ f: 1770, q: 0.8, buses: ['yours', 'guns', 'hits', 'blasts'] });
 /**
- * What the music gives up to any warning that cuts: a narrow piece `dip` dB deep and `q` wide, taken out twice in a row, a little under the warning's own range and a
+ * What the music gives up to any warning that cuts: a narrow piece `dip` dB deep and `q` wide, taken out three times in a row, a little under the warning's own range, on it and a
  * little over it (`beside`), so that the whole warning is clear of a melody that plays right there and the music goes on as full as it was. Down in a tenth of a second and
  * slowly back (`down` and `after`, time constants), as is its share, so that a tune is not heard to jump, nor to pump under a warning that is said again.
  */
-export const MUSIC_DIP = Object.freeze({ dip: 24, q: 3, beside: [0.92, 1.08], down: 0.035, after: 0.25, buses: ['music', 'recorded'] });
+export const MUSIC_DIP = Object.freeze({ dip: 24, q: 3.6, beside: [0.9, 1, 1.11], down: 0.035, after: 0.25, buses: ['music', 'recorded'] });
 /** `dip` dB cut `q` wide, as what it is made of: the sound less `take` of itself through a bandpass of `Q`. */
 export const cutOf = (dip, q = DIP.q) => ({ take: 1 - 10 ** (-dip / 20), Q: q * 10 ** (-dip / 40) });
 /** How fast a bus is turned down: the time constant, seconds. */
 export const TURNS = 0.01;
 
-/** Both kinds of music give way alike. */
+/** The recorded music gives way as the band does, but where it has a share of its own. */
 const bothMusics = (kinds) => Object.freeze(Object.fromEntries(Object.entries(kinds).map(([kind, turns]) => [kind, 'music' in turns ? { recorded: turns.music, ...turns } : turns])));
 /** Time constants till a cut given back is under a thousandth, and out of the way. */
 const GONE = 7;
@@ -46,10 +46,10 @@ const GONE = 7;
  * fight is not to sound hollow for that long.
  */
 export const DUCKS = bothMusics({
-  warn: { music: 0.6, guns: 0.5, hits: 0.35, blasts: 0.35, yours: 0.55, dip: 6, after: 0.15 },  // a missile on you, your hull low, a boss's tell
-  lock: { music: 0.7, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 24, q: 3, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight is 3 dB down, up to 5 beside the one narrow piece it gives up, where the lock is (users.js LOCKS)
+  warn: { music: 0.6, recorded: 0.95, guns: 0.5, hits: 0.35, blasts: 0.35, yours: 0.55, dip: 6, after: 0.15 },  // a missile on you, your hull low, a boss's tell
+  lock: { music: 0.7, recorded: 0.95, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 24, q: 3, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight is 3 dB down, up to 5 beside the one narrow piece it gives up, where the lock is (users.js LOCKS)
   blow: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a boss's great blow, itself a hit or a blast: it does not turn itself far down
-  bared: { music: 0.6, guns: 0.5, hits: 0.15, blasts: 0.15, yours: 0.5, dip: 12, after: 0.15 }, // your shield down: once, in the thick of the hits that broke it
+  bared: { music: 0.6, recorded: 0.95, guns: 0.5, hits: 0.15, blasts: 0.15, yours: 0.5, dip: 12, after: 0.15 }, // your shield down: once, in the thick of the hits that broke it
   alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold
   hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
   hush: { music: 0.45, after: 0.8 },                                      // a Ghost in the dark, its hum to be heard
@@ -371,9 +371,9 @@ export function createMix(ctx, destination) {
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
      * alone, or in an `ending` or a `pause` the music's and the dock's; for an example on the settings page the `music`'s alone, or a
-     * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
+     * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard. `over`: the time constant of the turn.
      */
-    hear(volume, what, atOnce = false) {
+    hear(volume, what, atOnce = false, over = TURN) {
       gains = volume;
       const whole = ['play', 'ending', 'pause'].includes(what), music = whole || what === 'music', open = { music, recorded: music, dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
@@ -383,11 +383,13 @@ export function createMix(ctx, destination) {
           if (atOnce) {
             input.gain.cancelScheduledValues(0);
             input.gain.setValueAtTime(to, ctx.currentTime);
-          } else if (to !== (bus.set.get(input) ?? BUSES[name].level)) input.gain.setTargetAtTime(to, ctx.currentTime, TURN);
+          } else if (to !== (bus.set.get(input) ?? BUSES[name].level)) input.gain.setTargetAtTime(to, ctx.currentTime, over);
           bus.set.set(input, to);
         }
       }
     },
+    /** Every bus down to nothing, `over` its time constant; what is heard after it (`hear`) comes up again, and the rest sinks on. */
+    sink(over) { this.hear(gains, null, false, over); },
     /** Sounds playing at `t` on bus `name`, or over every bus but the music's two. */
     playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (KINDS.music.buses.includes(bus) ? n : n + count(b, t)), 0)),
     /**

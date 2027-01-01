@@ -1,6 +1,6 @@
 # The new music in the game
 
-**A design of 1 January 2027. Built so far, on branch `music-calm`: the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
+**A design of 1 January 2027. Built so far: the music of ordinary fights (branch `music-fight`), and on branch `music-calm` the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
 between a calm piece and the band). Everything else is still to build, and the band plays it. Where a part says **(Built)**, it says what the game does. The samples are on branches `space-music`, `theme-styles`, `music-run` and
 `communion-music`, under `docs/mockups/`. Each other line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
 **(Proposed)** new here and free to change. A mark on a heading holds for all under it.
@@ -64,6 +64,17 @@ How calm space plays, as built:
 - Near is under 700 units from the skin of a planet, the dead ship or a giant ship, and ends past 900; only in calm flight or at the open gate, never on a planet's ground.
 - The settings page's example of music is the band's.
 
+### What a fight costs in the game
+
+The built game served as it is played, in headless Chrome, a real run from its launch and then sector 9, on a busy computer (load 5 to 8), a count every 3 s:
+
+| What | Figure | Limit |
+|---|---|---|
+| The fight's pack is here | as the game opens, before the first run | before the first fight |
+| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. Every other sound of the game holds 17.3 beside it, on both builds | 40 MB |
+| Audio thread, seven ships of a wave about you, music at its top level (`soundlive.mjs thread`) | 44.8 and 41.4 ms a second, one after the other with a build without this music: 43.5 and 42.0. A busier half hour gave 49.3 and 43.6 against 33.3 and 47.4 | no more than 15% over that build |
+| Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
+
 ### The ways weighed
 
 | Way | To fetch | In memory | Heat | To the ear |
@@ -83,10 +94,14 @@ cello, piano and synths are not recorded notes at all but dear code, so they wou
 in the calm pieces what lies over 4 kHz was measured at least 26 dB down. Drums, brass and the running strings are kept at 48 kHz. A listening test of the
 first two packs at 48, 64 and 96 kbit/s settles the rate before the rest are made.
 
+**(Made, not yet heard) The orchestra's ordinary fight.** Ten layers that go round and five pieces played once, 1.2 MB. To fit, each layer has its own rate, 16 to 56 kbit/s, and only the
+drums and the fills are at 48 kHz: what the brass and strings have over 8 kHz lies more than 40 dB under their whole. Its levels are not pressed by the glue the sample had, which would pump, so each level's numbers even them out instead.
+What is played once starts `spare` (0.1 s) before its beat, at the very start of its first piece: the players' bows and breath are in there.
+
 ### One file or not
 
 **(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and has a folder `music/` beside it, 5.8 MB with the four calm pieces. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+So the page stays one file and has a folder `music/` beside it, 7.0 MB with the four calm pieces and the fight's. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
 Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
@@ -227,13 +242,13 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 **Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
 
-**Under a warning (Built; `MUSIC_DIP`, `mix.js`).** A tune plays right where the warnings do, so turning it down alone left them lost in it. Every warning that cuts a piece out of the fight also takes one out of the music, both kinds: 24 dB deep and narrow (q 3), twice in a row, at 0.92 and 1.08 times the warning's own pitch. The rest of the music stays as full as it was, and its share is what it was (0.7 under a lock, 0.6 under the others). Down in a tenth of a second, back over three quarters of one or so; a lock said again and again holds it. With no warning the music passes untouched.
+**Under a warning (Built; `MUSIC_DIP`, `mix.js`).** A tune plays right where the warnings do, so turning it down alone left them lost in it. Every warning that cuts a piece out of the fight also takes one out of the music, both kinds: 24 dB deep and narrow (q 3.6), three times in a row, at 0.9, 1 and 1.11 times the warning's own pitch. The rest of the music stays as full as it was. The band's share is what it was (0.7 under a lock, 0.6 under the others); the recorded music keeps 0.95, as a hot fight is hardly ever without a warning. Down in a tenth of a second, back over three quarters of one or so; a lock said again and again holds it. With no warning the music passes untouched.
 
 ### What nobody planned (Proposed)
 
 | What | What happens |
 |---|---|
-| You quit from a fight to title or hangar | as row 18, without the blow: a D stays, the rest sinks in 1.5 s, and the title or hangar starts under it on its own bar |
+| You quit from a fight to title or hangar | **(Built: the music sinks in 1.5 s)** as row 18, without the blow: a D stays, the rest sinks in 1.5 s, and the title or hangar starts under it on its own bar |
 | You die in a boss fight, or in a join | row 18 from whatever sounds; the D goes over it. The boss's own sound is the last to sink |
 | You leave a fight by jumping | row 9 |
 | Pause | nothing stops: in 0.4 s it goes 9 dB down and dark, drums and tune out, bed and pulse on. Back over one bar. After 60 s of pause only the bed is left |
@@ -246,19 +261,31 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 ## 7. Following the fight
 
-**The number (Plan told: hits, enemies near and firing, missiles on you most; weights Proposed).** Each frame, from what the sim already shows, never written back:
+**The number (Built, `src/audio/heat.js`; Plan told: hits, enemies near and firing, missiles on you most).** Each frame, from what the sim already shows, never written back:
 
 | Part | Full at | Weight |
 |---|---|---|
-| Missiles locked on or flying at you | 2 | 0.30 |
-| Enemies near (within 900) and firing in the last 2 s | 6 | 0.25 |
-| Hull and shield lost in the last 4 s | a quarter of both | 0.20 |
-| You shooting: share of the last 4 s | all of it | 0.15 |
-| Your shots that hit, last 4 s | 12 | 0.10 |
+| Missiles locked on or flying at you | 1 | 0.45 |
+| Enemies near (within 900) and firing in the last 2 s; friends are none | 3 | 0.35 |
+| Hull and shield lost in the last 4 s | a quarter of both | 0.35 |
+| You shooting: share of the last 4 s (your turrets too, not your drones) | 0.8 of it | 0.20 |
+| Your shots that hit, last 4 s | 9 | 0.15 |
 
-Each part counts from 0 to 1. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35, a boss never under 0.5.
+Each part counts from 0 to 1, and together they can pass 1, which is the most there is: no fight need have all of them at once. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35; a boss (still to build) never under 0.5. "Locked on" is an enemy's lock on you, and one in the air counts too. Over once no fight is on for 6 s, longer than the breather between two waves.
 
-**What it lets in (Proposed)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least:
+**Measured** (`node tests/tools/fightheat.mjs`; the average hand, seeds 1 to 4, every other one with three squadmates; breathers in it; share of the fight each level plays, mean of the four, and in brackets the least and most of level 4). Before, the parts were full at 2 missiles, 6 enemies, a quarter, all of the time and 12 hits, and weighed 0.30, 0.25, 0.20, 0.15 and 0.10.
+
+| Sector | Before: 1, 2, 3, 4 (%) | After: 1, 2, 3, 4 (%) | How full each part is now on average (%): missiles, firing, lost, shooting, hits |
+|---|---|---|---|
+| 1 | 42, 51, 0, 0 (0 to 0) | 16, 60, 16, 0 (0 to 0) | 1, 19, 7, 64, 24 |
+| 3 | 24, 67, 7, 0 (0 to 0) | 7, 33, 44, 14 (0 to 20) | 18, 13, 16, 58, 28 |
+| 6 | 29, 62, 8, 0 (0 to 0) | 8, 40, 38, 12 (5 to 19) | 10, 16, 16, 54, 37 |
+| 9 | 32, 54, 13, 0 (0 to 0) | 10, 41, 29, 18 (4 to 29) | 18, 14, 19, 45, 33 |
+| 12 | 32, 57, 10, 0 (0 to 0) | 8, 42, 36, 13 (4 to 27) | 16, 15, 16, 50, 33 |
+
+With six more flights by the good hand in sectors 3 to 12, all 24 reach level 3 and 22 reach level 4: all 18 from sector 6 on, where it is never over 29 % of a fight, and 4 of 6 in sector 3. Sector 1 never does; its hottest wave reaches 3. In 29 of 33 breathers (4 s each) the number falls by a tenth or more.
+
+**What it lets in (Built)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least, level 4 after four: a whole phrase of the tune. Level 1 is any fight that has begun and is not left till it is over:
 
 | Level | From | Layers of an ordinary fight |
 |---|---|---|
@@ -270,9 +297,45 @@ Each part counts from 0 to 1. The sum is what the music aims for. It **rises** t
 
 One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
 
-**Hurt (Plan told; numbers Proposed).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight. It does not lower the level, and warnings and the lock tone stay as clear as ever.
+**Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 
-**In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts, and to warnings also their own range (section 6, "Under a warning", Built). Blasts have what lies under 60 Hz.
+**In the mix (Built).** The ducks stay (`mix.js`): the music gives way to speech and big blasts, and to warnings by their own range (section 6, "Under a warning"). Blasts have what lies under 60 Hz.
+
+**A hot fight is louder than calm flight (Built; `LOUD`, `turns.js`).** It was not: a missile warning is said again every quarter second, so it held the music at its share of 0.6 for 79 to 90 % of levels 2 to 4, 3 to 4 dB on average. Speech, blasts and locks held it hardly at all. So the cut does the work now and the
+share stays nearly whole; the calm pieces play 2 dB quieter than they were and the fight 2 dB louder, its layers among themselves as the owner approved them. `tests/fightloud.test.js` holds it. From the real game (`soundrecord.mjs --balance`), LUFS, all sound and in brackets the music in it:
+
+| Stage of one flight | Before | After |
+|---|---|---|
+| Calm, the piano, 50 s (its first 9 s, before the fight) | -24.4 (-25.1); -21.9 (-22.0) | -25.9 (-27.1); -23.8 (-24.1) |
+| Calm, the Bloom's, 50 s | -29.3 (-31.9) | -30.1 (-33.8) |
+| Calm, the synths, 50 s | -24.9 (-25.8) | -26.4 (-27.7) |
+| Calm, the title's, 50 s | -23.8 (-23.9) | -25.4 (-25.8) |
+| Level 1 | -25.2 (-28.1) | -24.6 (-26.4) |
+| Level 2 | -27.3 (-32.3) | -24.8 (-26.2) |
+| Level 3 | -24.8 (-27.3) | -21.9 (-22.7) |
+| Level 4 | -24.8 (-27.1) | -20.7 (-21.3) |
+| Level 4, badly hurt | -25.4 (-28.7) | -22.2 (-22.7) |
+| Level 4, mended | -24.8 (-27.1) | -21.5 (-22.2) |
+
+A warning in its own range stands 0.4 to 2.5 dB clearer of a fleet battle than it did, and 1.8 to 9.4 dB clearer of the music alone at its place nearest to it (`warnclear.mjs --music`). Over the whole range of hearing it stands less far above all the rest, as the music round it is fuller: 4.6 dB at level 3, where it was 6.3, and 4.5 at level 4, where it was 5.9.
+
+**(Owner approved the recording, 1 January 2027; its pack is in `music/`.)** **(Built) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
+It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of the joins, the five levels, hurt and "what nobody planned" from that. Where the tables left room:
+
+- The steps are 1, 2 and 3 on a bar each; 3 and 4 have a fill under them. Level 4 waits as a whole, its loudnesses too, for a phrase of the tune (it starts one every 4 bars from the fight's first), so with the fill before it it comes within 9 bars.
+- With a fight's music off or asleep, "one layer a bar" is one level a bar, from the bed and the pulse.
+- After a fight's last chord the calm piece comes one bar later, at whatever bar that is: the clock is one, its phrases start anew.
+- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. Over, or another fight's music asked for, still turns such a bar into the last chord till 0.13 s before it. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, or falls over two bars when calm flight follows (you jumped out), a new one under an old one's end pushes it out in a bar.
+- A leaving layer goes down in loudness only, not darker as it goes: neither the approved recording nor the calm pieces do it. It stays so.
+
+**In the game (Built): ordinary fights,** a sector's waves, their raids and its missions. `conductor.js` works out the number, `audio.js` says who plays:
+
+- The fight's pack is fetched right after the sector's own calm piece and before the next one, and kept as long as the page is open. A fight that starts without it, or whose sounds cannot be unpacked, is the band's to its end.
+- Unpacked are the pieces the next two bars can ask for, no more: the tune and the great run only as their bar nears, and nothing of the calm piece once it is out under a fight. A sound still heard is not unpacked a second time, and a piece that would begin after its layer is out is let go at once. The most is 39.4 MB in any usual course of a fight; two fights that overlap in a made-up course of wild orders held 44 for under a second (30 such courses, off line). Asked for again it starts on the next bar.
+- The breathers between waves are the fight's, at the level it falls to. It ends on its chord when it is won, at the open gate, or 6 s after its last enemy.
+- A boss, a fleet battle or any other scene of the band's: its drums come in at once, the recorded fight is out under them in 1.5 s. A fight that goes on afterwards comes in once the band's ending has 1.3 s left.
+- You fall: the recorded fight is out in 1.5 s under the band's lost ending (row 18, with the piano's note, is still to build).
+- A run left from its pause: all music sinks in 1.5 s and the sound sleeps then. The hangar's music under it is still to build.
 
 ## 8. Bosses
 
@@ -328,7 +391,7 @@ pitch and lose their beat while the drums never do. At the end the two tunes fit
 | `music/`, all packs | 24 MB |
 | First fetched, title and hangar | 2 MB; nothing at all while the sound is off |
 | Fetched before a sector | 5 MB, during the jump; one pack at a time |
-| Unpacked music in memory | 48 MB, also in a join; packed bytes kept 8 MB, longest unheard goes first |
+| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB, longest unheard goes first |
 | Layers sounding at once | 8 in a place, 14 in a join |
 | Main thread | 0.1 ms a frame on average, 1 ms at most; no work for layers that do not change |
 | Audio thread | 1.5% of a core over the same scene without music; a live room only in Communion, 6 s at a time |

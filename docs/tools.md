@@ -334,7 +334,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
   game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
 - `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, in plain maths, in seconds: for a
-  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound.
+  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound. `--music a.m4a:36-52,b.m4a:5-50`: of recorded music too (taken by `soundrecord.mjs --only music`),
+  alone and under those fights, at eight fixed places in those seconds of each file.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
   film of your guns. Needs ffmpeg.
@@ -344,12 +345,21 @@ whole. Each tool's own header says more.
   battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmturns,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
-  [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmflight,calmturns,fightmusic,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
+  [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--balance [all,rest]]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the others are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
-  what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. Each scene prints second by second what music the game plays.
+  what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. `fightmusic`: calm flight, a
+  sector's last wave at the recorded music's levels, badly hurt, mended, its end, calm, 80 s, in the sector of `--seed`. `calmflight`: 50 s of calm flight to the piece of `--calm`. `--only`: the music alone, all but it, the warnings alone or all but those, to set one beside the other.
+  `--balance`: no file, but how loud the whole game and the music in it are in calm flight and at each level of the fight, and how clear the warnings stand there, for a change to how loud music is or what it gives way to. Each scene prints second by second what music the game plays.
+- `node tests/tools/soundlive.mjs memory|thread [--html build.html]`: the built game's sound in real time: the unpacked sounds held through a run of three sectors, stage by stage and piece by piece (some five
+  minutes, so in the background); or the audio thread's milliseconds a second in one hot fight, for any build, main's too. For a change to what recorded music keeps, or to what sounds at once.
 - `npm run music <name> -- --notes <folder> [--rate 64] [--work <folder>]`: makes one pack of recorded music from its score in `scripts/music/` and puts it in `music/`
   in place of the last; then name the new file in `src/audio/turns.js`. Needs ffmpeg and the recorded notes, which are not in the repository (`scripts/music/notes.json` lists those used).
+  A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds the score and the seams.
+- `node tests/tools/fightrecord.mjs <out.m4a>`: 80 s of a calm piece into a recorded fight and out again, as the game's own players lay it off line (`src/audio/fightmusic.js`), to listen to,
+  with the largest fall in half a second and how loud each level is (`tests/fightplayer.test.js` holds the same with made sounds).
+- `node tests/tools/fightheat.mjs [--sectors 1,3,6,9,12] [--seeds 1,2] [--hand average|good] [--json <file>]`: how hot ordinary fights run for their music (`src/audio/heat.js`): flights by a scripted hand, how full
+  each part of the number is, and the share of the fight each level is asked for and played. Ten flights in some 5 s. Run it for any change to the number, its weights or its levels.
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

@@ -5,14 +5,16 @@ import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM } from '../src/audio/turns.js';
+import { CALM, FIGHT } from '../src/audio/turns.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 
 const bytesOf = (file) => { const { buffer, byteOffset, length } = readFileSync(new URL(`../music/${file}`, import.meta.url)); return buffer.slice(byteOffset, byteOffset + length); };
 const { bar: BAR } = readPack(bytesOf(CALM[0].file));
 const CALMLY = { scene: 'sector', stage: 0 }, WAVE = { scene: 'sector', stage: 1 }, GATE = { scene: 'sector', stage: 4 }, ON = mergeVolume({ off: false });
-const PIECE = { duration: 4 * BAR + 0.2, piece: true };
+const PIECE = { duration: 4 * BAR + 0.2, piece: 'calm' }, LOUD = { ...PIECE, piece: 'fight' }, HOLD = { ...PIECE, piece: 'hold' }; // the last is one cello that dies away by itself, under what comes
+const LOUD_SIZES = new Map(Object.entries(readPack(bytesOf(FIGHT.file)).layers).flatMap(([name, { pieces }]) => pieces.map((p) => [p.byteLength, name])));
+const BOSS = { scene: 'iron', stage: 0, theirs: 'hegemony' };
 
 /** What `param` is at `t`, a time gone by: worked out once, for the gains a whole music goes through are asked for by each of its sounds. */
 const known = new WeakMap();
@@ -36,10 +38,11 @@ function replayed({ value, events }, t) {
   return now(t);
 }
 
-/** The game's sound on a made-up clock, its pack as `answer` gives it: `to(t)` runs it there. `calm(t)` and `band(t)`: how loud each music stands, of its own full. */
-async function flown(t, { answer = async (file) => ({ ok: true, arrayBuffer: async () => bytesOf(file) }), unpack = async () => PIECE } = {}) {
+/** The game's sound on a made-up clock, its packs as `answer` gives them, the fight's only with `fights`: `to(t)` runs it there. `calm(t)`, `fight(t)` and `band(t)`: how loud each music stands, of its own full. */
+const there = async (file) => ({ ok: true, arrayBuffer: async () => bytesOf(file) });
+async function flown(t, { fights = false, answer = (file) => (fights || file !== FIGHT.file ? there(file) : { ok: false, status: 404 }), unpack = async (bytes) => ({ undefined: PIECE, hold: HOLD }[LOUD_SIZES.get(bytes.byteLength)] ?? LOUD) } = {}) {
   const was = globalThis.OfflineAudioContext;
-  globalThis.OfflineAudioContext = class { decodeAudioData() { return unpack(); } };
+  globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return unpack(bytes); } };
   t.after(() => { globalThis.OfflineAudioContext = was; });
   const fake = fakeContext(), timer = fakeTimer(), asked = [];
   const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks((file) => { asked.push(file); return answer(file); }) });
@@ -55,8 +58,9 @@ async function flown(t, { answer = async (file) => ({ ok: true, arrayBuffer: asy
   const noted = async (end) => { while (ctx.currentTime < end) { await to(ctx.currentTime + 0.025); for (; seen < sources.length; seen++) if (sources[seen].began !== undefined) paths.set(sources[seen], chain(sources[seen])); } };
   const product = (way, at) => way.reduce((v, n) => v * valueAt(n.gain, at), 1);
   const recorded = () => [...paths].filter(([n]) => n.buffer?.piece).map(([n, way]) => ({ way, began: n.began, ends: Math.min(n.ends ?? Infinity, n.began + PIECE.duration - n.offset) }));
-  const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => Boolean(n.buffer?.piece) === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(1) : way.filter((n) => built.has(n)), at)));
-  return { audio, ctx, asked, timer, to: noted, product, recorded, calm: (at) => loud(true, at), band: (at) => loud(false, at) };
+  const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => n.buffer?.piece === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(1) : way.filter((n) => built.has(n)), at)));
+  const chords = () => [...paths.keys()].filter((n) => n.buffer === HOLD).map((n) => n.began); // when a fight's last chord was struck
+  return { audio, ctx, asked, timer, to: noted, product, recorded, chords, calm: (at) => loud('calm', at), fight: (at) => loud('fight', at), band: (at) => loud(undefined, at) };
 }
 
 test('calm flight is the recorded piece; a fight is the band, and after it the piece comes back', async (t) => {
@@ -158,13 +162,13 @@ test('a pack that does not come is waited for 4 s, and then left for this stretc
 
 test('the next sector\'s piece is fetched while this one is flown, after this one\'s own: at the jump it is there, and nothing is waited for', async (t) => {
   let line = true;
-  const { audio, asked, to, calm, band } = await flown(t, { answer: (file) => (line ? Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf(file) }) : new Promise(() => {})) });
+  const { audio, asked, to, calm, band } = await flown(t, { fights: true, answer: (file) => (line ? Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf(file) }) : new Promise(() => {})) });
   await to(20);
-  assert.equal(new Set(asked).size, 2);
+  assert.equal(new Set(asked).size, 3);
   line = false; // from here on nothing more comes
   audio.setMusic(8, 'belt');
   await to(40);
-  assert.equal(audio.music(), CALM.find(({ file }) => file === asked[1]).name);
+  assert.equal(audio.music(), CALM.find(({ file }) => file === asked[2]).name);
   for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1 && band(at) === 0, `a hole, or the band, at ${at}`);
 });
 
@@ -182,4 +186,186 @@ test('no piece is fetched with the music off', async () => {
   assert.deepEqual(off, []);
   silent.setVolume(ON);
   assert.equal(off.length, 1);
+});
+
+/** No sound of recorded music that ended by `till` was heard as it did, if it was cut short. */
+function unbroken({ recorded, product }, till) {
+  for (const { way, began, ends } of recorded()) {
+    if (ends > till) continue;
+    const peak = Math.max(...Array.from({ length: 100 }, (_, i) => product(way, began + (ends - began) * i / 100)));
+    assert.ok(product(way, ends) <= 0.01 * peak + 1e-9, `a sound begun at ${began.toFixed(2)} is cut at ${ends.toFixed(2)}, ${(product(way, ends) / peak).toFixed(3)} of its peak`);
+  }
+}
+/** From `a` to `b` music is always heard, but for `gap` s at most, and two are not both over -12 dB for more than `heap`. */
+function joined(game, a, b, { gap = 0.6, heap = 2 * BAR } = {}) {
+  const at = Array.from({ length: Math.round((b - a) / 0.1) }, (_, i) => a + i * 0.1), all = [game.calm, game.fight, game.band].map((f) => at.map(f)), most = all.map((x) => Math.max(...x) || 1);
+  let none = 0, both = 0;
+  at.forEach((t, i) => {
+    const stand = all.filter((x, n) => x[i] > 0.25 * most[n]).length;
+    none = all.some((x) => x[i] > 0) ? 0 : none + 0.1;
+    both = stand > 1 ? both + 0.1 : 0;
+    assert.ok(none <= gap + 1e-9, `nothing heard for ${none.toFixed(1)} s at ${t.toFixed(1)}`);
+    assert.ok(both <= heap, `two musics stand for ${both.toFixed(1)} s at ${t.toFixed(1)}`);
+  });
+  unbroken(game, b);
+}
+/** In a recorded fight at level 3 since 20 s, now 45 s. */
+async function fighting(t, more) {
+  const game = await flown(t, { fights: true, ...more }), { audio, to } = game;
+  await to(20);
+  audio.setScene(WAVE);
+  await to(23);
+  audio.setHeat(3);
+  await to(45);
+  assert.equal(audio.music(), FIGHT.name);
+  return game;
+}
+
+test('an ordinary fight is the recorded one, its breathers too, and its chord leads back to the calm piece; the band is not heard', async (t) => {
+  const game = await fighting(t), { audio, to, calm, fight, band } = game;
+  assert.ok(calm(44) === 0 && fight(44) > 0.2);
+  audio.setScene(CALMLY);
+  audio.setHeat(1);
+  await to(49);
+  assert.ok(fight(48.9) > 0 && calm(48.9) === 0 && !game.chords().length, 'a breather, and the fight was over');
+  audio.setScene({ scene: 'sector', stage: 3 });
+  audio.setHeat(2);
+  await to(60);
+  assert.equal(audio.fightLevel(), 2);
+  audio.endMusic(true, null);
+  audio.setScene(GATE);
+  await to(64);
+  audio.setScene(GATE);
+  await to(85);
+  assert.equal(audio.fightLevel(), null);
+  assert.equal(audio.music(), CALM[0].name);
+  for (let at = 1; at < 85; at += 0.1) assert.equal(band(at), 0, `the band at ${at}`);
+  joined(game, 2, 85, { heap: 4 * BAR }); // the calm piece comes a bar after the chord, over the bed that falls for four (how loud that is: fightplayer.test.js)
+});
+
+test('a fight with no last wave, left behind: after 6 s its chord, and the calm piece', async (t) => {
+  const game = await fighting(t), { audio, to, calm, fight } = game;
+  audio.setScene(CALMLY);
+  await to(50);
+  assert.equal(calm(49.9), 0);
+  await to(75);
+  assert.ok(game.chords().length === 1 && game.chords()[0] > 45 + 6 && game.chords()[0] < 45 + 6 + BAR + 1, `its chord at ${game.chords()}`);
+  assert.ok(calm(74) > 0.1 && fight(74) === 0);
+  joined(game, 20, 75, { heap: 4 * BAR });
+});
+
+test('a boss arrives in mid fight: its drums at once, the recorded fight out under them in a second and a half; he dies and a wave fights on: it comes back under his last chord', async (t) => {
+  const game = await fighting(t), { audio, to, fight, band } = game;
+  audio.setScene(BOSS);
+  await to(60);
+  assert.ok([0.2, 0.4, 0.6, 0.8].some((s) => band(45 + s) > 0), 'his drums waited');
+  assert.ok(fight(46.7) === 0 && fight(45.5) > 0, `${fight(45.5)}, ${fight(46.7)}`);
+  audio.endMusic(true, null);
+  audio.setScene(WAVE);
+  await to(90);
+  assert.equal(fight(63), 0, 'the fight came over the ending');
+  assert.ok(fight(70) > 0.1 && band(70) === 0);
+  joined(game, 40, 90, { gap: 1 });
+});
+
+test('you fall in a fight: it is out in a second and a half under the lost ending, and then nothing', async (t) => {
+  const game = await fighting(t), { audio, to, fight, band } = game;
+  audio.endMusic(false, 'bloom');
+  audio.setScene(null);
+  await to(60);
+  assert.ok([1, 2, 3].some((s) => band(45 + s) > 0), 'no ending');
+  assert.equal(fight(46.7), 0);
+  assert.ok(band(59) === 0 && game.calm(59) === 0 && fight(59) === 0);
+  joined(game, 40, 49);
+});
+
+test('a jump out of a fight: it is out within two bars, and the next sector\'s calm piece comes without the band', async (t) => {
+  const game = await fighting(t), { audio, to, calm, fight, band } = game;
+  audio.setMusic(8, 'belt');
+  audio.setScene(CALMLY);
+  await to(70);
+  assert.equal(fight(45.1 + 2 * BAR), 0);
+  assert.ok(calm(49) > 0.1, 'the calm piece waited');
+  for (let at = 46; at < 70; at += 0.1) assert.equal(band(at), 0, `the band at ${at}`);
+  joined(game, 40, 70, { gap: 1 });
+});
+
+test('a run left from its pause: the music sinks over a second and a half, then the sound sleeps; the next run hears nothing of the last', async (t) => {
+  const game = await fighting(t), { audio, to, ctx, fight, timer } = game;
+  audio.pause();
+  await to(48);
+  audio.suspend();
+  await to(49.7);
+  const left = [0, 0.2, 0.5, 1, 1.6].map((s) => fight(48 + s));
+  assert.ok(left[1] > 0.3 * left[0] && left[4] === 0 && left.every((v, i) => !i || v <= left[i - 1]), `${left}`);
+  assert.equal(ctx.state, 'running', 'asleep before it was silent');
+  timer.pass();
+  await to(50);
+  assert.equal(ctx.state, 'suspended');
+  const from = ctx.currentTime;
+  audio.setMusic(9, 'belt');
+  audio.setScene(CALMLY);
+  audio.resume();
+  await to(from + 12);
+  for (let at = from + 0.1; at < from + 12; at += 0.1) assert.equal(fight(at), 0, `the last run's fight at ${at}`);
+  assert.ok(game.calm(from + 11) > 0.1);
+});
+
+test('a dock\'s sound as a run is left from its pause: the music sinks on under it, with no cut, and the sound sleeps after both', async (t) => {
+  for (const wait of [0, 0.1, 0.4, 1]) {
+    const game = await fighting(t), { audio, to, ctx, fight, timer } = game, was = `${wait} s in`;
+    audio.pause();
+    await to(48);
+    audio.suspend();
+    if (wait) await to(48 + wait);
+    audio.buy();
+    await to(49.7);
+    const left = Array.from({ length: 33 }, (_, i) => fight(48 + i * 0.05));
+    assert.ok(left[10] > 0.05 * left[0] && left.at(-1) < 0.01 * left[0], `${was}: ${left}`);
+    assert.ok(left.every((v, i) => !i || (v <= left[i - 1] + 1e-9 && left[i - 1] - v < 0.25 * left[0])), `${was}: cut, or up again: ${left}`);
+    timer.pass();
+    await to(50);
+    timer.pass();
+    await new Promise(setImmediate);
+    assert.equal(ctx.state, 'suspended', was);
+    assert.equal(timer.timers.length, 0, `${was}: the music's timer runs on`);
+  }
+});
+
+test('an attack on your base keeps the band: its waves play no recorded fight, and its last breath no chord of one', async (t) => {
+  const game = await flown(t, { fights: true }), { audio, to, fight, band, chords } = game;
+  await to(20);
+  audio.setScene({ ...WAVE, base: true });
+  await to(45);
+  for (let at = 21; at < 45; at += 0.5) assert.ok(fight(at) === 0, `the recorded fight at ${at}`);
+  assert.ok(Array.from({ length: 40 }, (_, i) => band(30 + i / 10)).some((v) => v > 0), 'nothing played');
+  audio.setScene(CALMLY);
+  await to(70);
+  assert.deepEqual(chords(), []);
+});
+
+test('the fight\'s pack not there as a fight starts, or its sounds not to be unpacked: the band plays all of that fight', async (t) => {
+  let come;
+  const late = await flown(t, { answer: (file) => (file === FIGHT.file ? new Promise((r) => { come = () => r(there(file)); }) : there(file)) });
+  await late.to(20);
+  late.audio.setScene(WAVE);
+  await late.to(25);
+  come();
+  await late.to(40);
+  late.audio.setScene(CALMLY);
+  await late.to(44);
+  late.audio.setScene(WAVE);
+  await late.to(50);
+  for (const at of [24, 30, 38, 48]) assert.ok(late.fight(at) === 0 && Array.from({ length: 20 }, (_, i) => late.band(at + i / 10)).some((v) => v > 0), `at ${at}`);
+  late.audio.setScene(GATE);
+  await late.to(80);
+  late.audio.setScene(WAVE);
+  await late.to(95);
+  assert.equal(late.audio.music(), FIGHT.name, 'and the next is recorded');
+  const bad = await flown(t, { fights: true, unpack: async (bytes) => { if (LOUD_SIZES.has(bytes.byteLength)) throw new Error('no'); return PIECE; } });
+  await bad.to(20);
+  bad.audio.setScene(WAVE);
+  await bad.to(40);
+  assert.equal(bad.audio.music(), 'band');
+  joined(bad, 10, 40);
 });
