@@ -1,13 +1,13 @@
-// How often the eight missiles of the Compact's destroyer (src/sim/destroyercompact.js SALVO) hit, a hundred salvos each at a pilot who flies straight on, turns hard,
+// How often the eight missiles of the Compact's destroyer (src/sim/destroyercompact.js SALVO), or its penetrating one (BREACH), hit, a hundred salvos each at a pilot who flies straight on, turns hard,
 // shoots at them or lets go his flares; all in one process, flown by the game's own flight. For a change to their speed, turn, jump, harm or their ship's hatches.
-//   node tests/tools/salvoshots.mjs [--shots 100] [--dish off]
-// The ship stands still, its small guns cold; each pilot starts 450 to 850 off it at his full 60, on any course. One who answers begins 0.3 s after he is warned (the hatches lifting):
+//   node tests/tools/salvoshots.mjs [--shots 100] [--dish off] [--attack breach]
+// The ship stands still, its small guns cold; each pilot starts 450 to 850 off it (450 to 1,550 for the penetrating one) at his full 60, on any course. One who answers begins 0.3 s after he is warned (the hatches lifting):
 // `turns` goes on turning as hard as he can once the nearest is 2 s off; `shoots` turns onto the nearest and fires (a stock gun, an average hand: handskit.js); `flares` lets his go once the nearest is 2 s off.
-// A row: salvos, how many hurt him, how many of the eight struck him, the harm a salvo, its mean and its most, before the sector's scale (its cap is 27), and how many of the eight went down before they came near.
+// A row: salvos, how many hurt him, how many of the eight struck him, the harm a salvo, its mean and its most, before the sector's scale (its cap is 27; the penetrating one's 18), and how many of the eight went down before they came near.
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../../src/core/rng.js';
 import { leadTarget } from '../../src/sim/ai.js';
-import { SALVO } from '../../src/sim/destroyercompact.js';
+import { BREACH, SALVO } from '../../src/sim/destroyercompact.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { HANDS, handAim } from '../handskit.js';
 import { DT, arena, controls, openSpace } from '../simkit.js';
@@ -20,14 +20,15 @@ const off = new Vector3(), aim = new Vector3(), axis = new Vector3(), err = new 
 ship.small.left.fill(Infinity);
 if (arg('dish', 'on') === 'off') ship.pieces.list.find((p) => p.does === 'dish').off = true;
 sim.invincible = false;
-console.log(`(${SALVO.hatches.length} a salvo, ${SALVO.most} at the most at one mark)`);
+const one = arg('attack', 'salvo') === 'breach', { speed: SPEED } = one ? BREACH : SALVO, COUNT = one ? 1 : SALVO.hatches.length, MOST = one ? BREACH.damage : SALVO.most, FAR = one ? 1100 : 400;
+console.log(`(${COUNT} at a time, ${MOST} at the most at one mark)`);
 for (const pilot of ['straight', 'turns', 'shoots', 'flares']) {
   const rng = createRng(7).fork(`salvo ${pilot}`), some = (out) => out.set(rng.next() - 0.5, rng.next() - 0.5, rng.next() - 0.5).normalize();
   let hurt = 0, struck = 0, harm = 0, most = 0, down = 0, never = 0;
   for (let n = 0; n < SHOTS; n++) {
     sim.ordnance.forEachActive((o) => { o.active = false; });
-    Object.assign(ship.attacks, { now: null, rest: 0 }); ship.attacks.salvo.phase = null; ship.turns.end(ship.id, -99);
-    f.position.copy(home).addScaledVector(some(off), 450 + 400 * rng.next());
+    Object.assign(ship.attacks, { now: null, last: one ? 'salvo' : 'breach', rest: 0 }); ship.attacks.salvo.phase = ship.attacks.breach.phase = null; ship.turns.end(ship.id, -99);
+    f.position.copy(home).addScaledVector(some(off), 450 + FAR * rng.next());
     some(aim); axis.copy(some(err)).cross(aim).normalize();
     f.quaternion.setFromUnitVectors(NOSE, aim); f.velocity.copy(aim).multiplyScalar(60); f.throttle = 1;
     for (const m of me.modules) m.cooldown = 0;
@@ -40,8 +41,8 @@ for (const pilot of ['straight', 'turns', 'shoots', 'flares']) {
       went ||= flying > 0;
       if (went) ship.attacks.rest = 99;
       if (went && !flying) break;
-      if (ship.attacks.salvo.phase !== null) warned += DT;
-      const pace = { throttle: 1, fire: false }, close = near && nearest < NEAR * (SALVO.speed + 30);
+      if (ship.attacks[one ? 'breach' : 'salvo'].phase !== null) warned += DT;
+      const pace = { throttle: 1, fire: false }, close = near && nearest < NEAR * (SPEED + 30);
       if (pilot === 'turns' && close) aim.copy(NOSE).applyQuaternion(f.quaternion).applyAxisAngle(axis, 1.2);
       if (pilot === 'shoots' && warned > SEES) {
         const seen = Boolean(near && leadTarget(f.position, near.pos, err.copy(near.vel).sub(f.velocity), BOLT, off));
@@ -60,8 +61,8 @@ for (const pilot of ['straight', 'turns', 'shoots', 'flares']) {
       lost += (me.dmg.hullMax - me.dmg.hull) / sim.difficulty.damage;
     }
     if (!went) { never++; continue; }
-    hurt += lost > 0.5; harm += lost; most = Math.max(most, lost); struck += Math.round(lost / (SALVO.most / SALVO.hatches.length));
+    hurt += lost > 0.5; harm += lost; most = Math.max(most, lost); struck += Math.round(lost / (MOST / COUNT));
   }
   const shots = SHOTS - never;
-  console.log(`${pilot.padEnd(9)} ${shots} salvos, ${hurt} hurt him, ${(struck / shots).toFixed(1)} of the eight struck, harm ${(harm / shots).toFixed(1)}, ${most.toFixed(1)} at most, ${(down / shots).toFixed(1)} brought down${never ? `; ${never} never went` : ''}`);
+  console.log(`${pilot.padEnd(9)} ${shots} salvos, ${hurt} hurt him, ${(struck / shots).toFixed(1)} of the ${COUNT} struck, harm ${(harm / shots).toFixed(1)}, ${most.toFixed(1)} at most, ${(down / shots).toFixed(1)} brought down${never ? `; ${never} never went` : ''}`);
 }

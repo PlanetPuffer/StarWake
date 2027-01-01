@@ -8,3 +8,4 @@ In space, Tab+F4 brings one in ahead of you. It has only its first attack yet.
 - [ ] Shoot off its racks and engines: each comes away, and with both engines gone it no longer turns.
 - [ ] Kill it: it breaks in two between the dish and the missiles.
 - [ ] The sound of its hatches is a stand-in.
+- [ ] After a salvo its great hatch opens and one blue and steel missile comes. The warning says PIERCING MISSILE; it takes hull and leaves the shield. Shoot it down, and draw another with flares.

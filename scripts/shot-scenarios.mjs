@@ -5416,6 +5416,16 @@ export const SCENARIOS = {
       ['17-apart', '', 2.5, [210, 70, 20]],
     ])],
   },
+  'destroyer-breach': {
+    describe: "the Compact's destroyer and its penetrating missile (add --sheet): the great hatch opening, the missile going up out of it, coming round, and on its way to you",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
+      ['01-hatch-opens', "put(90, 120, -560); c.attacks.last = 'salvo'; c.attacks.rest = 0", "c.attacks.breach.phase === 'lifts' && c.attacks.breach.t < 1.1", [30, 45, 40], [0, 10, 5]],
+      ['02-open', '', "c.attacks.breach.t < 0.2", [30, 45, 40], [0, 10, 5]],
+      ['03-goes', '', "c.attacks.breach.phase !== 'lifts'", [70, 50, 70], [0, 20, 0]],
+      ['04-up', '', 0.35, [70, 50, 70], [0, 30, 0]],
+      ['05-from-your-seat', '', 3],
+    ], 'Tab+F4')],
+  },
   'destroyer-salvo': {
     describe: "the Compact's destroyer as its debug key brings it into a fight (Tab+F4; add --sheet): coming on, its hatches lifting, its eight missiles going up and on their way, its dish and an engine shot off, and its end",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([

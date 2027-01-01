@@ -10,7 +10,7 @@ import { PLACE } from './warshipview.js';
 import { piecePose } from '../sim/breakup.js';
 import { GREAT_MISSILE } from '../sim/bigmissile.js';
 import { RAILGUN } from '../sim/hegemonyattacks.js';
-import { SALVO } from '../sim/destroyercompact.js';
+import { BREACH, SALVO } from '../sim/destroyercompact.js';
 import { createSeismicRings } from './seismicring.js';
 import { createSlugLines, firedFor, warnedFor, warning } from './slugline.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
@@ -28,7 +28,7 @@ const GUN = Object.freeze({ stands: 0.8, shuts: 3.2, cools: 6 });
 /** Its cradle's lamps: s to light, and to go out. */
 const CRADLE = Object.freeze({ lights: 0.25, cools: 1.5 });
 /** Its missiles' hatches, a pair after a pair: s for one pair to lift, and for all to shut. */
-const HATCH = Object.freeze({ names: ['hatch-1', 'hatch-2', 'hatch-3', 'hatch-4'], lifts: SALVO.warns / 4, shuts: 2 });
+const HATCH = Object.freeze({ names: ['hatch-1', 'hatch-2', 'hatch-3', 'hatch-4'], lifts: SALVO.warns / 4, great: 1, shuts: 2 });
 const _muzzle = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
@@ -79,15 +79,17 @@ function workCradle(ship, { phase, t }, dt) {
   if (missile.open !== open || missile.heat !== heat || missile.spent !== spent) ship.pose();
 }
 
-/** The hatches of `ship` over `dt`: pair by pair they lift, each missile's head in its own; once those are off they shut. */
-function workHatches(ship, { phase, t }, dt) {
+/** The hatches of `ship` over `dt`, its `salvo`'s pair by pair and the great one of its `breach`: they lift, what is to go stands up in them; once that is off they shut. */
+function workHatches(ship, { salvo, breach }, dt) {
   let moved = false;
-  for (let i = 0; i < HATCH.names.length; i++) {
-    const h = ship.fittings[HATCH.names[i]], { open, spent } = h;
-    h.open = phase === 'lifts' ? Math.max(0, Math.min(1, (SALVO.warns - t) / HATCH.lifts - i)) : Math.max(0, open - dt / HATCH.shuts);
-    h.spent = phase === 'lifts' ? 0 : 1;
+  const work = (name, lifts, up) => {
+    const h = ship.fittings[name], { open, spent } = h;
+    h.open = lifts ? Math.max(0, Math.min(1, up)) : Math.max(0, open - dt / HATCH.shuts);
+    h.spent = lifts ? 0 : 1;
     moved ||= h.open !== open || h.spent !== spent;
-  }
+  };
+  for (let i = 0; i < HATCH.names.length; i++) work(HATCH.names[i], salvo.phase === 'lifts', (SALVO.warns - salvo.t) / HATCH.lifts - i);
+  work('great', breach.phase === 'lifts', (BREACH.warns - breach.t) / HATCH.great);
   if (moved) ship.pose();
 }
 
@@ -180,7 +182,7 @@ export function createDestroyers(root, sun) {
       for (const p of of.pieces.list) if (p.off) ship.hurt(p.name);
       for (const p of of.plates ?? []) if (p.off) ship.hurt(p.name);
       fights.set(of.id, ship);
-      ship.salvo = of.attacks?.salvo ?? null;
+      ship.deck = of.attacks?.salvo ? of.attacks : null;
       ship.lane = of.attacks?.lane ?? null;
       if (ship.lane && !lanes.includes(ship.lane)) lanes.push(ship.lane);
       object.userData = { ...PLACE, setEngines: (l) => flame.userData.set(l * design.look.flame.burn), dispose() { if (fights.delete(of.id)) view.remove(ship); } };
@@ -207,7 +209,7 @@ export function createDestroyers(root, sun) {
       lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } else if (s.salvo) workHatches(s, s.salvo, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } else if (s.deck) workHatches(s, s.deck, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
     dispose() { clear(); fire?.dispose(); slugs?.dispose(); rings?.dispose(); },

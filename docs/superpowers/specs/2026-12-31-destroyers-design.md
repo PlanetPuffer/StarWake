@@ -252,7 +252,7 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 
 ## Built: build 3 (begun: the ship and C1)
 
-The Compact's destroyer flies and sends its eight missiles. **How it is met today:** by the debug key Tab+F4 alone, in space. C2, C3, C4 and C5 are not built: until then it makes C1 alone, and its drones hang in their cells.
+The Compact's destroyer flies and sends its eight missiles and, after each salvo and alone beyond 900, its penetrating one (C2). **How it is met today:** by the debug key Tab+F4 alone, in space. C3, C4 and C5 are not built: its drones hang in their cells.
 
 - **Where:** `src/sim/destroyercompact.js` (its flight, the choice of attack, the salvo), `destroyerflight.js` (the flight both navies share), `destroyer.js` (boxes, parts, ports, turns, `inOrder`, `stepTurn`), `ordnance.js` (the jump, the steering that ends), `src/render/destroyerview.js` (its hatches).
 - **To see it:** `npm run shot -- destroyer-salvo --sheet`.
@@ -275,6 +275,8 @@ The Compact's destroyer flies and sends its eight missiles. **How it is met toda
 | turns hard, the nearest 2 s off | 95 | 5 | 0.4 | 1.2 | 27 |
 | shoots them, average hand, stock gun | 96 | 17 | 0.3 | 1.1 (7.0 shot down) | 13.5 |
 | lets go his flares | 96 | 26 | 0.5 | 1.8 | 6.8 |
+
+**C2, the penetrating missile** (`BREACH` in `src/sim/destroyercompact.js`; `salvoshots.mjs --attack breach`, 100 each, from 450 to 1,550 off on any course, harm before scale; the cap past the shield is 18): flies straight on, 50 hit, 9.0 a missile; turns hard, 46, 8.3; shoots at it, none, every one brought down; lets his flares go, none. *(Ruling)* "One shot from a rack" is a missile of yours that meets it on its way, or any one shot of 18; lighter shots add up (three of the stock gun).
 
 Those it misses on a straight course fly away from it: 950 is as far as a missile goes. **With the dish gone**: one who flies straight on is hurt by 13 of 99, one who turns by none, one who shoots by 4 of 100, one who uses flares by 9 of 97.
 

@@ -393,7 +393,7 @@ export function createOrdnanceView(scene, effects, max) {
           return;
         }
         if (o.fuel) return; // a prison barge's fire drum: bargewave.js
-        if (o.big || o.petal) { great.add(o); return; }
+        if (o.big || o.petal || o.pierce) { great.add(o); return; }
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           const hunting = o.target !== null;
