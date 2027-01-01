@@ -6,5 +6,4 @@
 - **Great blades, lances and footfalls have weight.** A boss's closing jaws, its lance and a walker's stamp are made the
   same way, and so are the jaws of your satellite's berths and the motor that closes them.
 - **Warnings are clearer in a fleet battle.** Rockets and other weapons that used to sound over a lock warning now give
-  way to it. Your own guns
-  are a touch quieter while an enemy is locking on to you.
+  way to it. Your own guns are a touch quieter while an enemy is locking on to you.

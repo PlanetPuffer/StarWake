@@ -324,7 +324,7 @@ whole. Each tool's own header says more.
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
   game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
-- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, in plain maths, in seconds: for a
+- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, the mean and the worst of eight draws of the takes, in plain maths, in half a minute: for a
   change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the

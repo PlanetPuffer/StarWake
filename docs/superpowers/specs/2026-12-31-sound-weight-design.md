@@ -35,7 +35,7 @@ code with no browser in it, and a worker runs it as it stands.
 
 ## 2. What changes, and what stays
 
-The game has 427 sounds (`SOUNDS`). **107 change, 320 stay** (146 of those are on the warnings' bus). The 107 are made from 30 recipes, 18 of them the samples'.
+The game had 427 sounds (`SOUNDS`) when this was written; five have come since with other work, three of them the Bloom's sky guard's, and are not counted here. **107 change, 320 stay** (146 of those are on the warnings' bus). The 107 are made from 30 recipes, 18 of them the samples'.
 
 The samples alone would come to some 140 MB if each changed sound had its own. Instead a **recipe** is shared: the same baked takes serve
 several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at their own level. A sound that turns out too like its neighbour gets its own recipe in its build.
@@ -443,11 +443,11 @@ Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the 
   - `foeCannon` and their `launch` are lower and duller. Longer than yours, which is free: a ship's gun is longer than a fighter's.
 - **Loading by sector.** `foeBolt`, `foeSlug` and `launch` are made for everyone. `foeCannon`, `zap` and `lightning` are made as a sector with a great gunner or lightning in it is made (`sectorSounds`), so the jump covers it; elsewhere
   (a wing that strays in, a debug key) when first heard. As the next sector is made, the last one's own are let go: kept, waiting or still being made. What both want stays.
-  Memory, with every gun of yours at once beside them: a ground battle with a Keep 25.9 MB (4.2 its own), the worst; a gas giant's fortress 24.2, an attack on your base 24.1, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
+  Memory, with every gun of yours at once beside them: an attack on your base 27.6 MB (5.9 its own), the worst; a ground battle with a Keep 27.2, a gas giant's fortress 24.2, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
   of it 21.7. The limit is 40. `PRINT=1 node --test tests/baked.test.js` prints them.
 - **Measured through the real mix** (Chrome, off line, main's sounds and these in turns). The fight is the thick one of `tests/warnfight.js` with everyone else's guns added at a density chosen by hand (the clearances below also at the counted one),
   the middle of three takes.
-  - Cost of 24 s of the fleet battle on the audio thread: 21.7 ms a second, main's 29.1 (the best of six).
+  - Cost of 24 s of the fleet battle on the audio thread: 24.4 ms a second, main's 31.5 (the best of six, in turns, on a busy computer).
   - `walkerShot` by itself, close by: peak 0.53 before the limiter (main's 0.44), 0.50 after it (0.48); the limiter takes at most 4.2 dB (3.8).
   - **Weapons on `ships` moved** to the buses that give way to a warning, each as loud as before within 0.4 dB (`bulwarkMissile`, the faintest, 1.0):
     to `guns` `rogueRocketsAway`, `rogueRocketBurns`, `rogueThrown`, `thornsThrown`, `bulwarkMissile`, `bulwarkFlares`, `railsRun`, `greatGun`, `bladeClack`; to `hits` `bulwarkHit`. `tests/foeguns.test.js` holds it for
@@ -460,14 +460,18 @@ Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the 
     Through the real mix, the middle of three takes: dogfight, a lock begun 18.2, all else 21.4 or more; fleet battle 11.3, 15.8 or more; against the Hegemony 10.6, 15.7 or more; against the Compact 10.3 (main's sounds in the
     same fight 10.8), 14.9 or more. The lowest is 10.3.
   - In plain maths the thicker dogfight left a lock begun at 19.8 dB, under its floor of 20. What covers it is the rush of something passing close, on `yours`, which gave way to a lock by 2 dB where all else gives 3. It gives 3 now
-    (`DUCKS.lock`): 20.4. So your own guns too are 1.2 dB lower while a lock is on you. That is one draw of takes: over eight draws it is 19.0 to 20.6, and 13.3 to 16.6 in the battle (floor 14).
+    (`DUCKS.lock`): 20.4. So your own guns too are 1.2 dB lower while a lock is on you. That was one draw of which take of a sound plays.
+  - **No floor rests on one lucky draw** (`overDraws`, `tests/warnfight.js`). Every warning is now measured over the same eight draws: their mean is held to the floor, the worst to 1.5 dB under it. No floor moved, and no sound
+    or cut had to. Mean, and worst, in the dogfight | in the battle: a lock begun 20.4, 19.4 | 15.7, 14.4 (floors 20 and 14); a third on 25.4, 25.1 | 21.8, 20.9; half on 26.5, 25.8 | 22.5, 21.3; all but on 22.8, 21.6 | 20.4, 19.4;
+    a missile 25.7, 24.5 | 22.2, 21.2. Over forty draws a lock begun has the mean 20.3 | 15.6, and each eight of them in turn 20.1 to 20.5 | 15.0 to 16.2; the worst of the forty are 18.7 | 13.3. All but on in the battle: 20.6.
+    With the lock's cut at 2 dB for all instead of 3, a lock begun has 19.3 in the dogfight, and the test fails.
   - **The Bloom's sky guard** keeps the sounds it came with, as all the Bloom's acid guns do. Its two shots moved from `ships` to `guns`, so that they give way to a warning, each as loud as before within 0.1 dB.
 - **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
   lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.
   `quake` is one blow and the ground rolling: `walkerStamps`, `walkerStep`, `walkerKnee`, `podLands`, `diggerLands`. Nothing in them is small or bright.
   - As loud as the plain ones within 0.1 dB near by (`bakedlevels.mjs`, several takes averaged); one take of each from further off (0.6) came out 0 to 2 dB under, `walkerStamps` the most.
   - `jawsShut` has a recipe of its own, `berth`: main's half second of motor, as loud beside the jaws as there (8.1 dB under them through the mix), heavier, and two pairs of `jaws` at main's instants, 0.48 and 0.56 s.
-  - Made only for the sectors that need them (`sectorSounds`): at most 27.6 MB in all, an attack on your base; a ground battle with a Keep 27.2. What a sector can play is read off the fight, and
+  - Made only for the sectors that need them (`sectorSounds`): at most 27.6 MB in all, an attack on your base. What a sector can play is read off the fight, and
     `tests/baked.test.js` goes through every line of the game that plays one of them: a fight that plays what its sector does not load fails.
 
 Build 6, messages and warnings:

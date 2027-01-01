@@ -3,22 +3,23 @@
 // are left out: docs/mockups/soundweight/render.mjs measures the real mix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHT, FIGHT_LONG } from '../docs/mockups/soundweight/items.js';
+import { FIGHT } from '../docs/mockups/soundweight/items.js';
 import { differ, frames, measure, over, thirds } from '../docs/mockups/soundweight/measure.js';
 import { blank, loudest, RATE } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
-import { baked, clearOf, fight, plain, THICK, WARNINGS } from './warnfight.js';
+import { baked, clearOf, DRAWS, fight, overDraws, plain, THICK, WARNINGS } from './warnfight.js';
 
 const { max, min } = Math;
 const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
 
+const UNLUCKY = 1.5; // dB: as far as the worst of the draws may be under what their mean is to reach
+const clears = ({ mean, worst }, least) => assert.ok(mean >= least && worst >= least - UNLUCKY, `${mean.toFixed(1)} dB, at worst ${worst.toFixed(1)}, asked ${least}`);
 const CLEAR = 22; // dB: 20 in the real mix, which render.mjs found 0.8 to 1.8 dB under this for the two nearest
-test('every warning stands at least 20 dB clear of the fight, where it is clearest', () => {
-  const [warns, rest] = fight(FIGHT, FIGHT_LONG);
-  const by = WARNED.map(([name, from, until]) => [name, over(warns, rest, from, until).by]);
-  for (const [name, v] of by) assert.ok(v >= CLEAR, `${name}: ${v.toFixed(1)} dB`);
+const fights = new Map(DRAWS.map((draw) => [draw, fight(FIGHT, 15.5, draw)]));
+for (const [name, from, until] of WARNED) test(`${name}: at least 20 dB clear of the sample fight, where it is clearest`, () => {
+  clears(overDraws((draw) => over(...fights.get(draw), from, until).by), CLEAR);
 });
 
 /**
@@ -30,15 +31,12 @@ const OVER_HITS = {
   "an enemy's lock begun": [20, 14], "an enemy's lock a third on": [20, 20], "an enemy's lock half on": [20, 20], "an enemy's lock all but on": [20, 20],
 };
 test('the fight of these measures holds no more at once than the game does', () => {
-  const burst = (n, near) => loudest([fight(Array.from({ length: n }, () => [0, 'hullLight', { near }]), 1)[1][0]]), { cap } = BUSES.hits;
+  const burst = (n, near) => loudest([fight(Array.from({ length: n }, () => [0, 'hullLight', { near }]), 1, 5)[1][0]]), { cap } = BUSES.hits;
   assert.equal(burst(30, 0.5), burst(cap, 0.5));
   assert.equal(burst(30, 1), burst(cap + LOUD_SPARE, 1));
   assert.notEqual(burst(cap, 0.5), burst(cap - 1, 0.5));
 });
-for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => {
-  const by = clearOf(WARNINGS[name], where);
-  assert.ok(by >= least[i], `${name}: ${by.toFixed(1)} dB`);
-});
+for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => clears(clearOf(WARNINGS[name], where), least[i]));
 
 const REACH = 0.2; // of the whole power: the bands of bake.js lean into each other, and the warnings' dip takes some of the high
 const padded = (x) => { const y = blank(x.length / RATE + 0.1); y.set(x); return [y, y]; };

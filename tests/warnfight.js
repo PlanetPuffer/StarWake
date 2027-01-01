@@ -89,10 +89,11 @@ function dipped(x, warned) {
 }
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
- * those of later builds as loud as the plain one they stand for. A bus that is full plays no more, as in mix.js `open`.
+ * those of later builds as loud as the plain one they stand for. A bus that is full plays no more, as in mix.js `open`. `draw` says which take of a sound
+ * each time plays.
  */
-export function fight(list, seconds) {
-  const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], r = dice(5);
+export function fight(list, seconds, draw) {
+  const warns = blank(seconds), rest = blank(seconds), warned = [], r = dice(draw);
   for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
     if (SOUNDS[game].bus !== 'warn') continue;
@@ -101,7 +102,7 @@ export function fight(list, seconds) {
     const { duck, hold = long(SOUNDS[game], args) } = SOUNDS[game], says = typeof duck === 'function' ? duck(...args) : { kind: duck, hold };
     warned.push({ from: t, until: t + says.hold + 0.05, duck: DUCKS[says.kind] ?? DUCKS.warn, f: says.at ?? DIP.f });
   }
-  const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds + 8) }).x;
+  const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds) }).x;
   const playing = {}; // when what each bus plays ends
   for (const [t, name, place] of [...list].sort(([a], [b]) => a - b)) {
     if (!PAIRS[name]) continue;
@@ -133,10 +134,17 @@ export const THICK = {
   'a dogfight': [...ON_YOU, ...every(0.3, 0, 9, 'hullHeavy', { near: 0.56 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.73 })],
   'a fleet battle': [...ON_YOU, ...every(1 / 5.7, 0.1, 9, 'hullLight', { near: 0.42 }), ...every(1, 0.2, 9, 'shield', { near: 0.72 }), ...every(1.5, 0.5, 9, 'smallBlast', { near: 0.66 }), ...every(1.5, 0.4, 9, 'missileHit', { near: 0.3 }), [1.2, 'bigBlast', { near: 0.6 }]],
 };
-/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` where it is clearest, dB. */
+/** The draws a clearance is taken over: one alone may be lucky, as some takes of a sound cover a warning more than others. */
+export const DRAWS = [1, 2, 3, 4, 5, 6, 7, 8];
+/** What `clear` finds for each of `DRAWS`: their mean, and the worst. */
+export function overDraws(clear) {
+  const all = DRAWS.map(clear);
+  return { mean: all.reduce((sum, v) => sum + v, 0) / all.length, worst: min(...all) };
+}
+/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` where it is clearest, dB: see `overDraws`. */
 export function clearOf(warning, where) {
-  const until = Math.max(...warning.map(([at]) => at)) + 0.1;
-  return over(...fight([...warning, ...THICK[where]], 9), 2, Math.max(until, 2.34)).by;
+  const until = max(Math.max(...warning.map(([at]) => at)) + 0.1, 2.34);
+  return overDraws((draw) => over(...fight([...warning, ...THICK[where]], until + 0.1, draw), 2, until).by);
 }
 /** The warnings as they come in a fight, by what they are. */
 export const WARNINGS = {
