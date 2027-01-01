@@ -28,8 +28,8 @@ export const { chordAt, spans, near, phrase, inner, figure, beaten, lows } = han
 /** The side's tune from beat `at`, its root `root`: `[beat, midi, beats]`. Which of the candidates: `TUNE=2` before the command. */
 export const PICKED = Number(process.env.TUNE ?? 1);
 export const tune = (at, root) => CANDIDATES[PICKED].map(([step, degree, long]) => [at + step / 2, root + semis(degree), long / 2]);
-const ANSWER = [[0, 57, 2], [2, 65, 4], [6, 67, 2], [8, 69, 3], [11, 70, 1], [12, 69, 3.9]];
-const COUNTER = [[78, 68, 2], [80, 72, 1], [81, 75, 1], [82, 77, 1], [83, 80, 1], [84, 79, 1], [85, 82, 1], [86, 84, 1.5], [87.5, 82, 0.5], [88, 80, 1], [89, 82, 1], [90, 85, 2], [92, 84, 0.5], [92.5, 82, 0.5], [93, 85, 1], [94, 89, 2], [96, 90, 1], [97, 85, 1], [98, 84, 3]];
+export const ANSWER = [[0, 57, 2], [2, 65, 4], [6, 67, 2], [8, 69, 3], [11, 70, 1], [12, 69, 3.9]];
+export const COUNTER = [[78, 68, 2], [80, 72, 1], [81, 75, 1], [82, 77, 1], [83, 80, 1], [84, 79, 1], [85, 82, 1], [86, 84, 1.5], [87.5, 82, 0.5], [88, 80, 1], [89, 82, 1], [90, 85, 2], [92, 84, 0.5], [92.5, 82, 0.5], [93, 85, 1], [94, 89, 2], [96, 90, 1], [97, 85, 1], [98, 84, 3]];
 export const MELODY = [...tune(4, 62), ...tune(44, 50), ...ANSWER.map(([b, m, l]) => [b + 60, m, l]), ...tune(78, 65), [94, 68, 2], [96, 70, 2], [98, 72, 3]];
 
 /** What everybody plays. */
