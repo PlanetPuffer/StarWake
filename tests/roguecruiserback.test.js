@@ -121,6 +121,8 @@ test('it has got away from when it no longer holds its wave, though you still wa
   assert.deepEqual(afterMeeting(back(1), { cleared: true, player: sim.player, rogueCruiserEnd: sim.rogueCruiserEnd }), back(2, 'kinetic'));
   assert.equal(watch(600), null);
   watch(3000);
+  sim.cleared = true;
+  assert.deepEqual(watch(600), { fled: true, by: 'kinetic' }, 'the sector cleared, going after it takes nothing back');
   c.dmg.hull = 0.01;
   for (let i = 0; i < 20 && c.alive; i++) shoot(sim, c, 'kinetic', behind(c), 200);
   assert.deepEqual([c.alive, sim.rogueCruiserEnd], [false, { fled: false, by: null }]);

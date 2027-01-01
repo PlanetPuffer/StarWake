@@ -281,7 +281,7 @@ export function createRogueCruisers(world) {
       emit({ type: 'sheath', what: 'leaves', id: c.id, pos: f.position.clone() });
     } else if (fly.leaving && !able) stay(fly, target, around);
     const away = fly.leaving && f.position.distanceTo(player.flight.position) >= GONE.off; // it has got away, whether or not you still see it: for its wave (`holds`) and for what it remembers
-    if (away !== !!sim.rogueCruiserEnd) sim.rogueCruiserEnd = away ? { fled: true, by: worstOf(c.hurtBy) } : null;
+    if (!sim.cleared && away !== !!sim.rogueCruiserEnd) sim.rogueCruiserEnd = away ? { fled: true, by: worstOf(c.hurtBy) } : null;
     if (!fly.leaving) return false;
     const seen = player.alive && forwardOf(player.flight.quaternion, _at).angleTo(_a.subVectors(f.position, player.flight.position)) < GONE.sight;
     c.unseen = seen ? 0 : c.unseen + dt;
