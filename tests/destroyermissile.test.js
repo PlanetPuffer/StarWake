@@ -44,8 +44,8 @@ function under(off, options = {}) {
 const ahead = (far) => [0, 0, -far];
 const fired = (off, options) => { const s = under(off, options); s.ship.attacks.last = 'railgun'; return s; };
 
-test('its cradle lights at a mark 300 to 1,600 off on any side, 1.2 s, and then one missile leaves, which you are warned of', () => {
-  for (const [off, lights] of [[ahead(800), true], [[0, 320, 0], true], [[900, 0, 0], true], [[0, 0, 1500], true], [ahead(290), false], [[0, 0, 1700], false]]) {
+test('its cradle lights at a mark from 300 off on any side that it can reach, 1.2 s, and then one missile leaves, which you are warned of', () => {
+  for (const [off, lights] of [[ahead(800), true], [[0, 320, 0], true], [[900, 0, 0], true], [ahead(1480), true], [[0, 0, 980], true], [ahead(290), false], [ahead(1550), false], [[0, 0, 1050], false]]) {
     const s = under(off);
     s.step(0.2);
     assert.equal(s.ship.attacks.now === 'missile', lights, `${off}`);
@@ -60,6 +60,40 @@ test('its cradle lights at a mark 300 to 1,600 off on any side, 1.2 s, and then 
   assert.equal(cue.lasts, GREAT_MISSILE.light);
   s.step(1.5);
   assert.ok(Math.abs(o.vel.length() - 90) < 1e-6);
+});
+test('it does not let go at one it cannot catch, and does as soon as he slows; one who comes at it from as far it shoots at', () => {
+  const s = under(ahead(900));
+  s.held = false;
+  s.vel.set(0, 0, -60);
+  s.step(20, () => assert.equal(s.ship.attacks.now, null));
+  s.vel.set(0, 0, 0);
+  s.until(() => s.cradle.phase === 'light', 1);
+  const c = under(ahead(1550));
+  c.vel.set(0, 0, 60);
+  c.until(() => c.cradle.phase === 'light', 1);
+});
+test('one who sits still 1,600 off is under fire within 15 s, on whatever side, and is hit: it comes in, or turns to him', () => {
+  for (const off of [ahead(1600), [0, 0, 1600], [1600, 0, 0], [0, 1600, 0], [0, -1600, 0]]) {
+    const s = under(off);
+    s.held = false;
+    s.until(() => s.cradle.phase === 'light', 15);
+    s.step(20);
+    assert.ok(s.hits >= 4, `${off}: ${s.hits}`);
+  }
+});
+test('one who circles it at 900 is shot at', () => {
+  const s = under(ahead(900)), out = new Vector3(), up = new Vector3(0, 1, 0);
+  s.held = false;
+  s.vel.set(60, 0, 0);
+  let shots = 0;
+  s.step(45, () => {
+    const far = out.copy(s.at).sub(s.ship.flight.position).length();
+    out.divideScalar(far);
+    s.vel.crossVectors(up, out).addScaledVector(out, Math.max(-0.6, Math.min(0.6, (900 - far) / 80))).setLength(60);
+    shots += s.events.filter((e) => e.type === 'destroyerRail' || e.type === 'destroyerCradle').length;
+    s.events.length = 0;
+  });
+  assert.ok(shots >= 1);
 });
 test('it leaves clear of its own hull, whatever side its mark is on', () => {
   for (const off of [ahead(600), [0, 600, 0], [0, -600, 0], [600, 0, 0], [0, 0, 600], [0, 320, 50], [0, 200, 260], [-300, 300, 300]]) {
@@ -88,10 +122,10 @@ test('it opens half way to its mark, or 250 from it if that comes first', () => 
   }
 });
 test('it opens when 7 s old if nothing else has opened it, and not before', () => {
-  for (const [far, reaches] of [[1400, false], [1100, true]]) { // (crossing at full speed far off: at 1,400 it is never half way, nor 250 from it, in its 10 s)
+  for (const [far, reaches] of [[1400, false], [1100, true]]) { // (one who starts off at full speed across it once it has left, far off: at 1,400 it is never half way, nor 250 from it, in its 10 s)
     const s = fired(ahead(far));
-    s.vel.set(60, 0, 0);
     s.until(() => s.big());
+    s.vel.set(60, 0, 0);
     const age = s.until(() => s.petals().length, 11);
     assert.ok(Math.abs(age - OPENS.by) < 0.05, `${far}: ${age}`);
     assert.ok(s.events.find((e) => e.type === 'missileOpens').pos.distanceTo(s.at) > far / 2);
@@ -152,7 +186,7 @@ test('shot before it opens it takes all six with it, and a shot of less than wha
   assert.equal(s.lost, 0);
 });
 test('whoever flies straight on is hit by most of the six, for 27 in all at the most; whoever turns hard as it opens by one at the most', () => {
-  for (const far of [400, 900, 1200]) for (const [way, turns] of [[[50, 0, 0], false], [[0, 0, 0], false], [[50, 0, 0], true], [[30, 40, 0], true]]) {
+  for (const far of [400, 900, 1100]) for (const [way, turns] of [[[50, 0, 0], false], [[0, 0, 0], false], [[50, 0, 0], true], [[30, 40, 0], true]]) {
     const s = fired(ahead(far));
     s.vel.set(...way);
     s.until(() => s.big());

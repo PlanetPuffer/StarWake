@@ -93,7 +93,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 - One attack at a time a ship. *(Ruling)* In a group they take turns: one token a side for all destroyers alive; the next may start its warning 2.5 s after the last one's harm is over.
 - Rest from the end of one attack to the next warning *(Proposed)*: 7 s in sectors 5 and 6, 6 s in 7 to 9, 5 s after. Bounds 4 to 8: this is the first number to tune.
 - **When two fit.** The Hegemony's: the charge, then the railgun, then the big missile; never the same twice in a row while another fits. The Compact's: a full rack when someone is close, else C1 and C2 by turns; beyond 900, C2 alone.
-- **No safe place** *(Ruling)*. Within 1,600 of it at least one attack reaches you, whatever is broken and on whatever side you are: the Hegemony's big missile from 300 to 1,600 and its small guns inside 500; the Compact's penetrating missile from 0 to 1,600. Farther off it comes in; with its engines gone it cannot, and whoever stays beyond 1,600 cannot hurt it from there without coming back.
+- **No safe place** *(Ruling)*. Within 1,600 of it at least one attack reaches you, whatever is broken and on whatever side you are: the Hegemony's big missile from 300 to 1,600 and its small guns inside 500; the Compact's penetrating missile from 0 to 1,600. Farther off it comes in; with its engines gone it cannot, and whoever stays beyond 1,600 cannot hurt it from there without coming back. *(As built for the Hegemony's, ruled 1 January 2027)* The missile goes only at a mark it can reach: one that sits still, up to about 1,500 off ahead of it, 1,300 beside it and 1,000 behind it. One who sits still at 1,600, on whatever side, is under fire within 15 s, for the ship comes in or turns to him. One who flies straight off is let go, the ship after him, and shot at as soon as he slows.
 - **Small guns, both ships** *(Ruling: that there are some)*. Four: one on each flank, one above, one below, so that one or two bear on any place. The drawing (`round3.js`) names no turrets: they fire out of small ports flush in the hull, a flash and a bolt, nothing added to the look. Each fires at the nearest it can see within 500: a bolt of 2 before scale, 240 a second, 1.5 degrees of spread, one each 1.5 s, also between and during the attacks. They wear on you: to be measured, 0.5 to 1.5 hull a second for one who sits still at 300. They cannot be shot off and are not in the cap below.
 - Whom: `markFor`, `restAfter`, `spend` of `src/sim/bossquarry.js`: mostly you, a quarter of them a squadmate, sooner whoever hurts it. Whoever has not been shot at for longest counts as nearer, so one who sits far off is chosen too.
 - **The cap** *(Ruling)*. The thinnest ship is the Interceptor (`src/sim/progress.js`): hull 75, 71 with its Slipstream perk, and the Rapid shield's 35: 106 to 110. Enemy damage grows to 1.30 times by sector 6 and stays (`difficulty`). So no attack, all its parts together (slug and burning line, all six, all eight; all of a ship's drones over any 6 s), does more than **27** before scale to one ship: 35 after it, a third. One that passes the shield is held to a third of the hull alone: **18**, 23 after it. A test works both out from every ship frame, shield and perk in the game; a thinner ship lowers the harm, not the test.
@@ -102,7 +102,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 |---|---|---|---|---|---|
 | **H1 Railgun** | its mark within 700 and within 20 degrees of its nose | the muzzle slides apart, the rail lights from the breech forward, 2.6 s; a thin orange lane from the muzzle follows its nose, then lies still for the last 0.9 s | the slug, at once, half width 2.5, 1,500 long; from 0.5 s after it its line burns for 3 s | 21, and the burning 1 each half second you are in it, 6 at most a ship: 27 | 26 + 7 / 27 + 8 |
 | **H2 Seismic charge** | someone has been 80 to 400 behind it, within 50 degrees of its stern, for 1 s | the charge drops off the chute, two orange lamps on it, fuse 1.5 s; then 0.35 s of silence | one ring, flat in the ship's own plane as it was rolled; out at 140 a second to 420; it cuts whatever part of a ship is within 5 of its plane, above or below: every ship but a capital (§6), a freighter and a cruiser too | 27, once | 33 / 35 |
-| **H3 Big missile** | its mark 300 to 1,600 off, on any side | the cradle lights 1.2 s; the missile warning | speed 90, turning 1.0, 50 hull, life 10 s; halfway to its mark, or at 250 from it if that comes first, or 7 s old if neither has come, it opens into six, evenly round a cone of 12 degrees; each flies 110, chases 1.2 s at 0.6 rad a second, then flies straight, life 8 s | 4.5 each, 27 in all | 33 / 35 |
+| **H3 Big missile** | its mark 300 to 1,600 off, on any side, and not out of its reach as he flies now | the cradle lights 1.2 s; the missile warning | speed 90, turning 1.0, 50 hull, life 10 s; halfway to its mark, or at 250 from it if that comes first, or 7 s old if neither has come, it opens into six, evenly round a cone of 12 degrees; each flies 110, chases 1.2 s at 0.6 rad a second, then flies straight, life 8 s | 4.5 each, 27 in all | 33 / 35 |
 | **C1 Eight missiles** | its mark within 900 | hatches lift in pairs, 1.2 s; the missile warning | eight, speed 95, turning 1.2 as `ENEMY_MISSILE`, but life 10 s (950); steered 4 s; at 60% of the way each jumps once, 45 along its line, in 0.2 s, never to nearer than 120 | 9 each at one, two or three on one mark; more than three share 27 | 33 / 35 at most |
 | **C2 Penetrating missile** | its mark within 1,600, on any side; after each C1 | the great hatch opens and its rim lights blue, 1.6 s; the missile warning, with its own word | one, speed 85, turning 1.0, 18 hull, life 19 s (1,615) | 18, past the shield to the hull | 22 / 23 |
 | **C3 Yours turned back** | 20 s since the last, dish standing, a missile of yours within 500 | the dish lights 1.2 s before | the nearest one turns round on whoever sent it and flies on as an enemy's | its own, at most 27 | 33 / 35 at most |
@@ -212,12 +212,12 @@ The two models, drawn only: no run brings one yet.
 
 | The pilot | Let go | Hurt | Harm each |
 |---|---|---|---|
-| ring: sits behind | 81 | 78 | 26.0 |
-| ring: weaves | 95 | 66 | 18.8 |
-| ring: climbs or dives 0.3 s after the lamps | 81 | 0 | 0 |
-| missile: flies straight on | 100 | 78 | 21.1 |
-| missile: turns hard as it opens | 100 | 1 | 0.1 |
-| missile: shoots it, an average hand, a stock gun | 100 | 45 | 8.5; 55 brought down whole |
+| ring: sits behind | 100 | 98 | 26.5 |
+| ring: weaves | 100 | 79 | 21.3 |
+| ring: climbs or dives 0.3 s after the lamps | 100 | 0 | 0.0 |
+| missile: flies straight on | 100 | 100 | 27.0 |
+| missile: turns hard as it opens | 100 | 2 | 0.2 |
+| missile: shoots it, an average hand, a stock gun | 100 | 28 | 5.8; 72 brought down whole |
 
 - *(Ruling)* H3 takes 50 to bring down, not 30: of 100 tries with a stock gun an average hand brought down 71 at 30, 63 at 40, 55 at 50 and 44 at 60.
-- Not fair yet: the 22 that missed who flew straight on all opened at 7 s, 470 to 650 from a pilot flying off, the six closing at only 56 to 69, and ran out of life behind him. They had been let go from 580 to 900.
+- *(Ruling)* It does not let go at a mark it cannot catch: `cradleFits` asks whether the great one and then its six have the way in them to reach him if he flies on as he does now. So 34 of 134 who flew straight on were not shot at, and every one it was let go at was hit.

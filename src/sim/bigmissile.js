@@ -16,15 +16,33 @@ export const GREAT_MISSILE = Object.freeze({
   from: Object.freeze([0, -18.5, -24.5]), via: Object.freeze([0, -75, -150]),
 });
 const OVER = 1e-9;
-const _from = new Vector3(), _via = new Vector3(), _way = new Vector3();
+const _from = new Vector3(), _via = new Vector3(), _way = new Vector3(), _at = new Vector3();
 
 /** One ship's: `phase` null, 'light' (`t` seconds left) or 'out', while what it sent still comes at someone. */
 export const createCradle = () => ({ phase: null, t: 0 });
 
-/** Whether `ship` may light its cradle at `mark` (a flight): near and far enough, on any side, nothing great between. */
+/** Whether `ship` may light its cradle at `mark` (a flight): near and far enough, on any side, nothing great between, and not flying off faster than what it sends can follow. */
 export function cradleFits(ship, mark, io) {
   const from = ship.flight.position, far = from.distanceTo(mark.position);
-  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && !io.stops(from, mark.position, _way, ship);
+  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && arrives(ship.flight, mark) && !io.stops(from, mark.position, _way, ship);
+}
+
+/**
+ * Whether the great missile, and then its six, have the way in them to come to `mark` if it flies on as it does now: what they fly in all their lives, less the
+ * way out to `via` and the turn from there, against how far from `via` the mark is, at any second of it. It opens no later than `by`; sooner only at one it is well up with.
+ */
+function arrives({ position, quaternion }, mark) {
+  const { light, speed, turnRate, from, via } = GREAT_MISSILE, { by, each } = OPENS;
+  _from.fromArray(from).applyQuaternion(quaternion).add(position);
+  _via.fromArray(via).applyQuaternion(quaternion).add(position);
+  const out = _from.distanceTo(_via);
+  _way.copy(_via).sub(_from);
+  for (let t = by + each.life; t > out / speed; t--) {
+    _at.copy(mark.position).addScaledVector(mark.velocity, light + t).sub(_via);
+    const turn = _at.angleTo(_way), wide = (turn - Math.sin(turn)) * (speed / turnRate); // (what coming round costs it)
+    if (_at.length() <= speed * Math.min(t, by) + each.speed * Math.max(0, t - by) - out - wide) return true;
+  }
+  return false;
 }
 
 export function lightCradle(ship, io) {

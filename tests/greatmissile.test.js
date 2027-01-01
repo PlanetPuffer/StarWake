@@ -101,6 +101,19 @@ test('it flies, opens in six round its engine, and the six fly on; each is drawn
   d.until(() => d.count().every((n) => n === 0), 10);
 });
 
+test('a sector left or begun again with its missile, the six or a cradle lit in it leaves none of it behind', () => {
+  for (const when of [(d) => d.ship.attacks.cradle.phase === 'light', (d) => d.count()[0] === 1, (d) => d.count()[3] > 0]) {
+    const d = drawn();
+    d.until(() => when(d));
+    d.actors.dispose();
+    d.all.dispose();
+    d.root.traverse((o) => assert.ok(!NAMES.includes(o.name) && !(o.isMesh && o.visible && o.count !== 0), `${o.name || o.type} stays`));
+    const next = createDestroyers(d.root, new THREE.Vector3(0, 0, -1)), sim = openSpace(arena()), actors = inOneGo(buildActors(sim, d.root, null, null, next)); // (as main.js does: the next sector is a sim and its drawing made anew)
+    for (let i = 0; i < 10; i++) { sim.step(DT, controls(sim)); actors.sync(DT, 1, sim.time); next.update(DT, sim.time); }
+    assert.deepEqual(d.count(), [0, 0, 0, 0]);
+    assert.equal(next.ships.length, 0);
+  }
+});
 test('it is no wider than its cradle holds, far bigger than any of the six, and every fire is narrower than what it drives', () => {
   const pool = createOrdnance(8), flames = [], wide = [], { frame, mesh } = alone(pool, { ...flat, flame: (p, c, size) => flames.push(size) }, { follow: (o, at, w) => wide.push(w) });
   const way = new THREE.Vector3(0.3, 0.2, -1).normalize().multiplyScalar(90);
