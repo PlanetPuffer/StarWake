@@ -66,7 +66,7 @@ const inKey = (x) => (Array.isArray(x) ? x.map(inKey) : 'at' in x ? ('midi' in x
 export function parts() {
   const nearer = rises(0, BEATS, 0.3, 0.85);
   return inKey({
-    // made for this, the sample has nothing held: the growl's lowest note, cellos and far horns on the bar's chord
+    // made for this, the sample has no held chords: the growl's lowest note, cellos and far horns on the bar's chord
     'bed.growl': bars((b, root) => [{ at: time(b), to: time(b + SEVEN) - 0.06, midi: up(root, 26), v: 0.4 }]), 'bed.cellos': { held: [long(43, 0.45), long(52, 0.4)] }, 'bed.horns': [long(55, 0.39)],
     'pulse.riff': bars((b, root) => [0, 2, 4].map((s) => ({ at: time(b + s), to: time(b + s) + 0.13, midi: up(root, 28), v: s ? 0.5 : 0.62, short: 0.85 }))), 'pulse.drums': bars((b) => beat(b, 'rim', 'x... x... x... ..', 0.35)),
     'run.riff': bars((b, root, tones, n) => driven(n % 2 ? HOOKS.get(chordAt(b)) : PUSH, b, root, 0.85)), 'run.shaker': bars((b) => [...'X.o.X.o.X.ooX.'].flatMap((c, n) => (c === '.' ? [] : [{ at: time(b + n / 2), v: 0.8 * (c === 'X' ? 1 : 0.5) }]))),
