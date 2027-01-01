@@ -85,6 +85,7 @@ first two packs at 48, 64 and 96 kbit/s settles the rate before the rest are mad
 
 **(Made, not yet heard) The orchestra's ordinary fight.** Ten layers that go round and five pieces played once, 1.2 MB. To fit, each layer has its own rate, 16 to 56 kbit/s, and only the
 drums and the fills are at 48 kHz: what the brass and strings have over 8 kHz lies more than 40 dB under their whole. Its levels are not pressed by the glue the sample had, which would pump, so each level's numbers even them out instead.
+What is played once starts `spare` (0.1 s) before its beat, at the very start of its first piece: the players' bows and breath are in there.
 
 ### One file or not
 
