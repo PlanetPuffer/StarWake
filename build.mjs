@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { baker } from './scripts/baker.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -15,6 +16,7 @@ const result = await build({
   write: false,
   target: 'es2022',
   external: ['three', 'three/addons/*'],
+  define: await baker(),
   logLevel: 'error',
 });
 

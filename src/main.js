@@ -100,7 +100,7 @@ import { createDiggerEar } from './audio/diggerear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
-import { SOUND_OF } from './audio/weapons.js';
+import { SOUND_OF, yourSounds } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
@@ -307,6 +307,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
@@ -1295,6 +1296,11 @@ function backToBay() {
   bay.open(bayModel(run, sim, progress));
 }
 
+/** The sounds of what your ship now carries, asked for before it is fired. */
+function carried() {
+  audio.carry(yourSounds(sim.loadout));
+}
+
 /**
  * A refit aboard, free and at once: the run's own loadout of its ship becomes `picked` and the sim re-arms (see
  * landing.js refitAboard and world.js refit). Saved loadouts are untouched. Whether it was made (only aboard).
@@ -1303,6 +1309,7 @@ function refit(picked) {
   const r = refitAboard(run, sim, progress, picked);
   if (!sim.refit(r.loadout, r.consumables)) return false;
   run = r.run;
+  carried();
   return true;
 }
 
@@ -1316,6 +1323,7 @@ function swapInBay(id) {
   const r = swapAboard(run, sim, progress, id);
   if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
   run = r.run;
+  carried();
   hud.show(swapMessage(id));
   audio.shipBought();
   bay.update(bayModel(run, sim, progress));
@@ -1333,6 +1341,7 @@ function flyGiven() {
   if (!r) return;
   run = r.run;
   sim.armGiven(r.ship, r.loadout, r.consumables);
+  carried();
   loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };
   saveLoadouts();
 }
