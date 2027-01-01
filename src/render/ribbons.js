@@ -7,8 +7,8 @@ import * as THREE from 'three';
 const TRAILS = 48;       // the cap's 24, a blown frame's 8 and those still fading
 const POINTS = 22;       // a ribbon's points, its head first…
 const SPACING = 4.2;     // …a new one each time its head has flown this far
-const BETWEEN = 3;       // steps it is drawn in from one point to the next, on a curve through them, so that it bends and has no corners
-const STEPS = (POINTS - 1) * BETWEEN + 1;
+const STEPS = 32;        // the places a strip is drawn through, on a curve through those points, so that it bends and has no corners…
+const STRIPS = 2;        // …and the strips, end to end, of a trail wider than an Arsenal's missile's (theirs is one: all 48 at once are to cost 0.1 ms)
 const THINS = 6;         // its last points, over which it thins to nothing however short it still is
 const FADES = 0.6;       // seconds a ribbon takes to go once its missile has
 const LOOSE = 1.5;       // seconds a loose missile corkscrews before it is gone
@@ -52,7 +52,7 @@ void main() {
 }`;
 
 export function createRibbons(scene, effects) {
-  const n = TRAILS * STEPS * 2;
+  const n = TRAILS * STRIPS * STEPS * 2;
   const geometry = new THREE.BufferGeometry();
   const attribute = (name, size) => {
     const a = new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
@@ -63,7 +63,7 @@ export function createRibbons(scene, effects) {
   const side = attribute('side', 1);
   for (let i = 0; i < n; i++) side.array[i] = i % 2 ? 1 : -1;
   const index = [];
-  for (let t = 0; t < TRAILS; t++) for (let i = 0; i < STEPS - 1; i++) {
+  for (let t = 0; t < TRAILS * STRIPS; t++) for (let i = 0; i < STEPS - 1; i++) {
     const a = (t * STEPS + i) * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
@@ -129,16 +129,23 @@ export function createRibbons(scene, effects) {
   const runs = (t, k, out) => out.subVectors(t.points[Math.max(0, k - 1)], t.points[Math.min(t.count - 1, k + 1)]).normalize();
 
   function write() {
-    let drawn = 0;
+    let drawn = 0; // strips
     for (const t of trails) {
       if (t.going <= 0) continue;
       const last = t.count - 1, gone = 1 - t.going;
       const since = Math.min(1, t.points[0].distanceTo(t.points[1]) / (SPACING * t.broad)); // how far its head is past its newest point: it ages by what it has flown, not a point at a time
       const ends = last - (t.count === POINTS ? since : 0);
-      let long = 0;
-      for (let i = 0; i < STEPS; i++) {
-        const k = Math.min(last - 1, Math.floor(i / BETWEEN)), u = Math.min(1, i / BETWEEN - k);
-        if (i === k * BETWEEN) { runs(t, k, from); runs(t, k + 1, to); long = t.points[k].distanceTo(t.points[k + 1]); }
+      const strips = t.broad > 1 ? STRIPS : 1, step = (POINTS - 1) / (strips * (STEPS - 1)); // (points from one place to the next)
+      let long = 0, was = -1;
+      for (let i = 0; i < strips * STEPS; i++) {
+        const place = (i - Math.floor(i / STEPS)) * step; // (a strip begins where the one before it ends)
+        const k = Math.min(last - 1, Math.floor(place)), u = Math.min(1, place - k);
+        if (k !== was) {
+          was = k;
+          runs(t, k, from);
+          runs(t, k + 1, to);
+          long = t.points[k].distanceTo(t.points[k + 1]);
+        }
         // A curve through both its points, which runs `from` and `to` there.
         at.lerpVectors(t.points[k], t.points[k + 1], u * u * (3 - 2 * u)).addScaledVector(from, -long * u * (1 - u) * (1 - u)).addScaledVector(to, long * u * u * (1 - u));
         way.lerpVectors(from, to, u);
@@ -153,7 +160,7 @@ export function createRibbons(scene, effects) {
           broad.array[v] = t.broad;
         }
       }
-      drawn++;
+      drawn += strips;
     }
     mesh.visible = drawn > 0;
     geometry.setDrawRange(0, drawn * (STEPS - 1) * 6);

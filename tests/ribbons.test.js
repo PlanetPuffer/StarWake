@@ -44,15 +44,19 @@ test('its motor stopped, it goes from the front first, and then altogether', () 
 });
 
 test('a turn of a radian a second has no corner in it', () => {
-  const d = flown((t, out) => out.set(Math.sin(t), 0, -Math.cos(t)), 2.6);
-  d.fly(3);
-  const at = d.seen().map((p) => p.at), one = new THREE.Vector3(), two = new THREE.Vector3();
-  let most = 0;
-  for (let i = 1; i < at.length - 1; i++) {
-    one.subVectors(at[i], at[i - 1]); two.subVectors(at[i + 1], at[i]);
-    if (one.length() > 0.01 && two.length() > 0.01) most = Math.max(most, one.angleTo(two));
+  for (const wide of [1, 2.6]) {
+    const d = flown((t, out) => out.set(Math.sin(t), 0, -Math.cos(t)), wide);
+    d.fly(3);
+    const at = d.seen().map((p) => p.at).filter((p, i, all) => i === 0 || p.distanceTo(all[i - 1]) > 0.01), one = new THREE.Vector3(), two = new THREE.Vector3();
+    let most = 0;
+    for (let i = 1; i < at.length - 1; i++) most = Math.max(most, one.subVectors(at[i], at[i - 1]).angleTo(two.subVectors(at[i + 1], at[i])));
+    assert.ok(most < 0.07, `${((most * 180) / Math.PI).toFixed(1)} degrees in one step`);
   }
-  assert.ok(most < 0.07, `${((most * 180) / Math.PI).toFixed(1)} degrees in one step`);
+});
+
+test("a small missile's trail is drawn in half the steps of a big one's, for a great many of them fly at once", () => {
+  const steps = (wide) => { const d = flown(ahead, wide); d.fly(3); return d.mesh.geometry.drawRange.count / 6; };
+  assert.deepEqual([steps(0.36), steps(1), steps(2.6)], [31, 31, 62]);
 });
 
 test('its far end creeps off as it flies, and never by leaps', () => {
