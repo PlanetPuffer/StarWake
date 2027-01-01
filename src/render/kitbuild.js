@@ -5,6 +5,7 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
+import { drawDeckDrone } from '../gen/shipkit/destroyers.js';
 import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, mouthsOf, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
 import { capturedSteps, forgetHulls } from '../gen/shipkit/captured.js';
@@ -154,15 +155,15 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
  */
 function build(spec, fine) {
   if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
-  if (spec.swarm) return buildSwarm(spec);
+  if (spec.swarm) return buildSwarm(spec, fine);
   if (spec.ground) return buildGround(spec, fine);
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
-const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag };
-/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag'), which render/swarmlook.js paints and lights: its geometry alone. */
-function* buildSwarm({ swarm }) {
-  const k = createKit();
+const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag, deck: drawDeckDrone };
+/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag', or 'deck', which alone has a far one), which render/swarmlook.js paints and lights: its geometry alone. */
+function* buildSwarm({ swarm }, fine) {
+  const k = createKit({ fine: fine || swarm !== 'deck' });
   SWARM[swarm](k);
   yield;
   const geometry = yield* k.finishSteps();

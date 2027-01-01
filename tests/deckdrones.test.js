@@ -2,10 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { DRONES, risen } from '../src/sim/deckdrones.js';
+import { DRONES, createRacks, risen } from '../src/sim/deckdrones.js';
 import { BOXES } from '../src/sim/destroyer.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { messageFor } from '../src/ui/messages.js';
+import { createDestroyers } from '../src/render/destroyerview.js';
+import { DRONE_GUN, DRONE_UNIT } from '../src/gen/warships/swarm.js';
+import { Object3D } from 'three';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const _at = new Vector3(), _turn = new Quaternion();
@@ -169,4 +172,28 @@ test('your own navy\'s go for your foes and never for you, and nothing is said o
   assert.ok(foe.dmg.hull < 990, `${foe.dmg.hull} of 1000 left`);
   assert.equal(s.lost, 0);
   assert.equal(s.events.filter((e) => e.type === 'destroyerDrones' && e.first).length, 0);
+});
+
+test('its bolt leaves the muzzle it is drawn with', () => {
+  assert.equal(DRONES.muzzle, DRONE_GUN * DRONE_UNIT);
+});
+
+test('six are drawn in the racks and as many when three are out, none in an empty cell; its ship dead, all are still there', () => {
+  const view = createDestroyers(new Object3D(), new Vector3(1, 0, 0)), racks = createRacks(), eye = new Vector3(0, 0, 200);
+  const flight = { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() };
+  const of = { id: 1, side: 'compact', flight, pieces: { list: [] }, plates: [], attacks: { racks } };
+  view.stand(of);
+  const hulls = () => { view.update(DT, 0, 'high', eye); return view.drones.drawn; };
+  assert.equal(hulls(), 6);
+  Object.assign(racks.list[0], { full: false, t: 0 });
+  assert.equal(hulls(), 3);
+  const pose = view.drone({ flight, deck: { out: true, there: false, t: 0, next: 0, pace: 0, vel: new Vector3() } });
+  assert.equal(hulls(), 4);
+  racks.list[0].t = DRONES.again - DRONES.rises / 2;
+  assert.equal(hulls(), 7, 'the new ones half up');
+  view.droneEnds(pose, false);
+  assert.equal(hulls(), 7, 'dark and adrift');
+  view.off(of, 'rack-l');
+  assert.equal(hulls(), 7, 'its rack torn off, they go along');
+  view.dispose();
 });

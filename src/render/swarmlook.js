@@ -47,7 +47,7 @@ void main() {
   }
 #endif`;
 const FRAGMENT = `
-uniform float uLantern; uniform vec3 uBrace;
+uniform float uLantern; uniform vec3 uTell; uniform vec3 uBrace;
 varying vec3 vPaint, vFinish, vEdge; varying vec4 vLight; varying float vLit, vKind, vNose, vBurnt;
 void main() {`;
 
@@ -66,25 +66,25 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       if (vKind > 2.5) totalEmissiveRadiance += vPaint * uLantern * (0.5 + 0.5 * facing);
-      else if (vKind > 1.5) totalEmissiveRadiance += mix(mix(vPaint, vec3(1.0), 0.6 * vLit * vLit), ${glsl(TELL)} * 1.2, vLight.x) * (0.15 + 0.85 * vLit) * (0.25 + 1.1 * vLight.z) * vLight.w;
-      else if (vKind > 0.5) totalEmissiveRadiance += ${glsl(TELL)} * (0.05 * vLight.w + 3.2 * vLight.x);
+      else if (vKind > 1.5) totalEmissiveRadiance += mix(mix(vPaint, vec3(1.0), 0.6 * vLit * vLit), uTell * 1.2, vLight.x) * (0.15 + 0.85 * vLit) * (0.25 + 1.1 * vLight.z) * vLight.w;
+      else if (vKind > 0.5) totalEmissiveRadiance += uTell * (0.05 * vLight.w + 3.2 * vLight.x);
       else {
         totalEmissiveRadiance += paint * mix(${FILL[0]}, ${FILL[1]}, smoothstep(25.0, 160.0, length(vViewPosition))) * mix(vLit, 1.0, 0.25) * (0.45 + 0.55 * facing) * (0.4 + 0.6 * vLight.w)
           + ${glsl(RIM)} * 0.32 * pow(saturate(1.0 - facing), 2.5) * vLight.w;
         totalEmissiveRadiance += ${glsl(SIGNAL)} * 0.5 * vLight.y * vLight.w * (0.3 + 0.7 * facing);
-        totalEmissiveRadiance += ${glsl(TELL)} * 0.55 * vLight.x * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
+        totalEmissiveRadiance += uTell * 0.55 * vLight.x * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
         totalEmissiveRadiance += vec3(2.4, 0.6, 0.08) * vBurnt * pow(max(0.0, vNose), 3.0);
         if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.05 + rubbed) * vFinish.z; // as any boss's hull braces
       }`)
     .replace('#include <aomap_fragment>', 'if (vKind < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 
-/** The hulls' material in `paints`: `u` its own uniforms (a command drone's: `light`, `uLantern`, `uBrace`). */
-export function hullMaterial(paints) {
+/** The hulls' material in `paints`: `u` its own uniforms (a command drone's: `light`, `uLantern`, `uBrace`); its gun lights in `tell`. */
+export function hullMaterial(paints, tell = TELL) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => color(paints[s] ?? paints.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector3(...(FINISH[s] ?? [1, 0, 0]))) },
-    uPiece: { value: DRONE_PIECES.map((p) => new THREE.Vector3(...p)) }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) }, uLantern: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) },
+    uPiece: { value: DRONE_PIECES.map((p) => new THREE.Vector3(...p)) }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) }, uLantern: { value: 0 }, uTell: { value: color(tell) }, uBrace: { value: new THREE.Color(0, 0, 0) },
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'swarm hull';
@@ -112,13 +112,13 @@ export const droneLights = () => lightsOf([...pods(DRONE_POD, 2.4, 6), [HOT, [0,
 /** A command drone's: its engines, and its lantern. */
 export const commandLights = () => lightsOf([...pods(COMMAND_POD, 1.7, 11), [CORE, [0, 0, 0], 5.2]]);
 
-/** Every machine's lights, its engines' in `tone`. `uPixel`: the world's units to a pixel, one unit off (see `pixelAt`). */
-export function lightsMaterial(tone) {
+/** Every machine's lights, its engines' in `tone`, its guns' in `tell`. `uPixel`: the world's units to a pixel, one unit off (see `pixelAt`). */
+export function lightsMaterial(tone, tell = TELL) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTone: { value: color(tone).lerp(color(0xffffff), 0.35) }, uPixel: { value: 0.002 }, uLantern: { value: 0 }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) } },
+    uniforms: { uTone: { value: color(tone).lerp(color(0xffffff), 0.35) }, uTell: { value: color(tell) }, uPixel: { value: 0.002 }, uLantern: { value: 0 }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec3 centre, kind; uniform float uPixel, uLantern; uniform vec3 uTone;
+    vertexShader: `attribute vec3 centre, kind; uniform float uPixel, uLantern; uniform vec3 uTone, uTell;
       #ifdef USE_INSTANCING
       attribute vec4 light;
       #else
@@ -134,7 +134,7 @@ export function lightsMaterial(tone) {
         vec4 c = stand * vec4(centre, 1.0);
         float unit = length(stand[0].xyz), pixel = uPixel * max(1.0, -c.z), size = kind.y * unit;
         vAt = position.xy; vStreak = 0.0;
-        vec3 white = ${glsl(SIGNAL)}, tone = mix(uTone, ${glsl(TELL)} * 1.2, light.x);
+        vec3 white = ${glsl(SIGNAL)}, tone = mix(uTone, uTell * 1.2, light.x);
         float near = smoothstep(6.0, 60.0, -c.z); // a hundred of them going by your cockpit must not blind you
         if (kind.x < 0.5) { // an engine's light: a point from afar, a small halo close by, white and wider as an order passes
           float least = pixel * (1.25 + 0.9 * light.y), r = size * (0.75 + 0.35 * light.z + 0.7 * max(light.x, light.y)), far = smoothstep(0.12, 0.8, least / r);
@@ -152,7 +152,7 @@ export function lightsMaterial(tone) {
           float tell = light.x, r = max(size * (0.25 + 0.75 * tell), pixel * (1.0 + 2.6 * tell));
           c.xy += position.xy * r;
           c.z += unit * 1.2;
-          vTone = vec4(mix(${glsl(TELL)}, vec3(1.0, 0.75, 0.45), 0.35 * tell) * 2.6, 0.95) * smoothstep(0.0, 0.35, tell);
+          vTone = vec4(mix(uTell, vec3(1.0, 0.75, 0.45), 0.35 * tell) * 2.6, 0.95) * smoothstep(0.0, 0.35, tell);
         } else { // a command drone's lantern
           c.xy += position.xy * max(size * (0.55 + 0.45 * uLantern), pixel * 3.0);
           c.z += unit * 2.0;

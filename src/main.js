@@ -593,6 +593,7 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
+      if (ev.dark) break; // it only goes dark
       audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's

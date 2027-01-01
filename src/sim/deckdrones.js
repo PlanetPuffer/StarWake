@@ -1,6 +1,7 @@
 // The drones of the Compact's destroyer (the destroyers' design, §5, C5): three in a rack on either flank. Someone close, a rack lets its three out; each goes to a
 // place of its own by its ship, hangs there and fires at whoever is nearest. No passes, no ramming, no formation. A rack fills again once its last is gone, never once it is
 // shot off. They are enemies of the role `deckdrone`, moved here and not by ai.js; the world steps them and makes them (world.js railIo).
+import { DRONE_GUN, DRONE_UNIT } from '../gen/warships/swarm.js';
 import { Quaternion, Vector3 } from 'three';
 
 /**
@@ -10,7 +11,7 @@ import { Quaternion, Vector3 } from 'three';
  */
 export const DRONES = Object.freeze({
   hull: 62, near: 350, waits: 1.5, lights: 0.8, apart: 10, again: 20, rises: 3, out: 66, speed: 45, off: Object.freeze([102, 150]), sways: 5, turn: 1.5, first: 2, every: 3.2, reach: 350,
-  bolt: Object.freeze({ damage: 2, speed: 220, spread: 2 }), radius: 4.5,
+  bolt: Object.freeze({ damage: 2, speed: 220, spread: 2 }), radius: 4.5, muzzle: DRONE_GUN * DRONE_UNIT,
   cells: Object.freeze([[5.3, -0.15, 0.3], [5.18, -0.15, 2.35], [5.04, -0.15, 4.4]].map(([x, y, z]) => Object.freeze([x * 5, y * 5, z * 5]))), // a right rack's (as they are drawn: gen/shipkit/destroyers.js MUZZLES); the left's the other way
 });
 const SIDES = Object.freeze([1, -1]), NAMES = Object.freeze(['rack-r', 'rack-l']), OVER = 1e-9, EASE = 2, AIMED = Math.cos(0.12), KEEPS = 60;
@@ -121,7 +122,7 @@ function fly(e, ship, dt, io, able) {
   f.quaternion.rotateTowards(_look.setFromUnitVectors(_v.copy(FORE).applyQuaternion(f.quaternion), _to).multiply(f.quaternion), DRONES.turn * dt);
   if (d.next > OVER || !able || e.stun > 0 || _v.copy(FORE).applyQuaternion(f.quaternion).dot(_to) < AIMED || !io.clear(ship, f.position, mark.position)) return;
   d.next = DRONES.every;
-  io.shoots(e, _at.copy(f.position).addScaledVector(_to, DRONES.radius), _to);
+  io.shoots(e, _at.copy(f.position).addScaledVector(_v.copy(FORE).applyQuaternion(f.quaternion), DRONES.muzzle), _to);
 }
 
 /** All of `ship`'s that are out, to `each`: it is gone, and they go dead with it. */

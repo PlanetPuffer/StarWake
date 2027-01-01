@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DESTROYERS, MUZZLES, racked } from '../src/gen/shipkit/destroyers.js';
+import { DESTROYERS, MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { get, peek } from '../src/render/kitbuild.js';
 import { HOW, WHEN } from '../src/gen/warships/fittings.js';
 import { NEAR, createDestroyers } from '../src/render/destroyerview.js';
@@ -108,9 +108,11 @@ test('each shot has its own way out: a hatch for each of eight missiles, a cell 
   assert.ok(MUZZLES.hegemony.gun[2] / DESTROYERS.hegemony.unit < box.min.z + 1 && MUZZLES.hegemony.charge[2] > 0, 'the gun fires at the bow, the charge drops astern');
 });
 
-test('a drone hung in its cell is at most 400 triangles', () => {
-  const alone = drawn({ ...DESTROYERS.compact, fittings: [], cuts: undefined, draw: racked }); // (the hull's break is not the drone's)
-  assert.ok(triangles(alone) > 0 && triangles(alone) <= 400, `${triangles(alone)}`);
+test("the Compact's with six drones is within the same limits, whole and from afar", () => {
+  for (const [fine, design, most] of [[true, DESTROYERS.compact, 14000], [false, DESTROYERS.compact.far, 6000]]) {
+    const sum = triangles(drawn(design)) + 6 * triangles(get({ swarm: 'deck' }, fine));
+    assert.ok(sum <= most, `${sum}`);
+  }
 });
 
 test('the navies wear their own colours', () => {

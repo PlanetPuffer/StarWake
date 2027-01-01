@@ -737,13 +737,13 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = ship.role === 'greatgate' ? gate.add(ship, PLACE) : isDestroyer(ship) ? destroyers.stand(ship) : isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' || ship.role === 'flagdrone' ? commandDroneMesh(ship.side, ship.role === 'flagdrone') : meshFor(ship);
+    const mesh = ship.role === 'deckdrone' ? destroyers.drone(ship) : ship.role === 'greatgate' ? gate.add(ship, PLACE) : isDestroyer(ship) ? destroyers.stand(ship) : isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' || ship.role === 'flagdrone' ? commandDroneMesh(ship.side, ship.role === 'flagdrone') : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh, whole: isWarship(ship) || onWarship(ship) || isDestroyer(ship), // drawn as a warship (warshipview.js), which shows its own hurt
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: isDestroyer(ship) || isWarship(ship) && !['organ', 'dreadnought'].includes(ship.role) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: ship.role === 'deckdrone' || isDestroyer(ship) || isWarship(ship) && !['organ', 'dreadnought'].includes(ship.role) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -870,7 +870,12 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
             if (e.ship.brood && e.life && e.ship.mind.foe && e.mesh.position.distanceTo(ev.pos) < FEED_REACH) e.life.gulp = 0;
           }
         }
-        const entry = ev.wreck ? ships.get(ev.id) : null;
+        if (ev.role === 'deckdrone') { // one of a destroyer's drones: dark with its ship, or broken up as the Swarm's are
+          const drone = ships.get(ev.id);
+          if (drone) destroyers.droneEnds(drone.mesh, !ev.dark);
+          if (ev.dark) break;
+        }
+        const entry = ev.wreck && ev.role !== 'deckdrone' ? ships.get(ev.id) : null;
         if (entry && ev.role === 'ironmaw') entry.mesh.userData.fly(1, { ...entry.mesh.userData.state, act: BOW.wide }); // its bow's halves fall open as it breaks
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) { if (isDestroyer(entry.ship)) destroyers.fell(entry.ship, ev.wreck.fall); else warships.fell(ev.id, ev.wreck.fall); }
