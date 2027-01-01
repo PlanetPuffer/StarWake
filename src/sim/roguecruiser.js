@@ -15,6 +15,7 @@ import { CAPITAL_ARRIVAL, CAPITAL_GRIND } from './capital.js';
 import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
+import { CAGED, FRESH, HULLS, PLATED, worstOf } from './roguecruiserback.js';
 import { createRogueGuns } from './roguecruiserguns.js';
 import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, tire, turnsOn } from './roguecruiserflight.js';
 
@@ -68,6 +69,9 @@ export function standHull(hull, act, lean, gone) {
 
 /** How far its hull reaches from its middle. */
 export const REACH = hullOf(SHEATH).reach;
+
+/** How much of a hit of `kind` the plates of `c` let through. */
+const plates = (c, kind) => (kind && kind === c.back.plated ? PLATED : 1);
 
 /** How much of a hit at `at` (its own frame, world units) tells on one open by `act`: on its skin, or on the neck that leaves bare. */
 export function takesAt(at, act) {
@@ -131,19 +135,19 @@ export function createRogueCruisers(world) {
   }
 
   /**
-   * It comes, shut, at a run, with the weapons it has in sector `sector`: out of your sight, or jumping in with a raid that does at `from`; `hull` times its own hull.
+   * It comes, shut, at a run, with the weapons it has in sector `sector`: out of your sight, or jumping in with a raid that does at `from`; as it remembers you, `back` (roguecruiserback.js).
    * With `dark`, where `{ position, quaternion }`, it only lies there, shut and cold, and nothing but its hull is there (`sim.darkCruiser`) till it wakes. Null with a cruiser or a battle here.
    */
-  function stand({ palette, sector, from = null, hull = 1, dark = null }) {
+  function stand({ palette, sector, from = null, back = FRESH, dark = null }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone, sector, payScale: 1,
-      ai: {}, harm: new Map(), mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
-      dmg: createDamageable({ hull: HULL * hull * sim.difficulty.hull }),
+      ai: {}, harm: new Map(), back, hurtBy: { player: {}, wing: {} }, mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `hurtBy`: your side's harm to it, by kind; `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
+      dmg: createDamageable({ hull: HULL * HULLS[back.escapes] * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
-      struckHull: (amount, at) => amount * (c.fly.leaving ? PLATES[0] + (PLATES[1] - PLATES[0]) * c.fly.worn : 1) * (at ? takesAt(toLocal(c, at, _at), c.fly.act) : 1 - (1 - SKIN.takes) * (1 - c.fly.act)),
+      struckHull: (amount, at, vel, from, by, source, kind) => amount * plates(c, kind) * (c.fly.leaving ? PLATES[0] + (PLATES[1] - PLATES[0]) * c.fly.worn : 1) * (at ? takesAt(toLocal(c, at, _at), c.fly.act) : 1 - (1 - SKIN.takes) * (1 - c.fly.act)),
       stood: { act: -1, lean: 0, gone: 0 },
       roused: null, // while it lies dark: whether what hit it was your side's (see the world's rouse)
     });
@@ -178,9 +182,9 @@ export function createRogueCruisers(world) {
       part.idle = true;
       part.arrival = c.arrival;
       part.mending = false;
-      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED);
+      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED) * (p.kind === 'engine' && c.back.escapes > 0 ? CAGED : 1);
       part.of = p.name; // which of its plan's it is, for its view
-      if (p.takes !== 1) part.struckHull = (amount) => amount * p.takes;
+      if (p.takes !== 1 || c.back.plated) part.struckHull = (amount, at, vel, from, by, source, kind) => amount * p.takes * plates(c, kind);
       part.plate = p;
     }
     guns.fit(c, c.sector);
@@ -192,7 +196,7 @@ export function createRogueCruisers(world) {
     after(c);
     turnsOn(c.fly, target, around);
     sim.waveCruiser = c;
-    emit({ type: 'sheath', what: 'comes', found, id: c.id, pos: f.position.clone() });
+    emit({ type: 'sheath', what: 'comes', found, escapes: c.back.escapes, plated: c.back.plated, id: c.id, pos: f.position.clone() });
   }
 
   /** The one that lies dark wakes; `found` by your side, before its time. What harm its hull has it keeps. */
@@ -289,6 +293,7 @@ export function createRogueCruisers(world) {
     c.alive = false;
     sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
     sim.waveCruiser = null;
+    sim.rogueCruiserEnd = { fled: true, by: worstOf(c.hurtBy) };
     emit({ type: 'sheath', what: 'gone', id: c.id, pos: c.flight.position.clone() });
   }
 
@@ -339,6 +344,7 @@ export function createRogueCruisers(world) {
     if (!c.alive) return;
     if (c === sim.darkCruiser) wake(true);
     c.alive = false;
+    sim.rogueCruiserEnd = { fled: false, by: null };
     if (by) {
       for (const p of c.parts) if (p.alive) world.destroy(p, by);
       world.bounty(c, by);
