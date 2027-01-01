@@ -34,9 +34,9 @@ Today's, from `ROLE_STATS` (`src/sim/ai.js`), `POINTS` (`world.js`), `WAVE_WEIGH
 | Wave weight | 2 | not listed (1) | leads: the wave is 0.9 (Bombard) or 0.8 (Vigil) of its size | 7 | 7 |
 
 - **Hull by sector:** the usual scale (`difficulty(s).hull`): 1.48 at sector 5, 1.60 at 6, then 0.06 a sector to 2.5. The plates' 40, the parts' shares and the drones' hull grow with it. The shield is scaled and comes back as every role's does (`ROLE_STATS`, `createDamageable`).
-- **Weight 7** is work in proportion to a gunboat's (540 to 580 against 200) and one more for plates and parts. Bounds 6 to 9, set by the bands. As with the flyers, it is the first gun's work that counts.
+- **Weight 7** was work in proportion to a gunboat's (540 to 580 against 200) and one more for plates and parts. With the hulls since raised the work is 920 and 1,080, so by that reckoning it would be higher. Bounds 6 to 9, set by the bands. As with the flyers, it is the first gun's work that counts.
 - **Pay:** 380 for the ship, 120 for its parts (20 a plate; or 60 the dish, 30 a rack), each once. The ships it replaces pay about as much together: a sector's credits may not fall or rise by more than 5% (bounds 450 to 590, always between the dropship and the cruiser).
-- **How long it lasts**, aimed at and to be measured: average hand 20 to 40 s, weak 45 to 75 s, at most 150, good 12 to 25 s, once they shoot at it and not at its drones. If it is too easy or too hard, change its hull or how often it attacks, never the harm of one blow.
+- **How long it lasts**, aimed at and to be measured: average hand 20 to 40 s, weak 45 to 75 s, good 12 to 25 s, once they shoot at it and not at its drones. If it is too easy or too hard, change its hull or how often it attacks, never the harm of one blow.
 - **Its shape for hits** is boxes along the hull (`src/sim/hullboxes.js`), never one sphere: at 100 long a sphere would take shots 40 wide of it.
 - **It flies** nose on its mark, slowly: the Hegemony's holds 350 to 600 off, the Compact's 450 to 750. Farther off than that it comes in at full speed. It keeps clear of bodies and of its friends' hulls by the shared rule (`bodyclear.js`). It never rams and never flees.
 
@@ -351,6 +351,7 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 | average | 13.7 | 31.8 | 22 | 12.1 | 33.0 | 23 |
 | good | 2.9 | 14.0 | 24 | 2.7 | 14.5 | 24 |
 
+- **The weak hand misses its aim** of 45 to 75 s: 96 and 95, and only 10 of 24 finish the Hegemony's. With one hull the three hands stand some 1 : 2.3 : 7 apart, so a hull that gives the weak 75 s gives the good some 11 and the average some 25.
 - **With the Compact's drones shot at too** (each hand goes for the nearest) an average hand needs some 48 s, and a weak one often does not finish in four minutes. No hull meets the aims both ways; section 2 asks for the first.
 - **Gun by gun** (average hand, 16 seeds, seconds, Hegemony / Compact): pulse 32 / 30, beam carbine 31 / 28, arc caster 70 / 63, scatter gun 15 / 21, needlegun 26 / 33, rail 34 / 39, ricochet 40 / 48, mass driver 39 / 49, acid sprayer 23 / 21. The arc caster alone is far slower.
 - **Explosives alone**, no gun: there is no explosive gun, and a second weapon waits for its charges. A good hand needs 52 s (mines) to 148 s (flak) against the Hegemony's, 94 to 170 against the Compact's, and never does it with the swarm; an average one does it with mines only.

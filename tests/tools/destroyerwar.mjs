@@ -15,7 +15,9 @@ const HOOK = `export async function load(url, context, next) {
   if (!text.includes(head)) throw new Error('destroyerwar.mjs: world.js no longer has the hurt it reads');
   const counts = '(sector.battle?.destroyers ? destroyersOf(';
   if (!text.includes(counts)) throw new Error('destroyerwar.mjs: world.js no longer has the count it reads');
-  return { ...read, source: text.replace(counts, () => '(sector.battle?.destroyers && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
+  const field = '  function freeEnemies() {';
+  if (!text.includes(field)) throw new Error('destroyerwar.mjs: world.js no longer has the field it reads');
+  return { ...read, source: text.replace(field, () => '  globalThis.inField = freeEnemies;\\n' + field).replace(counts, () => '(sector.battle?.destroyers && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
 }`;
 const NEAR = 1000; // off the enemy capital's middle
 const opts = { sector: 8, side: 'compact', hands: 'average', seeds: 12, from: 1, only: '' }, args = process.argv.slice(2);
@@ -47,13 +49,12 @@ function battle(seed, destroyers) {
     if (cap && cap.flight.position.distanceTo(sim.player.flight.position) < NEAR) { near++; now.near++; }
     now.steps++;
     for (const c of sim.capitals) roles.set(c.id, 'capital');
-    let count = 0, held = 0;
+    let count = 0;
     for (const e of sim.enemies) {
       if (!roles.has(e.id)) roles.set(e.id, e.role);
       if (e.alive && !e.friendly && e.task && !e.mount) count++;
-      if (!e.mount && !e.moored && e.role !== 'deckdrone') held++;
     }
-    steps++; out += count; most = Math.max(most, count); full = Math.max(full, held / sim.fieldMax);
+    steps++; out += count; most = Math.max(most, count); full = Math.max(full, globalThis.inField() / sim.fieldMax);
     for (const e of sim.enemies) if ((e.role === 'destroyerhegemony' || e.role === 'destroyercompact') && !all.has(e.id)) all.set(e.id, { e, yours: e.side === opts.side, came: t, fell: null, off: 0, steps: 0 });
     for (const d of all.values()) {
       if (!d.e.alive) d.fell ??= t;

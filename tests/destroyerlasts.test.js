@@ -12,9 +12,9 @@ for (const navy of ['hegemony', 'compact']) {
     assert.ok(all.every((r) => r.down) && took >= 20 && took <= 40, `${took.toFixed(1)} s`);
     assert.ok(all.filter((r) => r.off.length).length >= SEEDS.length / 2);
   });
-  test(`${navy}: a good hand needs 12 to 25 s, a weak one at most 150`, () => {
+  test(`${navy}: a good hand needs 12 to 25 s, and a weak one's time, over its aim of 45 to 75, grows no worse`, () => {
     const good = mean(fly('good').map((r) => r.took)), weak = mean(fly('weak').map((r) => r.took));
     assert.ok(good >= 12 && good <= 25, `good ${good.toFixed(1)} s`);
-    assert.ok(weak <= 150, `weak ${weak.toFixed(1)} s`);
+    assert.ok(weak <= 150, `weak ${weak.toFixed(1)} s, a guard against worse and not the aim`);
   });
 }
