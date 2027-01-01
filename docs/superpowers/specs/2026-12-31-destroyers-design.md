@@ -49,7 +49,7 @@ All *(Proposed)* but the counts, which are the owner's.
 | Ordinary sectors in a navy's space, with a wave in space; planet skies high enough for it; never in a ground fight | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 7 of its wave's weight, gunboats and frigates first |
 | Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
 | Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 14 of weight each (`DESTROYER_WEIGHT.theirs`) |
-| Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | your capital's `BATTLE_ESCORT` pair. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
+| Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | none: your capital's `BATTLE_ESCORT` pair comes too. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
 | An attack on your base, the ships above | sector 7 | 1 | the heavies of one group (`baseraiders.js`, `HEAVIES`) |
 
 - **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.

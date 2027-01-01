@@ -8936,10 +8936,13 @@ const at = new Vector3(), turn = new Quaternion();
     if (k !== 1) toughen(e, k);
   };
 
-  /** `fleet`'s escort (see battle.js BATTLE_ESCORT) jumps in off its capital's flank toward `foe`, spread along it. */
+  /** `fleet`'s first destroyer, where it has one, and its escort (see battle.js BATTLE_ESCORT) jump in, the escort off its capital's flank toward `foe`, spread along it: the rival's destroyer comes in its escort's place. */
   function escortFor(fleet, foe) {
     const cap = fleet.cap, pos = cap.flight.position;
-    if (destroyersFor(fleet) > 0) return bringDestroyer(fleet, 0);
+    if (destroyersFor(fleet) > 0) {
+      bringDestroyer(fleet, 0);
+      if (fleet !== battle.ours) return;
+    }
     const toward = foe.flight.position.clone().sub(pos).normalize(), along = forwardOf(cap.flight.quaternion, new Vector3());
     const roles = BATTLE_ESCORT.flatMap((g) => Array.from({ length: g.count }, () => g.role));
     roles.forEach((role, i) => {

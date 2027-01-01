@@ -35,12 +35,14 @@ test('a rival navy brings two, from sector 9 three, your own one, then two, and 
   assert.deepEqual([destroyersOf('bloom', 12, false), destroyersOf('bloom', 12, true)], [0, 0]);
 });
 
-for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: the first of each comes with its capital in place of the gunboat and the frigate, the others jump in later, each at its time`, () => {
+for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: the first of each comes with its capital, yours beside the gunboat and the frigate, the rival's in their place, the others jump in later, each at its time`, () => {
   const { out } = comers(DESTROYERS_AT[2] + 20, { side, rival: OTHER[side], number: 9 }), ours = big(out, side), theirs = big(out, OTHER[side]);
   assert.deepEqual([ours.length, theirs.length], [2, 3]);
   assert.ok(ours.every((c) => c.friendly) && theirs.every((c) => !c.friendly));
   for (const list of [ours, theirs]) list.forEach((c, i) => assert.ok(i === 0 ? c.at < 10 : c.at >= DESTROYERS_AT[i] && c.at < DESTROYERS_AT[i] + 15, `${i} at ${c.at}`));
-  assert.equal(out.filter((c) => c.at < 10).length, 2, 'no gunboat and no frigate beside them');
+  const first = (friendly) => out.filter((c) => c.at < 10 && c.friendly === friendly).map((c) => c.role).sort();
+  assert.deepEqual(first(true), [`destroyer${side}`, 'frigate', 'gunboat'], 'you keep your escort');
+  assert.deepEqual(first(false), [`destroyer${OTHER[side]}`], 'the rival gives up its own');
   assert.ok([...ours, ...theirs].every((c) => c.far > 300), 'clear of its capital');
 });
 
