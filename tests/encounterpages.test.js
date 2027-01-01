@@ -82,6 +82,6 @@ test("the rogues' cruiser has a cruiser's page: what it is, its stages, its part
   const told = `${f.description} ${f.tip}`;
   for (const word of ['40%', `${LEAVES * 100}%`, 'combines its attacks', 'fins', 'guns', 'engines', 'stripe', 'armour', 'plate', 'cage', 'bounty']) assert.ok(told.includes(word), word);
   // What shooting each off takes from it is told on the part's own line.
-  const gives = [/push is gone/, /attacks are over/, /lightning is over/, /one beam/, /slower/];
+  const gives = [/push is gone/, /their attacks stop/, /lightning is over/, /one beam/, /slower/];
   f.parts.forEach((p, i) => assert.match(p.description, gives[i], p.role));
 });
