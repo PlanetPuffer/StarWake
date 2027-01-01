@@ -176,9 +176,18 @@ function buildSound(ctx, every) {
   const playing = { seed: null, environment: null }; // whose music it is
   let stopTicking = null;
 
-  const held = ctx.createGain();
-  held.gain.value = HELD;
-  held.connect(mix.bus('yours'));
+  // What is held leads through here to your bus, as loud as the level it `follows` (volume.js: the bus of that kind).
+  const helds = new Map();
+  const heldTo = (follows = 'yours') => {
+    let held = helds.get(follows);
+    if (!held) {
+      held = ctx.createGain();
+      held.gain.value = HELD;
+      held.connect(mix.bus('yours', follows));
+      helds.set(follows, held);
+    }
+    return held;
+  };
   /** `param` as it is asked for every frame, moved only when the answer has changed: each move is an event for the audio thread to keep. */
   const follow = (param) => {
     let at = param.value;
@@ -190,7 +199,8 @@ function buildSound(ctx, every) {
   };
 
   /** The loudness of a held sound ending in `gain`, which leads on only while it is heard: what leads nowhere costs the audio thread nothing. */
-  const heldBy = (gain) => {
+  const heldBy = (gain, follows) => {
+    const held = heldTo(follows);
     gain.gain.value = 0;
     const to = follow(gain.gain);
     let on = false, gone = 0; // `gone`: when its last fade is over
@@ -214,7 +224,7 @@ function buildSound(ctx, every) {
   engFilter.frequency.value = 300;
   const engGain = ctx.createGain();
   engGain.gain.value = 0;
-  engFilter.connect(engGain).connect(held);
+  engFilter.connect(engGain).connect(heldTo('ships'));
   const engNoise = ctx.createBufferSource();
   engNoise.buffer = kit.brown;
   engNoise.loop = true;
@@ -378,7 +388,7 @@ function buildSound(ctx, every) {
   tunnelWind.gain.value = TUNNEL.air;
   tunnelNoise.connect(tunnelAir).connect(tunnelWind).connect(tunnelGain);
   tunnelNoise.start();
-  const tunnel = heldBy(tunnelGain);
+  const tunnel = heldBy(tunnelGain, 'ships');
 
   // The Starwake's chord, under its engine: made the first time it is heard, since few fly it (see setChord).
   let chord = null;
@@ -395,12 +405,12 @@ function buildSound(ctx, every) {
       osc.start();
     }
     open.connect(gain);
-    return { gain: heldBy(gain), bright: follow(open.frequency) };
+    return { gain: heldBy(gain, 'ships'), bright: follow(open.frequency) };
   }
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
-  const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
-  const fire = heldBy(fireGain), flare = heldBy(flareGain), guns = { far: heldBy(gunsFar), near: heldBy(gunsNear) };
+  const wind = { gain: heldBy(windGain, 'ships'), pitch: follow(windFilter.frequency) };
+  const fire = heldBy(fireGain, 'ships'), flare = heldBy(flareGain), guns = { far: heldBy(gunsFar, 'guns'), near: heldBy(gunsNear, 'guns') };
   const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
@@ -408,7 +418,7 @@ function buildSound(ctx, every) {
   return {
     /** What is heard (mix.js `hear`). An example in a menu opens your own bus without what is held on it (your engine). */
     hear(gains, what, atOnce) {
-      held.gain.value = Array.isArray(what) ? 0 : HELD;
+      for (const held of helds.values()) held.gain.value = Array.isArray(what) ? 0 : HELD;
       mix.hear(gains, what, atOnce);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),

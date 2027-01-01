@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { DOCK_SOUNDS, soundGains, soundPurchase } from '../src/audio/dock.js';
 import { BUSES } from '../src/audio/mix.js';
 import { RANKS, SHIPS, buy, startingProgress } from '../src/sim/progress.js';
@@ -11,7 +12,7 @@ import { improveCapital } from '../src/sim/capitalstate.js';
 import { MAX_LEVEL } from '../src/sim/arsenal.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 
-const ON = { music: 1, effects: 1, off: false };
+const ON = mergeVolume({ music: 1, effects: 1, off: false });
 /** What is asked of an audio, as `[sound, ...arguments]`. */
 function asking() {
   const asked = [];

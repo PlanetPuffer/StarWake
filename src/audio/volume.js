@@ -16,7 +16,7 @@ export const KINDS = Object.freeze({
   hits: { label: 'Hits and explosions', buses: ['hits', 'blasts'], example: ['explosion', 1] },
   ships: { label: 'Ships and engines', buses: ['ships'], example: ['jumpIn'] },
   warn: { label: 'Warnings and messages', buses: ['warn'], example: ['lockTone'], caution: 'These warn you of missiles.' },
-  menus: { label: 'Menus', buses: ['dock'], example: ['pickup', 'consumable'] },
+  menus: { label: 'Menus and pickups', buses: ['dock'], example: ['pickup', 'consumable'] },
 });
 
 const FADERS = ['overall', ...Object.keys(KINDS)];
