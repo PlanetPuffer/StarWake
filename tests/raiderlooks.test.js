@@ -90,7 +90,10 @@ test('each is two draws, or one with no engines, inside its triangles, near and 
   }
 });
 
-test('what the Bloom captures is its builder’s hull still: one part lost and grown again that nothing stands on, no more than 1.3 of its triangles near or far, its guns where they were', () => {
+const GROWN_LEAST = 20; // triangles a captured ship has at least where the plain one has none: its plates, and what grew
+/** Where each of `built`'s triangles is, as words. */
+const corners = ({ geometry }) => { const p = geometry.attributes.position.array; return Array.from({ length: p.length / 9 }, (_, i) => p.slice(9 * i, 9 * i + 9).join()); };
+test('what the Bloom captures is its builder’s hull still: one part lost and grown again that nothing stands on, no more than 1.3 of its triangles near or far, its guns where they were', (t) => {
   for (const { role, side, alt, name } of every()) {
     const losses = RAIDER_SIDES.includes(side) && lossesFor(role, side, alt);
     if (!losses) continue;
@@ -100,8 +103,11 @@ test('what the Bloom captures is its builder’s hull still: one part lost and g
       for (const fine of [true, false]) {
         const bare = get(raiderSpec(role, side, { alt }), fine), taken = get(raiderSpec(role, side, { alt, captured }), fine), share = triangles(taken) / triangles(bare);
         assert.ok(share <= 1.3, `${name} ${captured} ${fine ? 'near' : 'far'}: ${share.toFixed(2)}`);
+        const plain = new Set(corners(bare)), grown = corners(taken).filter((c) => !plain.has(c)).length;
+        t.diagnostic(`${name} ${captured} ${fine ? 'near' : 'far'}: ${grown} triangles of its own`);
+        assert.ok(grown >= GROWN_LEAST, `${name} ${captured} ${fine ? 'near' : 'far'}: ${grown} triangles that the plain one has not, of the shell laid on it and what grew`);
         assert.ok(taken.geometry.attributes.position.array.every(Number.isFinite), name);
-        assert.deepEqual(taken.guns, bare.guns, name);
+        assert.deepEqual(taken.muzzles(), bare.muzzles(), name);
       }
     }
   }
