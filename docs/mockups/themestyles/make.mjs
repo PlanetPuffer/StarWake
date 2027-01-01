@@ -1,7 +1,7 @@
 // Three main themes to choose from, each in its own style. Renders one and mixes it:
 //   node docs/mockups/themestyles/make.mjs <B|C|D> <folder> [--only part,part] [--from s --to s] [--notes <folder>] [--jobs 2]
 // <folder>/<style>/<part>.f32 is kept, so a second run with --only makes those parts alone anew. `--only none` only mixes.
-// --from, --to: a short piece of it, for trying (its parts are kept apart). --notes: see ../musicscale/recorded.mjs.
+// --from, --to: a short piece of it, for trying (all it writes is named <style>-try). --notes: see ../musicscale/recorded.mjs.
 // Out: <folder>/<style>.wav, <style>-tune.wav (who carries the tune) and <style>-rest.wav, before the last stage.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -44,9 +44,9 @@ if (isMainThread) {
     for (let i = 0; i < length; i++) send[i] = hp(send[i]);
     convolve(send, answer, bus);
     sums[part] = bus.map((b, e) => b.map(slopes[e]));
-    write(`${folder}/${style}-${part}.wav`, sums[part]);
+    write(`${out}-${part}.wav`, sums[part]);
   }
-  write(`${folder}/${style}.wav`, finish(sums.tune.map((b, e) => b.map((x, i) => x + sums.rest[e][i])), TARGET));
+  write(`${out}.wav`, finish(sums.tune.map((b, e) => b.map((x, i) => x + sums.rest[e][i])), TARGET));
 } else {
   const { style, name, out, notes, from, to, length } = workerData, { PARTS } = await import(`./style${style}.mjs`), { play, player, dry = 0.9 } = PARTS[name], events = cut(play, from, to);
   const { recorded } = player.code ? {} : await import('../musicscale/recorded.mjs');

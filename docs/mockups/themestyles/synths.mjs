@@ -1,6 +1,6 @@
 // Old analogue synthesisers and soft drums by code, for style B. Each is `(notes, length) => { near: [left, right], far }`:
 // what the two ears get, and what goes to the tail. A note: `{ at, to, midi, v }` in seconds.
-import { RATE, biquad, chance, clamp, hz, through } from '../musicscale/dsp.mjs';
+import { RATE, biquad, chance, clamp, hz } from '../musicscale/dsp.mjs';
 
 /** A saw with its corner rounded off, so that it does not ring: call with the step a sample (pitch / RATE). */
 function saw(p) {
@@ -86,6 +86,7 @@ export function lead(notes, length, { echo, slide = 0.045 }) {
   const out = pair(length);
   for (const [v2, off] of [[1, -4], [0.9, 5], [0.45, -1200]].entries()) {
     const [loudness, cents] = off, rnd = chance(40 + v2), osc = saw(rnd()), lp = ladder(), drift = wander(rnd, 6, 0.9);
+    if (!notes.length) continue;
     let pitch = notes[0].midi, k = -1, loud = 0, open = 0, since = 0;
     const from = Math.ceil(notes[0].at * RATE) + 1;
     for (let i = from; i < length; i++) {

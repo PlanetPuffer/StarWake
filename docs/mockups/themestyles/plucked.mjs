@@ -1,4 +1,4 @@
-// What is struck or plucked by code: a felt piano close by (style C), a distorted low string and a growling bass (style D).
+// What is struck or plucked by code: a felt piano close by (style C), a distorted low string, a growling bass and a shaker of steel shot (style D).
 import { RATE, biquad, chance, clamp, hz, through } from '../musicscale/dsp.mjs';
 const pair = (length) => [new Float32Array(length), new Float32Array(length)];
 
@@ -88,4 +88,13 @@ export function growl(notes, length) {
   }
   through(buf, biquad('low', 3200, 0.6), biquad('high', 32, 0.7));
   return { near: [buf, buf.slice()], far: buf.map((x) => x * 0.3) };
+}
+/** Steel shot in a can, shaken hard: every shake is two hundred small knocks, thrown forward and caught. */
+export function shaker(notes, length) {
+  const near = [new Float32Array(length), new Float32Array(length)], rnd = chance(83);
+  for (const { at, v } of notes) for (let k = 0; k < 220; k++) {
+    const t = at - 0.012 + 0.016 * Math.abs(rnd.normal()) + (k % 4 ? 0 : 0.045 * rnd()), from = Math.floor(t * RATE), f = (4800 + 5200 * rnd()) / RATE, loud = v * (0.55 + 0.45 * rnd()) * 0.07, side = 0.35 + 0.3 * rnd(), p = rnd();
+    for (let i = 0; i < 260 && from + i < length; i++) if (from + i >= 0) { const y = loud * Math.sin(2 * Math.PI * (f * i + p)) * Math.min(1, i / 24) * Math.exp(-i / 48); near[0][from + i] += y * (1 - side); near[1][from + i] += y * side; }
+  }
+  return { near, far: near[0].map((x, i) => (x + near[1][i]) * 0.5) };
 }

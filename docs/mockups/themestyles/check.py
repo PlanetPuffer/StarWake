@@ -45,9 +45,11 @@ for n in notes:
     a, b = int((n['at'] + .06) * R), int(min(n['to'], n['at'] + 1.6) * R)
     want = 440 * 2 ** ((n['midi'] - 69) / 12)
     seg = t[a:b] * np.hanning(b - a)
-    spec = np.abs(np.fft.rfft(seg, 1 << 19)); f = np.fft.rfftfreq(1 << 19, 1 / R)
-    w = (f > want * 2 ** (-.6 / 12)) & (f < want * 2 ** (.6 / 12))
-    off.append((1200 * np.log2(f[w][spec[w].argmax()] / want), n['midi'], round(n['at'], 1)))
+    spec = np.abs(np.fft.rfft(seg, 1 << 19))
+    # by eight overtones together: a short low note's ground tone alone reads up to 40 cents wrong
+    cents = np.arange(-80, 81)
+    fits = [sum(spec[round(h * want * 2 ** (c / 1200) * (1 << 19) / R)] ** .5 for h in range(1, 9)) for c in cents]
+    off.append((cents[np.argmax(fits)], n['midi'], round(n['at'], 1)))
     lead.append(max(level(band(t[a - 1000:b + 1000], lo, lo * 2)) - level(band(r[a - 1000:b + 1000], lo, lo * 2)) for lo in (250, 500, 1000, 2000)))
 c = np.array([o[0] for o in off])
 print(f'  tune ({name}): {len(c)} notes, middle {np.median(c):.0f} cents, worst', [(round(float(o[0])), *o[1:]) for o in sorted(off, key=lambda o: -abs(o[0] - np.median(c)))[:4]])
