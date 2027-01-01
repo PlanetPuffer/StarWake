@@ -55,7 +55,7 @@ const SIDE = 0.8;                            // the most a sound sits to one sid
 // shot was nearly half of what a fleet battle cost the audio thread.
 const SIDES = 5, DEPTHS = 4;
 const BEHIND = 520, OPEN = 20000; // Hz: what comes through a wall (muffle), and all of it
-const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
+const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned, when it is given one ear, as a place always is (`placeOf`): this takes it back
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
 // The tails of the baked sounds (baked/voice.js): so many at once, the oldest drawn back over `back` seconds, as a rapid gun's is at its next shot; under a warning at `hushed`.
 const TAILS = Object.freeze({ most: 8, back: 0.05, hushed: 0.5, by: ['warn', 'lock', 'blow', 'bared', 'alarm'] });
@@ -144,13 +144,14 @@ export function createMix(ctx, destination) {
     buses[name] = { input, inputs: new Map([[name, input]]), out: duck, wall: null, dull: false, duck: duck.gain, cut, set: new Map(), cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
   }
 
-  /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
+  /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there: one point, so one ear of what is wide (a panner is 3 to 6 dB louder with two, for all in it). */
   const placeOf = (bus, near, side) => {
     const across = Math.round((Math.max(-1, Math.min(1, side)) + 1) / 2 * (SIDES - 1)), depth = Math.round(Math.sqrt(Math.min(1, near)) * (DEPTHS - 1)), key = across * DEPTHS + depth;
     let place = bus.places.get(key);
     if (!place) {
       place = ctx.createBiquadFilter();
       place.type = 'lowpass';
+      Object.assign(place, { channelCount: 1, channelCountMode: 'explicit' });
       place.frequency.value = FAR_DULL * (NEAR_BRIGHT / FAR_DULL) ** (depth / (DEPTHS - 1));
       const pan = ctx.createStereoPanner();
       pan.pan.value = (across / (SIDES - 1) * 2 - 1) * SIDE;

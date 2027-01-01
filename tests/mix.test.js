@@ -57,6 +57,15 @@ test('one of yours in the middle is as loud as one beside it that goes through a
   assert.ok(Math.abs(beside.gain * Math.cos(Math.PI / 4) - 0.97 * here.gain) < 1e-9);
 });
 
+test('a place takes what it is given as one ear, so a sound there is as loud whatever else rings there', () => {
+  const { mix } = mixed();
+  for (const where of [mix.open('blasts', 0, 1, { near: 0.5, side: 0.5 }), mix.tail('blasts', 0, 1, { near: 0.5, side: -0.5 })]) {
+    const [place] = where.to, [pan] = place.to;
+    assert.deepEqual([place.channelCount, place.channelCountMode, pan.kind], [1, 'explicit', 'pan']);
+  }
+  assert.notEqual(mix.open('blasts', 0, 1).to[0].channelCountMode, 'explicit', 'and yours stays as wide as it is');
+});
+
 test('sounds from one place share its filter and panner', () => {
   const { mix } = mixed();
   const [a, b, c] = [0.5, 0.51, -0.9].map((side) => mix.open('guns', 0, 1, { near: 0.5, side }).to[0]);
