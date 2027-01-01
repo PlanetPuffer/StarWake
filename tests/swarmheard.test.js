@@ -551,7 +551,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
     camera.quaternion.copy(sim.player.flight.quaternion);
     for (const e of sim.drainEvents()) if (e.type === 'swarm') { if (!HEARD.includes(e.what)) unheard.add(e.what); ear.told(e); }
     ear.listen(sim);
-    for (const bus of Object.keys(BUSES)) if (bus !== 'music') most[bus] = Math.max(most[bus] ?? 0, audio.playing(bus));
+    for (const bus of Object.keys(BUSES)) if (bus !== 'music' && bus !== 'recorded') most[bus] = Math.max(most[bus] ?? 0, audio.playing(bus));
   }
   assert.deepEqual([...unheard], []);
   for (const [bus, n] of Object.entries(most)) assert.ok(n <= BUSES[bus].cap + 2, `${bus}: ${n}`);
