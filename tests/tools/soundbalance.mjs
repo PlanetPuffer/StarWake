@@ -2,12 +2,17 @@
 import { spawnSync } from 'node:child_process';
 import { over } from '../../docs/mockups/soundweight/measure.js';
 import { RATE } from '../../src/audio/baked/dsp.js';
+import { RECORDED } from '../../scripts/film/sound.mjs';
 
 const ALL = ['yours', 'guns', 'hits', 'ships', 'warn', 'music', 'menus'], but = (...kept) => ALL.filter((kind) => !kept.includes(kind));
 /** What the sliders hold at nought for each recording: `null`, nothing. */
 export const MUTED = { all: null, rest: ['music'], music: but('music'), warn: but('warn'), others: ['warn'] };
 
-const samples = (pcm) => { const b = Buffer.from(pcm, 'base64'); return new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+/** A recording's samples at the RATE all here is measured at. */
+export function samples(pcm) {
+  const b = spawnSync('ffmpeg', ['-v', 'error', '-f', 's16le', '-ar', `${RECORDED}`, '-ac', '2', '-i', '-', '-ar', `${RATE}`, '-f', 's16le', '-'], { input: Buffer.from(pcm, 'base64'), maxBuffer: 1e9 }).stdout;
+  return new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+}
 const less = (a, b) => a.map((v, i) => v - b[i]);
 /** The stages as spans of seconds `[name, from, until]`, from what the game played (`played`, `[second, phase, 'music at level n']`), told (`told`, 'n s words') and its end. */
 export function stages(played, told = [], end) {

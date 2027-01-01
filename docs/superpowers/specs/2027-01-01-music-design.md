@@ -72,7 +72,7 @@ The built game served as it is played, in headless Chrome, a real run from its l
 |---|---|---|
 | The fight's pack is here | as the game opens, before the first run | before the first fight |
 | Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. Every other sound of the game holds 17.3 beside it, on both builds | 40 MB |
-| Audio thread | 28 ms a second at level 2; the band's fight without the pack 29 in the same sector. A busier half hour: 42 at level 2, 38 to 41 at level 4, so level 4 costs no more than level 2 | 1.5% of a core over a scene without music: not measured against silence |
+| Audio thread, seven ships of a wave about you, music at its top level (`soundlive.mjs thread`) | 44.8 and 41.4 ms a second, one after the other with a build without this music: 43.4 and 42.0. A busier half hour gave 49.3 and 43.6 against 33.3 and 47.4 | no more than 15% over that build |
 | Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
 
 ### The ways weighed
@@ -306,17 +306,18 @@ share stays nearly whole; the calm pieces play 2 dB quieter than they were and t
 
 | Stage of one flight | Before | After |
 |---|---|---|
-| Calm, the piano | -24.2 (-25.0) | -25.8 (-27.0) |
-| Calm, the Bloom's | -29.1 (-31.8) | -29.9 (-33.7) |
-| Calm, the synths | -24.8 (-25.7) | -26.3 (-27.6) |
-| Calm, the title's | -23.8 (-23.9) | -25.3 (-25.8) |
-| Level 1 | -26.4 (-30.5) | -25.3 (-28.1) |
-| Level 2 | -27.3 (-31.6) | -24.4 (-26.0) |
-| Level 3 | -22.1 (-24.0) | -19.7 (-20.6) |
-| Level 4 | -25.3 (-27.7) | -21.2 (-22.0) |
-| Level 4, badly hurt | -24.7 (-27.2) | -21.4 (-22.4) |
+| Calm, the piano, 50 s (its first 9 s, before the fight) | -24.4 (-25.1); -21.9 (-22.0) | -25.9 (-27.1); -23.8 (-24.1) |
+| Calm, the Bloom's, 50 s | -29.3 (-31.9) | -30.1 (-33.8) |
+| Calm, the synths, 50 s | -24.9 (-25.8) | -26.4 (-27.7) |
+| Calm, the title's, 50 s | -23.8 (-23.9) | -25.4 (-25.8) |
+| Level 1 | -25.2 (-28.1) | -24.6 (-26.4) |
+| Level 2 | -27.3 (-32.3) | -24.8 (-26.2) |
+| Level 3 | -24.8 (-27.3) | -21.9 (-22.7) |
+| Level 4 | -24.8 (-27.1) | -20.7 (-21.3) |
+| Level 4, badly hurt | -25.4 (-28.7) | -22.2 (-22.7) |
+| Level 4, mended | -24.8 (-27.1) | -21.5 (-22.2) |
 
-A warning in its own range stands 0.4 to 2.5 dB clearer of a fleet battle than it did, and 1.8 to 9.4 dB clearer of the music alone at its place nearest to it (`warnclear.mjs --music`). Over the whole range of hearing it stands less far above all the rest, as the music round it is fuller: 1.8 dB at level 3, where it was 3.3.
+A warning in its own range stands 0.4 to 2.5 dB clearer of a fleet battle than it did, and 1.8 to 9.4 dB clearer of the music alone at its place nearest to it (`warnclear.mjs --music`). Over the whole range of hearing it stands less far above all the rest, as the music round it is fuller: 4.6 dB at level 3, where it was 6.3, and 4.5 at level 4, where it was 5.9.
 
 **(Owner approved the recording, 1 January 2027; its pack is in `music/`.)** **(Built) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
 It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of the joins, the five levels, hurt and "what nobody planned" from that. Where the tables left room:

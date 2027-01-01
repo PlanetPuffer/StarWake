@@ -24,7 +24,7 @@ import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
 import { CALM } from '../../src/audio/turns.js';
 import { seedFor } from '../../src/gen/scene.js';
-import { OFFLINE } from '../../scripts/film/sound.mjs';
+import { OFFLINE, RECORDED } from '../../scripts/film/sound.mjs';
 import { balance, MUTED, stages, table } from './soundbalance.mjs';
 import { pageScript } from './soundpage.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
@@ -522,7 +522,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
         reel.stdin.end();
         await once(reel, 'close');
       }
-      const made = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', '-', ...(reel ? ['-r', `${FILM_RATE}`, '-i', picture, '-c:v', 'copy', '-movflags', '+faststart'] : []), ...(show.fade ? ['-af', `afade=t=out:st=${seconds - show.fade}:d=${show.fade}`] : []), '-c:a', 'aac', '-b:a', '192k', to], { input: Buffer.from(pcm, 'base64') });
+      const made = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', `${RECORDED}`, '-ac', '2', '-i', '-', ...(reel ? ['-r', `${FILM_RATE}`, '-i', picture, '-c:v', 'copy', '-movflags', '+faststart'] : []), ...(show.fade ? ['-af', `afade=t=out:st=${seconds - show.fade}:d=${show.fade}`] : []), '-c:a', 'aac', '-b:a', '192k', to], { input: Buffer.from(pcm, 'base64') });
       if (made.status !== 0) throw new Error(`ffmpeg: ${made.stderr ?? made.error}`);
       if (reel) rmSync(picture);
       const heard = spawnSync('ffmpeg', ['-i', to, '-af', 'silencedetect=n=-60dB:d=0.2,volumedetect,ebur128=framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
