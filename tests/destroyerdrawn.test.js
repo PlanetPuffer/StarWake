@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DT, arena, controls, openSpace } from './simkit.js';
+import { RAILGUN } from '../src/sim/hegemonyattacks.js';
 import { HULK_LIFE } from '../src/sim/wreck.js';
 
 // Enough of a 2D canvas for the textures, as actors.test.js has; there is no WebGL in node.
@@ -11,6 +12,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildActors } = await import('../src/render/actors.js');
 const { createDestroyers } = await import('../src/render/destroyerview.js');
+const { EMBERS } = await import('../src/render/slugline.js');
 const { inOneGo } = await import('../src/core/steps.js');
 
 const EYE = new THREE.Vector3();
@@ -61,4 +63,25 @@ test('dying it holds together, then goes as two pieces, and nothing of it is lef
   for (let t = 0; t < HULK_LIFE.big; t += DT) frame();
   assert.equal(all.ships.length, 0);
   assert.ok(!has(mesh));
+});
+
+test('its railgun is seen: the tip opens and the lane grows out of the muzzle, embers burn along the line, after its death too, and then nothing is left', () => {
+  const { sim, root, all, ship, frame } = drawn(), { lane } = ship.attacks, [view] = all.ships, { gun } = view.fittings;
+  const lines = root.getObjectByName('slug lines'), count = () => (lines.visible ? lines.geometry.instanceCount : 0), until = (phase) => { for (let t = 0; lane.phase !== phase && t < 15; t += DT) frame(); assert.equal(lane.phase, phase); };
+  assert.equal(count(), 0);
+  until('follow');
+  for (let i = 0; i < 20; i++) frame();
+  const muzzle = new THREE.Vector3(...RAILGUN.from).applyQuaternion(view.object.quaternion).add(view.object.position), from = lines.geometry.attributes.aFrom;
+  assert.ok(count() > 0 && new THREE.Vector3().fromBufferAttribute(from, 0).distanceTo(muzzle) < 0.1, 'from its muzzle');
+  assert.ok(gun.open > 0.05 && gun.open < 0.4 && gun.heat > 0.05, `${gun.open} open`);
+  until('wait');
+  assert.ok(gun.open > 0.95 && gun.heat > 0.95);
+  ship.dmg.shield = 0; ship.dmg.hull = 0.01;
+  for (const p of ship.plates) p.off = true;
+  sim.projectiles.spawn({ pos: new THREE.Vector3(0, 70, -33).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), vel: new THREE.Vector3(0, -900, 0), damage: 400, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+  for (let t = 0; t < 1.5; t += DT) frame();
+  assert.ok(!ship.alive && lane.phase === 'burn' && count() > EMBERS / 2, `${count()} embers after it`);
+  until(null);
+  frame();
+  assert.equal(count(), 0);
 });

@@ -3580,13 +3580,25 @@ const DESTROYER_FLIES = (moments) => [
     const c = sim.enemies.find((e) => e.plates); if (!c) return 'FAIL: it did not come';
     window.__d = { c, stood, V,
       step() {
-        for (const e of sim.enemies) if (e.alive && e !== c) e.alive = false;
+        for (const e of sim.enemies) if (e.alive && e !== c && e !== this.friend) e.alive = false;
+        if (this.flee) { const side = new V(1, 0, 0).applyQuaternion(c.flight.quaternion); stood.addScaledVector(side, this.flee / 60); }
+        if (this.met) this.inTheWay();
         f.velocity.set(0, 0, 0); f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
         sim.player.dmg.hull = sim.player.dmg.hullMax;
         sw.advance(1 / 60);
       },
       on(until) { for (let i = 0; i < 3600; i++) { if (typeof until === 'number' ? i >= until * 60 : until()) return true; this.step(); } return false; },
       put(x, y, z) { stood.set(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position); },
+      /** A rock and a friend of its held on its lane. */
+      inTheWay() {
+        const { lane } = c.attacks, on = (far, out) => out.copy(lane.from).addScaledVector(lane.dir, far);
+        if (!lane.phase) return;
+        this.friend = this.friend?.alive ? this.friend : sim.spawnEnemy('strafer', on(330, new V()), c.flight.quaternion.clone(), { side: 'hegemony' });
+        if (lane.phase === 'wait' || lane.phase === 'burn') return;
+        on(330, this.friend.flight.position); this.friend.flight.velocity.set(0, 0, 0); this.friend.stun = 9;
+        this.rock ??= sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure && a.radius < 12 && a.radius > 5);
+        if (this.rock?.alive) { on(190, this.rock.pos); sim.obstacleGrid.insert(this.rock, this.rock.pos, this.rock.radius); }
+      },
       hit(at, out, damage) {
         const to = new V(...at).applyQuaternion(c.flight.quaternion).add(c.flight.position), way = new V(...out).applyQuaternion(c.flight.quaternion);
         c.dmg.shield = 0; c.dmg.hull = damage > 1e4 ? c.dmg.hull : c.dmg.hullMax;
@@ -3607,6 +3619,28 @@ const DESTROYER_FLIES = (moments) => [
       return '${name}: ' + c.flight.position.distanceTo(stood).toFixed(0) + ' off, hull ' + c.dmg.hull.toFixed(0) + ', going ' + c.flight.velocity.length().toFixed(0); })()` },
     { shot: name },
   ]),
+];
+/** Its railgun, for `destroyer-rail`: `RAIL_NOW` has it warn at once; `rock(far, aside)` and `friend(far)` put one on its lane. */
+const RAIL_NOW = `const now = () => { c.small.left.fill(99); c.attacks.lane.phase = null; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); }, lane = c.attacks.lane`;
+const RAIL_ALONG = (i, first) => (i ? '' : first);
+const RAIL_SHOTS = [
+  ['set', `${RAIL_NOW}; put(0, 10, -420); c.attacks.rest = 99; c.small.left.fill(99)`, 4],
+  ...Array.from({ length: 24 }, (_, i) => [`side-${String(i).padStart(2, '0')}`, RAIL_ALONG(i, `${RAIL_NOW}; now()`), i ? 0.2 : "c.attacks.lane.phase === 'follow'", [95, 45, -150], [0, 5, -50], 50]),
+  ['streak-rest', `${RAIL_NOW}; c.attacks.rest = 99`, 5],
+  ['streak-0', `${RAIL_NOW}; now()`, "c.attacks.lane.phase === 'wait'", [95, 45, -150], [0, 5, -50], 50],
+  ...[1, 2, 3, 4].map((i) => [`streak-${i}`, '', 0.033, [95, 45, -150], [0, 5, -50], 50]),
+  ['rest', `${RAIL_NOW}; c.attacks.rest = 99; put(60, 20, -380)`, 5],
+  ...Array.from({ length: 16 }, (_, i) => [`flee-${String(i).padStart(2, '0')}`, `${RAIL_ALONG(i, `${RAIL_NOW}; now()`)}; d.flee = 55`, i ? 0.3 : "c.attacks.lane.phase === 'follow'"]),
+  ['rest-2', `${RAIL_NOW}; d.flee = 0; c.attacks.rest = 99; put(0, 10, -560)`, 6],
+  ['cross-hold', `${RAIL_NOW}; now(); d.met = true`, "c.attacks.lane.phase === 'hold'", [260, 110, -240], [0, 0, -260], 60],
+  ['cross-shot', '', "c.attacks.lane.phase === 'wait'", [260, 110, -240], [0, 0, -260], 60],
+  ['cross-0.05', '', 0.05, [260, 110, -240], [0, 0, -260], 60],
+  ['cross-1', '', 1, [260, 110, -240], [0, 0, -260], 60],
+  ['cross-2.5', '', 1.5, [260, 110, -240], [0, 0, -260], 60],
+  ['along', `${RAIL_NOW}; d.met = false; c.attacks.rest = 99`, 5],
+  ['along-hold', `${RAIL_NOW}; now(); d.met = true`, "c.attacks.lane.phase === 'hold' && c.attacks.lane.t < 0.3", [16, 24, -40], [0, 0, -300], 50],
+  ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
+  ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
 /** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
 const DESTROYER_POSES = {
@@ -5322,6 +5356,10 @@ export const SCENARIOS = {
       ['16-breaks', '', 1.6, [190, 60, 20]],
       ['17-apart', '', 2.5, [210, 70, 20]],
     ])],
+  },
+  'destroyer-rail': {
+    describe: "the Hegemony's destroyer's railgun (add --gpu --sheet): one shot every 0.2 s from the side near by, one from your own ship fleeing sideways, and its line seen across and along with a rock and a friend of its in the way",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(RAIL_SHOTS)],
   },
   'destroyer-guide': {
     describe: "the Hegemony's destroyer on its guide page (add --fonts)",

@@ -8,6 +8,7 @@ import { leadOf } from './hegemonyattacks.js';
 const ROOM = REACH + 14; // what it keeps between its middle and the face of anything: it can turn on the spot there
 const SEES = 420;        // how far off it starts round what is in its way
 const AHEAD = Math.cos(Math.PI / 3); // one that cannot turn goes on only while its mark is this far ahead of it
+const PAST = 3;        // how many times over it steers for what its nose lacks of the railgun's lead
 const TIGHT = REACH + 4; // what it makes do with where ROOM leaves it no way at all
 const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
 /** What is about it this step, in plain numbers (a number handed back from a call is made on the heap): five to each, the way to its middle, how far off that is and how far its face reaches. */
@@ -25,7 +26,11 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   const lane = ship.attacks?.lane;
   if (lane?.phase === 'follow' || lane?.phase === 'hold') {
     if (lane.phase === 'hold') _way.copy(lane.dir);
-    else leadOf(lane, mark, _way).sub(f.position).normalize();
+    else { // steered past the lead by what its nose still lacks: the helm eases off as it comes on to a way, and would end the follow short of it
+      leadOf(lane, mark, _way).sub(f.position).normalize();
+      _nose.set(0, 0, -1).applyQuaternion(f.quaternion);
+      _way.addScaledVector(_to.copy(_way).sub(_nose), PAST).normalize();
+    }
     helm.steerToward(f, _way, c);
     c.throttle = helm.throttleFor(f, params, 0);
     return c;

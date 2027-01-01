@@ -1,24 +1,29 @@
 // The railgun of the Hegemony's destroyer (docs/superpowers/specs/2026-12-31-destroyers-design.md §5, H1): its warning, its slug, its burning line and the turns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
-import { RAILGUN } from '../src/sim/hegemonyattacks.js';
+import { RAILGUN, stepAttacks } from '../src/sim/hegemonyattacks.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
+import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TURN_GAP, restOf } from '../src/sim/destroyer.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const WARNING = RAILGUN.follow + RAILGUN.hold;
-/** One in open space 450 ahead of you, its nose on you; `step(seconds, each)` holds you still and alive, `lost` what you lost in it. */
-function facing() {
+/** One in open space 450 ahead of you, its nose on you; `step(seconds, each)` holds you alive and still, or going `vel`, `lost` what you lost in it. */
+function facing(frame = null) {
   const sim = openSpace(arena()), me = sim.player, at = me.flight.position.clone();
+  if (frame) sim.changeShip(shipStats(startingProgress(3), frame), sim.loadout, []);
   sim.invincible = false;
   const call = (off) => sim.spawnEnemy('destroyerhegemony', at.clone().add(new Vector3(...off)), new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(...off).negate().normalize()), { side: 'hegemony' });
   const ship = call([0, 0, -450]);
   ship.small.left.fill(Infinity);
-  const s = { sim, ship, me, at, call, lane: ship.attacks.lane, lost: 0, events: [],
+  const s = { sim, ship, me, at, call, lane: ship.attacks.lane, lost: 0, events: [], vel: new Vector3(),
     step(seconds, each = () => {}) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
-        me.flight.position.copy(at); me.flight.velocity.set(0, 0, 0);
+        at.addScaledVector(s.vel, DT);
+        me.flight.position.copy(at); me.flight.velocity.copy(s.vel);
         me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
         sim.step(DT, controls(sim));
         s.lost += me.dmg.hullMax - me.dmg.hull;
@@ -116,4 +121,84 @@ test('it rests between two, and two of a side take turns', () => {
   for (let i = 1; i < warns.length; i++) assert.ok(warns[i][1] - warns[i - 1][1] >= whole + TURN_GAP - 0.1);
   const own = warns.filter(([id]) => id === s.ship.id);
   assert.ok(own[1][1] - own[0][1] >= whole + restOf(s.sim.sector ?? 1) - 0.1);
+});
+test('one that flies straight on across its nose is hit: it is led', () => {
+  for (const far of [300, 600]) {
+    const s = facing();
+    s.ship.flight.position.copy(s.at).add(new Vector3(0, 0, -far));
+    s.until('follow');
+    s.vel.set(60, 0, 0); // as fast as you fly
+    s.me.flight.throttle = 1;
+    s.me.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(1, 0, 0));
+    s.until('wait');
+    assert.ok(s.lost > 20 * s.sim.difficulty.damage, `${far} off: lost ${s.lost}`);
+  }
+});
+test('a planet, a capital and a station stop the slug and the line: who is before it is hit, who is behind it is not', () => {
+  const stops = {
+    planet: (s, at) => s.sim.bodies.push({ pos: at, radius: 30, harm: 30, mu: 0 }),
+    capital: (s, at) => { s.cap.flight.position.copy(at); },
+    station: (s, at) => { const ball = { pos: at, radius: 30, hp: 999, hpMax: 999, alive: true, structure: { alive: true } }; s.sim.obstacleGrid.insert(ball, at, 30); },
+    nothing: () => {},
+  };
+  for (const [what, put] of Object.entries(stops)) {
+    const s = facing(), near = onLane(s, 'strafer', 100);
+    if (what === 'capital') s.cap = s.sim.warpCapital(s.at.clone().add(new Vector3(2500, 0, 0)), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2), 'meridian');
+    s.until('hold');
+    put(s, s.lane.from.clone().addScaledVector(s.lane.dir, 250));
+    s.until('wait', 1);
+    const was = near.e.dmg.hull;
+    s.step(4, near.hold);
+    assert.ok(near.e.dmg.hull < was, `${what}: the line burns before it`);
+    assert.equal(s.lost > 0, what === 'nothing', `${what}: ${s.lost} lost behind it`);
+    const slug = s.events.find((e) => e.type === 'destroyerSlug'), length = slug.to.distanceTo(slug.pos);
+    assert.ok(what === 'nothing' ? Math.abs(length - RAILGUN.reach) < 1 : length > 100 && length < 260, `${what}: ${length} long`);
+  }
+});
+test('its line burns on after its death, and then is gone', () => {
+  const s = facing(), scale = s.sim.difficulty.damage;
+  s.until('wait');
+  s.ship.dmg.shield = 0; s.ship.dmg.hull = 0.01;
+  s.sim.projectiles.spawn({ pos: s.ship.flight.position.clone().add(new Vector3(0, 0, 90)), vel: new Vector3(0, 0, -900), damage: 20, owner: 'player', life: 0.3, radius: 0.6, source: s.me.id });
+  s.step(0.3);
+  assert.equal(s.ship.alive, false);
+  assert.equal(s.lane.phase, 'wait');
+  s.step(3.4);
+  assert.ok(s.lost >= 26 * scale, `lost ${s.lost / scale}`);
+  assert.equal(s.lane.phase, null);
+  assert.equal(s.sim.slugLanes.length, 0);
+});
+test('the slug kicks it back', () => {
+  const s = facing();
+  s.until('hold');
+  s.step(0.85);
+  assert.ok(Math.abs(s.ship.flight.velocity.dot(s.lane.dir)) < 1, 'it stands still to fire');
+  s.until('wait', 0.1);
+  assert.ok(s.ship.flight.velocity.dot(s.lane.dir) < -RAILGUN.kick * 0.9);
+});
+test('no ship of yours loses more than 27 to one shot, sitting in all of it', () => {
+  for (const frame of Object.keys(SHIPS)) {
+    const s = facing(frame);
+    s.until('wait');
+    s.step(4);
+    assert.ok(s.lost > 0 && s.lost <= 27 * s.sim.difficulty.damage + 0.01, `${frame}: ${s.lost / s.sim.difficulty.damage}`);
+  }
+});
+test('a step of it allocates next to nothing, warning or burning', () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc'), s = facing(), { ship, me, lane } = s;
+  s.until('follow');
+  const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody };
+  for (const phase of ['follow', 'hold', 'wait', 'burn']) {
+    const step = () => { lane.phase = phase; lane.t = 0.4; stepAttacks(ship, me.flight, DT, io, true); };
+    for (let i = 0; i < 20000; i++) step();
+    let each = Infinity;
+    for (let k = 0; k < 12 && each >= 100; k++) {
+      gc();
+      const was = process.memoryUsage().heapUsed;
+      for (let i = 0; i < 2000; i++) step();
+      each = Math.min(each, (process.memoryUsage().heapUsed - was) / 2000);
+    }
+    assert.ok(each < 100, `${phase}: ${Math.round(each)} bytes a step`);
+  }
 });

@@ -1,6 +1,6 @@
 // The navies' destroyers (docs/superpowers/specs/2026-12-31-destroyers-design.md §7), drawn: the kit's designs
 // (gen/shipkit/destroyers.js) as warships (warship.js), each whole near by and its cheap drawing farther off, with the fires
-// of their wounds, what is shot off them and how they break up. In a run only a debug key brings one yet.
+// of their wounds, the light of their guns (slugline.js), what is shot off them and how they break up. In a run only a debug key brings one yet.
 import { Quaternion, Vector3 } from 'three';
 import { DESTROYERS } from '../gen/shipkit/destroyers.js';
 import { buildSlices, pending, want } from './kitbuild.js';
@@ -8,6 +8,8 @@ import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 import { PLACE } from './warshipview.js';
 import { piecePose } from '../sim/breakup.js';
+import { RAILGUN } from '../sim/hegemonyattacks.js';
+import { createSlugLines, firedFor, warnedFor, warning } from './slugline.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 
 export const NEAR = 620; // nearer than this it is drawn whole
@@ -17,7 +19,10 @@ const LAMPS = { 'rack-r': 'cells-r', 'rack-l': 'cells-l' }; // the lamps a rack 
 
 const AWAY = { position: new Vector3(0, -6000, 0), quaternion: new Quaternion() };
 const ADRIFT = { lasts: 16, fades: 2, away: 7, spin: 0.3 }; // what is shot off one drifts this long (s), shrinking over its last, going out this fast (u/s) and turning (radians a second)
-const _way = new Vector3(), _turn = new Quaternion();
+const WARNS = RAILGUN.follow + RAILGUN.hold;
+/** Its gun after the slug: the tip stands open this long, then closes, its rails cooling (s, from wide open and white hot to shut and dark). */
+const GUN = Object.freeze({ stands: 0.8, shuts: 3.2, cools: 6 });
+const _muzzle = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
 export function createDestroyer(side) {
@@ -36,12 +41,40 @@ export function createDestroyer(side) {
   });
 }
 
+/** The railgun of `ship` over `dt` as its `lane` stands: the tip parting and the rails lit from the breech forward over its warning, then cooling and shut. */
+function workGun(ship, lane, dt) {
+  const { gun } = ship.fittings, { open, heat } = gun;
+  if (warning(lane)) {
+    const on = Math.min(1, warnedFor(lane) / WARNS);
+    gun.open = Math.max(on, gun.open - dt / GUN.shuts);
+    gun.heat = Math.max(on, gun.heat - dt / GUN.cools);
+  } else if (lane.phase === null || firedFor(lane) > GUN.stands) {
+    gun.open = Math.max(0, gun.open - dt / GUN.shuts);
+    gun.heat = Math.max(0, gun.heat - dt / GUN.cools);
+  }
+  if (gun.open !== open || gun.heat !== heat) ship.pose();
+}
+
 /** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
 export function createDestroyers(root, sun) {
-  const ships = [], burning = [], fights = new Map(), loose = [], wrecks = [];
-  let fire = null;
+  const ships = [], burning = [], fights = new Map(), loose = [], wrecks = [], lanes = [];
+  let fire = null, slugs = null;
   const doused = () => fire?.sync([], 0, 'high');
-  const clear = () => { for (const s of ships.splice(0)) s.dispose(); for (const l of loose.splice(0)) l.dispose(); wrecks.length = 0; fights.clear(); doused(); };
+  const clear = () => { for (const s of ships.splice(0)) s.dispose(); for (const l of loose.splice(0)) l.dispose(); wrecks.length = lanes.length = 0; fights.clear(); doused(); lit(0); };
+  /** The railguns' light, by the lanes as they stand; a line burns on after its ship. */
+  function lit(time) {
+    if (!slugs) return;
+    slugs.begin();
+    let n = 0;
+    for (const lane of lanes) {
+      const mesh = fights.get(lane.ship.id)?.object;
+      if (!mesh && lane.phase === null) continue;
+      lanes[n++] = lane;
+      slugs.add(lane, mesh ? _muzzle.fromArray(RAILGUN.from).applyQuaternion(mesh.quaternion).add(mesh.position) : null, time);
+    }
+    lanes.length = n;
+    slugs.end(time);
+  }
   /** What is loose, and the wrecks, by `time` of the sim. */
   function drift(dt, time) {
     for (let i = loose.length - 1; i >= 0; i--) {
@@ -82,10 +115,12 @@ export function createDestroyers(root, sun) {
       root.add(ship.object);
       ships.push(ship);
       fire ??= createWreckFire(root, FIRES, sun);
+      slugs ??= createSlugLines(root);
       return ship;
     },
     remove(ship) {
       ships.splice(ships.indexOf(ship), 1);
+      slugs.mesh.userData.waits = false;
       ship.dispose();
       if (!ships.length) doused();
     },
@@ -93,7 +128,7 @@ export function createDestroyers(root, sun) {
     waiting(side) {
       const ship = view.add(side, AWAY);
       ship.object.visible = false;
-      ship.object.userData.waits = true;
+      ship.object.userData.waits = slugs.mesh.userData.waits = true;
       return ship;
     },
     stand(of) {
@@ -101,6 +136,8 @@ export function createDestroyers(root, sun) {
       for (const p of of.pieces.list) if (p.off) ship.hurt(p.name);
       for (const p of of.plates) if (p.off) ship.hurt(p.name);
       fights.set(of.id, ship);
+      ship.lane = of.attacks?.lane ?? null;
+      if (ship.lane && !lanes.includes(ship.lane)) lanes.push(ship.lane);
       object.userData = { ...PLACE, setEngines: (l) => flame.userData.set(l * design.look.flame.burn), dispose() { if (fights.delete(of.id)) view.remove(ship); } };
       return object;
     },
@@ -122,12 +159,13 @@ export function createDestroyers(root, sun) {
     },
     update(dt, time, quality, eye, now = time) {
       drift(dt, now);
+      lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) workGun(s, s.lane, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
-    dispose() { clear(); fire?.dispose(); },
+    dispose() { clear(); fire?.dispose(); slugs?.dispose(); },
   };
   return view;
 }

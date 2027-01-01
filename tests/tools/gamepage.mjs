@@ -606,6 +606,11 @@ export const SCENES = {
   destroyers: DESTROYERS([-1, 0, 1].flatMap((i) => [['hegemony', [i * 130, 45, -330]], ['compact', [i * 130, -45, -330]]])), // three of each navy's ahead of you, all near enough to be drawn whole (in no run yet)
   destroyersnone: DESTROYERS([]), // the same without
   destroyersfar: DESTROYERS([['hegemony', [-60, 0, -640]], ['compact', [60, 0, -640]]]), // one of each just past where its cheap drawing takes over, for --nearing
+  destroyerrail: SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor; // the Hegemony's, a tenth of a second after its slug left at you: its flash, its first embers
+    s.killAllEnemies(); sw.advance(1); const e = s.spawnEnemy('destroyerhegemony', new V(-60, 30, -260).applyQuaternion(f.quaternion).add(f.position), f.quaternion.clone(), undefined, { side: 'hegemony' });
+    e.flight.quaternion.setFromUnitVectors(new V(0, 0, -1), f.position.clone().sub(e.flight.position).normalize()); e.attacks.rest = 0;
+    for (let i = 0; i < 900 && e.attacks.lane.phase !== 'wait'; i++) sw.advance(1 / 60);
+    if (e.attacks.lane.phase !== 'wait') throw new Error('it never fired'); sw.advance(0.1); sw.view.redraw(); }`),
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
   beacon: BEACON(true),

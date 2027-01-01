@@ -3,10 +3,10 @@
 import { Vector3 } from 'three';
 import { TURN_GAP, restOf } from './destroyer.js';
 
-/** Its railgun: its mark within `range` and `cone` (a cosine) of its nose; seconds the lane follows and lies still; the slug; then from `wait` after it the line burns `burn` seconds, `ember` each `every` in it, `most` times a ship. `lay`: how far off its nose (a cosine) the gun itself is laid. */
+/** Its railgun: its mark within `range` and `cone` (a cosine) of its nose; seconds the lane follows and lies still; the slug, and how fast it throws the ship back; then from `wait` after it the line burns `burn` seconds, `ember` each `every` in it, `most` times a ship. `lay`: how far off its nose (a cosine) the gun itself is laid. */
 export const RAILGUN = Object.freeze({
   range: 700, cone: Math.cos(Math.PI / 9), follow: 1.7, hold: 0.9, width: 2.5, reach: 1500, damage: 21,
-  wait: 0.5, burn: 3, ember: 1, every: 0.5, most: 6, lay: Math.cos(Math.PI / 45), from: Object.freeze([0, 7.5, -55.3]),
+  kick: 10, wait: 0.5, burn: 3, ember: 1, every: 0.5, most: 6, lay: Math.cos(Math.PI / 45), from: Object.freeze([0, 7.5, -55.3]),
 });
 const OVER = 1e-9;
 const _to = new Vector3(), _nose = new Vector3(), _at = new Vector3(), _back = new Vector3();
@@ -112,6 +112,7 @@ function fire(lane, io) {
   ends(lane, io);
   lane.phase = 'wait'; lane.t += RAILGUN.wait;
   lane.scale = io.scale(lane.ship);
+  lane.ship.flight.velocity.addScaledVector(lane.dir, -RAILGUN.kick);
   io.fires(lane.ship, lane);
   io.cuts(lane.from, lane.to, RAILGUN.width);
   _lane = lane; _io = io;
