@@ -239,7 +239,7 @@ test('unlocked, mouse movement does not turn the aim (the cursor position steers
   assert.deepEqual({ ...input.cursor }, { x: 700, y: 180 });
 });
 
-test('a jump as the lock lands is ignored, the hand's own movement turns the aim', () => {
+test('a jump as the lock lands is ignored, movement of the hand turns the aim', () => {
   const { canvas, mouse, lock } = fakeBrowser();
   const aim = createAimFrame();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
