@@ -522,6 +522,27 @@ test('with no place to look for, one that rolls keeps on along its lane behind i
   assert.ok(b.far > far + 20 && b.leg === 'lane', `${b.far - far} on in 6 s`);
 });
 
+/** One that rolls on a lane with no place to look for, alone, and `role` of the base's put so far before it, for good: how far it is past that after `seconds` at the most, and the nearest it came. */
+function metOnLane(role, before, seconds) {
+  const { sim, b } = until('down', { base: BASES.full, seed: 1 }), p = b.ship.flight.position, at = along(b.pack.lane, b.far + before), car = sim.enemies.find((e) => e.alive && e.friendly && e.role === role);
+  alone(sim, b, car);
+  Object.assign(b.spot, { n: Infinity, from: Infinity, again: Infinity });
+  car.flight.position.set(at.x, sim.terrain.surfaceAt(at.x, at.z) + car.plan.foot, at.z);
+  car.stun = Infinity;
+  car.ai.drive.way.length = 0;
+  car.dmg.hull = car.dmg.hullMax = 1e6;
+  let near = Infinity, took = 0;
+  const past = () => (p.x - at.x) * at.nz - (p.z - at.z) * at.nx;
+  for (; took < seconds && past() < 15; took += DT) { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); near = Math.min(near, Math.hypot(p.x - at.x, p.z - at.z)); }
+  return { past: past(), near, took, b };
+}
+test('a carrier or a rig that stands on its lane it goes round, and through neither', () => {
+  for (const role of ['rocketcarrier', 'repairrig']) {
+    const { past, near, b } = metOnLane(role, 35, 60);
+    assert.ok(past > 15 && near > SKYGUARD.half + 4, `${role}: ${past.toFixed(1)} past it, ${near.toFixed(1)} off it at the nearest, ${b.phase} ${b.leg}`);
+  }
+});
+
 // ---------- its rules by themselves: one on a lane of the test's own, with only what the test puts in its way ----------
 
 /**
@@ -616,6 +637,26 @@ test('with its way back shut it plants itself again where it is, and leaves once
   assert.ok(Math.hypot(r.p.x - at.x, r.p.z - at.z) < 12, `${r.p.x}, ${r.p.z} from ${at.x}, ${at.z}`);
   solid.length = 0;
   r.run(() => r.b.phase === 'goes' && r.b.leg === 'lane');
+});
+/** One that sees nobody, on its lane, with `across` 16 ahead of it, 80 to each side. */
+function barred(across) {
+  const solid = [], r = rig({ solid, shut: () => true, whole: false });
+  solid.push({ body: { x: r.p.x, z: r.p.z + 16, fx: 1, fz: 0, half: 1, front: 80, stern: 80, ...across } });
+  return { ...r, solid, z: r.p.z };
+}
+test('what drives across its lane it waits for, and does not look for a way round', () => {
+  const { b, p, run, sim, solid, z } = barred({ passes: true });
+  run(() => sim.time > 15);
+  assert.ok(b.phase === 'goes' && b.leg === 'lane' && !b.bend && p.x === 360 && p.z > z + 4, `${b.phase} ${b.leg} at ${p.x}, ${p.z}`);
+  solid.length = 0;
+  run(() => p.z > z + 30, 8);
+});
+test('with no way at all round what stands there it plants itself where it is, and goes on once that is gone', () => {
+  const { b, p, run, solid, z } = barred();
+  run(() => b.phase === 'stands', 30);
+  assert.ok(p.z < z + 15, `at ${p.z} from ${z}`);
+  solid.length = 0;
+  run(() => p.z > z + 30, 60);
 });
 const edge = ({ x, z, yaw }) => [1, -1].flatMap((side) => [-SKYGUARD.stern, 0, SKYGUARD.front].map((on) => [x - Math.sin(yaw) * on + side * SKYGUARD.half * Math.cos(yaw), z - Math.cos(yaw) * on - side * SKYGUARD.half * Math.sin(yaw)]));
 const between = (a, c) => Math.min(...edge(a).flatMap(([x, z]) => edge(c).map(([u, w]) => Math.hypot(x - u, z - w))));

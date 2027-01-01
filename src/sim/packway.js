@@ -20,6 +20,8 @@ const AHEAD = 45, CROSSES = CLEAR.last - 0.6; // units: so far on a pack sees th
 const LOOKS = 2, FIRST = 0.5;          // units between two places looked at along a line; and how far on the first of them is
 const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
+/** Whether `ship`, on the ground, will have gone on by itself before long: it drives, or it walks. */
+export const passing = ({ alive, stun, ai, flight: { velocity: v } }) => alive && !(stun > 0) && (ai?.drive ? ai.drive.way.length > 0 : hypot2(v.x, v.z) > STANDS);
 /** How far a soldier at (x, z) keeps from a bulwark, standing or lost. */
 export const clearAt = (x, z) => (offWall(x, z) < CLEAR.from ? CLEAR.wall : CLEAR.open);
 /** A way that has not been needed yet: its corners `x`, `z`, from the `i`th on still to come, `rest` from each to the last, `near` how near a body it comes on the way to each, and after the last; `room`: that, where it goes now; `ends`: it goes all the way; `body`: there was a body about when it was found. */
@@ -293,12 +295,12 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         laid: [...laid.slice(0, first), ...runs.map((r) => la + ((lb - la) * r) / (off || 1)), ...laid.slice(then)],
       };
     },
-    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be (but one that `yields`: that stops for whoever is before it), from how far off its middle nobody has to keep off it any more (`wide`, squared), and how fast it turns (`turn`, radians a second, from x to z). */
+    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be (but one that `yields`: that stops for whoever is before it), from how far off its middle nobody has to keep off it any more (`wide`, squared), how fast it turns (`turn`, radians a second, from x to z), and whether it goes on by itself (`passes`). */
     step(dt) {
       left = PLANS;
       for (let i = 0; i < solid.length; i++) {
         const { ship, climbs, to, yaw, body, yields } = solid[i], { position: p, velocity: v } = ship.flight, down = climbs > 0 && ship.alive ? to : p;
-        body.comes = climbs > 0 && ship.alive; body.x = down.x; body.z = down.z;
+        body.comes = climbs > 0 && ship.alive; body.passes = climbs === 0 && passing(ship); body.x = down.x; body.z = down.z;
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
         body.turn = dt > 0 ? (body.fx * fz - body.fz * fx) / dt : 0; body.fx = fx; body.fz = fz;
         const goes = ship.alive && climbs === 0 && !yields ? v.x * body.fx + v.z * body.fz : 0;
