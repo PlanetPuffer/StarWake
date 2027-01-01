@@ -64,6 +64,17 @@ How calm space plays, as built:
 - Near is under 700 units from the skin of a planet, the dead ship or a giant ship, and ends past 900; only in calm flight or at the open gate, never on a planet's ground.
 - The settings page's example of music is the band's.
 
+### What a fight costs in the game
+
+The built game served as it is played, in headless Chrome, a real run from its launch and then sector 9, on a busy computer (load 5 to 8), a count every 3 s:
+
+| What | Figure | Limit |
+|---|---|---|
+| The fight's pack is here | as the game opens, before the first run | before the first fight |
+| Unpacked music in memory | 28 to 41 MB at levels 2 and 4; **48.1 MB once**, as level 3 came and its fill and next pieces were all held | 48 MB |
+| Audio thread | 28 ms a second at level 2; the band's fight without the pack 29 in the same sector. A busier half hour: 42 at level 2, 38 to 41 at level 4, so level 4 costs no more than level 2 | 1.5% of a core over a scene without music: not measured against silence |
+| Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
+
 ### The ways weighed
 
 | Way | To fetch | In memory | Heat | To the ear |
