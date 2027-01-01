@@ -115,7 +115,7 @@ function pieces(some, p) {
 /** How many of each there are in `list`. */
 const tally = (list) => { const n = new Map(); for (const a of list) n.set(a, (n.get(a) ?? 0) + 1); return n; };
 /**
- * `draw(k)` less what `gone(x, y, z)` says is lost, its engines there too. A moving part goes or stays whole, as most of it does, and goes with what it rides on; so does a piece of the
+ * `draw(k)` less what `gone(x, y, z)` says is lost, its engines there too. A moving part goes or stays whole, as its middle does, and goes with what it rides on; so does a piece of the
  * hull most of which is lost. Any other piece the cut runs through goes triangle by triangle, each by its middle, and the largest bit left of it stays: nothing of the old hull hangs
  * about what grew in its place. It is drawn twice, first on a kit of its own: what is there is known only when all of it is.
  */
@@ -127,13 +127,14 @@ function* cut(k, gone, draw) {
   const at = (i, c) => (p[9 * i + c] + p[9 * i + 3 + c] + p[9 * i + 6 + c]) / 3, lost = all.map((i) => gone(at(i, 0), at(i, 1), at(i, 2)));
   g.dispose();
   yield;
-  /** Those of which more than half of the triangles is lost, `of` saying which each triangle is of. */
-  const mostly = (of) => { const went = tally(of.filter((_, i) => lost[i])); return new Set([...tally(of)].filter(([a, n]) => 2 * (went.get(a) ?? 0) > n).map(([a]) => a)); };
-  const parts = mostly(part), off = (q) => q >= 0 && (parts.has(q) || off(first.parts[q].on)), of = [...pieces(all, p)], bare = mostly(of);
+  const of = [...pieces(all, p)], size = tally(of), went = tally(of.filter((_, i) => lost[i])), bare = new Set([...went].filter(([a, n]) => 2 * n > size.get(a)).map(([a]) => a));
+  const whole = tally(part), middle = first.parts.map(() => [0, 0, 0]);
+  part.forEach((q, i) => { if (q >= 0) for (let c = 0; c < 3; c++) middle[q][c] += at(i, c) / whole.get(q); });
+  const off = (q) => q >= 0 && ((whole.has(q) && gone(...middle[q])) || off(first.parts[q].on));
   const drop = all.map((i) => (part[i] >= 0 ? off(part[i]) : lost[i] || bare.has(of[i])));
   yield;
-  const halved = new Set(of.filter((_, i) => lost[i])), left = all.filter((i) => part[i] < 0 && !drop[i] && halved.has(of[i])), bits = pieces(left, p), size = tally(bits), most = new Map();
-  left.forEach((i, j) => { if (!(size.get(most.get(of[i])) >= size.get(bits[j]))) most.set(of[i], bits[j]); });
+  const halved = new Set(of.filter((_, i) => lost[i])), left = all.filter((i) => part[i] < 0 && !drop[i] && halved.has(of[i])), bits = pieces(left, p), long = tally(bits), most = new Map();
+  left.forEach((i, j) => { if (!(long.get(most.get(of[i])) >= long.get(bits[j]))) most.set(of[i], bits[j]); });
   left.forEach((i, j) => { drop[i] = most.get(of[i]) !== bits[j]; });
   yield;
   let n = 0;

@@ -264,7 +264,6 @@ const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its ra
 const RAIDER_LIGHT = 5;     // far off all its mouths' glow together is this strong for its size, whatever its bells are…
 const RAIDER_REACH = 1.12; // …and it never reaches past its hit sphere by more than this, however its parts stand, but…
 const REACHES = { lander: 1.25, buzzsaw: 1.2, launcher: 1.32, warden: 1.15 }; // …a buzzsaw's guard stands round a saw as wide as it is, a launcher runs out on its arm, and a warden's guns run far round
-const SHELL_REACH = 1.03;    // how much further out the shell on a captured one is than its hull
 const LANDER_WORN = 0.85;    // how hard used a dropship that attacks your base is
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
@@ -286,7 +285,7 @@ function* buildRaider({ raider: role, side, alt, captured, gun }, fine) {
   yield;
   const geometry = yield* k.finishSteps();
   if (gun) geometry.computeBoundingSphere();
-  else geometry.boundingSphere = new Sphere(new Vector3(), middle * (REACHES[role] ?? RAIDER_REACH) * (captured ? SHELL_REACH : 1));
+  else geometry.boundingSphere = new Sphere(new Vector3(), middle * (REACHES[role] ?? RAIDER_REACH));
   // A boss worn hard (worn.js), and a base's attackers' dropship, are worn close by: far off the marks are finer than a pixel.
   const wear = fine && (role === 'lander' ? { worn: LANDER_WORN, soot: DROPSHIPS[side].soot } : BOSS_WEAR[role]);
   const worn = wear ? { worn: wear.worn, sources: yield* wearSteps(geometry, { sources: wear.soot, engines: k.engines, unit: 1 }) } : null;
