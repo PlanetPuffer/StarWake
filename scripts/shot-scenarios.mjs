@@ -8899,10 +8899,10 @@ export const SCENARIOS = {
         ...launchRun(side, 10), ...invincible,
         { call: "starwake.attackBase('fight', 'bloom', 'raid', null, 'space') || 'FAIL: no attack'" },
         { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 20); document.getElementById('hud').style.display = 'none'; return 'ok'; })()" },
-        ...['compact', 'hegemony'].flatMap((navy) => ROLES.flatMap((role) => {
+        ...[...['compact', 'hegemony'].flatMap((navy) => ROLES.map((role) => [navy, role])), ['compact', 'aegis'], ['hegemony', 'tether'], ['rogue', 'reaver']].flatMap(([navy, role]) => {
           const pair = (gap) => [[role, { side: navy }, 7, -gap, 0], [role, { host: navy }, 7, gap, 0]];
           return [pose(pair(1.15), 0), { wait: 150 }, { shot: `${navy}-${role}-near` }];
-        })),
+        }),
         ...['compact', 'hegemony'].flatMap((navy) => [
           pose(ROLES.flatMap((role, i) => [[role, { side: navy }, 7, -30, 34 - i * 34], [role, { host: navy }, 7, 30, 34 - i * 34]]), 250), { wait: 150 }, { shot: `${navy}-far250` },
         ]),
