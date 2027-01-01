@@ -1,17 +1,20 @@
 // The game's own sounds as rows to render and measure (tests/tools/soundcheck.mjs bundles this for its page): every sound
 // of src/audio/sounds.js in each of its ways, the held ones, the band, and the design page's battle played by the game, as itself and over a raid's band.
-// `before`: another checkout's createAudio, to stand beside it.
+// `now`: its baked sounds, made here. `before`: another checkout's createAudio and its, or the same game with the plain ones alone, to stand beside it.
 import { RUSH } from '../../src/audio/ambient.js';
+import { USERS, userOf } from '../../src/audio/baked/users.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { BOSS_SCENES, LAST, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { createRng } from '../../src/core/rng.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import * as shape from '../soundshape.js';
+import { fullShelf } from './bakedhere.js';
 import { WAYS } from '../soundways.js';
 import { SEED, TURNING, battleCues } from '../../docs/mockups/sound/src/items.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
 import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js';
 
+const TAIL = 3; // seconds past its blow a baked sound rings at most
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
 const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], comet: ['setWind', RUSH], burner: ['setBurner', 1], flare: ['setFlare', true], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', true], chord: ['setChord', 0.5, false], 'chord, boosting': ['setChord', 1, true] };
 
@@ -52,7 +55,7 @@ const HANDS = {
 const band = (label, length, cues) => row(`band ${label}`, 'band', length, [[0, (h, t) => h.call(t, 'setMusic', SEED, 'belt')], ...cues.map(([at, ...call]) => [at, (h, t) => h.call(t, ...call)])], { music: true, seconds: length });
 const ITEMS = [
   ...Object.entries(SOUNDS).flatMap(([name, { dur, bus }]) => Object.entries(WAYS[name] ?? { '': [] }).map(([way, args]) => row(
-    `${name} ${way}`.trim(), 'sounds', (typeof dur === 'function' ? dur(...args) : dur) + 0.4, [[0, (h, t) => h.call(t, name, ...args)]], { bus }))),
+    `${name} ${way}`.trim(), 'sounds', (typeof dur === 'function' ? dur(...args) : dur) + (USERS[userOf(name, ...args)] ? TAIL : 0.4), [[0, (h, t) => h.call(t, name, ...args)]], { bus }))),
   ...Object.entries(HELD).map(([id, call]) => row(id, 'held', 3, frames(3, ...call), { held: true })),
   ...Object.entries(BANDS).map(([label, state]) => band(label, 24, [[0, 'setScene', state]])),
   ...Object.entries(HANDS).map(([label, [length, ...cues]]) => band(label, length, cues)),
@@ -124,10 +127,12 @@ function gateCues(h) {
 ITEMS.push({ id: 'gate battle', name: 'gate battle', group: 'battle', music: true, build: (h, which) => ({ length: 28, run: (until) => h[which].music(until),
   cues: [[0, (t) => { h[which].call(t, 'setMusic', SEED, 'belt'); h[which].call(t, 'setScene', boss('bloom', 2)); }], ...gateCues(h[which])] }) });
 
-export function install(before) {
+/** `baked`: what `fullShelf` asks for, of this checkout; `before`: `{ make, baked }` of the other. */
+export function install(baked, before = {}) {
+  const mine = { shelf: fullShelf(baked) }, other = { make: before.make, shelf: before.baked && fullShelf(before.baked) };
   const createHost = (ctx, destination) => {
     let now = null, was = null;
-    return { get now() { return (now ??= createNow(ctx, destination)); }, get before() { return (was ??= createNow(ctx, destination, before)); } };
+    return { get now() { return (now ??= createNow(ctx, destination, mine)); }, get before() { return (was ??= createNow(ctx, destination, other)); } };
   };
   globalThis.soundPage = { items: ITEMS.map(({ id, name, group, music, held, seconds, bus }) => ({ id, name, group, music, held, seconds, bus })), shape, render: createRender(ITEMS, createHost), yardstick };
 }

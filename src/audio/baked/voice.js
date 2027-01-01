@@ -1,5 +1,5 @@
 // A baked sound played through the mix in the place of the game's own: one of its takes, never the same twice running, and its
-// tail, which alone is wide. Far off there is less of the blow and more of the place.
+// tail, which alone is wide (a place in the mix folds it to one ear, mix.js). Far off there is less of the blow and more of the place.
 import { USERS } from './users.js';
 
 const PAUSE = 0.3;      // s without it before a sound changes from the plain one to the baked: never inside a burst
