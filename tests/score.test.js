@@ -62,6 +62,7 @@ test('the scoring events are known', () => {
     crawler: 300,
     dart: 100,
     deckgun: 100,
+    destroyerhegemony: 380,
     devilfish: 3000,
     dreadnought: 2500,
     drive: 200,

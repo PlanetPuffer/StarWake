@@ -15,6 +15,8 @@ export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of 
 
 const _want = new Vector3();
 const _line = new Vector3();
+const _ahead = new Vector3(), _out = new Vector3(), _side = new Vector3(), _at = new Vector3();
+const _part = { kind: 'missile', petal: true, salvo: true, vel: new Vector3(), aside: new Vector3() }; // one of what a great missile opens into, filled in as it does
 
 /**
  * Seconds until something at `pos` moving at `vel` reaches a target at `at` moving at `atVel`: the distance over the
@@ -60,6 +62,10 @@ export function createOrdnance(max = 160) {
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     bomb: false, // one that falls from a ship: drawn dark, with no tracer
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
+    steers: Infinity, // seconds it still turns after its mark; then it flies straight on
+    opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
+    flower: null, aside: new Vector3(), age: 0, flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, since when, and how far it is now
+    big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -81,13 +87,23 @@ export function createOrdnance(max = 160) {
       if (s.pos.distanceTo(s.via) < VIA_NEAR) s.climb = 0;
       return;
     }
-    if (s.skin > 0 && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+    if (s.steers <= 0) { // it flies straight on, a threat until it is past
+      if (_line.copy(t.flight.position).sub(s.pos).dot(s.vel) < 0) s.target = null;
+      return;
+    }
+    s.steers -= dt;
+    if (s.skin > 0 && !s.opens && passed(s, t)) { // turned inside, it flies on; close by, it goes off
       if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
       s.target = null;
       return;
     }
+    turnFor(s, meets(s, t), dt);
+  }
+
+  /** Where `s` makes for to meet `t`, in scratch. */
+  function meets(s, t) {
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
-    turnFor(s, _want, dt);
+    return _want;
   }
 
   /** Whether great rocket `s`, having once come at `t`, is past it. */
@@ -100,6 +116,44 @@ export function createOrdnance(max = 160) {
   /** `s` turns its velocity toward the point `at` by at most turnRate·dt, at its speed. */
   function turnFor(s, at, dt) {
     turnToward(s.vel, s.pos, at, s.turnRate * dt, s.speed);
+  }
+
+  /** `s`, moved along its own way, set as far off it as it is thrown by now; its flower is over once it is back. */
+  function fling(s, dt) {
+    const { wide, out, back } = s.flower;
+    s.age += dt;
+    if (s.age >= out + back) { s.flower = null; return; }
+    s.flung = s.age < out ? wide * Math.sin((s.age / out) * (Math.PI / 2)) : (wide * (1 + Math.cos(((s.age - out) / back) * Math.PI))) / 2;
+    s.pos.addScaledVector(s.aside, s.flung);
+  }
+
+  /** Whether `s`, one that opens, does now: out from under its ship, near enough its mark and pointed to meet it, or too old to wait for that. */
+  function due(s) {
+    if (s.life <= s.late) return true;
+    const t = s.target;
+    if (!t || t.id !== s.targetId || s.climb > 0) return false;
+    if (s.pos.distanceTo(t.flight.position) > s.half) return false;
+    const way = _line.copy(meets(s, t)).sub(s.pos);
+    return way.dot(s.vel) >= s.opens.faces * way.length() * s.speed;
+  }
+
+  /** `s` opens: what comes out of it, evenly round its way, takes its mark, its side and its harm in even shares. */
+  function open(s) {
+    const { count, cone, each } = s.opens;
+    api.onOpen?.(s);
+    _ahead.copy(s.vel).normalize();
+    _out.set(0, 1, 0).addScaledVector(_ahead, -_ahead.y);
+    if (_out.lengthSq() < 0.01) _out.set(1, 0, 0).addScaledVector(_ahead, -_ahead.x);
+    _out.normalize();
+    _side.crossVectors(_ahead, _out);
+    Object.assign(_part, each, { pos: _at.copy(s.pos), damage: s.damage / count, target: s.target, targetId: s.targetId, owner: s.owner, source: s.source, side: s.side, damageKind: s.damageKind });
+    api.kill(s);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * 2 * Math.PI;
+      _part.aside.copy(_out).multiplyScalar(Math.cos(a)).addScaledVector(_side, Math.sin(a));
+      _part.vel.copy(_ahead).multiplyScalar(Math.cos(cone)).addScaledVector(_part.aside, Math.sin(cone)).multiplyScalar(each.speed);
+      api.spawn(_part);
+    }
   }
 
   const api = {
@@ -161,6 +215,15 @@ export function createOrdnance(max = 160) {
       s.skin = spec.skin ?? 0;
       s.air = spec.air ?? 0;
       s.met = false;
+      s.steers = spec.steers ?? Infinity;
+      s.opens = spec.opens ?? null;
+      s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
+      s.late = s.opens ? s.life - s.opens.by : 0;
+      s.flower = (spec.aside && spec.flower) ?? null;
+      if (s.flower) s.aside.copy(spec.aside);
+      s.age = s.flung = 0;
+      s.big = spec.big ?? false;
+      s.petal = spec.petal ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;
@@ -176,6 +239,8 @@ export function createOrdnance(max = 160) {
     },
     /** Told of each missile shot down, and whether another's blast set it off (the world's). */
     onDown: null,
+    /** Told of each missile that opens, as it does (the world's). */
+    onOpen: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a rack's rocket on its way to the ground too).
@@ -191,6 +256,7 @@ export function createOrdnance(max = 160) {
     },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
     step(dt, onExpire) {
+      for (const s of slots) if (s.active && s.opens && due(s)) open(s);
       for (const s of slots) {
         if (!s.active) continue;
         s.life -= dt;
@@ -199,6 +265,8 @@ export function createOrdnance(max = 160) {
           api.kill(s);
           continue;
         }
+        s.prev.copy(s.pos);
+        if (s.flower) s.pos.addScaledVector(s.aside, -s.flung); // (it steers from its own way)
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade' && (s.out -= dt) <= 0) s.damage = 0; // a blade past its reach tumbles on, harmless
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
@@ -206,8 +274,8 @@ export function createOrdnance(max = 160) {
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on
-        s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
+        if (s.flower) fling(s, dt);
         if (s.fall > 0) {
           s.pos.y -= (s.fall * dt * dt) / 2;
           s.vel.y -= s.fall * dt;
@@ -222,6 +290,11 @@ export function createOrdnance(max = 160) {
       out.length = 0;
       for (const s of slots) if (s.active && (s.kind === 'missile' || s.kind === 'mine') && s.target === ship && s.targetId === ship.id) out.push(s);
       return out;
+    },
+    /** Whether a missile of ship `source`'s still comes at someone. */
+    comesFrom(source) {
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source && s.target !== null) return true;
+      return false;
     },
     /** Live slots of `kind` (and of `owner`, when given). */
     countKind(kind, owner) {

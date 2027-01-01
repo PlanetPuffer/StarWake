@@ -119,3 +119,13 @@ test('homingOn lists the live missiles homing on a ship and the mines hunting it
   assert.deepEqual(out, on, 'cleared first, then the three after it');
   assert.equal(pool.homingOn(b, []).length, 1);
 });
+test('a great rocket turned inside is done with its mark, whatever it does to flyers; a great missile that opens comes round', () => {
+  for (const [more, keeps] of [[{ skin: 20 }, false], [{ skin: 30, air: 60 }, false], [{ skin: 55, opens: { near: 1, by: 99, faces: 2, count: 6, cone: 0.2, each: { speed: 90 } } }, true]]) {
+    const ordnance = createOrdnance(), flight = { position: new Vector3(0, 0, -100), velocity: new Vector3() }, target = { id: 7, alive: true, flight };
+    const s = ordnance.spawn({ kind: 'missile', owner: 'enemy', pos: new Vector3(), vel: new Vector3(0, 0, -90), life: 30, speed: 90, turnRate: 0.6, damage: 1, target, targetId: 7, ...more });
+    for (let t = 0; t < 0.5; t += 1 / 60) ordnance.step(1 / 60, () => {});
+    flight.position.set(60, 0, 40);
+    for (let t = 0; t < 0.5; t += 1 / 60) ordnance.step(1 / 60, () => {});
+    assert.equal(s.target !== null, keeps, JSON.stringify(more));
+  }
+});

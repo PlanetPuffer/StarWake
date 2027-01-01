@@ -10,6 +10,7 @@ import { MINE_LOOKS, enemyMineGeometry, enemyMineLook, enemyMineMaterial, mineFl
 import { createJagArcs, hashNoise } from './jagarcs.js';
 import { createRibbons } from './ribbons.js';
 import { DRUM_TRAIL, FAR, FLAME, ROCKET_NOSE, ROCKET_TAIL, rocketGeometry } from './bargerocket.js';
+import { createGreatMissiles } from './greatmissile.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -165,6 +166,7 @@ export function createOrdnanceView(scene, effects, max) {
   const serials = new Uint32Array(max);
   let clock = 0;
   const ribbons = createRibbons(scene, effects);
+  const great = createGreatMissiles(scene, effects, ribbons, max);
   let laid = 0; // the sim's time as the ribbons were last laid
   const leaps = createJagArcs(scene, { name: 'leapArcs', max: MAX_LEAPS, strands: 3, pieces: 4, sway: 0.11, spread: LEAP_SPREAD, hold: LEAP_HOLD, fade: 3, edge: ARC_RIM, noise: hashNoise });
   // Each arc bolt's first strike, from the muzzle to where it ended: thinner and dimmer than a leap, straying less (it
@@ -361,9 +363,12 @@ export function createOrdnanceView(scene, effects, max) {
     frameBlow: ribbons.frameBlow,
     rocketLane: ribbons.rocketLane,
     laneOff: ribbons.laneOff,
+    /** A great missile lit in `ship`'s cradle, each frame; and one opening, as the sim tells it (`missileOpens`). */
+    lights: great.lights, opens: great.opens,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0, nr = 0;
+      great.begin();
       ordnance.forEachActive((o) => {
         if (o.kind === 'smoke' || o.kind === 'star') return; // smoke.js's, starwakeroad.js's
         if (o.kind === 'blade') { // end over end along its way, straight; spent, it tumbles and shrinks away
@@ -390,6 +395,7 @@ export function createOrdnanceView(scene, effects, max) {
           return;
         }
         if (o.fuel) return; // a prison barge's fire drum: bargewave.js
+        if (o.big || o.petal) { great.add(o); return; }
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           const hunting = o.target !== null;
@@ -448,6 +454,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         last[i].copy(o.pos);
       });
+      great.end(Math.max(0, time - laid));
       ribbons.update(Math.max(0, time - laid));
       laid = time;
       for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np], [rockets, nr]]) {
@@ -496,6 +503,7 @@ export function createOrdnanceView(scene, effects, max) {
       leaps.dispose();
       strikes.dispose();
       ribbons.dispose();
+      great.dispose();
       for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods, rockets]) {
         scene.remove(mesh);
         mesh.geometry.dispose();

@@ -3566,6 +3566,141 @@ const DESTROYER_SHOT = (name, ships, [eye, at, fov = 40], { beside = null, quali
   view.redraw();
   return '${name}';
 })()` }, { shot: name }];
+/**
+ * The Hegemony's destroyer as its debug key brings it into a fight (Tab+F2), flown by the sim round you, who stand where you are put: moments of what it does,
+ * each `[name, page code done first, seconds stepped (or 'until ...', page code), eye, at, fov]`, seen from your seat (`eye` null) or from `eye`, both in its own frame.
+ * In the page code `c` is the sim's ship, `put(x, y, z)` stands you there off it in its frame, `hit(at, out, damage)` a shot of yours landing at `at` of its hull from `out`, and `still` true holds it in place as it is.
+ */
+const DESTROYER_FLIES = (moments) => [
+  { call: JUMP(6, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
+  { call: `(() => { const sim = starwake.sim; sim.invincible = true; sim.killAllEnemies(); starwake.advance(1); document.getElementById('hud').style.display = 'none'; return 'alone'; })()` },
+  { key: 'Tab+F2', until: "starwake.sim.enemies.some((e) => e.plates) || new Promise((ok) => setTimeout(() => ok(starwake.sim.enemies.some((e) => e.plates)), 4000))", max: 3 },
+  { call: `(() => {
+    const sw = starwake, { sim, view, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, up = new V(0, 1, 0), stood = f.position.clone(), look = new V();
+    const c = sim.enemies.find((e) => e.plates); if (!c) return 'FAIL: it did not come';
+    window.__d = { c, stood, V,
+      step() {
+        for (const e of sim.enemies) if (e.alive && e !== c && e !== this.friend) e.alive = false;
+        if (this.flee) { const side = new V(1, 0, 0).applyQuaternion(c.flight.quaternion); stood.addScaledVector(side, this.flee / 60); }
+        if (this.met) this.inTheWay();
+        f.velocity.set(0, 0, 0); f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
+        sim.player.dmg.hull = sim.player.dmg.hullMax;
+        sw.advance(1 / 60);
+      },
+      on(until) { for (let i = 0; i < 3600; i++) { if (typeof until === 'number' ? i >= until * 60 : until()) return true; this.step(); } return false; },
+      put(x, y, z) { stood.set(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position); },
+      /** A rock and a friend of its held on its lane. */
+      inTheWay() {
+        const { lane } = c.attacks, on = (far, out) => out.copy(lane.from).addScaledVector(lane.dir, far);
+        if (!lane.phase) return;
+        this.friend = this.friend?.alive ? this.friend : sim.spawnEnemy('strafer', on(330, new V()), c.flight.quaternion.clone(), { side: 'hegemony' });
+        if (lane.phase === 'wait' || lane.phase === 'burn') return;
+        on(330, this.friend.flight.position); this.friend.flight.velocity.set(0, 0, 0); this.friend.stun = 9;
+        this.rock ??= sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure && a.radius < 12 && a.radius > 5);
+        if (this.rock?.alive) { on(190, this.rock.pos); sim.obstacleGrid.insert(this.rock, this.rock.pos, this.rock.radius); }
+      },
+      hit(at, out, damage) {
+        const to = new V(...at).applyQuaternion(c.flight.quaternion).add(c.flight.position), way = new V(...out).applyQuaternion(c.flight.quaternion);
+        c.dmg.shield = 0; c.dmg.hull = damage > 1e4 ? c.dmg.hull : c.dmg.hullMax;
+        sim.projectiles.spawn({ pos: to.addScaledVector(way, 30), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+      },
+      look(eye, at, fov) {
+        if (!eye) return;
+        const cam = gfx.camera, { position, quaternion } = this.frame ?? c.flight, was = cam.fov;
+        cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(this.frame ? this.frame.up : up); cam.lookAt(look.set(...at).applyQuaternion(quaternion).add(position));
+        cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); view.redraw(); cam.fov = was; cam.updateProjectionMatrix();
+      } };
+    return 'here';
+  })()` },
+  ...moments.flatMap(([name, does, until, eye = null, at = [0, 0, 0], fov = 45]) => [
+    { call: `(() => { const d = __d, { c, stood, V } = d, { sim } = starwake, put = d.put.bind(d), hit = d.hit.bind(d); ${does};
+      if (!d.on(${typeof until === 'number' ? until : `() => ${until}`})) return 'FAIL: never ${name}';
+      d.look(${JSON.stringify(eye)}, ${JSON.stringify(at)}, ${fov});
+      return '${name}: ' + c.flight.position.distanceTo(stood).toFixed(0) + ' off, hull ' + c.dmg.hull.toFixed(0) + ', going ' + c.flight.velocity.length().toFixed(0); })()` },
+    { shot: name },
+  ]),
+];
+/** Its railgun, for `destroyer-rail`: `RAIL_NOW` has it warn at once; `rock(far, aside)` and `friend(far)` put one on its lane. */
+const RAIL_NOW = `const now = () => { c.small.left.fill(99); c.attacks.lane.phase = null; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); }, lane = c.attacks.lane`;
+const RAIL_ALONG = (i, first) => (i ? '' : first);
+const RAIL_SHOTS = [
+  ['set', `${RAIL_NOW}; put(0, 10, -420); c.attacks.rest = 99; c.small.left.fill(99)`, 4],
+  ...Array.from({ length: 24 }, (_, i) => [`side-${String(i).padStart(2, '0')}`, RAIL_ALONG(i, `${RAIL_NOW}; now()`), i ? 0.2 : "c.attacks.lane.phase === 'follow'", [95, 45, -150], [0, 5, -50], 50]),
+  ['streak-rest', `${RAIL_NOW}; c.attacks.rest = 99`, 5],
+  ['streak-0', `${RAIL_NOW}; now()`, "c.attacks.lane.phase === 'wait'", [95, 45, -150], [0, 5, -50], 50],
+  ...[1, 2, 3, 4].map((i) => [`streak-${i}`, '', 0.033, [95, 45, -150], [0, 5, -50], 50]),
+  ['rest', `${RAIL_NOW}; c.attacks.rest = 99; put(60, 20, -380)`, 5],
+  ...Array.from({ length: 16 }, (_, i) => [`flee-${String(i).padStart(2, '0')}`, `${RAIL_ALONG(i, `${RAIL_NOW}; now()`)}; d.flee = 55`, i ? 0.3 : "c.attacks.lane.phase === 'follow'"]),
+  ['rest-2', `${RAIL_NOW}; d.flee = 0; c.attacks.rest = 99; put(0, 10, -560)`, 6],
+  ['cross-hold', `${RAIL_NOW}; now(); d.met = true`, "c.attacks.lane.phase === 'hold'", [260, 110, -240], [0, 0, -260], 60],
+  ['cross-shot', '', "c.attacks.lane.phase === 'wait'", [260, 110, -240], [0, 0, -260], 60],
+  ['cross-0.05', '', 0.05, [260, 110, -240], [0, 0, -260], 60],
+  ['cross-1', '', 1, [260, 110, -240], [0, 0, -260], 60],
+  ['cross-2.5', '', 1.5, [260, 110, -240], [0, 0, -260], 60],
+  ['along', `${RAIL_NOW}; d.met = false; c.attacks.rest = 99`, 5],
+  ['along-hold', `${RAIL_NOW}; now(); d.met = true`, "c.attacks.lane.phase === 'hold' && c.attacks.lane.t < 0.3", [16, 24, -40], [0, 0, -300], 50],
+  ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
+  ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
+];
+/** What burns along its slug's way and its missile's opening, for `destroyer-looks`: the same moments from a pilot's place 200, 400 and 600 off, beside the lane and ahead of the missile. */
+const LOOKS_OFF = [200, 400, 600], LOOKS_ALONG = (from, way) => `d.frame = { position: ${from}.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().lookAt(new V(), ${way}, new V(0, 1, 0))) }`;
+const LOOKS_SHOTS = () => [
+  ['set', `${RAIL_NOW}; put(0, 10, -420); c.attacks.rest = 99; c.small.left.fill(99)`, 4],
+  ['shot', `${RAIL_NOW}; now()`, "c.attacks.lane.phase === 'burn'"],
+  ...[0.4, 1.0, 1.7, 2.4].flatMap((t, k, all) => LOOKS_OFF.map((off, i) => [`line-${t}-at-${off}`, i ? '' : `${RAIL_NOW}; ${LOOKS_ALONG('lane.from', 'lane.dir')}`, i ? 0 : t - (all[k - 1] ?? 0), [14, 7, -off], [0, 0, 0], 65])),
+  ['clear', `d.frame = null; ${MISSILE_NOW(700)}`, 'd.big()'],
+  ['opens', 'c.attacks.rest = 99', 'd.six() > 0'],
+  ...[0.03, 0.12, 0.25, 0.4, 0.7].flatMap((t, k, all) => LOOKS_OFF.map((off, i) => [`opening-${t}-at-${off}`, k + i ? '' : 'const mid = new V(), on = new V(); let n = 0; sim.ordnance.forEachActive((m) => { if (m.petal) { mid.add(m.pos); on.add(m.vel); n++; } }); mid.divideScalar(n); ' + LOOKS_ALONG('mid', 'on'), i ? 0 : t - (all[k - 1] ?? 0), [16, 11, -off], [0, 0, 0], 65])),
+];
+/** Its great missile, for `destroyer-missile`: one from its cradle as you sit at 620, seen by you as it lights, flies and opens; then others from beside, the six on their way, one shot down. `own` rides with the missile, or where it opened. */
+const MISSILE_NOW = (z) => `put(0, 10, ${-z}); c.small.left.fill(99); c.attacks.last = "railgun"; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); d.big = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.big) o = m; }); return o; }; d.six = () => { let n = 0; sim.ordnance.forEachActive((m) => { if (m.petal) n++; }); return n; }; d.one = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.petal) o = m; }); return o; }; d.off = () => d.big()?.pos.distanceTo(stood) ?? Infinity; d.frame = null`;
+const MISSILE_LIT = (t) => `c.attacks.cradle.phase === 'light' && c.attacks.cradle.t < ${t}`;
+const MISSILE_RIDE = (who) => `const o = ${who}; d.frame = { position: o.pos.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().lookAt(new V(), o.vel, new V(0, 1, 0))) }`;
+const MISSILE_SEAT = 'd.frame = { position: stood.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone() }', MISSILE_SEEN = [[0, 4, -9], [0, 4, -100], 60];
+const MISSILE_SHOTS = [
+  ['set', 'put(0, 20, 300); c.attacks.rest = 99; c.small.left.fill(99)', 3],
+  ['lights', MISSILE_NOW(1060), MISSILE_LIT(1.15), [75, -30, -70], [0, -18, -15], 45],
+  ['lit', '', MISSILE_LIT(0.8), [75, -30, -70], [0, -18, -15], 45],
+  ['lowered', '', MISSILE_LIT(0.3), [75, -30, -70], [0, -18, -15], 45],
+  ['seat-lit', MISSILE_SEAT, 0.1, ...MISSILE_SEEN],
+  ['leaves', 'd.frame = null', 'd.big()'],
+  ['leaving', '', 0.5, [110, -20, -90], [0, -40, -60], 50],
+  ...[900, 400, 310].map((r) => [`seat-${r}`, MISSILE_SEAT, `d.off() < ${r}`, ...MISSILE_SEEN]),
+  ['seat-opens', '', 'd.six() > 0'],
+  ...[['flash', 0.05], ['parts', 0.25], ['six', 0.3], ['six-200', 0.45], ['six-near', 0.7]].map(([name, s]) => [`seat-${name}`, '', s, ...MISSILE_SEEN]),
+  ['again', MISSILE_NOW(620), 'd.six() === 0 && d.big()'],
+  ['to-beside', '', 'd.off() < 420'],
+  ['beside', MISSILE_RIDE('d.big()'), 0.02, [-70, 25, -25], [0, 0, 0], 45],
+  ['to-open', '', 'd.off() < 306'],
+  ['side-opens', `${MISSILE_RIDE('d.big()')}; d.frame.position.addScaledVector(o.vel, 0.15)`, 'd.six() > 0'],
+  ...[['flash', 0.05], ['parts', 0.2], ['apart', 0.25]].map(([name, s]) => [`side-${name}`, '', s, [-75, 30, -25], [0, 0, -8], 50]),
+  ['side-six', MISSILE_RIDE('d.one()'), 0.02, [-30, 12, -12], [0, 0, 0], 50],
+  ['rest', 'c.attacks.rest = 99', 1],
+];
+/** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once. Every eye stands by the charge, in its ring's plane (x aside, y off the plane, z astern), so that edge-on is edge-on. */
+const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.last = "missile"; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
+const CHARGE_LAMPS = "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.48", CHARGE_HUSH = "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.12";
+const CHARGE_AT = (r) => `c.attacks.charge.phase === 'ring' && c.attacks.charge.r >= ${r}`;
+const CHARGE_EYE = `const q2 = c.attacks.charge, side = new V().crossVectors(q2.up, q2.aft); d.frame = { position: q2.at, up: q2.up, quaternion: c.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().makeBasis(side, q2.up, q2.aft)) }`;
+/** A stone held in the ring's way, 90 aside of the charge and 40 astern. */
+const CHARGE_STONE = `d.rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure && a.radius < 12 && a.radius > 6); if (!d.rock) return 'FAIL: no stone'; d.rock.pos.set(90, 0, 40).applyQuaternion(d.frame.quaternion).add(d.frame.position); d.rock.vel?.set(0, 0, 0); sim.obstacleGrid.insert(d.rock, d.rock.pos, d.rock.radius)`;
+const CHARGE_SHOTS = [
+  ['set', 'put(0, 20, 300); c.attacks.rest = 99; c.small.left.fill(99)', 3],
+  ...[['pilot', [0, 14, 150], [0, 6, 0], 70], ['edge', [330, 0, 0], [0, 0, 0], 60], ['above', [60, 420, 260], [0, 0, 0], 60]].flatMap(([from, eye, at, fov]) => {
+    const near = from === 'pilot' ? eye : eye.map((v) => v * 0.45);
+    return [
+      [`${from}-rolls`, CHARGE_NOW, "c.attacks.charge.phase === 'roll'"],
+      [`${from}-drum`, CHARGE_EYE, CHARGE_LAMPS, near, at, fov],
+      [`${from}-hush`, from === 'above' ? CHARGE_STONE : '', CHARGE_HUSH, near, at, fov],
+      ...[100, 250, 400].map((r) => [`${from}-${r}`, '', CHARGE_AT(r), eye, at, fov]),
+      [`${from}-rest`, 'c.attacks.rest = 99', 1],
+    ];
+  }),
+  ['far-rolls', CHARGE_NOW, "c.attacks.charge.phase === 'roll'"],
+  ['far-drum', CHARGE_EYE, CHARGE_LAMPS, [40, 20, 390], [0, 0, 0], 70],
+  ['stone', CHARGE_STONE, CHARGE_AT(104), [40, 45, 120], [90, 0, 40], 60],
+  ['stone-cut', '', 0.25, [40, 45, 120], [90, 0, 40], 60],
+];
 /** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
 const DESTROYER_POSES = {
   hegemony: [
@@ -5258,6 +5393,51 @@ export const SCENARIOS = {
         ...[610, 630].flatMap((far) => DESTROYER_SHOT(far < 620 ? 'swap-near' : 'swap-far', alone(), [[far * 0.72, far * 0.29, -far * 0.63], [0, 0, 0], 12])),
       ];
     },
+  },
+  'destroyer-flies': {
+    describe: "the Hegemony's destroyer as its debug key brings it into a fight (Tab+F2; add --sheet): jumping in, coming on, turning after you far and near, its small guns, a plate, its gun and an engine shot off, and its end",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
+      ['01-arrives', '', 0.1],
+      ['02-comes', '', 3],
+      ['03-comes-side', '', 0.2, [150, 40, -60]],
+      ['04-nearer', '', 2],
+      ['05-far-turn', 'put(900, 120, 0)', 3],
+      ['06-far-turn-above', '', 0.2, [60, 190, 120]],
+      ['07-near-turn', 'put(170, 30, -60)', 1.5],
+      ['08-near-turn-behind', '', 1, [60, 50, 130]],
+      ['09-guns', 'put(50, 50, -230); c.small.left.fill(0.1)', '(c.small.left.some((t) => t > 1.44))'],
+      ['10-guns-side', 'c.small.left.fill(0.1)', '(c.small.left.some((t) => t > 1.46))', [110, 60, -90], [0, 0, -20]],
+      ['11-plate', 'put(230, 30, 0); hit([20, 2, 15.25], [1, 0, 0], 20)', 'c.plates.some((p) => p.off)', [110, 30, 10], [0, 0, 10]],
+      ['12-plate-gone', '', 0.8, [110, 30, 10], [0, 0, 10]],
+      ['13-gun-gone', 'hit([0, 7.5, -48], [0, 0, -1], c.dmg.hullMax * 0.6)', 0.9, [70, 40, -130], [0, 0, -30]],
+      ['14-engine-gone', 'hit([12.5, 0, 53], [1, 0, 0], c.dmg.hullMax * 0.6)', 0.7, [60, 35, 130], [0, 0, 30]],
+      ['15-dying', 'put(200, 40, -120); hit([15, 2, -33], [1, 0, 0], 1e6)', 1.5, [170, 60, 20]],
+      ['16-breaks', '', 1.6, [190, 60, 20]],
+      ['17-apart', '', 2.5, [210, 70, 20]],
+    ])],
+  },
+  'destroyer-looks': {
+    describe: "what burns along its railgun's way, and its great missile's opening, each at the same moments from a pilot's place 200, 400 and 600 off",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(LOOKS_SHOTS())],
+  },
+  'destroyer-rail': {
+    describe: "the Hegemony's destroyer's railgun (add --gpu --sheet): one shot every 0.2 s from the side near by, one from your own ship fleeing sideways, and its line seen across and along with a rock and a friend of its in the way",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(RAIL_SHOTS)],
+  },
+  'destroyer-charge': {
+    describe: "the Hegemony's destroyer's seismic charge (add --gpu --sheet): its drum, its silence and its ring at 100, 250 and 400, from 150 behind, edge-on and from above; its lamps from 390, and a stone cut",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(CHARGE_SHOTS)],
+  },
+  'destroyer-missile': {
+    describe: "the Hegemony's destroyer's great missile (add --gpu --sheet): its cradle lighting, the missile from your seat at 900 and 400 and from beside, its shell parting, and the six on their way to you",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(MISSILE_SHOTS)],
+  },
+  'destroyer-guide': {
+    describe: "the Hegemony's destroyer on its guide page (add --fonts)",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { starwake.progress.defeated.destroyerhegemony = 1; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, { call: `(() => { document.querySelector('.enc-page-tab[data-page="hegemony"]').click(); document.querySelector('.enc-tile[data-id="destroyerhegemony"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: 'guide' },
+    ],
   },
   'rogue-cruiser': {
     describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off",

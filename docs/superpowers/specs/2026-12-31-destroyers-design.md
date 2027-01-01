@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** build 1 of section 10 is built (the two models, drawn only: no run brings one yet; see "Built: build 1"). Builds 2 to 6 (their flight, fights, fleets, sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 and 2 of section 10 are built: the two models, and the Hegemony's in flight and fight (see "Built: build 1" and "Built: build 2"). No run brings one yet: only the debug key Tab+F2 does. Builds 3 to 6 (the Compact's, fleets and bases, ordinary sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -93,7 +93,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 - One attack at a time a ship. *(Ruling)* In a group they take turns: one token a side for all destroyers alive; the next may start its warning 2.5 s after the last one's harm is over.
 - Rest from the end of one attack to the next warning *(Proposed)*: 7 s in sectors 5 and 6, 6 s in 7 to 9, 5 s after. Bounds 4 to 8: this is the first number to tune.
 - **When two fit.** The Hegemony's: the charge, then the railgun, then the big missile; never the same twice in a row while another fits. The Compact's: a full rack when someone is close, else C1 and C2 by turns; beyond 900, C2 alone.
-- **No safe place** *(Ruling)*. Within 1,600 of it at least one attack reaches you, whatever is broken and on whatever side you are: the Hegemony's big missile from 300 to 1,600 and its small guns inside 500; the Compact's penetrating missile from 0 to 1,600. Farther off it comes in; with its engines gone it cannot, and whoever stays beyond 1,600 cannot hurt it from there without coming back.
+- **No safe place** *(Ruling)*. Within 1,600 of it at least one attack reaches you, whatever is broken and on whatever side you are: the Hegemony's big missile from 300 to 1,600 and its small guns inside 500; the Compact's penetrating missile from 0 to 1,600. Farther off it comes in; with its engines gone it cannot, and whoever stays beyond 1,600 cannot hurt it from there without coming back. *(As built for the Hegemony's, ruled 1 January 2027)* The missile goes only at a mark it can reach: one that sits still, up to about 1,500 off ahead of it, 1,300 beside it and 1,000 behind it. One who sits still at 1,600, on whatever side, is under fire within 15 s, for the ship comes in or turns to him. One who flies straight off is let go, the ship after him, and shot at as soon as he slows. One who circles it is shot at within 6 s. With its engines gone it can neither come in nor turn, so a mark that sits still farther behind it than the missile reaches is safe: that is what breaking the engines earns.
 - **Small guns, both ships** *(Ruling: that there are some)*. Four: one on each flank, one above, one below, so that one or two bear on any place. The drawing (`round3.js`) names no turrets: they fire out of small ports flush in the hull, a flash and a bolt, nothing added to the look. Each fires at the nearest it can see within 500: a bolt of 2 before scale, 240 a second, 1.5 degrees of spread, one each 1.5 s, also between and during the attacks. They wear on you: to be measured, 0.5 to 1.5 hull a second for one who sits still at 300. They cannot be shot off and are not in the cap below.
 - Whom: `markFor`, `restAfter`, `spend` of `src/sim/bossquarry.js`: mostly you, a quarter of them a squadmate, sooner whoever hurts it. Whoever has not been shot at for longest counts as nearer, so one who sits far off is chosen too.
 - **The cap** *(Ruling)*. The thinnest ship is the Interceptor (`src/sim/progress.js`): hull 75, 71 with its Slipstream perk, and the Rapid shield's 35: 106 to 110. Enemy damage grows to 1.30 times by sector 6 and stays (`difficulty`). So no attack, all its parts together (slug and burning line, all six, all eight; all of a ship's drones over any 6 s), does more than **27** before scale to one ship: 35 after it, a third. One that passes the shield is held to a third of the hull alone: **18**, 23 after it. A test works both out from every ship frame, shield and perk in the game; a thinner ship lowers the harm, not the test.
@@ -101,8 +101,8 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 | Attack | When | Warning | What comes | Harm before scale | Sector 5 / 6 and on |
 |---|---|---|---|---|---|
 | **H1 Railgun** | its mark within 700 and within 20 degrees of its nose | the muzzle slides apart, the rail lights from the breech forward, 2.6 s; a thin orange lane from the muzzle follows its nose, then lies still for the last 0.9 s | the slug, at once, half width 2.5, 1,500 long; from 0.5 s after it its line burns for 3 s | 21, and the burning 1 each half second you are in it, 6 at most a ship: 27 | 26 + 7 / 27 + 8 |
-| **H2 Seismic charge** | someone has been 80 to 400 behind it, within 50 degrees of its stern, for 1 s | the charge drops off the chute, two orange lamps on it, fuse 1.5 s; then 0.35 s of silence | one ring, flat in the ship's own plane as it was rolled; out at 140 a second to 420; it cuts whatever part of a ship is within 5 of its plane, above or below | 27, once | 33 / 35 |
-| **H3 Big missile** | its mark 300 to 1,600 off, on any side | the cradle lights 1.2 s; the missile warning | speed 90, turning 1.0, 30 hull, life 10 s; halfway to its mark, or at 250 from it if that comes first, it opens into six, evenly round a cone of 12 degrees; each flies 110, chases 1.2 s at 0.6 rad a second, then flies straight, life 8 s | 4.5 each, 27 in all | 33 / 35 |
+| **H2 Seismic charge** | someone has been 80 to 400 behind it, within 50 degrees of its stern, for 1 s | the charge drops off the chute, two orange lamps on it, fuse 1.5 s; then 0.35 s of silence | one ring, flat in the ship's own plane as it was rolled; out at 140 a second to 420; it cuts whatever part of a ship is within 5 of its plane, above or below: every ship but a capital (§6), a freighter and a cruiser too | 27, once | 33 / 35 |
+| **H3 Big missile** | its mark 300 to 1,600 off, on any side, and not out of its reach as he flies now | the cradle lights 1.2 s; the missile warning | speed 90, turning 1.0, 55 hull, life 10 s; halfway to its mark, or at 250 from it if that comes first, or 7 s old if neither has come, it opens into six, evenly round a cone of 12 degrees; each flies 110, chases 1.2 s at 0.6 rad a second, then flies straight, life 8 s | 4.5 each, 27 in all | 33 / 35 |
 | **C1 Eight missiles** | its mark within 900 | hatches lift in pairs, 1.2 s; the missile warning | eight, speed 95, turning 1.2 as `ENEMY_MISSILE`, but life 10 s (950); steered 4 s; at 60% of the way each jumps once, 45 along its line, in 0.2 s, never to nearer than 120 | 9 each at one, two or three on one mark; more than three share 27 | 33 / 35 at most |
 | **C2 Penetrating missile** | its mark within 1,600, on any side; after each C1 | the great hatch opens and its rim lights blue, 1.6 s; the missile warning, with its own word | one, speed 85, turning 1.0, 18 hull, life 19 s (1,615) | 18, past the shield to the hull | 22 / 23 |
 | **C3 Yours turned back** | 20 s since the last, dish standing, a missile of yours within 500 | the dish lights 1.2 s before | the nearest one turns round on whoever sent it and flies on as an enemy's | its own, at most 27 | 33 / 35 at most |
@@ -111,7 +111,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 - Letting a rack out is a turn; the drones then fire by themselves beside the other attacks. C3 and C4 run beside them on clocks of their own, because neither hurts by itself. C3 never begins within 1.5 s of a missile's warning at you.
 - **H1's slug goes through everything** *(Owner)*: rocks, wrecks, ships of either side, its own friends for full harm. It stops only on a planet or moon and in a capital's or station's hull. Its friends do not move out of the lane and it does not wait for them: leading it on to them is meant to work.
-- **H1 is not the Ironmaw's** *(Owner)*. Shared: only the look of a bolt out of an open rail. The world's `fireRail` hits you and your wing alone, so the hit is new. Different: the Ironmaw charges by banks, 6 s, 100 harm. Here two halves of the tip slide apart, the light runs forward along one rail, and after the shot separate embers drift and die along the line, thinner than the muzzle. No solid beam stays.
+- **H1 is not the Ironmaw's** *(Owner)*. Shared: only the look of a bolt out of an open rail. The world's `fireRail` hits you and your wing alone, so the hit is new. Different: the Ironmaw charges by banks, 6 s, 100 harm. Here two halves of the tip slide apart, the light runs forward along one rail, and after the shot a thin line of burning metal breaks up from the muzzle on into small embers that drift and die along the line, thinner than the muzzle. No solid beam stays.
 - **H2 is not a mine** *(Owner)*: nothing sets it off but its fuse, it cannot be shot, it does not hunt, it leaves nothing. A step up or down clears the ring: with your whole ship more than 5 from its plane you are safe. It cuts its own friends for the same harm and breaks small rocks. It is not the pulse drone's shell (`emitWave`, `sim.rings`), which is a ball; the pool can be shared, the test for a hit is new: distance to the plane, and to the edge.
 - **H3** shot before it opens takes all six with it.
 - **C1 with the dish broken:** missiles in the air stop turning 1 s later, and new ones follow 1 s (C2 as well; it then flies straight). They still jump.
@@ -140,7 +140,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 - **What the dish turns:** the enemy's turns missiles of yours, your squad's and, in a fleet battle, your side's small ships'. Your own navy's turns those of the other side's small ships and destroyers on whoever fired them. None turns a capital's or a cruiser's, or anything of the Bloom's. Your own navy's jams nobody.
 - **The Bloom:** both navies' fight it where the game already has them meet; H1 cuts a whole pack.
 - **Rogues:** a raid's ships shoot at it and it at them, by the same rule. The rogues' cruiser counts it as a big ship.
-- **Your own side's** does all this for you, and answers no order. Its slug and its ring hurt you too, at half, and it does not fire while you are in its lane.
+- **Your own side's** does all this for you, and answers no order. Its slug and its ring hurt you too, at half, and it does not fire while you are in its lane. Its great missile and the six pass you by, as every missile of your side's does.
 
 ## 7. What is seen and heard
 
@@ -162,7 +162,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 - The frame on High in a fleet battle with five of them (three and two), all drones out and their attacks: at most 1 ms more than the same scene without, and under the 12 of the budget (`npm run gpuframe`). Build 4 measures it; if High does not hold it says so, and the number of them is then the owner's to decide. The drones in the air are one instanced draw.
 - In the sim: nothing allocated a step; all five together, 30 drones and their bolts with them, at most 0.25 ms a step; `perf`, `fleetperf` and `squadronperf` hold with their limits as they are.
-- *(Proposed, not measured)* All of this section. Pools fixed, for five ships: 5 lanes with 24 embers each, 5 rings, 40 missiles, 30 drones (six a ship), 60 small bolts (some 28 of the guns and 15 of the drones fly at once).
+- *(Proposed, not measured)* All of this section. Pools fixed, for five ships: 5 lanes with one burning line each, 5 rings, 40 missiles, 30 drones (six a ship), 60 small bolts (some 28 of the guns and 15 of the drones fly at once).
 
 ## 9. What is shared, what is new
 
@@ -202,8 +202,70 @@ The two models, drawn only: no run brings one yet.
 - **Frame** (`gpuframe`, best of 5, High / Low): two destroyers 5.2 / 1.5 ms against 4.7 / 1.0 without; from afar 4.7 / 1.0. Where the far form takes over, 0.082% of the picture changes.
 - **Making a shape** (best of 3 fresh processes, on a busy machine): all slices under 8 ms but one of each near form (Hegemony 10, Compact 9.4), both in the kit's shared finishing, not in these drawings; under 6 ms once warm.
 
+## Built: build 2
+
+The Hegemony's destroyer flies and fights. **How it is met today:** by the debug key Tab+F2 alone, in space: it jumps in 800 ahead of you with its nose your way; again brings another. No sector, fleet battle or base attack brings one (builds 4 and 5).
+
+- **Where:** `src/sim/destroyer.js` (what both navies' share: hull boxes, plates, parts, ports, turns), `destroyerhegemony.js` (its flight), `hegemonyattacks.js` (the choice of attack, the railgun), `seismic.js` (the charge), `bigmissile.js` (the great missile), `smallguns.js`. Drawn by `src/render/destroyerview.js`, `slugline.js`, `seismicring.js`, `greatmissile.js`; its missiles' trails by `ribbons.js`, which every missile's trail now uses.
+- **To see it:** `npm run shot -- destroyer-flies`, `destroyer-rail`, `destroyer-charge`, `destroyer-missile`, `destroyer-guide`.
+
+**Rulings as it was built**
+- Its great missile opens at 7 s old if nothing else has opened it, so it never flies past its mark whole.
+- It takes 55 to bring down: an average hand with a stock gun does it about six times in ten.
+- It is let go only at a mark it can reach as he flies now. What counts is how fast he draws away along the line, half as much again for one who crosses, never more than his speed. So one who circles is shot at within 6 s, and one who flies straight off is let go (section 5).
+- Your own navy's great missile and its six pass you by, as every missile of your side's does. Its slug and its ring do you half.
+- The charge's ring and the slug meet every ship but a capital: freighters and the wave's cruiser too.
+- One of your own side begins no slug or ring that would catch you as you fly now (a quarter of the way you go is allowed for turning), and makes another attack meanwhile. Once begun, it goes on. Its side's ships no destroyer waits for (section 5).
+- Its small guns go for the nearest of whoever fights its side (rogues too), never for its own side's, one unseen or a capital's part.
+- The Bloom neither takes one nor wakes its wreck (`untaken`, in its role's figures).
+- One that jumps away ends its attack and its side's turn as one that dies does.
+- Of the great missiles, only one that opens comes round again at a mark that dodged it; a great rocket dodged flies on, as it did before.
+- The plates lie lapped and lean ahead, so the plate that a shot meets is told by the lean: before, a fifth of what is seen of one counted for its neighbour.
+- A small missile's trail is drawn in 32 steps, a great one's in 64: all 48 trails at once then take 0.10 ms on the CPU, where 64 for each took 0.14.
+
+**How often it hits** (`destroyershots.mjs`, `railshots.mjs`: 100 of each, harm before the sector's scale; the cap is 27)
+
+| Attack | Pilot | Hurt | Harm each | At most |
+|---|---|---|---|---|
+| Railgun, from 300 / 600 | flies straight on | 84 / 100 | 17.6 / 21.0 | 21 |
+| | weaves | 7 / 12 | 1.5 / 2.5 | 21 |
+| | leaves the lane as it lies still | 0 / 0 | 0 | 0 |
+| Charge | sits on its tail | 98 | 26.5 | 27 |
+| | weaves | 79 | 21.3 | 27 |
+| | climbs or dives | 0 | 0 | 0 |
+| Great missile | flies straight on | 98 | 26.5 | 27 |
+| | turns hard as it opens | 2 | 0.2 | 9 |
+| | shoots it, average hand, stock gun | 40 (60 shot down whole) | 10.3 | 27 |
+
+**No safe place.** A pilot who keeps still at 26 places round it (eight round about, eight above, eight below, overhead and underneath), its engines whole:
+
+| Off | Longest till it shoots at him | Longest till he is hit |
+|---|---|---|
+| 300 | at once (small guns) | 5.9 s |
+| 700 | 2.6 s | 13.4 s |
+| 1,100 | 5.2 s (behind it) | 19.1 s |
+
+**Frame** (`gpuframe`, High): the six just opened 5.6 ms, with main's trails 5.5; the Arsenal's volley of 24 missiles 5.6 against 5.7; a barge's rockets 7.3 against 7.2. The first great missile of a run adds at most 1.4 ms to its frame, so it is not warmed up beforehand.
+
+**Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
+- **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six flying out as six lights to a flower 32 out in 0.4 s and back over 0.6 s (`PETAL.flower` in `bigmissile.js`). *(Ruling)* The flower is flown, not only drawn: what is seen, shot at, marked and hit is one place. It lies on top of the way each steers, so they arrive when and where they would have. A pilot who flies on or turns is hit as before (98, 2 of 100), and one who shoots as often (40, with 60 brought down whole), but for 10.3 a missile over all instead of 7.6, since the six are no longer bunched in front of the shots that opened them; accepted. On a pilot who flies in it may open far nearer than 250: of 52 opened within 180 of him 28 hurt him, for 9.2 each, against 26 and 13.0 had it stayed whole, so the flower is as wide there. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
+
 ## 11. Doubts about the drawing
 
 - **The folded fan stands like a glasshouse from the side.** Build 1 lowers it: the drum under it 25% flatter, no lit panes on it when shut. If its approved outline from above changes at all, it goes back to the owner.
 - **The open poses never went through `modelcheck`.** `round3.js` hands them out as `OPEN`, and the check reads `MODELS` only. Build 1 checks them, and every pose between, before anything else.
 - The Hegemony's plate that blows off is drawn on the right only; all six must be able to.
+
+**H3 and the ring, measured** (`node tests/tools/destroyershots.mjs --misses`, 100 tries a row, harm before the sector's scale):
+
+| The pilot | Let go | Hurt | Harm each |
+|---|---|---|---|
+| ring: sits behind | 100 | 98 | 26.5 |
+| ring: weaves | 100 | 79 | 21.3 |
+| ring: climbs or dives 0.3 s after the lamps | 100 | 0 | 0.0 |
+| missile: flies straight on | 100 | 98 | 26.5 |
+| missile: turns hard as it opens | 100 | 2 | 0.2 |
+| missile: shoots it, an average hand, a stock gun | 100 | 40 | 10.3; 60 brought down whole |
+
+- *(Ruling)* H3 takes 55 to bring down, not 30, so that an average hand with a stock gun does it in about half his tries: 103 of 200 from 54 to 60, 83 of 200 at 62, 72 of 100 at 50.
+- *(Ruling)* It does not let go at a mark it cannot catch: `cradleFits` asks whether the great one and then its six have the way in them to come to him, by how fast he draws away along the line between them. So 31 of 131 who flew straight on were not shot at, and 98 of the 100 it was let go at were hit. One who circles draws away not at all, and has his first shot within 6 s anywhere from 700 to 1,200 off.

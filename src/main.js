@@ -14,7 +14,7 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
@@ -936,6 +936,13 @@ function route(ev, cleared, arrivals) {
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
+    case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerCharge': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // (stand-ins, till its own sounds are made)
+    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
+    case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
+    case 'destroyerRing':
+    case 'destroyerSlug': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
@@ -1850,6 +1857,18 @@ function rogueCruiserComes() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
+/** Debug: a Hegemony destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer() {
+  const p = sim.player, into = view;
+  if (!p.alive) return;
+  if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
+  view.whenReady('destroyer', () => {
+    const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
+    sim.warpIn(sim.spawnEnemy('destroyerhegemony', pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side: 'hegemony' }));
+    hud.debug('DESTROYER INBOUND');
+  }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 let swarmsBrought = 0;
 function spawnBossAhead(role) {
@@ -2286,6 +2305,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
+  destroyer: callDestroyer,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
