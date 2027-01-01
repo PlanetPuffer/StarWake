@@ -1,6 +1,6 @@
 # Heavier weapons, hits and blasts
 
-**A design, not built.** Nothing in `src/` has changed. 31 December 2026.
+**A design of 31 December 2026; build 1 of section 8 is built** (see Built, at the end). Builds 2 to 4 are not.
 
 The owner: "Right now all the feels too toy like. Especially the shooting sounds, impact sound. Etc." On hearing twelve of the
 game's sounds beside new ones, and one 20 s fight in both: "Yes they sound a lot better." So the way those were made is approved (*Ruling*).
@@ -77,8 +77,8 @@ several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at the
 | 4 | wave | wall of air through you | 2 | 3 | swarm: `shockBursts`; storm: `surgeGoes`, `pulseGoes`, `bubbleBursts`; gate: `gateRush`; rogueguns: `rogueShock` | tone, noise, buzz |
 | 4 | wreck | a great hull coming apart | 2 | 3 | silent: `capitalBreaks`, `arsenalEnds`; walker: `walkerFalls`; gate: `gateShipDies`, `gateDies`; diver: `diverSinks`; ghost: `ghostEnds`; digger: `diggerDies`; satellitesounds: `satFalls`; communion: `communionTears` | tone, noise, buzz, clang |
 
-`needles` is a soft chime and `arcLeap` a tick, not shots: both stay as they are. What is many shots or one long burst today is a **run** of takes, no two in a row the same:
-`swarm` 6 to 12, each let go after 0.2 s; `emp` 5 to 7 and `arcburst` 3, each a little softer. They last as long as today's.
+`needles` is a soft chime, not a shot: it stays as it is. `arcLeap`, a tick and not a shot, is not baked; it lost its splinters with the electric sounds. What is many shots or one long burst today is a **run** of takes, no two in a row the same:
+`swarm` 6 to 12, each let go after 0.2 s. It lasts as long as today's. `arcburst` and `emp` are not runs: each plays one take of a recipe of its own.
 
 One name, several sounds: `hit` goes by shield, light or strong; `hitYou` by shield or hull; `foe` by energy or kinetic; `explosion` by size.
 `explosion` knows only a size (the samples' missile hit is today's at size 7), so a missile's hit cannot be told from a small ship's end: it gets an argument for what blew up.
@@ -227,7 +227,7 @@ Each its own PR; the game is whole after each. All have these gates: the tests a
 ## 9. For the owner
 
 1. **How loud beside the music and today?** Proposed: as loud as now, only heavier. The film of build 1 has the same fight 2 dB louder at its end to choose from.
-2. **Your guns a little quieter while a missile is coming?** Proposed: yes, to 0.7, only while the warning sounds.
+2. **Your guns a little quieter while a missile is coming?** Built: yes, to 0.55, only while the warning sounds (0.7 was proposed; the missile warning needed more).
 3. **Abilities and modules (nova, flares, cloak and so on): heavier too?** Proposed: not in these four; ask again once the guns are in and they can be heard side by side.
 
 ## 10. Electric sounds: never scratchy
@@ -254,3 +254,15 @@ and the EMP. Clipping was not it.
 - `src/audio/storm.js`: ten sounds, among them `zapped`; the 26 splinters in 0.9 s are the worst.
 - `src/audio/rogueguns.js`: the Storm Fort's lightning in a hull, and four others.
 - `src/audio/groundwar.js`, an arc gun's horns filling: no splinters, but a sawtooth up to 1.5 kHz and hiss up to 5.2 kHz.
+
+## Built
+
+Build 1, the engine and your guns, with the three electric sounds of section 10.
+
+- `src/audio/baked/` makes the samples in a worker after the first key or click; till a recipe is ready the plain sound plays. Nothing is baked with effects off or for a sound out of hearing.
+- A gun changes from plain to baked only after a pause in your own shots; others' do not count.
+- A sound holds its place on its bus for its body, as long as the plain one; what rings on is not cut and takes no place. Over `RINGING` (6) of those on a bus, the quietest is let go over 60 ms. Others' never let go of yours.
+- Room tails are capped apart (`TAILS`, mix.js), hushed under a warning, and brought back if it is cut.
+- The `warn` duck takes your guns to 0.55.
+- Loudness is as before. The three electric sounds are pinned by `tests/baked.test.js`.
+- Open: the arc gun and arc burst leave a missile warning under the 20 dB rule (figures in the PR); the owner's ear on them in play (`docs/verify/sound-weight.md`).
