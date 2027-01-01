@@ -236,6 +236,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/shiphurt.mjs <out folder> [sheets] [hulls] [film] [--sky blue|rose|dark] [--boost] [--near n]`: the ships you
   fly, hurt step by step, from behind as flown, with their smoke and fire, in the real game on the GPU, for a change to a kit ship's
   wounds or to what burns from them (see that file).
+- `npm run shot -- fused-raiders --gpu [--out dir]`: each navy's raiders, plain and captured by the Bloom, close and from 250, then captured ones
+  among the Bloom's flyers in its raid over your base. For a change to `src/gen/shipkit/captured.js`. Its frame: `npm run gpuframe -- --scenes captured`.
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
   the raiders, common and odd, by every side that builds them, the wild animals and the boss drawn a part at a time (`ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
