@@ -346,7 +346,6 @@ export function createRogueCruisers(world) {
     if (c === sim.darkCruiser) wake(true);
     c.alive = false;
     sim.rogueCruiserEnd = { fled: false, by: null };
-    if (by === 'player') world.defeat(c.design);
     if (by) {
       for (const p of c.parts) if (p.alive) world.destroy(p, by);
       world.bounty(c, by);

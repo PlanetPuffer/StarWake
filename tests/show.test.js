@@ -50,7 +50,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set(['airfieldScramble',
   'shot', 'strike', 'throwBack', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
-  'lampBurn', 'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
+  'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -62,6 +62,7 @@ const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === (WAR_U
 function isAct(ev, own) {
   if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
   if (ev.type === 'walker' || ev.type === 'diver' || ev.type === 'fort') return ev.what === 'fired';
+  if (ev.type === 'sheath') return ['strikes', 'rockets', 'thorns', 'spit'].includes(ev.what) && own.some((e) => e.id === ev.id);
   if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
   if (ev.type === 'storm' && (ev.what === 'inside' || ev.what === 'coil')) return false; // done to it, not by it
   if (own.some((e) => e.id === ev.id)) return true;
