@@ -724,5 +724,5 @@ off than from others (its plan's `ground`, 13.5), since that is longer than its 
   With no such place it walks straight on.
 - A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
 
-Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of sector 10 by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,
+Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of a tenth run by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,
 3.8 deep at most; after: none stands in another.

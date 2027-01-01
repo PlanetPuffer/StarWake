@@ -32,7 +32,7 @@ export function drillPlaces(base = withLoad(BASES.full, 'light')) {
     const p = l.points[i], n = l.points[i + 1], long = l.went[i + 1] - l.went[i], k = (far - l.went[i]) / long;
     return Object.assign(q, { x: p.x + (n.x - p.x) * k, z: p.z + (n.z - p.z) * k, i, nx: -(n.z - p.z) / long, nz: (n.x - p.x) / long });
   };
-  const diggers = createDiggers({ sim, emit() {}, hits() {} }, { ground, list, wrecks: [], lane, whole: () => true, ways: { next: (pack, path, p, to, now, into) => Object.assign(into, { x: to.x, z: to.z, i: 0 }) }, rng: createRng(1) });
+  const diggers = createDiggers({ sim, emit() {}, hits() {} }, { ground, list, wrecks: [], cars: [], lane, whole: () => true, ways: { beside: (pack, at) => at, next: (pack, path, p, to, now, into) => Object.assign(into, { x: to.x, z: to.z, i: 0 }) }, rng: createRng(1) });
   const laneOf = (w, k) => { const l = ground.lane(w, 'tank', k), went = [0]; for (let i = 1; i < l.points.length; i++) went.push(went[i - 1] + Math.hypot(l.points[i].x - l.points[i - 1].x, l.points[i].z - l.points[i - 1].z)); return { ...l, went }; };
   const from = (x, z, pack, more) => {
     const ship = { id: -1, alive: true, stun: 0, dmg: { hull: 1, hullMax: 1 }, flight: { position: new THREE.Vector3(x, high(x, z) + R, z), velocity: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }, b = { ship, pack };
