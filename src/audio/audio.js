@@ -132,7 +132,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     },
     /** In a menu, what kind `id` (volume.js KINDS, or `overall`) sounds like: some of the music, or one sound. */
     sample(id) {
-      const kind = KINDS[id] ?? KINDS.menus;
+      const kind = KINDS[id === 'overall' ? 'menus' : id];
       if (inPlay || hidden || !(gainsOf(audio.volume)[kind.buses[0]] > 0)) return;
       if (!kind.example) return stir('music', 0);
       const [name, a, b] = kind.example, recipe = SOUNDS[name];

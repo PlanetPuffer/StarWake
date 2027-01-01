@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
 import { KINDS } from '../src/audio/arrivals.js';
+import { KINDS as VOLUME_KINDS } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { SECTOR } from '../src/audio/score.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -469,7 +470,7 @@ test('a slider moved on the pause screen is heard: some of the music, or one sou
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'running');
   assert.equal(timer.timers.length, 1);
-  audio.sample('effects');
+  audio.sample('menus');
   assert.equal(timer.timers.length, 0, "the music's slider goes on being heard over the other's");
   audio.resume();
   assert.equal(timer.due.length, 0, 'the pause screen puts the fight to sleep after it');
@@ -486,7 +487,7 @@ test('a slider dragged is not a sound a step', () => {
   const audio = live(fake.Ctx, fakeTimer());
   audio.suspend();
   fake.log.length = 0;
-  for (let i = 0; i < 5; i++) audio.sample('effects');
+  for (let i = 0; i < 5; i++) audio.sample('menus');
   assert.equal(fake.log.filter((l) => l === 'osc:triangle').length, 2, 'one pickup is two notes');
 });
 
@@ -623,5 +624,16 @@ test('an example in a menu is heard without the engine, whichever level the engi
   for (const id of ['yours', 'ships', 'guns']) {
     audio.sample(id);
     assert.ok(loudest().every((gain) => gain === 0), `${id}: something held is heard`);
+  }
+});
+
+test("each kind's play button makes its sound, and the overall one the menus'", () => {
+  for (const id of ['yours', 'guns', 'hits', 'ships', 'warn', 'menus', 'overall']) {
+    const audio = createAudio(fakeContext().Ctx, { volume: mergeVolume(null, false), every: fakeTimer().every, later: () => () => {} });
+    const { buses } = VOLUME_KINDS[id === 'overall' ? 'menus' : id];
+    const playing = () => buses.reduce((n, bus) => n + audio.playing(bus), 0);
+    assert.equal(playing(), 0, id);
+    audio.sample(id);
+    assert.ok(playing() > 0, `${id}: silent`);
   }
 });
