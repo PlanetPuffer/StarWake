@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = Object.freeze({ battle: 'Ending the run now loses this battle', tower: 'Leave now and the tower falls' });
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange, onBindings, onSettingsClose }) {
+export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange, onBindings, onSettingsOpen, onSettingsClose }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -101,6 +101,7 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
     from = { name: shown, heading: title.textContent, sub: sub.textContent, hidden: root.hidden, scroll: root.scrollTop, opener };
     face('settings', from.heading, from.sub);
     settings.open();
+    onSettingsOpen?.();
   }
 
   /** From the settings page back to where it was opened from; false when it was not open. */

@@ -198,6 +198,8 @@ export function createMix(ctx, destination) {
   const hears = (name, near = 1) => near >= 0.02 && gains[name] !== 0;
   return {
     hears,
+    /** Everything out to the speaker down to nothing from `t`, for a mix about to be closed. */
+    fade(t) { trim.gain.setTargetAtTime(0, t, TURN); },
     /** Where the tail of a sound on bus `name` plays, or null out of hearing. It takes no place on its bus. A `gun`'s has one for its whole burst. */
     tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null }) {
       if (!hears(name, near)) return null;

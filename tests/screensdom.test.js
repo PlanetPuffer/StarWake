@@ -379,12 +379,15 @@ test('Back to where the corner button was used leaves no focus on it, or on the 
 test('main.js holds the loop while the corner button\'s page is open, and lets go only what it stopped, on the same screen', () => {
   for (const [paused, modeAfter, want] of [[false, 'aboard', false], [true, 'aboard', true], [false, 'hangar', true]]) {
     const loop = { paused, setPaused(p) { this.paused = p; } };
-    const world = { screens: { openSettings() {} }, loop, mode: 'aboard', heldIn: null };
+    const page = [], audio = { setPage: (on) => page.push(on) };
+    const world = { screens: { openSettings() {} }, audio, loop, mode: 'aboard', heldIn: null };
     fromMain(CORNER_PRESS, world)();
     assert.equal(loop.paused, true);
     world.mode = modeAfter;
     fromMain(/\n  onSettingsClose\(\) \{(\n[^]*?)\n  \},/, world)();
     assert.equal(loop.paused, want, `${paused} ${modeAfter}`);
+    fromMain(/\n  onSettingsOpen\(\) \{( [^\n]*?) \},\n/, world)();
+    assert.deepEqual(page, [false, true], 'the sound is not told of the page');
   }
 });
 

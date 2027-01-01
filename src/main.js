@@ -2367,7 +2367,9 @@ const screens = createScreens(document.getElementById('screen'), {
     storage.set('bindings', bindings);
     showVolume(); // its switch and the corner button name the sound key
   },
+  onSettingsOpen() { audio.setPage(true); },
   onSettingsClose() {
+    audio.setPage(false);
     if (heldIn === mode) loop.setPaused(false); // unless the game has since gone on to another screen
     heldIn = null;
   },

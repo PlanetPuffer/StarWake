@@ -6,7 +6,9 @@
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
 // context then, on that click or key; turning it off closes it. It is awake while the game is played, and in a menu from a
 // sound of the menu's own until LINGER seconds after it, or till a lost run's music has ended; never on a hidden tab.
-// Asleep, the context is suspended and the music's timer stopped: nothing runs. Without an AudioContext (or if it refuses
+// Asleep, the context is suspended and the music's timer stopped: nothing runs. While the settings page is open the game's
+// sound is asleep wherever it was opened, to go on from there when it shuts, and the page's examples are played on a
+// second context of their own, closed with it. Without an AudioContext (or if it refuses
 // to start) the sound stays silent behind the same interface, so the game never has to check.
 
 import { TUNNEL } from './arrivals.js';
@@ -25,6 +27,7 @@ import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
 const LINGER = 2;               // s awake after a menu's last sound
+const CLOSE_AFTER = 100;        // ms from the fade of an example to its context's end
 const TRY_GAP = 0.15;           // s between two sounds of a slider being dragged
 const FADED = 8;                // a fade's time constants to nothing
 /** The Starwake's chord (setChord): an open A, low, each note twice, `apart` cents either way; its filter from `shut` at rest to `open` in a boost, Hz. */
@@ -49,34 +52,56 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let sound = null; // the built sound, while it is on
   let inPlay = false; // between resume() and suspend()
   let hidden = false;
-  let menu = null; // what a menu is making heard, 'dock' (its own sounds), 'music' or a run's 'ending' (both), until it has lingered
+  let menu = null; // what a menu is making heard, 'dock' (its own sounds) or a run's 'ending' (that and the music), until it has lingered
   let forget = NOOP; // cancels the timer that ends it
   let awake = false; // whether the sound was, when last settled
+  let paged = false; // while the settings page is open
+  let example = null, heardOf = null, forgetExample = NOOP; // its sound, once an example is asked for; what of it is heard now, 'music' or buses
   let yours = []; // the recipes your ship's guns play, asked for before the rest
   let music = null, scene = QUIET, hurt = false; // this sector's music, where it stands and your hull: for a sound built mid-sector
-  function start() {
-    if (sound || silent(audio.volume) || typeof Ctx !== 'function') return;
+  /** A sound built as the game now stands, or null where there is none to be had. */
+  function build() {
+    if (silent(audio.volume) || typeof Ctx !== 'function') return null;
     let ctx;
     try {
       ctx = new Ctx();
     } catch {
-      return; // refused: silent
+      return null; // refused: silent
     }
-    sound = buildSound(ctx, every, shelf, yours);
-    if (music) sound.setMusic(music.seed, music.environment);
-    sound.setScene(scene);
-    sound.setHurt(hurt);
+    const built = buildSound(ctx, every, shelf, yours);
+    if (music) built.setMusic(music.seed, music.environment);
+    built.setScene(scene);
+    built.setHurt(hurt);
+    return built;
   }
+  const start = () => { sound ??= build(); };
   /** Built if it should be, and awake or asleep as things now stand. */
   function settle() {
     if (inPlay || menu) start();
-    const heard = inPlay ? 'play' : menu;
+    const heard = paged ? null : inPlay ? 'play' : menu;
     const wakes = Boolean(sound && heard && !hidden);
     const gains = gainsOf(audio.volume);
     sound?.hear(gains, heard, wakes && !awake);
     awake = wakes;
-    if (wakes) sound.wake(gains.music > 0 && (heard === 'play' || heard === 'music'));
+    if (wakes) sound.wake(gains.music > 0 && heard === 'play');
     else sound?.sleep();
+  }
+  /** The examples' sound, awake while one is heard. */
+  function settleExample(atOnce = false) {
+    if (!example) return;
+    const gains = gainsOf(audio.volume);
+    example.hear(gains, heardOf, atOnce);
+    if (heardOf && !hidden) example.wake(heardOf === 'music' && gains.music > 0);
+    else example.sleep();
+  }
+  /** The examples done with: what is heard of them fades out, and their context goes. */
+  function endExample() {
+    forgetExample();
+    const done = example, heard = heardOf && !hidden;
+    example = heardOf = null;
+    if (!heard) return done?.close();
+    done.fade();
+    later(() => done.close(), CLOSE_AFTER);
   }
   /** Awake in a menu for `what`, `seconds` long, and a little after. */
   function stir(what, seconds) {
@@ -112,6 +137,19 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     setHidden(on) {
       hidden = on;
       settle();
+      settleExample();
+    },
+    /** The settings page is open, or shut again. A menu's sound it was opened over (a run's ending) goes on from where it was. */
+    setPage(on) {
+      paged = on;
+      if (on) {
+        forget();
+        settle();
+        return;
+      }
+      endExample();
+      if (menu) stir(menu, 0);
+      else settle();
     },
     /** This sector's music, from its seed and environment, kept for a sound built later in the sector. */
     setMusic(seed, environment) {
@@ -137,28 +175,37 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
         sound?.close();
         sound = null;
         awake = false;
+        endExample();
         return;
       }
       start(); // on the click that turned it on, as a browser wants
       settle();
+      settleExample();
     },
-    /** In a menu, what kind `id` (volume.js KINDS, or `overall`) sounds like: some of the music, or one sound. */
+    /** On the settings page, what kind `id` (volume.js KINDS, or `overall`) sounds like: some of the music, or one sound. */
     sample(id) {
       const kind = KINDS[id === 'overall' ? 'menus' : id];
-      if (inPlay || hidden || !(gainsOf(audio.volume)[kind.buses[0]] > 0)) return;
-      if (!kind.example) return stir('music', 0);
-      const [name, a, b] = kind.example, recipe = SOUNDS[name];
-      stir(kind.buses, lasts(recipe, a, b));
-      sound?.play(name, recipe, a, b, undefined, TRY_GAP);
+      if (!paged || hidden || !(gainsOf(audio.volume)[kind.buses[0]] > 0)) return;
+      if (!example) {
+        example = build();
+        example?.setScene(scene ?? QUIET); // a run over has no scene of its own left
+      }
+      if (!example) return;
+      const [name, a, b] = kind.example ?? [], recipe = SOUNDS[name], atOnce = !heardOf;
+      forgetExample();
+      heardOf = recipe ? kind.buses : 'music';
+      forgetExample = later(() => { heardOf = null; settleExample(); }, ((recipe ? lasts(recipe, a, b) : 0) + LINGER) * 1000);
+      settleExample(atOnce);
+      if (recipe) example.play(name, recipe, a, b, undefined, TRY_GAP);
     },
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
-  audio.playing = (bus) => sound?.playing(bus) ?? 0;
+  audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
   // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
     audio[name] = (a, b, c) => {
-      if (hidden) return;
+      if (hidden || paged) return; // asleep under the page, it would all be heard at once when that shut
       if (!inPlay) {
         if (recipe.bus !== 'dock' || !gainsOf(audio.volume).dock) return; // the fight is not heard in a menu
         stir('dock', lasts(recipe, a, b));
@@ -434,9 +481,8 @@ function buildSound(ctx, every, shelf, yours) {
 
   const last = {}, own = {}; // when each sound last began, and when yours did
   return {
-    /** What is heard (mix.js `hear`). An example in a menu opens your own bus without what is held on it (your engine). */
+    /** What is heard (mix.js `hear`). */
     hear(gains, what, atOnce) {
-      for (const held of helds.values()) held.gain.value = Array.isArray(what) ? 0 : HELD;
       const on = BAKED_BUSES.some((bus) => gains[bus] > 0);
       if (on && !effects) shelf.want([...new Set([...carried, ...ORDER])]);
       effects = on;
@@ -447,6 +493,11 @@ function buildSound(ctx, every, shelf, yours) {
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
+    /** All of it down to nothing, the room's echo too, without a click. */
+    fade() {
+      this.still();
+      mix.fade(ctx.currentTime);
+    },
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
       ctx.resume().catch(NOOP);
