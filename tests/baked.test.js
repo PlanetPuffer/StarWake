@@ -1,4 +1,5 @@
 // The baked sounds: the maths of each recipe, and the keeping of them with a pretend worker.
+import { yourSounds } from '../src/audio/weapons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudio } from '../src/audio/audio.js';
@@ -79,14 +80,26 @@ test('a recipe that throws leaves the rest; no worker, a refused one or one that
 });
 
 /** The game's sound in play, its baked pulse to be handed over by `bring()`; `shots()`: [plain sources, baked sources] since last asked. */
-function playing() {
+function playing(guns = null) {
   const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), { workers, start, give } = hands();
   const audio = createAudio(Ctx, { volume: { music: 1, effects: 1, off: false }, every: timer.every, later: timer.later, shelf: createShelf({ start, hands: 1 }) });
+  if (guns) audio.carry(guns);
   audio.resume();
   let seen = nodes.length;
   const shots = () => { const now = nodes.slice(seen).filter((n) => n.began !== undefined); seen = nodes.length; const baked = now.filter((n) => n.playbackRate?.value !== 1 && n.playbackRate).length; return [now.length - baked, baked]; };
-  return { audio, shots, clock, bring: () => give(workers[0]) };
+  return { audio, shots, clock, bring: () => give(workers[0]), asked: () => workers[0].asked };
 }
+
+test('your own guns are asked for before the rest, chosen before the sound is on or after', () => {
+  const loadout = { primary: { id: 'massdriver' }, secondaries: [{ id: 'flak' }, null], abilities: { compact: null, hegemony: { id: 'armoursurge' } } };
+  assert.deepEqual(yourSounds(loadout), ['massdriver', 'flak', 'armoursurge']);
+  const { audio, asked, bring } = playing(yourSounds(loadout));
+  assert.deepEqual(asked(), ['cannon'], 'its two guns are one recipe, and what has none asks for nothing');
+  audio.carry(['beam', 'blaster']);
+  bring();
+  bring();
+  assert.deepEqual(asked(), ['cannon', 'lance', 'pulse']);
+});
 
 test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
   const { audio, shots, clock, bring } = playing();
