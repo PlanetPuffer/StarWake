@@ -9,6 +9,8 @@ export const DESTROYERS = Object.freeze({
   hegemony: Object.freeze({ hull: 860, shield: 60, flight: flight(36, 0.32), hold: Object.freeze([350, 600]) }),
   compact: Object.freeze({ hull: 920, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]), blind: Object.freeze([300, 500]) }),
 });
+/** Whether `role` is a navy's destroyer. */
+export const isDestroyer = (role) => role.startsWith('destroyer');
 
 /** The boxes each is hit by (centre, half sizes). The Hegemony's: its gun, its bow, its waist, its stern's two houses, the block on the higher one's roof and its low end, and its engines. The Compact's: its bow and its shoulders, its waist, a rack on either flank, the dish folded on its back in two steps, its stern, and its tower in two steps with the mast. */
 export const BOXES = Object.freeze({

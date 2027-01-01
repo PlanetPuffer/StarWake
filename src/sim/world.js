@@ -115,7 +115,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, plateAt, throughPlate, REACH } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, isDestroyer, plateAt, throughPlate, REACH } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { RAILGUN, createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW } from './destroyercompact.js';
@@ -1293,13 +1293,14 @@ export function createSim({
   const itsMemory = sector?.sheath ?? FRESH; // what it remembers of you (see roguecruiserback.js)
   const maySheath = ordinary && !trapped && !roguesOwn && !cruiserDue && !sector.cruiserMet;
   // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
-  const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
+  // With `own` false, none of its navy's destroyers (see destroyerwaves.js): your orders grow the plain ships.
+  const planFor = (of, mates = flying, own = true) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale, cruiser: cruiserDue,
     spaceWaves, twist: trapped ? sector.twist : twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: plan.litter ? ROGUE_HELD : territory, // (the rogues' space is theirs, whoever's the sector is)
     mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), cruiserRng: maySheath ? createRng(seed).fork('rogue cruiser raid') : null, veterans: waveWorth(mates), you: ship.side,
-    weight: broodShare,
+    weight: broodShare, destroyers: own && finale && sector.destroyers ? { from: trapped || sector.snared ? 1 : 0 } : null, // (the first wave of a trap is flown there)
   });
   const planned = sector && !starDuel && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception && !attack ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
@@ -2993,7 +2994,7 @@ export function createSim({
       sim, emit, ...made,
       /** Their destroyer jumps in at `far`, its nose your way, or stands as it was `kept` (baseboth.js destroyerKept), or about there; null with the field full. */
       destroyer(far, kept = null) {
-        const at = clearAbout(kept ? new Vector3(...kept.place) : far), turn = kept ? new Quaternion(...kept.turn) : lookRotation(at, player.flight.position, new Quaternion());
+        const spot = kept ? new Vector3(...kept.place) : far, at = clearAbout(spot) ?? spot, turn = kept ? new Quaternion(...kept.turn) : lookRotation(at, player.flight.position, new Quaternion());
         const e = sim.spawnEnemy(`destroyer${by}`, at, turn, destroyerRng.int(0, 0xffffffff), { side: by });
         if (e && !kept) warpIn(e);
         return e && made.theirs(e);
@@ -8973,7 +8974,7 @@ const at = new Vector3(), turn = new Quaternion();
 
   /** The `place`th of them jumps in at its station (see battle.js stationOf), or the nearest clear spot about it, its nose to the middle ground. */
   function bringDestroyer(fleet, place) {
-    const cap = fleet.cap, role = `destroyer${cap.side}`, at = clearAbout(postOf(battle.war, cap, 'destroyer', place).position);
+    const cap = fleet.cap, role = `destroyer${cap.side}`, post = postOf(battle.war, cap, 'destroyer', place).position, at = clearAbout(post) ?? post;
     const e = sim.spawnEnemy(role, at, lookRotation(at, battle.war.middle.position, new Quaternion()), destroyerRng.int(0, 0xffffffff), { side: cap.side });
     if (!e) return;
     e.carrier = cap.id;
@@ -8982,12 +8983,18 @@ const at = new Vector3(), turn = new Quaternion();
     warpIn(e);
   }
 
-  /** `spot`, or one of those about it, the nearest first, with room for a destroyer: no rock, body, hull or ship there, and inside the arena. */
+  /** `spot`, or one of those about it, the nearest first, with room for a destroyer: no rock, body, hull or ship there, and inside the arena; null with none. */
   function clearAbout(spot) {
     const at = new Vector3(), ships = [player, ...sim.wing, ...sim.enemies].filter((e) => e.alive && !e.mount);
     const free = () => isClearSpawn(at, REACH) && sim.solidHulls.every((h) => hullGap(h, at) > REACH + 20) && ships.every((e) => e.flight.position.distanceTo(at) > ROOM_TO_JUMP);
     for (let off = 0; off <= 4 * ROOM_TO_JUMP; off += ROOM_TO_JUMP) for (const way of ABOUT) if (at.copy(spot).addScaledVector(way, off) && free()) return at;
-    return at.copy(spot);
+    return null;
+  }
+
+  /** A wave's destroyer of `side`, in a list of its own: about `spot` or a wave's usual place, where there is room for it; with none the list is empty, and it waits. */
+  function comeDestroyer(side, spot = findSpawnPoint()) {
+    const at = spot && clearAbout(spot), e = at && sim.spawnEnemy(`destroyer${side}`, at, undefined, destroyerRng.int(0, 0xffffffff), { side });
+    return e ? [e] : [];
   }
 
   /** Those of `fleet` after the first come each at its time, in place of ships of its reserve (a Compact one's drones take no room: see freeEnemies). */
@@ -9484,7 +9491,7 @@ const at = new Vector3(), turn = new Quaternion();
     sim.fieldMax = fieldMax += room - roomGrown;
     roomGrown = room;
     if (sim.waves.length === 0) return;
-    const extra = extraShips(planFor({ ...mix, wing: from }, had), planFor({ ...mix, wing: to }, mates));
+    const extra = extraShips(planFor({ ...mix, wing: from }, had, false), planFor({ ...mix, wing: to }, mates, false));
     for (let i = (sim.phase === 'arrive' ? -1 : sim.waveIndex) + 1; i < waves.length; i++) if (extra[i]?.length) waves[i] = [...waves[i], ...extra[i]];
   }
 
@@ -12643,12 +12650,12 @@ const at = new Vector3(), turn = new Quaternion();
    * A planned group `next` (one of a wave's, see planWaves) spawns at `ahead` (`{ position, quaternion }`, or round
    * the player when null), its ships marked as of wave `wave`: its elite or lone elite, its ace, its kit and its rogue
    * raid made so. As much of it as finds room is spawned, the rest left in `next.count` to wait for the next try.
-   * Returns the ships spawned.
+   * Returns the ships spawned. A navy's destroyer jumps in where there is room for it, `ahead` or not, its nose to you.
    */
   function spawnPlanned(next, ahead, wave) {
     if (!mayCome(next.role)) Object.assign(next, { role: 'skimmer', count: SKIMMER_SHOAL[0] }); // a shoal in its place
     const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
-    const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
+    const group = isDestroyer(next.role) ? comeDestroyer(next.side, ahead?.position) : sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
       side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true), host: next.host,
     });
     const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
@@ -12660,7 +12667,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (next.ace) makeAce(e);
       if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
       if (next.raid) e.raid = true;
-      if ((e.kit || e.raid) && !plan.litter) warpIn(e); // a kitted elite, an ace or a rogue raid jumps in; a creature or a plain mate appears, and at home every rogue comes out of the wrecks
+      if ((e.kit || e.raid || isDestroyer(e.role)) && !plan.litter) warpIn(e); // a kitted elite, an ace, a destroyer or a rogue raid jumps in; a creature or a plain mate appears, and at home every rogue comes out of the wrecks
     }
     if (next.raid && group.length > 0 && !raided) {
       raided = true;

@@ -8,6 +8,7 @@
 // squad beside it (see the world's spawnFlight). The group keeps every ship it had, so the wave around a flight never
 // shrinks (the owner's "it should be a hard round"). Every draw is on the sector's own `flight` fork, the same count
 // whether or not a flight comes, so a sector's flight is the same on a retry and no other draw shifts.
+import { isDestroyer } from './destroyer.js';
 import { ELITE_FROM } from './run.js';
 import { MAX_FLIGHT } from './sectormix.js';
 import { leaderOf } from './squad.js';
@@ -32,8 +33,8 @@ export function flightSize(s, x) {
   return at < 0 ? odds.length : at + 1;
 }
 
-/** A group a rival may join (§3): of their side, flying plain or led by a lone elite; never an elite wave's, an ace's, a raid's or a fusion's. */
-const joinable = (side) => (g) => g.side === side && !g.elite && !g.ace && !g.raid && !g.host;
+/** A group a rival may join (§3): of their side, flying plain or led by a lone elite; never an elite wave's, an ace's, a raid's, a fusion's or a destroyer. */
+const joinable = (side) => (g) => g.side === side && !g.elite && !g.ace && !g.raid && !g.host && !isDestroyer(g.role);
 
 /**
  * Sector `s`'s flight, from `rng` (the sector's `flight` fork), on `waves` (planWaves's, with sides) with `pilots`

@@ -438,6 +438,11 @@ const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === ki
 export const TWINS_BEAR = Object.freeze({ vigil: 2, bombard: 3.6 });
 /** Of the harm an average pilot does the ships of a Vigil's wave, the share done to one under a lamp (tools/crescentfight.mjs --taken), and so how much more work they are. */
 const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
+/**
+ * What a navy's destroyer, its drones with it, lands a second on an average hand who fights it alone, before the sector's multiplier: measured, as its attacks are aimed at where he is going
+ * and land by how he flies (`node tests/tools/destroyerduel.mjs --hands average --drones 1`, harm a minute over 60 and over sector 8's 1.3; tests/destroyersectorfights.test.js holds them to it).
+ */
+export const DESTROYER_HARM = Object.freeze({ hegemony: 1.13, compact: 1.57 });
 /** The share of its time a gunner's guns fire: all but one breath a round. */
 const GUNNER_FIRES = 1 - GUNNER.breath / (GUNNER.turn * GUNNER.runs + GUNNER.breath);
 /** Seconds a shutter takes to fill, by your fire or its friends' (12 s by theirs alone: tests/bloomflyers.test.js). */
@@ -473,6 +478,8 @@ export const THREAT = Object.freeze({
   spore: at(SPORE_DAMAGE, SPORE_LIFE / 2, 'contact'),                           // pops once, about halfway through its life
   needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'),      // one fin's nip on each of its shoal's runs
   veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + RAKE_TIME, 'contact'),     // a rake a pass
+  destroyerhegemony: DESTROYER_HARM.hegemony,                                   // all its attacks, its small guns and its friends' share of them, measured
+  destroyercompact: DESTROYER_HARM.compact,                                     // (its drones' too)
   barbshell: at(BARB_COUNT * BARB_DAMAGE, SHELL_EVERY + SHELL_TELL + SHELL_OPEN, 'barb'), // a volley each time it opens
   striker: at(STRIKER.damage, STRIKER.line + mid(STRIKER.rest), 'blast'),       // a shot that goes off beside you, a line and a rest
   gunner: at(ROLE_STATS.gunner.boltDamage * GUNNER_FIRES, ROLE_STATS.gunner.fireInterval, 'bolt'), // its guns in turn, but for its breath
@@ -1216,7 +1223,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // and a heap holds only so many.
   const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), cruiser: led }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, destroyers: finale ? { from: 0 } : null, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), cruiser: led }) };
   }));
   const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {
@@ -1751,7 +1758,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, cruiser: led, you, weight: 1 + broodWave(brood) });
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, destroyers: finale ? { from: 0 } : null, cruiser: led, you, weight: 1 + broodWave(brood) });
       const met = led ? withCruiser([{ waves: planned }], led, you, s)[0].waves : planned;
       for (const [w, groups] of met.entries()) {
         let pay = 0, ships = 0, work = 0;

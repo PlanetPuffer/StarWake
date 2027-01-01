@@ -2,7 +2,7 @@
 // meet. One of them at least is a heavy ship. Some fly beside the dropships, some by the cruiser, the rest go for whoever is nearest, you or the base's ships; two of those not on you at most for your satellite.
 import { Vector3 } from 'three';
 import { QUARRY_ROLES } from './ai.js';
-import { DESTROYERS } from './destroyer.js';
+import { DESTROYERS, isDestroyer } from './destroyer.js';
 import { extraGroup } from './run.js';
 
 /** By the size of the attack: a group is sent for as soon as fewer than `least` are up, and past that only beside a dropship or the cruiser, till there are `most`. With MANY of the base's ships up against them it is one more. */
@@ -30,7 +30,6 @@ export const ON_SAT = 2;
  */
 export const BIG = Object.freeze({ from: 7, after: 45, room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
 export const bringsDestroyer = ({ by, destroyers = false }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
-export const isDestroyer = (role) => role.startsWith('destroyer');
 const NOBODY = Object.freeze([]);
 const LOOKS = 0.5;              // s between two looks at who those are
 const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after you arrive; and from a group till the next, or from when there is room
