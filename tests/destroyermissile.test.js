@@ -54,7 +54,7 @@ test('its cradle lights at a mark from 300 off on any side that it can reach, 1.
   s.until(() => s.cradle.phase === 'light', 1);
   assert.ok(Math.abs(s.until(() => s.big()) - 1.2) < 0.05);
   const o = s.big();
-  assert.equal(o.skin, 50);
+  assert.equal(o.skin, 55);
   assert.ok(incomingMissiles(s.sim).length === 1);
   const cue = s.events.find((e) => e.type === 'destroyerCradle');
   assert.equal(cue.lasts, GREAT_MISSILE.light);
@@ -81,19 +81,22 @@ test('one who sits still 1,600 off is under fire within 15 s, on whatever side, 
     assert.ok(s.hits >= 4, `${off}: ${s.hits}`);
   }
 });
-test('one who circles it at 900 is shot at', () => {
-  const s = under(ahead(900)), out = new Vector3(), up = new Vector3(0, 1, 0);
-  s.held = false;
-  s.vel.set(60, 0, 0);
-  let shots = 0;
-  s.step(45, () => {
-    const far = out.copy(s.at).sub(s.ship.flight.position).length();
-    out.divideScalar(far);
-    s.vel.crossVectors(up, out).addScaledVector(out, Math.max(-0.6, Math.min(0.6, (900 - far) / 80))).setLength(60);
-    shots += s.events.filter((e) => e.type === 'destroyerRail' || e.type === 'destroyerCradle').length;
-    s.events.length = 0;
-  });
-  assert.ok(shots >= 1);
+test('one who circles it, 700 to 1,200 off, is shot at within 6 s', () => {
+  const up = new Vector3(0, 1, 0);
+  for (const wide of [700, 800, 900, 1000, 1100, 1200]) {
+    const s = under(ahead(wide)), out = new Vector3();
+    s.held = false;
+    s.vel.set(60, 0, 0);
+    let first = Infinity, t = 0;
+    s.step(8, () => {
+      t += DT;
+      if (first === Infinity && s.events.some((e) => e.type === 'destroyerRail' || e.type === 'destroyerCradle')) first = t;
+      const far = out.copy(s.at).sub(s.ship.flight.position).length();
+      out.divideScalar(far);
+      s.vel.crossVectors(up, out).addScaledVector(out, Math.max(-0.6, Math.min(0.6, (wide - far) / 80))).setLength(60);
+    });
+    assert.ok(first <= 6, `${wide}: ${first}`);
+  }
 });
 test('it leaves clear of its own hull, whatever side its mark is on', () => {
   for (const off of [ahead(600), [0, 600, 0], [0, -600, 0], [600, 0, 0], [0, 0, 600], [0, 320, 50], [0, 200, 260], [-300, 300, 300]]) {
@@ -178,7 +181,7 @@ test('shot before it opens it takes all six with it, and a shot of less than wha
   s.step(2);
   const o = s.big(), shoot = (damage) => { s.sim.projectiles.spawn({ pos: o.pos.clone().add(new Vector3(0, 0, 20)), vel: new Vector3(0, 0, -900), damage, life: 1, owner: 'player', radius: 0.3 }); s.step(0.1); };
   shoot(40);
-  assert.ok(o.active && Math.abs(o.skin - 10) < 1e-6, `${o.skin}`);
+  assert.ok(o.active && Math.abs(o.skin - 15) < 1e-6, `${o.skin}`);
   shoot(20);
   assert.equal(s.seen().length, 0);
   s.step(8);

@@ -12,10 +12,10 @@ export const OPENS = Object.freeze({ count: 6, cone: (12 * Math.PI) / 180, near:
  * whole, the six's together. In its ship's frame: `from` where its middle lies as it leaves, and `via` what it makes for first, out from under the hull.
  */
 export const GREAT_MISSILE = Object.freeze({
-  near: 300, far: 1600, light: 1.2, speed: 90, turnRate: 1, skin: 50, life: 10, damage: PETAL.damage * OPENS.count, size: 6,
+  near: 300, far: 1600, light: 1.2, speed: 90, turnRate: 1, skin: 55, life: 10, damage: PETAL.damage * OPENS.count, size: 6,
   from: Object.freeze([0, -18.5, -24.5]), via: Object.freeze([0, -75, -150]),
 });
-const OVER = 1e-9;
+const OVER = 1e-9, GROWS = 1.5;
 const _from = new Vector3(), _via = new Vector3(), _way = new Vector3(), _at = new Vector3();
 
 /** One ship's: `phase` null, 'light' (`t` seconds left) or 'out', while what it sent still comes at someone. */
@@ -28,21 +28,19 @@ export function cradleFits(ship, mark, io) {
 }
 
 /**
- * Whether the great missile, and then its six, have the way in them to come to `mark` if it flies on as it does now: what they fly in all their lives, less the
- * way out to `via` and the turn from there, against how far from `via` the mark is, at any second of it. It opens no later than `by`; sooner only at one it is well up with.
+ * Whether the great missile, and then its six, have the way in them to come to `mark`: what they fly in all their lives, opening no sooner than they must, less the
+ * way out to `via` and the turn from there, against how far from `via` he is by then, by how fast he draws away along the line between them. One who circles draws away
+ * not at all. One who crosses it draws away faster as he goes, half as much again as now over the flight (`GROWS`), though never faster than he flies.
  */
 function arrives({ position, quaternion }, mark) {
   const { light, speed, turnRate, from, via } = GREAT_MISSILE, { by, each } = OPENS;
   _from.fromArray(from).applyQuaternion(quaternion).add(position);
   _via.fromArray(via).applyQuaternion(quaternion).add(position);
-  const out = _from.distanceTo(_via);
   _way.copy(_via).sub(_from);
-  for (let t = by + each.life; t > out / speed; t--) {
-    _at.copy(mark.position).addScaledVector(mark.velocity, light + t).sub(_via);
-    const turn = _at.angleTo(_way), wide = (turn - Math.sin(turn)) * (speed / turnRate); // (what coming round costs it)
-    if (_at.length() <= speed * Math.min(t, by) + each.speed * Math.max(0, t - by) - out - wide) return true;
-  }
-  return false;
+  _at.copy(mark.position).sub(_via);
+  const out = _way.length(), turn = _at.angleTo(_way), wide = (turn - Math.sin(turn)) * (speed / turnRate); // (what coming round costs it)
+  const far = _at.length(), away = Math.min((GROWS * mark.velocity.dot(_at)) / far, mark.velocity.length());
+  return far + away * (light + by + each.life) <= speed * by + each.speed * each.life - out - wide;
 }
 
 export function lightCradle(ship, io) {
