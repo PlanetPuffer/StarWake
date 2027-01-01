@@ -444,6 +444,13 @@ Build 3, everyone else's guns and the electric sounds (the jaws, their lance and
   (a wing that strays in, a debug key) when first heard. As the next sector is made, the last one's own are let go: kept, waiting or still being made. What both want stays.
   Memory, with every gun of yours at once beside them: a ground battle with a Keep 25.9 MB (4.2 its own), the worst; a gas giant's fortress 24.2, an attack on your base 24.1, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
   of it 21.7. The limit is 40. `PRINT=1 node --test tests/baked.test.js` prints them.
+- **Measured through the real mix** (Chrome, off line, main's sounds and these in turns). The fight is the thick one of `tests/warnfight.js` with everyone else's guns added at a density chosen by hand,
+  not counted from the game; the middle of three takes.
+  - Cost of 24 s of the fleet battle on the audio thread: 21.7 ms a second, main's 29.1 (the best of six).
+  - `walkerShot` by itself, close by: peak 0.53 before the limiter (main's 0.44), 0.50 after it (0.48); the limiter takes at most 4.2 dB (3.8).
+  - Warnings in the dogfight: 18.8 dB or more, each clearer than on main. In the fleet battle: a missile 17.3 (main 16.6), urgent 18.1 (18.1), your shield down 19.1 (18.5), your hull low 21.6 (22.3), a lock half on 11.9 (14.4),
+    all but on 11.9 (12.8), **begun 8.5 (9.1): under 10, still to mend**. The cause is `rogueRocketsAway`: without it a lock begun stands at 12.4 and half on at 19.6, in both. It plays on `ships`, which is not among the buses
+    that give up the narrow piece to a warning (`DIP.buses`).
 
 Build 6, messages and warnings:
 
