@@ -12,7 +12,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildActors } = await import('../src/render/actors.js');
 const { createDestroyers } = await import('../src/render/destroyerview.js');
-const { EMBERS } = await import('../src/render/slugline.js');
+const { EMBERS } = await import('../src/render/burningline.js');
 const { inOneGo } = await import('../src/core/steps.js');
 
 const EYE = new THREE.Vector3();
@@ -65,9 +65,9 @@ test('dying it holds together, then goes as two pieces, and nothing of it is lef
   assert.ok(!has(mesh));
 });
 
-test('its railgun is seen: the tip opens and the lane grows out of the muzzle, embers burn along the line, after its death too, and then nothing is left', () => {
+test('its railgun is seen: the tip opens and the lane grows out of the muzzle, a line of hot metal and embers burns along the line, after its death too, and then nothing is left', () => {
   const { sim, root, all, ship, frame } = drawn(), { lane } = ship.attacks, [view] = all.ships, { gun } = view.fittings;
-  const lines = root.getObjectByName('slug lines'), count = () => (lines.visible ? lines.geometry.instanceCount : 0), until = (phase) => { for (let t = 0; lane.phase !== phase && t < 15; t += DT) frame(); assert.equal(lane.phase, phase); };
+  const lines = root.getObjectByName('slug lines'), embers = root.getObjectByName('burning lines'), burning = () => (embers.visible ? embers.geometry.instanceCount : 0), count = () => (lines.visible ? lines.geometry.instanceCount : 0), until = (phase) => { for (let t = 0; lane.phase !== phase && t < 15; t += DT) frame(); assert.equal(lane.phase, phase); };
   assert.equal(count(), 0);
   until('follow');
   for (let i = 0; i < 20; i++) frame();
@@ -80,10 +80,11 @@ test('its railgun is seen: the tip opens and the lane grows out of the muzzle, e
   for (const p of ship.plates) p.off = true;
   sim.projectiles.spawn({ pos: new THREE.Vector3(0, 70, -33).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), vel: new THREE.Vector3(0, -900, 0), damage: 400, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
   for (let t = 0; t < 1.5; t += DT) frame();
-  assert.ok(!ship.alive && lane.phase === 'burn' && count() > EMBERS / 2, `${count()} embers after it`);
+  assert.ok(!ship.alive && lane.phase === 'burn' && burning() === EMBERS + 1, `${burning()} embers after it`);
+  assert.ok(embers.material.uniforms.uFrom.value[0].distanceTo(lane.from) < 1e-6 && embers.material.uniforms.uTo.value[0].distanceTo(lane.to) < 1e-6, 'along the lane');
   until(null);
   frame();
-  assert.equal(count(), 0);
+  assert.equal(count() + burning(), 0);
 });
 test('one that waits has its ring, drum and lamps wait with it, to be made ready before the first charge', () => {
   const root = new THREE.Group(), view = createDestroyers(root, new THREE.Vector3(0, 0, -1)), held = () => { let n = 0; root.traverse((o) => { if (o.userData.waits && /seismic/.test(o.name)) n++; }); return n; };

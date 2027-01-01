@@ -3642,6 +3642,16 @@ const RAIL_SHOTS = [
   ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
   ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
+/** What burns along its slug's way and its missile's opening, for `destroyer-looks`: the same moments from a pilot's place 200, 400 and 600 off, beside the lane and ahead of the missile. */
+const LOOKS_OFF = [200, 400, 600], LOOKS_ALONG = (from, way) => `d.frame = { position: ${from}.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().lookAt(new V(), ${way}, new V(0, 1, 0))) }`;
+const LOOKS_SHOTS = () => [
+  ['set', `${RAIL_NOW}; put(0, 10, -420); c.attacks.rest = 99; c.small.left.fill(99)`, 4],
+  ['shot', `${RAIL_NOW}; now()`, "c.attacks.lane.phase === 'burn'"],
+  ...[0.4, 1.0, 1.7, 2.4].flatMap((t, k, all) => LOOKS_OFF.map((off, i) => [`line-${t}-at-${off}`, i ? '' : `${RAIL_NOW}; ${LOOKS_ALONG('lane.from', 'lane.dir')}`, i ? 0 : t - (all[k - 1] ?? 0), [14, 7, -off], [0, 0, 0], 65])),
+  ['clear', `d.frame = null; ${MISSILE_NOW(700)}`, 'd.big()'],
+  ['opens', 'c.attacks.rest = 99', 'd.six() > 0'],
+  ...[0.03, 0.12, 0.25, 0.4, 0.7].flatMap((t, k, all) => LOOKS_OFF.map((off, i) => [`opening-${t}-at-${off}`, k + i ? '' : 'const mid = new V(), on = new V(); let n = 0; sim.ordnance.forEachActive((m) => { if (m.petal) { mid.add(m.pos); on.add(m.vel); n++; } }); mid.divideScalar(n); ' + LOOKS_ALONG('mid', 'on'), i ? 0 : t - (all[k - 1] ?? 0), [16, 11, -off], [0, 0, 0], 65])),
+];
 /** Its great missile, for `destroyer-missile`: one from its cradle as you sit at 620, seen by you as it lights, flies and opens; then others from beside, the six on their way, one shot down. `own` rides with the missile, or where it opened. */
 const MISSILE_NOW = (z) => `put(0, 10, ${-z}); c.small.left.fill(99); c.attacks.last = "railgun"; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); d.big = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.big) o = m; }); return o; }; d.six = () => { let n = 0; sim.ordnance.forEachActive((m) => { if (m.petal) n++; }); return n; }; d.one = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.petal) o = m; }); return o; }; d.off = () => d.big()?.pos.distanceTo(stood) ?? Infinity; d.frame = null`;
 const MISSILE_LIT = (t) => `c.attacks.cradle.phase === 'light' && c.attacks.cradle.t < ${t}`;
@@ -5405,6 +5415,10 @@ export const SCENARIOS = {
       ['16-breaks', '', 1.6, [190, 60, 20]],
       ['17-apart', '', 2.5, [210, 70, 20]],
     ])],
+  },
+  'destroyer-looks': {
+    describe: "what burns along its railgun's way, and its great missile's opening, each at the same moments from a pilot's place 200, 400 and 600 off",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(LOOKS_SHOTS())],
   },
   'destroyer-rail': {
     describe: "the Hegemony's destroyer's railgun (add --gpu --sheet): one shot every 0.2 s from the side near by, one from your own ship fleeing sideways, and its line seen across and along with a rock and a friend of its in the way",

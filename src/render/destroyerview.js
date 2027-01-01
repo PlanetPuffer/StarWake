@@ -1,6 +1,6 @@
 // The navies' destroyers (docs/superpowers/specs/2026-12-31-destroyers-design.md §7), drawn: the kit's designs
 // (gen/shipkit/destroyers.js) as warships (warship.js), each whole near by and its cheap drawing farther off, with the fires
-// of their wounds, the light of their guns (slugline.js), their charges (seismicring.js), what is shot off them and how they break up. In a run only a debug key brings one yet.
+// of their wounds, the light of their guns (slugline.js, burningline.js), their charges (seismicring.js), what is shot off them and how they break up. In a run only a debug key brings one yet.
 import { Quaternion, Vector3 } from 'three';
 import { DESTROYERS } from '../gen/shipkit/destroyers.js';
 import { buildSlices, pending, want } from './kitbuild.js';
@@ -94,7 +94,7 @@ export function createDestroyers(root, sun) {
       if (!mesh && lane.phase === null && charge.phase === null) continue;
       rings.add(charge, time);
       lanes[n++] = lane;
-      slugs.add(lane, mesh ? _muzzle.fromArray(RAILGUN.from).applyQuaternion(mesh.quaternion).add(mesh.position) : null, time);
+      slugs.add(lane, mesh ? _muzzle.fromArray(RAILGUN.from).applyQuaternion(mesh.quaternion).add(mesh.position) : null);
     }
     lanes.length = n;
     slugs.end(time);
@@ -146,7 +146,7 @@ export function createDestroyers(root, sun) {
     },
     remove(ship) {
       ships.splice(ships.indexOf(ship), 1);
-      slugs.mesh.userData.waits = false;
+      for (const mesh of slugs.meshes) mesh.userData.waits = false;
       rings.waits(false);
       ship.dispose();
       if (!ships.length) doused();
@@ -155,7 +155,8 @@ export function createDestroyers(root, sun) {
     waiting(side) {
       const ship = view.add(side, AWAY);
       ship.object.visible = false;
-      ship.object.userData.waits = slugs.mesh.userData.waits = true;
+      ship.object.userData.waits = true;
+      for (const mesh of slugs.meshes) mesh.userData.waits = true;
       rings.waits(true);
       return ship;
     },

@@ -148,3 +148,28 @@ test('a Garage\'s fight, where great rockets are drawn, leaves it to its own dra
   fire.update(DT, 0);
   assert.equal(fire.rockets.count, 1, '(one that is not it is drawn there)');
 });
+
+test('it opens with a short hard flash and a ring of bolts, wide enough to see from 600 off, and both are over within a second', () => {
+  const flames = [], ev = { pos: new THREE.Vector3(0, 0, 0), dir: new THREE.Vector3(0, 0, -1) }, { great, frame, mesh } = alone(createOrdnance(1), { ...flat, flame: (p, c, size, life) => flames.push([size, life]) });
+  great.opens(ev);
+  assert.ok(Math.max(...flames.map(([size]) => size)) >= 40 && flames.every(([, life]) => life <= 0.2), `${flames}`);
+  const bolts = mesh('greatMissileBolts'), { aFrom } = bolts.geometry.attributes, out = () => Array.from({ length: bolts.geometry.instanceCount }, (_, i) => Math.hypot(aFrom.getX(i), aFrom.getY(i)));
+  for (let t = 0; t < 0.4; t += DT) frame();
+  assert.ok(bolts.visible && out().length >= 24 && Math.min(...out()) > 30 && Math.max(...out()) < 90, `${out().map(Math.round)}`);
+  for (let t = 0; t < 0.6; t += DT) frame();
+  assert.ok(!bolts.visible && mesh('greatMissileShell').count === 0);
+});
+
+test('the six are six wide lights nose along the flower while it lasts, and small fires again after', () => {
+  const glows = [], pool = createOrdnance(1), { frame, mesh } = alone(pool, { ...flat, flame: (p, c, size) => glows.push(size) }), way = new THREE.Vector3(0, 0, -PETAL.speed);
+  const o = fly(pool, way.clone(), { ...SMALL, flower: PETAL.flower, aside: new THREE.Vector3(1, 0, 0) }), m = new THREE.Matrix4(), nose = new THREE.Vector3();
+  const step = () => { pool.step(DT, []); frame(); mesh('greatMissileSmall').getMatrixAt(0, m); nose.setFromMatrixColumn(m, 2); };
+  for (let t = 0; t < 0.1; t += DT) step();
+  assert.ok(nose.x > 0.5, `${nose.toArray()}`);
+  for (let t = 0.1; t < PETAL.flower.out; t += DT) step();
+  assert.ok(Math.max(...glows) > 6, `${Math.max(...glows)} wide`);
+  for (let t = 0; t < PETAL.flower.back + 0.1; t += DT) step();
+  glows.length = 0;
+  step();
+  assert.ok(Math.abs(nose.x) < 1e-6 && Math.max(...glows) === SMALL_FIRE.glow, `${nose.toArray()}, ${glows}`);
+});
