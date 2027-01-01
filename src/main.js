@@ -582,6 +582,7 @@ function route(ev, cleared, arrivals) {
   switch (ev.type) {
     case 'shot':
       if ((ev.friendly && ev.arm !== 'cannon') || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      else if (ev.weapon === 'skyslug') audio.guardSlug(heard(ev.pos));
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.twin !== undefined) audio.twinShot(ev.twin);
@@ -812,6 +813,7 @@ function route(ev, cleared, arrivals) {
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;
     case 'digger': hearDigger.told(ev); break;
+    case 'skyguard': if (ev.what === 'lights') audio.guardLights(heard(ev.pos)); break;
     case 'bulwarkMissile': audio.bulwarkMissile(heard(ev.pos)); break;
     case 'bulwarkHit': audio.bulwarkHit(heard(ev.at)); break;
     case 'bulwarkFlares': audio.bulwarkFlares(heard(ev.pos)); break;
@@ -955,7 +957,7 @@ function route(ev, cleared, arrivals) {
       if (ev.what === 'fills') audio.arcFills(ev.delay, heard(ev.pos, { of: ev.id })); else if (ev.what === 'strikes') audio.arcStrikes(heard(ev.pos)); else audio.arcDies(heard(ev.pos));
       break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
-    case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
+    case 'flakFire': if (ev.sap) audio.guardFlak(heard(ev.pos)); else audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
     case 'smokeFire': audio.mortar(0, heard(ev.pos)); break;
     case 'podFire': audio.pod(ev.owner === 'player' ? gunLevel('sporepod') : 0, from(ev)); break;
     case 'intercept': case 'screenShot': audio.flak(0, heard(ev.from)); break;
@@ -966,7 +968,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos, { what: ev.great ? 'great' : ev.kind === 'rocket' ? 'missile' : null }));
+      else if (!ev.quiet) audio.explosion(ev.sap ? 0.3 : ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos, { what: ev.great ? 'great' : ev.kind === 'rocket' ? 'missile' : null }));
       break;
     case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
@@ -1172,7 +1174,7 @@ function pause() {
   bay.close();
   if (dock.isOpen) dock.close();
   setMode('paused');
-  stopPlaying();
+  stopPlaying(audio.pause);
   if (takeoff && !visit) screens.showPause(null);
   else screens.showPause(behind().seed, losing());
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
@@ -1550,7 +1552,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it

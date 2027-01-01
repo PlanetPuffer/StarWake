@@ -1,12 +1,11 @@
 // The great missile of the Hegemony's destroyer as it is drawn (src/render/greatmissile.js, destroyerview.js; docs/superpowers/specs/2026-12-31-destroyers-design.md §5, H3).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import * as THREE from 'three';
 import { GREAT_BODY } from '../src/gen/shipkit/destroyers.js';
 import { GREAT_MISSILE, OPENS, PETAL } from '../src/sim/bigmissile.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 // Enough of a 2D canvas for the textures, as actors.test.js has; there is no WebGL in node.
@@ -43,25 +42,14 @@ function alone(ordnance, fires = flat, ribbons = trail) {
 const fly = (pool, way, what) => pool.spawn({ kind: 'missile', pos: new THREE.Vector3(), vel: way, life: 8, ...what });
 const BIG = { big: true, skin: GREAT_MISSILE.skin, size: GREAT_MISSILE.size }, SMALL = { petal: true, size: PETAL.size };
 
-// (first here: after the other tests' many kinds of things the engine boxes more numbers)
 test('drawing it, its opening and the six makes nothing', () => {
   const pool = createOrdnance(8), { great, frame } = alone(pool);
   for (let i = 0; i < 2; i++) fly(pool, new THREE.Vector3(0, 0, -90), BIG);
   for (let i = 0; i < 6; i++) fly(pool, new THREE.Vector3(0, 0, -110), SMALL);
   const ev = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1) }, add = (o) => great.add(o);
-  const run = (n) => { for (let i = 0; i < n; i++) { if (i % 60 === 0) great.opens(ev); great.begin(); pool.forEachActive(add); great.end(DT); } };
   frame();
-  run(20_000);
-  setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc');
-  let each = Infinity;
-  for (let k = 0; k < 8 && each >= 300; k++) { // (until the engine has settled)
-    gc();
-    const was = process.memoryUsage().heapUsed;
-    run(20_000);
-    each = Math.min(each, (process.memoryUsage().heapUsed - was) / 20_000);
-  }
-  assert.ok(each < 300, `${each.toFixed(0)} bytes a frame`); // (numbers the engine boxes between calls; one vector for each thing drawn would be 1,000)
+  const made = madeBy((i) => { if (i % 60 === 0) great.opens(ev); great.begin(); pool.forEachActive(add); great.end(DT); });
+  assert.ok(made < 0.5, `${made} made a frame`);
 });
 
 test('the cradle lights for 1.2 s as it comes down, is empty while the missile flies, and has the next in it when the turn is over', () => {

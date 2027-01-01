@@ -5,6 +5,8 @@
 //   GET  /saves        the list: { saves: [{ id, name, savedAt, credits, best, side, ships } | { id, unreadable, message }] }
 //   GET  /saves/<id>   one save file (422 when it is not a readable Starwake save)
 //   PUT  /saves/<id>   write a save (POST does the same, for sendBeacon); `?new=1` refuses a slot already there
+// and gives the recorded music lying beside the page:
+//   GET  /music/<name>.pack   one pack; its name carries a hash of its bytes, so a browser may keep it for good
 // Ids are lower-case letters, digits and hyphens, so nothing leaves the folder. Only this machine and this page's own
 // origin are served, and the page carries `window.__starwakeSaves = true` only for them (see src/platform/saveclient.js).
 // Environment: PORT (0: any free one, see scripts/serve-child.mjs), STARWAKE_SAVE_DIR (the saves folder), STARWAKE_PAGE (the page to serve; tests use a stand-in).
@@ -136,8 +138,23 @@ function saves(req, res, url) {
   });
 }
 
+const PACK = /^\/music\/([a-z0-9-]+\.[0-9a-f]{8}\.pack)$/;
+function music(req, res, name) {
+  if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
+  let bytes;
+  try {
+    bytes = readFileSync(join(dirname(pagePath), 'music', name));
+  } catch {
+    return send(res, 404, 'Not found');
+  }
+  res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable' });
+  res.end(bytes);
+}
+
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  const pack = PACK.exec(url.pathname);
+  if (pack) return music(req, res, pack[1]);
   if (url.pathname === '/saves' || url.pathname.startsWith('/saves/')) return saves(req, res, url);
   if (url.pathname !== '/' && url.pathname !== '/index.html') {
     res.writeHead(404).end('Not found');

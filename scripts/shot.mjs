@@ -277,7 +277,7 @@ async function main() {
 
   try {
   findChrome(); // no Chrome: said before anything is built
-  if (isStale(dist, [join(root, 'src'), join(root, 'build.mjs'), join(root, 'package.json')])) {
+  if (isStale(dist, [join(root, 'src'), join(root, 'music'), join(root, 'build.mjs'), join(root, 'package.json')])) {
     console.log('dist is stale: building');
     await run(process.execPath, [join(root, 'build.mjs')], { cwd: root });
   }

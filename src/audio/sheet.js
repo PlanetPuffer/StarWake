@@ -213,6 +213,9 @@ export const SHEET = Object.freeze({
   bulwarkMissile: 0.75,
   bulwarkHit: 0.65,
   wallTreads: 0.8,
+  guardLights: 0.8,
+  guardFlak: 0.8,
+  guardSlug: 1,
   diggerRolls: 0.8,
   diggerTears: 0.8,
   diggerGrinds: 0.8,
@@ -586,4 +589,4 @@ export const bakedLevel = (user, a, b) => (BAKED_BY[user] ? BAKED_SHEET[user] * 
 export const HELD = 1.1;
 /** Each layer of the band's own loudness (band.js), under what its scene asks of it (score.js); and your heart's, heard over it. */
 export const BAND = Object.freeze({ drone: 0.5, pad: 1, choir: 1, brass: 1, tune: 1, strings: 1, arp: 1, bass: 1.5, kick: 0.8, hat: 1, taiko: 0.5, tick: 1, heart: 0.6 });
-export const HEART = 1;
+export const HEART = 0.56;

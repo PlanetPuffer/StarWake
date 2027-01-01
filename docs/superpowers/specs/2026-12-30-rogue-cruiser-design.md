@@ -62,17 +62,19 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 | | From | Warning | What comes | The way out | Harm before the sector's scale |
 |---|---|---|---|---|---|
-| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.6 s, then stays laid 0.65 s | both burn for 0.55 s; the lines cross where you will be if you fly straight on | go any way once they are laid | 6 a lamp |
+| 1 | Compact: the burning light, two lamps | a thin blue line from each side of the neck follows you 1.2 s, then stays laid 1.05 s | both burn for 0.55 s; the lines cross where you will be if you fly on as you do | change your way once they are laid | 6 a lamp |
 | 2 | Compact: a lamp on your missiles | a thin line to the missile, 0.4 s | burns that one | send two: it burns one every 3 s, both lamps together, and a lamp on a missile is not on you | none |
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
-| 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | fly between them: you are never in one as they light | 22 a shell |
-| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 24 each |
-| 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | a small turn out of the row's plane | 8 a thorn |
-| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | keep moving across it | 1 a blob, 20 a second |
+| 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | change your way once they are laid | 22 a shell |
+| 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 24 each; 22 with another attack |
+| 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | out of the row's plane once it shows | 8 a thorn; 5 with another attack, 3 in H |
+| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | break across it once it lights: it leads whoever was crossing it already | 1 a blob, 20 a second; 0.35 a blob with another attack |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
-| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 1.1 s, always | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
+| 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 1.1 s, always | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, 4 with another attack; then a shock of 2 every half second for 3 s |
 
+- **It means to hit.** *(Owner)* Every one of them is led to where you will be if you fly on as you do, along the turn you are in (`src/sim/foretell.js`): to hold one steady turn is no way out, no more than to fly straight on. What a warning shows is fixed from then on, and nothing already fired bends after you but a rocket.
+- **To change what you do once the warning shows is the way out, and there are always two.** For a stock ship whose pilot begins 0.45 s after the first warning that lies still, at least nine times in twelve: **break aside on the boost** (away from it, or the other way than you turned) and **break up on the boost** each clear any one of its attacks and all of those together but D, which is cleared by breaking aside or by turning back on round on the boost. The lines, the volley and the thorns are mostly cleared by a climb without the boost too. `tests/roguecruiseranswers.test.js` flies each attack alone and `tests/roguecruisertogether.test.js` those together, 48 battles a way of flying for each answer. For breaking aside from the lightning and the spit the two ways of flying are counted apart as well *(Ruling)*: at least 85 in 100 clear from flying straight and 60 from a held turn, the pooled nine in twelve as for the others. Over 288 seeds it is 94 and 72: the spit aims along your turn, and both stand, for the fight is meant to be hard.
 - **The charge is no ram.** It comes straight at you till 360 off (sooner if you come at it), then bears off. Its beams burn from 0.9 s after it launches, and are over once its peaks cannot swing to their meeting point: more than 23 degrees off its nose. What its beams meet at reaches you if you stay. Its hull must go by at least 60 wide of you, and does no more harm than any hull you fly into.
 - **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. The barrels swing so in the game.
 - **2 never makes missiles useless.** One missile every 3 s, whichever lamp takes it, and only one fired at it. Shoot both lamps off and it is over.
@@ -89,22 +91,34 @@ Measured in real fights, from an attack's end to the next warning: about 7 s in 
 
 - The spit (7) is one of its attacks in turn, like the others. Nothing runs under its rests.
 - **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
-- **The combined attacks.** The two or three of each have ways out that go together: one move answers them all.
+- **The combined attacks.** The two or three of each have ways out that go together: one move answers them all, and there are two such moves at least.
 
-| | Together | How they lie | The one way out |
+| | Together | How they lie | Ways out |
 |---|---|---|---|
 | A | the lightning and the volley (10, 4) | the four lanes in one flat fan, two on each side of the thread, which lies on you | up or down |
-| B | the lamps and the thorns (1, 6) | both lines on you, the row flat across them | a turn out of the row's plane |
-| C | the charge and the lightning (8, 10) | the thread is laid before it launches, across one side of you, the side you are drifting to | break to the other side |
-| D | the rockets and the spit (5, 7) | the rockets come from either side, the spit down the middle | keep moving across, and shoot them as you go |
+| B | the lamps and the thorns (1, 6) | both lines on you, the row flat across them | up or aside, on the boost |
+| C | the charge and the lightning (8, 10) | the thread is laid before it launches, across one side of you, the side you are drifting to | up, or aside, on the boost |
+| D | the rockets and the spit (5, 7) | the rockets come from either side, the spit down the middle | break aside on the boost, or turn back on round; and shoot them as you go |
 | E | the volley and the thorns (4, 6) | the row in the same plane as the lanes' fan | up or down |
-| F | the lightning and the spit (10, 7) | the thread on you, the spit starts as the lightning runs | across, and keep going |
+| F | the lightning and the spit (10, 7) | the thread on you, the spit starts as the lightning runs | break aside or up on the boost |
 | G | the great shot and the lamps (3, 1) | lane and lines lie the one along the other, all on you | leave the lane, any way |
 | H | all three navies (1, 4, 6): number 9 | the lines hold the middle, the lanes shut one side, the row lies flat | up or down, or the side with no lanes |
 
 - **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it pairs any two attacks it still has whose ways out do not shut each other, under the same rules; with no such pair it uses what it has one at a time, every 2.5 s; with none it only flies, and its hull is all it has.
 - **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has been laid before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
 - **What it begins it ends.** A gun whose mark goes where it cannot fire, past its swing or behind another part of the ship, stays as it last lay on the ship, and follows again when it can. Only the gun shot off, its mark dead or the fins shutting ends an attack as it follows; the lightning is broken off by distance too. A line that is laid ends if the ship turns so far that its own hull is in the way. Either half of two that is over leaves the other to go on. The thorns are thrown with a shorter lead where the full one is not clear.
+- **It stays open till an attack is fired out.** Only a charge shuts it in the middle of one, or its hull: at 15 % it drops what it has not fired (section 8). Its time up, it fires out what it has begun: some 6 s at most, 8 with its rockets to come; rockets already out do not hold it.
+- **How much lands.** *(Owner: accepted.)* Sector 9 at its own harm, 24 battles of 100 s in each stage, you whole at every attack and it held in that stage:
+
+| You | % that land, stage 1 / 2 / 3 | Harm a minute |
+|---|---|---|
+| fly straight | 75 / 88 / 89 | 129 / 204 / 186 |
+| circle steadily | 79 / 85 / 91 | 122 / 195 / 186 |
+| weave | 40 / 53 / 67 | 59 / 97 / 93 |
+| dodge, an average hand | 26 / 28 / 40 | 45 / 46 / 55 |
+| dodge, a good hand | 18 / 21 / 28 | 41 / 24 / 22 |
+
+  The most one attack takes of a whole ship, alone or with others, is a third *(Ruling)*, at the harm of the sectors it comes to (1.3 from sector 6 on), off whoever does nothing about it, in the ship a weak hand has by then: 31 % at the most in 800 battles with nothing of it lost, 32 in 1,600 with guns of it off (then it pairs attacks it was not given, the lightning with the rockets or the great shot). So the rockets, the thorns, the spit and the lightning do less when begun with another attack (the table above), and stay so if that other never fires. What set them: a thorn of 6 gave 33.6 % with the volley, a rocket of 24 gave 33.8 with the spit, and lightning of 7 gave 33.5 with the great shot. `tests/roguecruisertogether.test.js` holds it.
 - **It begins nothing it cannot end:** none with less left of the glide than it takes. With two due and no two that can be begun it does one alone, but never in the last stage. A squadmate it has drawn and has nothing to begin at is let go for whoever it can reach.
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
 - **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage a charge comes with the lightning (C) while its point is on, the one time anything else comes as it runs: a thread it laid while still open.
@@ -154,7 +168,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
+- **It runs below 15% of its hull, every time,** at 150% too: it drops what it has not fired yet, whatever it is *(Ruling)*, shuts, and leaves; what its lamps burn or is in the air goes on. Caught on a run, its charge is over as it turns away, and its beams with it. It goes 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -215,7 +229,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 2. **Its flying in the sim,** behind a debug key. Built: section 15.
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
-5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
+5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Turning hard all the time no longer pays: it leads along a turn (section 4).
 6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8), its stripes, scars, plates and cages ("Built: how it looks when it comes back").
 7. **Its page, its last sounds, its film.** The page is built: in the guide's Cruisers, unlocked by destroying it yourself, as a navy cruiser's is. The film is made (`npm run film -- rogue-cruiser`). The sounds are to come.
 
@@ -358,7 +372,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 
 - **Its engines first** is the surest way at 150% for an average or strong hand; a weapon it is not plated against is the next, for every hand.
 - **At 150%, its weapon unchanged,** an average hand seldom stops it: it is fresh as it leaves, because its wear goes by its hull and its plates (section 3).
-- **Over a third in one attack** happens to weak hands alone: 46% at the worst, at 150%. A third was wanted for every hand. Open.
+- **Over a third in one attack** was a weak hand's 46% at the worst, at 150%. No more: the most any one takes is a third (section 4), measured after this table.
 
 ## Built: how it looks when it comes back
 

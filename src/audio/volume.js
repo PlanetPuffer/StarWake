@@ -10,7 +10,7 @@ export const VOLUME_KEY = 'volume';
  * its name, then its arguments) that is played as an example of it. The music is its own example.
  */
 export const KINDS = Object.freeze({
-  music: { label: 'Music', buses: ['music'] },
+  music: { label: 'Music', buses: ['music', 'recorded'] },
   yours: { label: 'Your weapons and abilities', buses: ['yours'], example: ['blaster'] },
   guns: { label: 'Enemy and friendly weapons', buses: ['guns'], example: ['foe', 'energy'] },
   hits: { label: 'Hits and explosions', buses: ['hits', 'blasts'], example: ['explosion', 1] },

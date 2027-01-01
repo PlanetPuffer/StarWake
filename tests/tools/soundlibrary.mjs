@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../../scripts/shot-lib.mjs';
+import { CALM } from '../../src/audio/turns.js';
 import { catalogue, unnamed } from './soundcatalogue.js';
 import { pageScript, watched } from './soundpage.mjs';
 
@@ -34,7 +35,8 @@ const inTheWay = [...files, LIST].filter((f) => !old.includes(f) && existsSync(j
 if (inTheWay.length) fail(`not written by this tool, so not replaced:\n  ${inTheWay.join('\n  ')}`);
 
 const problems = [];
-const script = await pageScript(`import { catalogue } from './soundcatalogue.js'; import { install } from './soundlibrarypage.js'; install(catalogue());`);
+const music = Object.fromEntries(CALM.map(({ file }) => [file, readFileSync(new URL(`../../music/${file}`, import.meta.url), 'base64')]));
+const script = await pageScript(`import { catalogue } from './soundcatalogue.js'; import { install } from './soundlibrarypage.js'; install(catalogue(), ${JSON.stringify(music)});`);
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
 const work = mkdtempSync(join(tmpdir(), 'soundlibrary-'));
 try {

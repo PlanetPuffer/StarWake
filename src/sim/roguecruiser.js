@@ -96,7 +96,7 @@ function ballsIn({ min, max }) {
 export function createRogueCruisers(world) {
   const { sim, emit, bodies } = world, rng = createRng(world.seed).fork('rogue cruiser');
   const guns = createRogueGuns({ ...world, rng: createRng(world.seed).fork('rogue cruiser guns') });
-  const balls = new Map(), around = { n: 0, at: [] }, target = { pos: new Vector3(), vel: new Vector3() };
+  const balls = new Map(), around = { n: 0, at: [] }, target = { pos: new Vector3(), vel: new Vector3(), flight: null, leads: (t, out) => (target.flight ? guns.foretold(target.flight, t, out) : out.copy(target.pos)) };
 
   function ball(pos, r) {
     const b = around.at[around.n++] ?? (around.at.push({ pos: new Vector3(), r: 0 }), around.at.at(-1));
@@ -250,11 +250,13 @@ export function createRogueCruisers(world) {
   function after(c) {
     if (c.mark === sim.player) c.onYou = sim.time;
     if (c.mark) {
+      target.flight = c.mark.flight;
       target.pos.copy(c.mark.flight.position);
       target.vel.copy(c.mark.flight.velocity);
     } else {
       target.pos.copy(sim.player.alive && !sim.player.unseen ? sim.player.flight.position : sim.lastSeen);
       target.vel.set(0, 0, 0);
+      target.flight = null;
     }
   }
 
@@ -318,6 +320,7 @@ export function createRogueCruisers(world) {
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     fly.hurt = c.dmg.hull < TIRED * c.dmg.hullMax;
     if (underFire(c)) tire(fly, dt * plates(c, c.hurtBy.last), HULLS[c.back.escapes]); // time under what its plates are against wears it by what they let through
+    fly.fires = guns.fires(c);
     stepFlight(fly, target, dt, around);
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another

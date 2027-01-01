@@ -14,11 +14,12 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { openAt } from './basevehicles.js';
 import { BULWARK_COMES, bearerOf } from './bulwark.js';
 import { DIGGER_COMES, diggerOf } from './digger.js';
+import { SKYGUARD_COMES, skyguardOf } from './skyguard.js';
 import { OVERHEAD, createCrescentAbove } from './crescentabove.js';
 import { hypot2 } from './hypot.js';
 import { createPacks } from './packs.js';
 import { strengthOf } from './crescentbeam.js';
-import { bearerDraw, diggerDraw, hornsOf, podDue, podEarly, podsFit, roomBelow, setsOut, shipAlone, sideOf, stillOff, tellsOf, wayOf } from './podsboth.js';
+import { bearerDraw, diggerDraw, hornsOf, skyguardDraw, podDue, podEarly, podsFit, roomBelow, setsOut, shipAlone, sideOf, stillOff, tellsOf, wayOf } from './podsboth.js';
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
@@ -70,7 +71,7 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
  * The pods of the Bloom's attack, in the waves of `list`, `each` soldiers in one; `ship`: which of those waves are its great ship's to let go (baseattack.js podsFor); `stout`: how many times their usual hull the soldiers have; `bulwarks`: a pod of each wave bears one, in the place of so many of its soldiers (bulwark.js), and `diggers` another a digger (digger.js); `drives`: the base's ground (basevehicles.js baseGround). `world`: `{ sim, emit, pod(at, turn) (one made), soldier (packs.js), arms, open, under(at, reach, harm) (what is hit where one comes down), burst(dome, at, damage), gone(ship), gunOf(id) (the role of the base's gun of that id) }`.
  * `both`: the attack is fought above as well, this its record (podsboth.js): its pods and its ship go on from that, `cross(dt)` brings in those that were above, `kept()` gives it again. Each draws on a stream of its own there, never by when you crossed.
  */
-export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, bulwarks = 0, diggers = 0, drives, rng: draws, both = null }) {
+export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, bulwarks = 0, diggers = 0, skyguards = 0, drives, rng: draws, both = null }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length, paid = both ? 1 - ABOVE_WORTH / (bothDrops(both.sector, both.size) + ABOVE_WORTH) : 1; // (of the pay for the force: fought above too, its ship has its own part of that)
   const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open, emit, darts: world.darts }, { ground: drives, rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
   let left = both ? [] : shuffled(rng, [...POD_SIDES]), next = null;
@@ -98,6 +99,8 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   const leading = (kind, of) => packs.reduce((n, p) => n + Number(Boolean(p[of]) && (p.bells.length ? p.bells.some((b) => b[kind] && b.ship.alive) : !p.all)), 0);
   /** …and a digger: one of each wave but that which would bear a bulwark. */
   const digs = (k) => (diggers && k.i === (diggings[k.wave] ??= diggerOf(both ? diggerDraw(both, k.wave) : draws.fork(`digger ${k.wave}`), list[k.wave]?.length, bearing(k))) && leading('digger', 'digs') < DIGGER_COMES.most ? diggers : 0), diggings = [];
+  /** …and a sky guard: one of each wave but those two. */
+  const guards = (k) => (skyguards && k.i === (guardings[k.wave] ??= skyguardOf(both ? skyguardDraw(both, k.wave) : draws.fork(`skyguard ${k.wave}`), list[k.wave]?.length, bearing(k), diggings[k.wave])) && leading('skyguard', 'guards') < SKYGUARD_COMES.most ? skyguards : 0), guardings = [];
   const aboard = (k) => k.phase === 'seated' || k.phase === 'lights', aboardNow = () => landings.reduce((n, k) => n + Number(aboard(k)), 0);
   const loaded = (k) => k.inside > 0 && (k.phase === 'far' || aboard(k) || k.ship.alive);
   const standing = (k) => loaded(k) || Boolean(k.pack?.bells.some((b) => b.ship.alive));
@@ -283,13 +286,13 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
       else if (k.phase === 'falls' && k.t >= POD_TIME.falls) lands(k);
     } else if (k.phase === 'drills' && k.t >= POD_TIME.drills) to(k, 'stands');
     else if (k.phase === 'stands' && k.t >= POD_TIME.stands) {
-      const lead = { bears: bears(k), digs: digs(k) };
+      const lead = { bears: bears(k), digs: digs(k), guards: guards(k) };
       if (k.drop) Object.assign(k.drop, lead);
       k.pack = force.begin(k.n, k.w, k.spot, k.inside, lead);
       to(k, 'opens');
     } else if (k.phase === 'opens' && k.t >= POD_TIME.out * (each - k.inside + 1)) {
       const mouth = ship.flight.position.clone().setY(sim.terrain.surfaceAt(k.spot.x, k.spot.z) + 5);
-      k.inside -= k.inside === each ? k.pack.bears || k.pack.digs || 1 : 1;
+      k.inside -= k.inside === each ? k.pack.bears || k.pack.digs || k.pack.guards || 1 : 1;
       emit({ type: 'pod', what: 'out', id: ship.id, pos: mouth, side: k.on.id });
       force.climbs(k.pack, mouth, k.inside === 0);
       if (k.inside > 0) return;
@@ -302,7 +305,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
   return {
     landings, vehicles: soldiers, packs, overhead,
     drilled: force.scars.list,
-    brings: [{ role: 'shellpod' }, { role: 'bell' }, ...(bulwarks ? [{ role: 'bulwark' }] : []), ...(diggers ? [{ role: 'digger' }] : [])],
+    brings: [{ role: 'shellpod' }, { role: 'bell' }, ...(bulwarks ? [{ role: 'bulwark' }] : []), ...(diggers ? [{ role: 'digger' }] : []), ...(skyguards ? [{ role: 'skyguard' }] : [])],
     /** What the HUD counts it as: what comes down, and what is on the ground. */
     names: Object.freeze(['POD', 'SOLDIER']),
     send,
@@ -338,7 +341,7 @@ export function createBasePods(world, { list, each, ship: offShip = [], stout = 
     /** What a hit by the base takes of `ship`, whose armour is its own (see POD_ARMOUR); `source`: the id of who fired. */
     armour(ship, source) {
       if (ship.role === 'shellpod') return ship.grounded ? POD_ARMOUR.down : POD_ARMOUR.falls;
-      return (ship.role === 'bell' && BELL_BY[world.gunOf(source)]) || BELL_ARMOUR; // (a bulwark is one thing: what bursts meets all of it at once)
+      return (ship.role === 'bell' && BELL_BY[world.gunOf(source)]) || BELL_ARMOUR; // (a bulwark is one thing, and so is a digger or a sky guard: what bursts meets all of it at once)
     },
     drive(dt) { force.step(dt); },
     /** `over`: the fight is. */

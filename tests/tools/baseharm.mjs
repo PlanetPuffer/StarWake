@@ -1,4 +1,4 @@
-// What hurts you in the attack on your base, for one hand: the harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended. Beside tests/tools/basefight.mjs, which says how often it is won.
+// What hurts you in the attack on your base, for one hand: the harm a minute by who did it, that of the last 15 s of those shot down and who hit them last, and how each fight ended. Beside tests/tools/basefight.mjs, which says how often it is won.
 //
 //   node tests/tools/baseharm.mjs <bloom|navy> <weak|average|good> <raid|assault|siege> <sector> <seeds, 1-12> [ground|space|both]
 //
@@ -11,7 +11,7 @@ const [by, hands, size, at, range, kind = 'space'] = process.argv.slice(2), sect
 if (!['bloom', 'navy'].includes(by) || !['weak', 'average', 'good'].includes(hands) || !['raid', 'assault', 'siege'].includes(size) || !(sector >= 5) || !(to >= from) || !['ground', 'space', 'both'].includes(kind)) throw new Error('usage: node tests/tools/baseharm.mjs <bloom|navy> <weak|average|good> <raid|assault|siege> <sector> <seeds, 1-12> [ground|space|both]');
 await holdSlot();
 
-const all = {}, last = {}, ends = [];
+const all = {}, last = {}, final = {}, ends = [];
 let minutes = 0, dead = 0;
 /** Who has just hurt you in `sim`. */
 function whoHurt(sim) {
@@ -33,11 +33,12 @@ for (let seed = from; seed <= to; seed++) {
     if (fight.died && t > took.at(-1)[0] - 15) last[who] = (last[who] ?? 0) + harm;
   }
   minutes += fight.seconds / 60;
+  if (fight.died && took.length) final[took.at(-1)[1]] = (final[took.at(-1)[1]] ?? 0) + 1;
   dead += Number(fight.died);
   ends.push(`${seed}: ${fight.won ? 'won' : fight.died ? 'shot down' : 'fell'} ${Math.round(fight.seconds)} s`);
 }
 const told = (sums, n) => Object.entries(sums).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([who, harm]) => `${who} ${(harm / n).toFixed(1)}`).join(', ');
 console.log(`${by} ${size}, ${hands}, sector ${sector}, ${kind}: won ${ends.filter((e) => e.includes('won')).length} of ${ends.length}`);
 console.log(`    a minute (${(Object.values(all).reduce((a, b) => a + b, 0) / minutes).toFixed(0)}): ${told(all, minutes)}`);
-if (dead) console.log(`    the last 15 s of the ${dead} shot down: ${told(last, dead)}`);
+if (dead) console.log(`    the last 15 s of the ${dead} shot down: ${told(last, dead)}; the last hit by: ${Object.entries(final).map(([who, n]) => `${who} ${n}`).join(', ')}`);
 console.log(`    ${ends.join(', ')}`);
