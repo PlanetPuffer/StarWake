@@ -91,6 +91,21 @@ function crosses(b, from, to) {
   return near < far;
 }
 
+// ---------- its friends ----------
+/** A ship of its side put in harm's way holds an attack back `patience` s at most, when there is no other to make; you on its side, always. `sway`: how far off its course one may come, of the way it flies. */
+export const FRIENDS = Object.freeze({ patience: 6, sway: 0.25 });
+let _ship = null, _io = null, _catches = null, _yours = false, _caught = false;
+/** Whether `catches(ship, who, io)` is true of a friend of `ship`'s: you or a ship of its side, or you alone once it has been `held` back too long. */
+export function friendCaught(ship, held, catches, io) {
+  _ship = ship; _io = io; _catches = catches; _yours = held >= FRIENDS.patience; _caught = false;
+  io.ships(ask);
+  return _caught;
+}
+function ask(who) {
+  if (_caught || who === _ship || (_yours && who.role !== 'player') || _io.against(_ship, who)) return;
+  _caught = _catches(_ship, who, _io);
+}
+
 // ---------- whose turn ----------
 /** Seconds from the end of one's attack to its next warning, in sector `s`; and from the end of one's harm to the next destroyer's warning. */
 export const restOf = (s) => (s < 7 ? 7 : s < 10 ? 6 : 5);
