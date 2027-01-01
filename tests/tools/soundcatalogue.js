@@ -26,7 +26,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music', 'fightLevel'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -234,14 +234,16 @@ const incursionMusic = () => SCENES.incursion.stages.map((_, stage) => {
 /** The recorded pieces of calm flight by name, and the run's seed that plays each first. */
 const CALM_NAMES = { 'bloom-calm': 'the Bloom', 'synth-calm': 'synthesizers', 'piano-calm': 'the piano', 'title-calm': 'the title’s tune' };
 const seedOf = (piece) => { for (let seed = 1; ; seed++) if (createTurns(CALM, createRng(seed).fork('music'))() === piece) return seed; };
-const recorded = (name, when, calm, cues = []) => entry('Music', name, when, 40, [[0, 'setMusic', seedOf(calm), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
+const recorded = (name, when, calm, cues = [], length = 40) => entry('Music', name, when, length, [[0, 'setMusic', seedOf(calm), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
 const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
 const music = () => [
   ...CALM.map((calm) => recorded(`Calm flight, ${named(CALM_NAMES, calm.name, 'calm piece')}`, 'No enemy near: one of the four recorded pieces, another each sector (its first 40 seconds)', calm)),
   recorded('Calm flight, near something great', 'The same calm piece opens up near a planet, the dead ship or a giant ship (here from the 15th second to the 30th)', CALM[0], [[15, 'setNear', true], [30, 'setNear', false]]),
+  recorded('An ordinary fight, from calm to calm', 'The recorded fight music, one layer a bar: enemies come (8 s), it grows (11, 17, 23 and 30 s), your hull is nearly gone (42 s) and mended (50 s), the last enemy falls (58 s)', CALM[0], [
+    [8, 'setScene', { scene: 'sector', stage: SECTOR.middle }], ...[[11, 1], [17, 2], [23, 3], [30, 4]].map(([at, level]) => [at, 'setHeat', level]), [42, 'setHurt', true], [50, 'setHurt', false], [58, 'endMusic', true, null], [58, 'setScene', { scene: 'sector', stage: SECTOR.gate }]], 80),
   ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
     const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
-    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
+    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector, when the music folder is missing (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
   })),
   ...[...bossMusic(), ...raidMusic(), ...battleMusic(), ...duelMusic(), ...incursionMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
   ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle or a duel is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),

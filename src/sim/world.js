@@ -7094,6 +7094,7 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if (hitPos) {
       const hit = { type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }), ...(ship === player && capitalOwn.onPlate && { plate: true }) };
+      if (by === 'player') hit.yours = true; // (likewise only heard)
       if (shot) hit.shot = shot; // the kind of the projectile that did it, for what hears it (nothing here reads it)
       emit(hit);
     }

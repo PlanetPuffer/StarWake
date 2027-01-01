@@ -2,11 +2,12 @@
 // how a fight ended into its ending. Nothing here plays anything: it tells the game's sound (audio.js).
 import { TURNING_POINT } from '../sim/commander.js';
 import { bloomHeld } from '../sim/territory.js';
-import { BOSS_SCENES, DUEL, INCURSION, LAST, SECTOR } from './score.js';
+import { createHeat } from './heat.js';
+import { BOSS_SCENES, DUEL, INCURSION, LAST, SECTOR, calmly, ordinary } from './score.js';
 
 const CLASH = 60;               // s into a fleet battle that its lines have met (the fleet war design, §3)
 const AHEAD = 0.2, LEVEL = 0.1; // of a hull bar: the capitals this far apart, one is winning; back within this, neither is
-const HURT = 0.25;              // your hull at this share or less is heard
+const HURT = 0.25, HEALED = 0.35; // your hull at this share or less is heard, until it is over that one
 const NEAR = 700, GONE = 900;   // from the skin of something great: this near the calm music swells for it, and past this it is behind you
 const PAIR = 2;                 // a duel's side down to this many has its last pair
 const DECIDED = Object.freeze({ won: true, lost: false }); // a duel that has an ending; drawn, or left by the way out, it is nobody's
@@ -14,12 +15,10 @@ const DECIDED = Object.freeze({ won: true, lost: false }); // a duel that has an
 const OBJECTIVES = Object.freeze(['escort', 'defend', 'intercept', 'standoff', 'lastwatch', 'starwake']), FIGHTS = Object.freeze(['wave', 'surface', ...OBJECTIVES]);
 
 const share = (cap) => Math.max(0, cap.hullBar.hp / cap.hullBar.max);
-const nearlyGone = ({ hull, hullMax, flesh = 0, fleshMax = 0 }) => hull + flesh <= HURT * (hullMax + fleshMax);
+const hullUnder = ({ hull, hullMax, flesh = 0, fleshMax = 0 }, part) => hull + flesh <= part * (hullMax + fleshMax);
 /** Whether `state`, in `phase`, is a fight's, not the calm between them or the open gate. */
 const fought = (state, phase) => state !== null && (state.scene !== 'sector' || FIGHTS.includes(phase));
 
-/** Whether `state` is calm flight's, where the music has time for what is near. */
-const calmly = (state) => state?.scene === 'sector' && (state.stage === SECTOR.calm || state.stage === SECTOR.gate);
 const shipWithin = ({ flight, radius }, at, within) => flight.position.distanceTo(at) - radius <= within;
 /** Whether you are `within` so far of something great: a planet, the dead ship or a capital. On a planet's ground nothing is. */
 function byGreat({ plan, terrain, deadShip, capitals, player }, within) {
@@ -52,7 +51,7 @@ export function createConductor(audio) {
     raided: null,                // the capital raided
     sides: new Map(),            // whose every ship seen was, by id: one may be gone as what it dealt lands
   });
-  let of = null, m = fresh(), hurt = false, near = false; // `of`: the sim followed
+  let of = null, m = fresh(), heat = createHeat(), level = 0, hurt = false, near = false; // `of`: the sim followed
 
   /** The battle between `ours` and `theirs`: its act, and who is winning. */
   function battle(sim, ours, theirs) {
@@ -100,8 +99,8 @@ export function createConductor(audio) {
     }
     if (phase === 'formup' || (phase === 'duel' && !sim.duel.over)) return duel(sim);
     if (phase === 'wave' && bloomHeld(sim.territory)) return incursion(sim);
-    const stage = sectorStage(sim);
-    return state?.scene === 'sector' && state.stage === stage ? state : { scene: 'sector', stage };
+    const stage = sectorStage(sim), base = Boolean(sim.baseFight);
+    return state?.scene === 'sector' && state.stage === stage && Boolean(state.base) === base ? state : { scene: 'sector', stage, ...(base && { base }) };
   }
   /** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
   const winner = (sim, was) => was.theirs ?? m.sides.get(sim.hurtYou.by) ?? null;
@@ -118,7 +117,7 @@ export function createConductor(audio) {
   }
 
   return (events, sim) => {
-    if (sim !== of) [of, m] = [sim, fresh()];
+    if (sim !== of) [of, m, heat] = [sim, fresh(), createHeat()];
     for (const ev of events) {
       if (ev.type === 'lastStand') m.stand = ev.id;
       else if (ev.type === 'waveClear' || ev.type === 'reservesOut' || ev.type === 'extraWave') audio.drumFill();
@@ -132,7 +131,9 @@ export function createConductor(audio) {
     m.cleared = sim.cleared;
     m.over = Boolean(sim.battleOver);
     if (m.state !== was) audio.setScene(m.state);
-    const low = fought(m.state, m.phase) && nearlyGone(sim.player.dmg);
+    const hot = heat.step(events, sim, ordinary(m.state), m.state?.stage === SECTOR.last);
+    if (hot !== level) audio.setHeat(level = hot);
+    const low = fought(m.state, m.phase) && hullUnder(sim.player.dmg, hurt ? HEALED : HURT);
     if (low !== hurt) audio.setHurt(hurt = low);
     const by = calmly(m.state) && byGreat(sim, near ? GONE : NEAR);
     if (by !== near) audio.setNear(near = by);

@@ -26,9 +26,11 @@ export function integrated(ears) {
 }
 
 
-/** The last stage as the samples had it, at `start` times the loudness: lows and highs trimmed, glue, a little tape. */
+/** The last stage's first half, at `start` times the loudness: lows and highs trimmed. Layers that went through it still add up to their sum. */
+export const trimmed = (ears, start) => ears.map((b) => { const a = biquad('high', 27, 0.7), c = biquad('shelfHigh', 3200, 0.5, 4), m = biquad('peak', 290, 0.7, -2); return b.map((x) => m(c(a(x))) * start); });
+/** The last stage as the samples had it: trimmed, glue, a little tape. */
 export function glued(ears, start) {
-  const low = ears.map((b) => { const a = biquad('high', 27, 0.7), c = biquad('shelfHigh', 3200, 0.5, 4), m = biquad('peak', 290, 0.7, -2); return b.map((x) => m(c(a(x))) * start); }), key = low.map(() => biquad('high', 110, 0.6));
+  const low = trimmed(ears, start), key = low.map(() => biquad('high', 110, 0.6));
   let env = 0;
   for (let i = 0; i < low[0].length; i++) {
     const p = Math.max(Math.abs(key[0](low[0][i])), Math.abs(key[1](low[1][i])));
