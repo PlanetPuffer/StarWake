@@ -79,6 +79,12 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
     return true;
   };
 
+  if (sim.snow) { // jammed: the one that does it, and the missiles on you
+    const { shape, color } = markOf(sim.snow, sim);
+    add(sim.snow.flight.position, shape, color, true, false, true);
+    for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) break;
+    return n;
+  }
   const scanning = sim.scan > 0;
   const boss = sim.boss?.alive && (bodily(sim.boss) || swarming(sim)) && (!sim.boss.hidden || (scanning && !goneDark(sim.boss))) ? sim.boss : null; // in several ships, they are its marks; a Swarm's is the middle of its drones
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
@@ -145,7 +151,7 @@ export function createLinks() {
  * a source that is gone. The drawing clips them at the rim.
  */
 export function radarLinks(sim, me, out) {
-  if (!sim.player.alive || !sim.domes) return 0;
+  if (!sim.player.alive || !sim.domes || sim.snow) return 0;
   _inv.copy(me.quaternion).invert();
   let n = 0;
   for (const d of sim.domes) {
@@ -170,7 +176,7 @@ export const createPlace = () => ({ x1: 0, y1: 0, x2: 0, y2: 0, half1: 0, half2:
 /** `out` (createPlace's) filled with where the sector's space event (sim/spaceevents.js) lies round `me`, at its true size; null with none to show. */
 export function radarPlace(sim, me, out) {
   const e = sim.space;
-  if (!shows(e) || !sim.player.alive) return null;
+  if (!shows(e) || !sim.player.alive || sim.snow) return null;
   _inv.copy(me.quaternion).invert();
   _rel.copy(e.from).sub(me.position).applyQuaternion(_inv);
   out.x1 = _rel.x / RADAR_RANGE; out.y1 = -_rel.z / RADAR_RANGE;
@@ -190,7 +196,7 @@ export const createFront = () => ({ x1: 0, y1: 0, x2: 0, y2: 0 });
 /** `out` (createFront's) filled with the line across the strip of a battle on the ground (sim/groundwar.js `front`) round `me`; null where there is none, or no more. */
 export function radarFront(sim, me, out) {
   const g = sim.groundFight;
-  if (!g?.places || g.over || !sim.player.alive) return null;
+  if (!g?.places || g.over || !sim.player.alive || sim.snow) return null;
   const { at } = g.field, u = g.front;
   _inv.copy(me.quaternion).invert();
   _rel.set(at.x(u, -ACROSS), me.position.y, at.z(u, -ACROSS)).sub(me.position).applyQuaternion(_inv);

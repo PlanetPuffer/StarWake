@@ -285,7 +285,7 @@ test('the same seed gives the same fight, piece for piece', () => {
 
 // (A destroyer has a drawing of its own: destroyer.test.js.)
 test('every piece is a part of the drawing, near and far, for every builder and layout, where the sim has it', () => {
-  for (const role of Object.keys(PIECES).filter((r) => r !== 'destroyerhegemony')) for (const side of buildersFor(role)) for (let look = 0; look < 6; look++) {
+  for (const role of Object.keys(PIECES).filter((r) => !r.startsWith('destroyer'))) for (const side of buildersFor(role)) for (let look = 0; look < 6; look++) {
     const { ship } = facing(role, [0, 0, 300], { side }, look), scale = kitScale(ship.plan), alt = role === 'gunboat' && Math.abs(ship.plan.pivots[0].at[0]) > 0.01;
     for (const fine of [true, false]) {
       const kit = createKit({ fine });

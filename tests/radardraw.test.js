@@ -222,3 +222,16 @@ test("a comet's place is its trail: from its lump, widening to its end", () => {
   assert.ok(Math.abs(a - (COMET.near * 90) / RADAR_RANGE) < 0.1 && Math.abs(d - a) < 0.1, `${a} ${d} at the lump`);
   assert.ok(Math.abs(b - (COMET.far * 90) / RADAR_RANGE) < 0.1 && Math.abs(c - b) < 0.1, `${b} ${c} at its end`);
 });
+
+test('jammed, the disc is snow under the blips, clipped at the rim, and it is off the moment the jamming ends', () => {
+  const parent = new FakeElement(), radar = createRadar(parent), kids = find(parent, 'radar').children, snow = find(parent, 'radar-snow');
+  assert.ok(snow && kids.indexOf(snow) < kids.findIndex((e) => e.attrs.class?.startsWith('blip')) && kids.indexOf(snow) >= 0);
+  assert.equal(snow.attrs['clip-path'], 'url(#radar-rim)');
+  assert.ok(snow.children.length >= 3 && snow.children.every((e) => e.attrs.d.length > 100), 'some layers of it, each fading in its own time');
+  const at = () => snow.style.display;
+  assert.equal(at(), 'none');
+  radar.snow(true);
+  assert.equal(at(), '');
+  radar.snow(false);
+  assert.equal(at(), 'none');
+});

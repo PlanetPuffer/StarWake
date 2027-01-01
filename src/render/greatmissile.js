@@ -1,7 +1,7 @@
 // The Hegemony's destroyer's great missile as it flies (sim/bigmissile.js; the destroyers' design, §5, H3): the very one that lay in its cradle
 // (gen/shipkit/destroyers.js GREAT_BODY); its shell parting in six round a short hard flash, in a ring of its bolts, its engine falling behind; and the six small ones that were in it,
 // lights that spread in a flower and bend in. One draw for each of the four in one paint that keeps some light of its own, as the ship's does, and one for the bolts;
-// none while there are none; nothing is made a frame.
+// none while there are none; nothing is made a frame. And the Compact's penetrating one (sim/destroyercompact.js BREACH): the steel point that stood in its great hatch, on a blue band, its fire blue.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DESTROYERS, GREAT_BODY } from '../gen/shipkit/destroyers.js';
@@ -12,8 +12,10 @@ const MOST = 8, OPENINGS = 4; // drawn at once: great ones, and shells parting
 const { r: R, long: LONG, shell: SHELL, rounds: ROUNDS } = GREAT_BODY;
 /** One of the six: short and blunt. */
 const SMALL = Object.freeze({ r: 0.72, long: 4.2, rounds: [[0, 0.02, 'accent'], [0.03, 0.42, 'accent'], [0.12, 0.8, 'accent'], [0.26, 1, 'body'], [0.72, 1, 'dark'], [0.78, 1, 'accent'], [0.86, 1, 'dark'], [1, 0.74, 'soot'], [1, 0.02, 'soot']] });
+/** The Compact's. */
+const PIERCER = Object.freeze({ r: 3.5, long: 24, paints: DESTROYERS.compact.look.paints, rounds: [[0, 0.02, 'dark'], [0.05, 0.3, 'dark'], [0.14, 0.6, 'dark'], [0.25, 0.94, 'metal'], [0.27, 1, 'accent'], [0.35, 1, 'body'], [0.8, 1, 'dark'], [0.83, 1, 'accent'], [0.9, 0.9, 'soot'], [1, 0.7, 'soot'], [1, 0.02, 'soot']] });
 /** The fires, all narrower than what they drive: the glow at a tail, across, and how wide a ribbon is (half of it, where it is young). */
-export const GREAT_FIRE = Object.freeze({ glow: 7.5, ribbon: 2.6 }), SMALL_FIRE = Object.freeze({ glow: 1.2, ribbon: 0.36 });
+export const GREAT_FIRE = Object.freeze({ glow: 7.5, ribbon: 2.6 }), SMALL_FIRE = Object.freeze({ glow: 1.2, ribbon: 0.36 }), PIERCER_FIRE = Object.freeze({ glow: 6, ribbon: 1.6, tone: new THREE.Color(0.6, 1.5, 3) });
 const CATCHES = 0.3; // s it drops and swings round before its motor lights
 /** How much wider the glow of one of the six is while it is furthest out in the flower: you see six lights spread from 600 off. */
 const SPREADS = 9;
@@ -29,8 +31,8 @@ const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 
 /** `rounds` of radius `r` and length `long` turned about +z, its nose there, between `from` and `to` of the way along, `arc` of it about +y; one that is part of a round has an inside, `thick` under its face. */
-function turned({ r, long, rounds }, from = 0, to = 1, arc = 2 * Math.PI, thick = 0) {
-  const at = [], tone = [], normal = [], { paints } = DESTROYERS.hegemony.look, color = new THREE.Color();
+function turned({ r, long, rounds, paints = DESTROYERS.hegemony.look.paints }, from = 0, to = 1, arc = 2 * Math.PI, thick = 0) {
+  const at = [], tone = [], normal = [], color = new THREE.Color();
   const seg = Math.max(3, Math.round((24 * arc) / (2 * Math.PI)));
   const ring = (i, [t, w], under) => { const a = ((i / seg) - 0.5) * arc, q = Math.max(0.02, r * w - under); return [Math.sin(a) * q, Math.cos(a) * q, (0.5 - t) * long]; };
   const band = (one, two, under) => {
@@ -78,11 +80,12 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
   const shell = made('greatMissileShell', turned({ r: R, long: LONG, rounds: ROUNDS }, 0, SHELL, (seam * 2 * Math.PI) / OPENS.count, 0.4).translate(0, -rise, -along), OPENINGS * OPENS.count);
   const engine = made('greatMissileEngine', turned({ r: R, long: LONG, rounds: ROUNDS }, SHELL, 1), OPENINGS);
   const six = made('greatMissileSmall', turned(SMALL), small);
-  const meshes = [whole, shell, engine, six], bolts = createSoftLines(scene, OPENINGS * BOLTS.count, 'greatMissileBolts');
+  const piercer = made('piercingMissile', turned(PIERCER), MOST);
+  const meshes = [whole, shell, engine, six, piercer], bolts = createSoftLines(scene, OPENINGS * BOLTS.count, 'greatMissileBolts');
   const open = Array.from({ length: OPENINGS }, () => ({ age: Infinity, at: new THREE.Vector3(), turn: new THREE.Quaternion() }));
-  const fire = (o, long, { glow, ribbon }, wider = 0) => {
+  const fire = (o, long, { glow, ribbon, tone = FIRE }, wider = 0) => {
     _p.copy(o.pos).addScaledVector(_z, -long / 2);
-    effects.flame(_p, FIRE, glow + wider, 0.04);
+    effects.flame(_p, tone, glow + wider, 0.04);
     ribbons.follow(o, _p, ribbon);
   };
   /** The bolts of the opening `o`, `went` on from where it was. */
@@ -100,12 +103,13 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
     meshes,
     begin() { for (const mesh of meshes) mesh.count = 0; bolts.begin(); },
     add(o) {
-      const mesh = o.big ? whole : six;
+      const mesh = o.pierce ? piercer : o.big ? whole : six;
       if (mesh.count === mesh.instanceMatrix.count) return;
       if (o.flower && o.pos.distanceToSquared(o.prev) > 1e-6) _s.copy(o.pos).sub(o.prev); else _s.copy(o.vel); // (in the flower it goes another way than it steers)
       lay(_s, _q);
       mesh.setMatrixAt(mesh.count++, _m.compose(o.pos, _q, _s.setScalar(1)));
-      if (o.big) { if (o.life < GREAT_MISSILE.life - CATCHES) fire(o, LONG, GREAT_FIRE); } else fire(o, SMALL.long, SMALL_FIRE, o.flower ? (SPREADS * o.flung) / PETAL.flower.wide : 0);
+      if (o.pierce) fire(o, PIERCER.long, PIERCER_FIRE);
+      else if (o.big) { if (o.life < GREAT_MISSILE.life - CATCHES) fire(o, LONG, GREAT_FIRE); } else fire(o, SMALL.long, SMALL_FIRE, o.flower ? (SPREADS * o.flung) / PETAL.flower.wide : 0);
     },
     /** `ship` has one lit in its cradle, `t` s from leaving it. */
     lights({ flight: { position, quaternion }, attacks: { cradle: { t } } }) {

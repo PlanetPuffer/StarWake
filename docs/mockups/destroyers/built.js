@@ -35,8 +35,7 @@ const poses = [
     view('Missile half out', 'hegemony', [80, -30, -80], { fov: 46, state: { missile: 0.5 } }), view('Charge half out', 'hegemony', B, { fov: 46, state: { charge: 0.5 } }),
     view('Gun and plates gone', 'hegemony', Q, { fov: 44, state: { gone: ['gun', 'plate-r1', 'plate-r2', 'plate-r3', 'plate-l1', 'plate-l2', 'plate-l3'] } }), view('Engine gone', 'hegemony', B, { fov: 42, state: { gone: ['engine-r'] } })),
   row('The fan stands up', 420, ...[0, 0.35, 0.7, 1].map((v) => view(`${v * 100}%`, 'compact', [128, 14, -20], { fov: 42, state: lit(['dish'], v) }))),
-  row('Hatches, racks', 420, view('Hatches half', 'compact', [40, 60, 30], { fov: 46, state: lit(ALL, 0.5) }), view('Hatches open', 'compact', [40, 60, 30], { fov: 46, state: lit(ALL) }),
-    view('Two drones leaving', 'compact', [120, 20, 10], { fov: 40, state: { 'rack-r': 0.67, 'heat cells-r': 1 } }), view('A rack empty', 'compact', [120, 20, 10], { fov: 40, state: { 'rack-r': 1, 'spent rack-r': 1 } })),
+  row('Hatches', 420, view('Hatches half', 'compact', [40, 60, 30], { fov: 46, state: lit(ALL, 0.5) }), view('Hatches open', 'compact', [40, 60, 30], { fov: 46, state: lit(ALL) })),
   row('The dish, a rack, an engine shot off', 420, view('Dish', 'compact', Q, { fov: 44, state: { gone: ['dish'] } }), view('Rack', 'compact', [120, 20, 10], { fov: 40, state: { gone: ['rack-r', 'cells-r'] } }),
     view('Engine', 'compact', B, { fov: 42, state: { gone: ['engine-r'] } }), view('All of them', 'compact', Q, { fov: 44, state: { gone: ['dish', 'rack-r', 'rack-l', 'cells-r', 'cells-l', 'engine-r', 'engine-l'] } })),
 ];
