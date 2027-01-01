@@ -1016,6 +1016,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
         effects.bounceSpark(ev.pos, muzzleColor(ev.owner, 'ricochet'));
         break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.stolen ? 'stolen' : ev.owner, { heavy: ev.heavy, over: ev.over }); break;
+      case 'missileOpens': ordnance.opens(ev); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid' || ev.kind === 'strike') ordnance.acidBurst(ev.pos, ev.radius);
@@ -1299,6 +1300,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
       }
       husks.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
+      for (const e of sim.enemies) if (e.alive && e.attacks?.cradle?.phase === 'light') ordnance.lights(e);
       ordnance.sync(sim.ordnance, time);
       heavyFire?.update(dt, time);
       cloud.sync(sim.cloud, time);

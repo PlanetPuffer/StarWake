@@ -8,6 +8,7 @@ import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 import { PLACE } from './warshipview.js';
 import { piecePose } from '../sim/breakup.js';
+import { GREAT_MISSILE } from '../sim/bigmissile.js';
 import { RAILGUN } from '../sim/hegemonyattacks.js';
 import { createSeismicRings } from './seismicring.js';
 import { createSlugLines, firedFor, warnedFor, warning } from './slugline.js';
@@ -23,6 +24,8 @@ const ADRIFT = { lasts: 16, fades: 2, away: 7, spin: 0.3 }; // what is shot off 
 const WARNS = RAILGUN.follow + RAILGUN.hold;
 /** Its gun after the slug: the tip stands open this long, then closes, its rails cooling (s, from wide open and white hot to shut and dark). */
 const GUN = Object.freeze({ stands: 0.8, shuts: 3.2, cools: 6 });
+/** Its cradle's lamps: s to light, and to go out. */
+const CRADLE = Object.freeze({ lights: 0.25, cools: 1.5 });
 const _muzzle = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
@@ -62,6 +65,15 @@ function workChute(ship, { phase }) {
   if (charge.open === off) return;
   charge.open = charge.spent = off;
   ship.pose();
+}
+
+/** The cradle of `ship` over `dt`: its lamps light and its great missile comes down out of it, then is gone; once the turn is over the next lies there, and the lamps have gone out. */
+function workCradle(ship, { phase, t }, dt) {
+  const { missile } = ship.fittings, { open, heat, spent } = missile, lights = phase === 'light';
+  missile.open = lights ? 1 - t / GREAT_MISSILE.light : 0;
+  missile.heat = lights ? Math.min(1, heat + dt / CRADLE.lights) : Math.max(0, heat - dt / CRADLE.cools);
+  missile.spent = phase === 'out' ? 1 : 0;
+  if (missile.open !== open || missile.heat !== heat || missile.spent !== spent) ship.pose();
 }
 
 /** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
@@ -178,7 +190,7 @@ export function createDestroyers(root, sun) {
       lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); } s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
     dispose() { clear(); fire?.dispose(); slugs?.dispose(); rings?.dispose(); },

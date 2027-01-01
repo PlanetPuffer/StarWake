@@ -3642,6 +3642,31 @@ const RAIL_SHOTS = [
   ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
   ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
+/** Its great missile, for `destroyer-missile`: one from its cradle as you sit at 620, seen by you as it lights, flies and opens; then others from beside, the six on their way, one shot down. `own` rides with the missile, or where it opened. */
+const MISSILE_NOW = (z) => `put(0, 10, ${-z}); c.small.left.fill(99); c.attacks.last = "railgun"; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); d.big = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.big) o = m; }); return o; }; d.six = () => { let n = 0; sim.ordnance.forEachActive((m) => { if (m.petal) n++; }); return n; }; d.one = () => { let o = null; sim.ordnance.forEachActive((m) => { if (m.petal) o = m; }); return o; }; d.off = () => d.big()?.pos.distanceTo(stood) ?? Infinity; d.frame = null`;
+const MISSILE_LIT = (t) => `c.attacks.cradle.phase === 'light' && c.attacks.cradle.t < ${t}`;
+const MISSILE_RIDE = (who) => `const o = ${who}; d.frame = { position: o.pos.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().lookAt(new V(), o.vel, new V(0, 1, 0))) }`;
+const MISSILE_SEAT = 'd.frame = { position: stood.clone(), up: new V(0, 1, 0), quaternion: sim.player.flight.quaternion.clone() }', MISSILE_SEEN = [[0, 4, -9], [0, 4, -100], 60];
+const MISSILE_SHOTS = [
+  ['set', 'put(0, 20, 300); c.attacks.rest = 99; c.small.left.fill(99)', 3],
+  ['lights', MISSILE_NOW(1060), MISSILE_LIT(1.15), [75, -30, -70], [0, -18, -15], 45],
+  ['lit', '', MISSILE_LIT(0.8), [75, -30, -70], [0, -18, -15], 45],
+  ['lowered', '', MISSILE_LIT(0.3), [75, -30, -70], [0, -18, -15], 45],
+  ['seat-lit', MISSILE_SEAT, 0.1, ...MISSILE_SEEN],
+  ['leaves', 'd.frame = null', 'd.big()'],
+  ['leaving', '', 0.5, [110, -20, -90], [0, -40, -60], 50],
+  ...[900, 400, 310].map((r) => [`seat-${r}`, MISSILE_SEAT, `d.off() < ${r}`, ...MISSILE_SEEN]),
+  ['seat-opens', '', 'd.six() > 0'],
+  ...[['flash', 0.05], ['parts', 0.25], ['six', 0.3], ['six-200', 0.45], ['six-near', 0.7]].map(([name, s]) => [`seat-${name}`, '', s, ...MISSILE_SEEN]),
+  ['again', MISSILE_NOW(620), 'd.six() === 0 && d.big()'],
+  ['to-beside', '', 'd.off() < 420'],
+  ['beside', MISSILE_RIDE('d.big()'), 0.02, [-70, 25, -25], [0, 0, 0], 45],
+  ['to-open', '', 'd.off() < 306'],
+  ['side-opens', `${MISSILE_RIDE('d.big()')}; d.frame.position.addScaledVector(o.vel, 0.15)`, 'd.six() > 0'],
+  ...[['flash', 0.05], ['parts', 0.2], ['apart', 0.25]].map(([name, s]) => [`side-${name}`, '', s, [-75, 30, -25], [0, 0, -8], 50]),
+  ['side-six', MISSILE_RIDE('d.one()'), 0.02, [-30, 12, -12], [0, 0, 0], 50],
+  ['rest', 'c.attacks.rest = 99', 1],
+];
 /** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once. Every eye stands by the charge, in its ring's plane (x aside, y off the plane, z astern), so that edge-on is edge-on. */
 const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.last = "missile"; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
 const CHARGE_LAMPS = "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.48", CHARGE_HUSH = "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.12";
@@ -5388,6 +5413,10 @@ export const SCENARIOS = {
   'destroyer-charge': {
     describe: "the Hegemony's destroyer's seismic charge (add --gpu --sheet): its drum, its silence and its ring at 100, 250 and 400, from 150 behind, edge-on and from above; its lamps from 390, and a stone cut",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(CHARGE_SHOTS)],
+  },
+  'destroyer-missile': {
+    describe: "the Hegemony's destroyer's great missile (add --gpu --sheet): its cradle lighting, the missile from your seat at 900 and 400 and from beside, its shell parting, and the six on their way to you",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(MISSILE_SHOTS)],
   },
   'destroyer-guide': {
     describe: "the Hegemony's destroyer on its guide page (add --fonts)",

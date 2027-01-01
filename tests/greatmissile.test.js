@@ -1,0 +1,135 @@
+// The great missile of the Hegemony's destroyer as it is drawn (src/render/greatmissile.js, destroyerview.js; docs/superpowers/specs/2026-12-31-destroyers-design.md §5, H3).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import * as THREE from 'three';
+import { GREAT_BODY } from '../src/gen/shipkit/destroyers.js';
+import { GREAT_MISSILE, OPENS, PETAL } from '../src/sim/bigmissile.js';
+import { createOrdnance } from '../src/sim/ordnance.js';
+import { DT, arena, controls, openSpace } from './simkit.js';
+
+// Enough of a 2D canvas for the textures, as actors.test.js has; there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+const { buildActors } = await import('../src/render/actors.js');
+const { createDestroyers } = await import('../src/render/destroyerview.js');
+const { createHeavyFire } = await import('../src/render/heavyfire.js');
+const { GREAT_FIRE, SMALL_FIRE, createGreatMissiles } = await import('../src/render/greatmissile.js');
+const { inOneGo } = await import('../src/core/steps.js');
+
+const NAMES = ['greatMissile', 'greatMissileShell', 'greatMissileEngine', 'greatMissileSmall'];
+/** One 500 ahead of you in open space, at its great missile; `count` how many of each are drawn. */
+function drawn() {
+  const sim = openSpace(arena()), root = new THREE.Group(), all = createDestroyers(root, new THREE.Vector3(0, 0, -1)), actors = inOneGo(buildActors(sim, root, null, null, all));
+  const me = sim.player, ship = sim.spawnEnemy('destroyerhegemony', new THREE.Vector3(0, 0, -600).add(me.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side: 'hegemony' });
+  ship.small.left.fill(Infinity);
+  ship.attacks.rest = 0;
+  const home = me.flight.position.clone(), seen = [];
+  const d = { sim, root, all, actors, ship, view: () => all.ships[0].fittings.missile,
+    frame() { me.flight.position.copy(home); sim.step(DT, controls(sim)); me.dmg.hull = me.dmg.hullMax; for (const e of actors.sync(DT, 1, sim.time)) seen.push(e.type); all.update(DT, sim.time, 'high', home); actors.update?.(DT, { position: home }); },
+    until(what, most = 20) { let t = 0; for (; !what() && t < most; t += DT) d.frame(); assert.ok(what(), `not within ${most} s: ${seen.filter((x) => /issile|radle/.test(x))}`); },
+    count: () => NAMES.map((n) => root.getObjectByName(n).count) };
+  return d;
+}
+const flat = { flame() {}, sparks() {}, smoke() {}, explosion() {} }, trail = { follow() {} };
+/** What is drawn of the pool `ordnance`, alone. */
+function alone(ordnance, fires = flat, ribbons = trail) {
+  const scene = new THREE.Group(), great = createGreatMissiles(scene, fires, ribbons, 16);
+  const frame = (dt = DT) => { great.begin(); ordnance.forEachActive((o) => great.add(o)); great.end(dt); };
+  return { scene, great, frame, mesh: (name) => scene.getObjectByName(name) };
+}
+const fly = (pool, way, what) => pool.spawn({ kind: 'missile', pos: new THREE.Vector3(), vel: way, life: 8, ...what });
+const BIG = { big: true, skin: GREAT_MISSILE.skin, size: GREAT_MISSILE.size }, SMALL = { petal: true, size: PETAL.size };
+
+// (first here: after the other tests' many kinds of things the engine boxes more numbers)
+test('drawing it, its opening and the six makes nothing', () => {
+  const pool = createOrdnance(8), { great, frame } = alone(pool);
+  for (let i = 0; i < 2; i++) fly(pool, new THREE.Vector3(0, 0, -90), BIG);
+  for (let i = 0; i < 6; i++) fly(pool, new THREE.Vector3(0, 0, -110), SMALL);
+  const ev = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1) }, add = (o) => great.add(o);
+  const run = (n) => { for (let i = 0; i < n; i++) { if (i % 60 === 0) great.opens(ev); great.begin(); pool.forEachActive(add); great.end(DT); } };
+  frame();
+  run(20_000);
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  let each = Infinity;
+  for (let k = 0; k < 8 && each >= 300; k++) { // (until the engine has settled)
+    gc();
+    const was = process.memoryUsage().heapUsed;
+    run(20_000);
+    each = Math.min(each, (process.memoryUsage().heapUsed - was) / 20_000);
+  }
+  assert.ok(each < 300, `${each.toFixed(0)} bytes a frame`); // (numbers the engine boxes between calls; one vector for each thing drawn would be 1,000)
+});
+
+test('the cradle lights for 1.2 s as it comes down, is empty while the missile flies, and has the next in it when the turn is over', () => {
+  const d = drawn(), { cradle } = d.ship.attacks;
+  d.frame();
+  assert.deepEqual([d.view().open, d.view().heat, d.view().spent], [0, 0, 0]);
+  d.until(() => cradle.phase === 'light');
+  let open = 0, hot = 0;
+  d.until(() => { if (cradle.phase === 'light') { assert.ok(d.view().open >= open - 1e-9 && d.view().spent === 0); open = d.view().open; hot = d.view().heat; } return cradle.phase === 'out'; });
+  assert.ok(open > 0.9 && hot === 1, `${open} open, ${hot} hot`);
+  assert.deepEqual([d.view().open, d.view().spent, d.count()[0]], [0, 1, 1], 'it hangs there as well as flying');
+  d.until(() => cradle.phase === null);
+  d.ship.attacks.rest = 99;
+  d.until(() => d.view().heat === 0);
+  assert.equal(d.view().spent, 0);
+});
+
+test('a light grows ahead of its nose, as it hangs there, while the cradle has it lit', () => {
+  const sizes = [], at = new THREE.Vector3(), { great } = alone(createOrdnance(1), { ...flat, flame: (p, c, size) => { at.copy(p); sizes.push(size); } });
+  const ship = { flight: { position: new THREE.Vector3(10, 0, 0), quaternion: new THREE.Quaternion() }, attacks: { cradle: { t: GREAT_MISSILE.light } } };
+  great.lights(ship);
+  ship.attacks.cradle.t = 0;
+  great.lights(ship);
+  const [x, y, z] = GREAT_MISSILE.from;
+  assert.ok(sizes[1] > 2 * sizes[0] && at.x === 10 + x && at.y === y && at.z < z - GREAT_BODY.long / 2, `${sizes} at ${at.toArray()}`);
+});
+
+test('it flies, opens in six round its engine, and the six fly on; each is drawn once, and nothing of it stays', () => {
+  const d = drawn();
+  d.until(() => d.count()[0] === 1);
+  assert.deepEqual(d.count(), [1, 0, 0, 0]);
+  d.until(() => d.count()[3] > 0);
+  assert.deepEqual(d.count(), [0, OPENS.count, 1, OPENS.count]);
+  d.ship.attacks.rest = 99;
+  d.until(() => d.count().every((n) => n === 0), 10);
+});
+
+test('it is no wider than its cradle holds, far bigger than any of the six, and every fire is narrower than what it drives', () => {
+  const pool = createOrdnance(8), flames = [], wide = [], { frame, mesh } = alone(pool, { ...flat, flame: (p, c, size) => flames.push(size) }, { follow: (o, at, w) => wide.push(w) });
+  const way = new THREE.Vector3(0.3, 0.2, -1).normalize().multiplyScalar(90);
+  for (const what of [BIG, SMALL]) {
+    const o = fly(pool, way.clone(), what);
+    flames.length = wide.length = 0;
+    frame();
+    const m = mesh(what.big ? 'greatMissile' : 'greatMissileSmall'), at = m.geometry.attributes.position;
+    let r = 0, long = 0, nose = 0, z = -Infinity;
+    for (let i = 0; i < at.count; i++) { r = Math.max(r, Math.hypot(at.getX(i), at.getY(i))); long = Math.max(long, Math.abs(at.getZ(i)) * 2); if (at.getZ(i) > z) { z = at.getZ(i); nose = Math.hypot(at.getX(i), at.getY(i)); } }
+    assert.equal(m.count, 1);
+    const _m = new THREE.Matrix4(), ahead = new THREE.Vector3();
+    m.getMatrixAt(0, _m);
+    assert.ok(ahead.setFromMatrixColumn(_m, 2).angleTo(way) < 1e-3, 'nose first');
+    if (what.big) assert.ok(r <= GREAT_BODY.r * 1.06 && long === GREAT_BODY.long, `${r} round, ${long} long`);
+    else assert.ok(r < GREAT_BODY.r / 5 && long < GREAT_BODY.long / 6, `${r} round, ${long} long`);
+    assert.ok(long < r * 9 && nose < r * 0.5, 'a fat one');
+    assert.ok(flames.length === 1 && flames[0] <= 2 * r, `a flame ${flames} on a body ${2 * r}`);
+    assert.ok(wide.length === 1 && wide[0] * 1.8 <= r, `a ribbon ${wide} on a body ${r} round`);
+    o.active = false;
+  }
+  assert.ok(GREAT_FIRE.glow > 4 * SMALL_FIRE.glow);
+});
+
+test('a Garage\'s fight, where great rockets are drawn, leaves it to its own drawing', () => {
+  const pool = createOrdnance(4), sim = { ordnance: pool, baseFight: null, groundFight: {}, terrain: null, drones: [], enemies: [] };
+  const fire = createHeavyFire(new THREE.Group(), sim, new Proxy({}, { get: () => () => {} }));
+  const o = fly(pool, new THREE.Vector3(0, 0, -90), { ...BIG, side: 'hegemony' });
+  fire.update(DT, 0);
+  assert.equal(fire.rockets.count, 0);
+  o.big = false;
+  fire.update(DT, 0);
+  assert.equal(fire.rockets.count, 1, '(one that is not it is drawn there)');
+});

@@ -67,10 +67,12 @@ function charge(k, [x, y, z], r = 0.62) {
   k.drum([x, y], [ring(-1.5, 'metal'), ring(-1.1, 'metal'), ring(-0.7, 'metal'), ring(-0.32, 'dark'), ring(-0.3, 'accent', 1.1), ring(0.3, 'accent', 1.1), ring(0.32, 'metal'), ring(0.7, 'metal'), ring(1.1, 'metal'), ring(1.5, 'metal')], { seg: 14, both: false });
   k.drum([x, y], [[z + r * 0.86, 0.24, 0.24, 'dark'], [z + r * 1.08, 0.24, 0.24, 'dark'], [z + r * 1.08, 0.15, 0.15, 'vein'], [z + r * 1.06, 0.01, 0.01, 'vein']], { seg: 10, both: false });
 }
-/** The one missile that opens into six: a fat body, its six petals parted by dark seams, a blunt nose, a short tail. */
-function fatMissile(k, [x, y, z], r, long) {
-  const at = (t, w, p) => [z + (t - 0.5) * long, r * w, r * w, p];
-  k.drum([x, y], [at(0, 0.02, 'metal'), at(0, 0.34, 'metal'), at(0.09, 0.74, 'accent'), at(0.2, 0.97, 'body'), at(0.27, 1, 'body'), at(0.74, 1, 'dark'), at(0.745, 1.05, 'dark'), at(0.8, 1.05, 'body'), at(0.805, 0.98, 'body'), at(0.95, 0.86, 'soot'), at(1, 0.7, 'soot'), at(1, 0.02, 'soot')], { seg: 16, both: false });
+/** The Hegemony's one missile that opens into six, as it lies in its cradle and as it flies (render/greatmissile.js), in the world's units: its radius, its length, and its rounds from the nose aft, each how far along, how wide of its radius, and its paint from there on. Its shell is in six as far as `shell`. */
+export const GREAT_BODY = Object.freeze({ r: 5.1, long: 40, shell: 0.74, rounds: [[0, 0.02, 'metal'], [0, 0.34, 'metal'], [0.09, 0.74, 'accent'], [0.2, 0.97, 'body'], [0.27, 1, 'body'], [0.74, 1, 'dark'], [0.745, 1.05, 'dark'], [0.8, 1.05, 'body'], [0.805, 0.98, 'body'], [0.95, 0.86, 'soot'], [1, 0.7, 'soot'], [1, 0.02, 'soot']] });
+/** That missile, its six petals parted by dark seams. */
+function fatMissile(k, [x, y, z]) {
+  const r = GREAT_BODY.r / UNIT, long = GREAT_BODY.long / UNIT;
+  k.drum([x, y], GREAT_BODY.rounds.map(([t, w, paint]) => [z + (t - 0.5) * long, r * w, r * w, paint]), { seg: 16, both: false });
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.5) / 6) * Math.PI * 2;
     box(k, [0.09, 0.09, long * 0.52], [x + Math.sin(a) * r * 0.985, y + Math.cos(a) * r * 0.985, z + long * 0.005], 'soot', { cut: 0, rot: [0, 0, -a] });
@@ -238,7 +240,7 @@ function* hegemony(k, rig) {
   });
   yield;
   // The one missile, half sunk in the belly: a rail along either side with lamps in it, three frames of the hull round it, a hollow over it.
-  rig.act('missile', { how: 'round', way: [0, -2.6, -1.2] }, () => fatMissile(k, [0, -1.1, -3.7], 1.02, 8.0));
+  rig.act('missile', { how: 'round', way: [0, -2.6, -1.2] }, () => fatMissile(k, [0, -1.1, -3.7]));
   slab(k, [[-6.6, 0.16, 0.2, 0.2, 1.24, -1.5], [-6.0, 0.24, 0.3, 0.3, 1.28, -1.5], [0.6, 0.24, 0.3, 0.3, 1.28, -1.5]], { both: true, paint: 'body' });
   for (const z of [-4.5, -2.0]) rig.act('missile', {}, () => pair(k, [0.06, 0.12, 1.1], [1.53, -1.5, z], 'lamp', { cut: 0 }));
   for (const z of [-5.6, -3.4, -0.6]) { pair(k, [0.42, 2.0, 0.7], [1.36, -1.05, z], 'body', { cut: 0.1 }); box(k, [2.7, 0.28, 0.7], [0, -2.14, z], 'accent', { cut: 0.08 }); }
