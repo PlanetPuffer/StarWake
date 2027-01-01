@@ -65,6 +65,7 @@ import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { createMoveLog } from './input/handmoves.js';
 import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
@@ -100,7 +101,7 @@ import { createDiggerEar } from './audio/diggerear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
-import { SOUND_OF } from './audio/weapons.js';
+import { SOUND_OF, yourSounds } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
@@ -190,7 +191,7 @@ function gunLevel(id) {
   return (level - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL) + OPEN_GUNS * (sim.player.wings?.t ?? 0);
 }
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
-const input = createInput(canvas, { tuning, aim });
+const input = createInput(canvas, { tuning, aim, onOddMove: createMoveLog(storage) });
 const hud = createHud(document.getElementById('hud'));
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const jump = createJump(gfx, { calm: () => lessMotion.matches });
@@ -307,6 +308,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
@@ -1138,7 +1140,7 @@ function step(dt) {
   if (probe) probe.simMs += performance.now() - t0;
 }
 
-const loop = createLoop({ step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
+const loop = createLoop({ begin: input.frame, step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
 
 /** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
 function releaseControls() {
@@ -1302,6 +1304,11 @@ function backToBay() {
   bay.open(bayModel(run, sim, progress));
 }
 
+/** The sounds of what your ship now carries, asked for before it is fired. */
+function carried() {
+  audio.carry(yourSounds(sim.loadout));
+}
+
 /**
  * A refit aboard, free and at once: the run's own loadout of its ship becomes `picked` and the sim re-arms (see
  * landing.js refitAboard and world.js refit). Saved loadouts are untouched. Whether it was made (only aboard).
@@ -1310,6 +1317,7 @@ function refit(picked) {
   const r = refitAboard(run, sim, progress, picked);
   if (!sim.refit(r.loadout, r.consumables)) return false;
   run = r.run;
+  carried();
   return true;
 }
 
@@ -1323,6 +1331,7 @@ function swapInBay(id) {
   const r = swapAboard(run, sim, progress, id);
   if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
   run = r.run;
+  carried();
   hud.show(swapMessage(id));
   audio.shipBought();
   bay.update(bayModel(run, sim, progress));
@@ -1340,6 +1349,7 @@ function flyGiven() {
   if (!r) return;
   run = r.run;
   sim.armGiven(r.ship, r.loadout, r.consumables);
+  carried();
   loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };
   saveLoadouts();
 }

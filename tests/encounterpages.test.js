@@ -7,6 +7,9 @@ import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { ENCOUNTER_PAGES, entrySide, pageOf } from '../src/sim/encounterpages.js';
 import { RAIDER_SIDES, SIDE_ROLES } from '../src/gen/sidekits.js';
 import { KITS } from '../src/sim/kits.js';
+import { encounterFacts } from '../src/sim/encounterfacts.js';
+import { HULL, LEAVES } from '../src/sim/roguecruiser.js';
+import { SHEATH_FROM } from '../src/sim/run.js';
 
 const idsOn = (page) => page.sections.flatMap((s) => s.ids);
 const sectionIds = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
@@ -69,4 +72,16 @@ test('every side in the sim has its copy, from one source: who they are, how the
   assert.match(sideCopy('bloom').counter, /Hegemony/);
   assert.match(sideCopy('rogue').counter, /outside the loop/);
   assert.throws(() => sideCopy('crystal'));
+});
+
+test("the rogues' cruiser has a cruiser's page: what it is, its stages, its parts and what each gives, how it runs and comes back", () => {
+  const f = encounterFacts('sheath');
+  assert.equal(f.section, 'Cruisers');
+  assert.deepEqual([f.hull, f.points, f.found.from], [HULL, 600, SHEATH_FROM]);
+  assert.deepEqual(f.parts.map((p) => p.role), ['sheathfin', 'sheathgun', 'sheathpoint', 'sheathpeak', 'sheathengine']);
+  const told = `${f.description} ${f.tip}`;
+  for (const word of ['40%', `${LEAVES * 100}%`, 'combines its attacks', 'fins', 'guns', 'engines', 'stripe', 'armour', 'plate', 'cage', 'bounty']) assert.ok(told.includes(word), word);
+  // What shooting each off takes from it is told on the part's own line.
+  const gives = [/push is gone/, /their attacks stop/, /lightning is over/, /one beam/, /slower/];
+  f.parts.forEach((p, i) => assert.match(p.description, gives[i], p.role));
 });

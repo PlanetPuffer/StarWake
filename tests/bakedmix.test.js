@@ -1,0 +1,106 @@
+// The baked sounds as they are heard, in plain maths, no browser: every warning clear of the sample fight (docs/mockups/soundweight/items.js),
+// what each keeps on a small speaker, how low and how bright each is, and how far your guns are from each other. The limiter and the buses' rooms
+// are left out: docs/mockups/soundweight/render.mjs measures the real mix.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FIGHT, FIGHT_LONG, HEAVY_OF, PAIRS } from '../docs/mockups/soundweight/items.js';
+import { differ, frames, measure, over, thirds } from '../docs/mockups/soundweight/measure.js';
+import { HEAVY } from '../docs/mockups/soundweight/sounds.js';
+import { bake } from '../src/audio/baked/bake.js';
+import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
+import { RECIPES } from '../src/audio/baked/recipes.js';
+import { USERS } from '../src/audio/baked/users.js';
+import { DUCKS } from '../src/audio/mix.js';
+import { at, BAKED_SHEET, levelOf } from '../src/audio/sheet.js';
+import { SOUNDS } from '../src/audio/sounds.js';
+
+const { exp, log, max, min, PI, sin } = Math;
+const WAVES = { sine: sin, thump: sin, square: (p) => (sin(p) < 0 ? -1 : 1), sawtooth: (p) => 2 * ((p / (2 * PI)) % 1) - 1, triangle: (p) => 1 - 4 * Math.abs(((p / (2 * PI)) % 1) - 0.5) };
+
+/** The makers of src/audio/kit.js that the fight's sounds use, in plain maths, added into `to`. */
+function plainKit(to, r) {
+  const slides = (f0, f1, over) => (t) => f0 * (f1 / f0) ** min(1, t / over);
+  const env = (dur, peak, { a = 0.002, hold = 0, rel = 0 } = {}) => {
+    const rise = min(a, dur * 0.95), end = max(dur, rise + hold + 0.01);
+    return (t) => (t < rise ? (peak * t) / rise : rel > 0 ? peak * min(1, max(0, (dur + rel - t) / rel)) : t < rise + hold ? peak : peak * exp((log(0.001) * (t - rise - hold)) / (end - rise - hold)));
+  };
+  function buzz(type, f0, f1, ratio, index, t, dur, peak, out, o) {
+    const x = blank(dur + (o?.rel ?? 0)), f = slides(f0, f1, o?.slide ?? dur), loud = env(dur, peak, o), deep = f0 * ratio * index, last = max(0.01, f1 * ratio * index * 0.1);
+    for (let i = 0, p = 0, q = 0; i < x.length; i++) {
+      const s = i / RATE;
+      q += (2 * PI * f(s) * ratio) / RATE;
+      p += (2 * PI * (f(s) + (index ? deep * (last / deep) ** (s / dur) * sin(q) : 0))) / RATE;
+      x[i] = loud(s) * WAVES[type](p + 200 * PI);
+    }
+    put(to, x, 1, t);
+  }
+  const tone = (type, f0, f1, t, dur, peak, out, o) => buzz(type, f0, f1, 1, 0, t, dur, peak, out, o);
+  return {
+    tone, buzz, about: (by) => 1 + (r() * 2 - 1) * by, rnd: r,
+    burst(t, dur, peak, kind, f0, f1, out, o) {
+      const loud = env(dur, peak, o);
+      put(to, filter(noise(dur + (o?.rel ?? 0), r), { lowpass: 'low', highpass: 'high', bandpass: 'band' }[kind], slides(f0, f1, o?.slide ?? dur), o?.q ?? 1).map((v, i) => v * loud(i / RATE)), 1, t);
+    },
+    clang(f, t, dur, peak) { [1, 2.76, 5.4].forEach((k, i) => tone('sine', f * k, f * k, t, dur / (i + 1), peak / (i + 1))); },
+  };
+}
+const long = ({ dur }, args) => (typeof dur === 'function' ? dur(...args) : dur);
+/** The game's plain sound `name`, at its level. */
+function plain(name, args) {
+  const x = blank(long(SOUNDS[name], args) + 0.6);
+  SOUNDS[name].play(plainKit(x, dice(7)), 0, null, ...args);
+  const level = levelOf(name, ...args);
+  return x.map((v) => v * level);
+}
+const kept = {}, baked = (of) => (kept[of] ??= bake(of, 1, HEAVY)), full = (x) => Float32Array.from({ length: x.length * 2 }, (_, i) => x[i >> 1]);
+
+/** The fight's [warnings, all the rest], the rest the baked sounds: at the sheet's level, or those of later builds as loud as the plain one they stand for. */
+function fight() {
+  const warns = blank(FIGHT_LONG + 8), rest = blank(FIGHT_LONG + 8), warned = [], r = dice(5);
+  for (const [t, name, arg] of FIGHT) {
+    const [game, ...args] = PAIRS[name] ?? [name, arg];
+    if (SOUNDS[game].bus !== 'warn') continue;
+    put(warns, plain(game, args), 1, t);
+    warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05]);
+  }
+  for (const [t, name, place] of FIGHT) {
+    if (!PAIRS[name]) continue;
+    const [game, ...args] = PAIRS[name], bus = SOUNDS[game].bus === 'yours' && place?.theirs ? 'guns' : SOUNDS[game].bus;
+    if (bus === 'warn') continue;
+    const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)], near = place?.near ?? 1;
+    const level = USERS[game] ? at(BAKED_SHEET[game], args[0]) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
+    const under = (share) => (v, i) => v * (warned.some(([from, until]) => t + i / RATE >= from && t + i / RATE < until) ? share : 1);
+    put(rest, take.map(under(DUCKS.warn[bus] ?? 1)), level * near, t);
+    put(rest, full(tail[0]).map(under((DUCKS.warn[bus] ?? 1) / 2)), level * near ** 0.6, t);
+  }
+  return [[warns, warns], [rest, rest]];
+}
+const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
+
+const CLEAR = 22; // dB: 20 in the real mix, which render.mjs found 0.8 to 1.8 dB under this for the two nearest
+test('every warning stands at least 20 dB clear of the fight, where it is clearest', () => {
+  const [warns, rest] = fight();
+  const by = WARNED.map(([name, from, until]) => [name, over(warns, rest, from, until).by]);
+  for (const [name, v] of by) assert.ok(v >= CLEAR, `${name}: ${v.toFixed(1)} dB`);
+});
+
+const REACH = 0.2; // of the whole power: the bands of bake.js lean into each other, and the warnings' dip takes some of the high
+const padded = (x) => { const y = blank(x.length / RATE + 0.1); y.set(x); return [y, y]; };
+const share = (x, from, to) => { const all = frames(padded(x), 2048, 512), sum = (a, b) => all.reduce((n, p) => { for (let k = max(1, Math.round((a * 2048) / RATE)); k < (b * 2048) / RATE && k < 1024; k++) n += p[k]; return n; }, 0); return sum(from, to) / sum(20, 20000); };
+
+for (const [name, { low, air }] of Object.entries(RECIPES)) test(`${name}: as low and as bright as asked, and still there on a small speaker`, () => {
+  for (const x of baked(name).takes) {
+    const deep = share(x, 20, 100), high = share(x, 1000, 20000), lost = measure(padded(x)).laptop;
+    assert.ok(lost > -6, `${lost.toFixed(1)} dB without what is under 200 Hz`);
+    assert.ok(Math.abs(deep - low) < REACH, `${deep.toFixed(2)} under 100 Hz, asked ${low}`);
+    assert.ok(Math.abs(high - air) < REACH, `${high.toFixed(2)} over 1 kHz, asked ${air}`);
+  }
+});
+
+test('your guns are told apart, and the rail from a missile\'s hit', () => {
+  const names = Object.keys(RECIPES), all = Object.fromEntries([...names, 'missileHit'].map((name) => [name, thirds([baked(name).takes[0], baked(name).takes[0]])]));
+  const pairs = names.flatMap((a, i) => names.slice(i + 1).map((b) => [differ(all[a], all[b]), a, b])).sort((x, y) => x[0] - y[0]), [nearest, a, b] = pairs[0];
+  assert.ok(nearest >= 10, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
+  const hit = differ(all.rail, all.missileHit);
+  assert.ok(hit >= nearest - 1, `rail and missile hit ${hit.toFixed(1)} dB, the nearest guns ${nearest.toFixed(1)}`); // build 2 parts them further
+});
