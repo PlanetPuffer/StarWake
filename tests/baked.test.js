@@ -52,6 +52,17 @@ test('the shelf: in order, one each to its workers, what is asked for soon first
   assert.equal(shelf.waiting, 0);
 });
 
+test('over its limit the shelf lets go of what was longest unheard, never what is baked for everyone, and bakes it again when asked', () => {
+  const { workers, start, give } = hands(), shelf = createShelf({ start, hands: 1, limit: 3 * 12800, always: ['a'] });
+  shelf.want(['a', 'b', 'c', 'd'], buffers);
+  for (let i = 0; i < 3; i++) give(workers[0]);
+  shelf.ready('b');
+  give(workers[0]);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((name) => Boolean(shelf.ready(name))), [true, true, false, true]);
+  shelf.want(['c']);
+  assert.deepEqual(workers[1].asked, ['c']);
+});
+
 test('a recipe that throws leaves the rest; no worker, a refused one or one that dies leaves the plain sounds, told once', () => {
   const told = [], log = (line) => told.push(line), one = hands(), shelf = createShelf({ start: one.start, hands: 1, log });
   shelf.want(['a', 'b'], buffers);

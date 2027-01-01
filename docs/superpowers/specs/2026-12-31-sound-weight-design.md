@@ -194,7 +194,7 @@ The music work owns the music bus's level, its share in every duck, and `BAND`. 
 - Every name in the table has a recipe, every recipe a user, and every sound that stays has none.
 - The bookkeeping with a pretend worker: order, a sound not ready gives today's, no change of voice inside a burst, a worker that fails, the limit, and never dropping what the sector can play.
 - **The warnings:** the 20 s fight added up in plain maths: takes at their sheet levels, distances and duck shares, and the warning's own sweep, its room measured in its own band. Fails under 20 dB.
-  It leaves out the limiter and the bus room, so `soundcheck` measures the real mix in Chrome before each PR and the two are compared once.
+  It leaves out the limiter and the bus room, so `soundcheck` measures the real mix in Chrome before each PR and the two were compared once: the plain maths came 0.8 to 1.8 dB higher on the two nearest, so the test asks for 22.
 
 **By ear.** Each build makes a film like the samples': old, then new, equally loud, each sound alone and then a fight, under 60 s. The owner hears it before it lands; nothing lands on figures alone.
 

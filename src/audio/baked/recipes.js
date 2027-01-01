@@ -39,12 +39,12 @@ export const RECIPES = {
     const barrel = even(ring(0.28, strike(0.0012, r, 0.8), tube(236 * r.about(0.05), 0.07))), breech = even(ring(0.14, strike(0.0008, r, 0.7), plate(r, 520 * r.about(0.08), { top: 7000, t60: 0.08, most: 24 })));
     return dense(mix(0.28, [crack(r, { t: 0.0024, bright: 4800, n: 8, spread: 0.007 }), 1.3], [fire(r, 0.28, { from: 6000, to: 380, close: 0.03, t60: 0.11, hard: 5 }), 0.6], [barrel, 0.5], [sub(0.28, 148, 56, 0.03, 0.17), 0.85], [breech, 0.22, 0.075 * r.about(0.1)]), 0.24, 4, 2);
   } },
-  mortar: { takes: 3, room: 'open', wet: -6, low: 0.5, air: 0.02, tail: 2.3, make(r) { // a lobbed thump, and the tube hollow after it
-    const hollow = even(ring(1.1, mix(0.05, [strike(0.009, r, 0.9), 1], [puff(r, 0.05, 'low', 700, 0.8, 0.05, 0.008), 0.4]), tube(84 * r.about(0.05), 0.75, 5)));
+  mortar: { takes: 3, room: 'open', wet: -6, low: 0.34, air: 0.03, tail: 2.3, make(r) { // a lobbed thump, and the tube hollow after it
+    const hollow = even(ring(1.1, mix(0.05, [strike(0.009, r, 0.9), 1], [puff(r, 0.05, 'low', 700, 0.8, 0.05, 0.008), 0.4]), tube(106 * r.about(0.05), 0.75, 5)));
     return dense(mix(1.1, [shape(crack(r, { t: 0.0085, bright: 900, n: 2, spread: 0.012 }), (t) => min(1, t / 0.006)), 0.6], [puff(r, 1.1, 'low', falls(800, 110, 0.12), 0.9, 0.45, 0.014), 0.75], [hollow, 1], [sub(1.1, 82, 30, 0.2, 0.9), 1]), 0.28, 2.6, 1.4, 0.16);
   } },
-  lance: { takes: 3, room: 'open', wet: -10, low: 0.28, air: 0.2, tail: 1.3, make(r) {
-    const s = 0.95, torn = even(times(puff(r, s, 'band', falls(4600, 800, 0.5), 0.6, 0.9, 0.004), boil(s, r, 110, 0.75))), hull = groan(r, s, (t) => 74 - 26 * t, plate(r, 104 * r.about(0.05), { top: 2400, t60: 0.3, most: 40 }));
+  lance: { takes: 3, room: 'open', wet: -10, low: 0.2, air: 0.2, tail: 1.3, make(r) {
+    const s = 0.95, torn = even(times(puff(r, s, 'band', falls(4600, 800, 0.5), 0.6, 0.9, 0.004), boil(s, r, 110, 0.75))), hull = groan(r, s, (t) => 74 - 26 * t, plate(r, 150 * r.about(0.05), { top: 2400, t60: 0.3, most: 40 }));
     return dense(mix(s, [crack(r, { t: 0.0035, bright: 5200, n: 6, spread: 0.01 }), 1], [torn, 0.9], [shape(hull, dies(0.95, 0.02)), 0.75], [sub(s, 98, 42, 0.3, 0.9), 0.8]), 0.26, 3.2, 1.6, 0.12);
   } },
   arc: { takes: 4, room: 'hall', wet: -14, low: 0.14, air: 0.4, tail: 0.5, rapid: true, make(r) {
