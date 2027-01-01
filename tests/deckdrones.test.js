@@ -159,6 +159,8 @@ test('its ship gone, they are dead at once', () => {
   s.ship.dmg.shield = 0;
   s.until(() => !s.ship.alive, 3);
   assert.equal(s.out.length, 0);
+  const ends = s.events.filter((e) => e.type === 'explode' && e.role === 'deckdrone');
+  assert.ok(ends.length === 3 && ends.every((e) => e.dark), 'each marked as dark, not blown up');
 });
 
 test('your own navy\'s go for your foes and never for you, and nothing is said of them', () => {
