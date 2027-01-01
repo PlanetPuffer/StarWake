@@ -110,7 +110,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) => list('sizes', 'assault').flatMap((size) =>
-    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('way', 'ground').flatMap((way) => list('guns', GUNS[0]).map((gun) => ({ way, hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), comes: opts.by ?? null, kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), guards: Boolean(opts.guards), takes: Boolean(opts.takes), destroyers: Boolean(opts.destroyers) }))))))))));
+    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('way', 'ground').flatMap((way) => list('guns', GUNS[0]).map((gun) => ({ way, hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), comes: opts.by ?? null, kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), guards: Boolean(opts.guards), takes: Boolean(opts.takes), destroyers: opts.destroyers !== false }))))))))));
   for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
   let next = 0;
