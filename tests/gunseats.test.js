@@ -1,5 +1,6 @@
-// Nothing a capital ship is fitted with floats (the owner, of the Bastion: "rear 2 guns are floating"): round the whole rim of
-// each gun's ring, and of each other fitting's foot, its drawn hull comes up to it, near version and far. The ring is what
+// Nothing a capital ship is fitted with floats (the owner, of the Bastion: "rear 2 guns are floating"). What the eye must not
+// find is a gap under a gun or a collar, near version or far: the middle of its foot is in the drawn hull, and so is its whole
+// rim, but for a collar's at an edge, a third of which may stand out over open space (no hull within 20 under it). A gun's ring
 // does not turn, and its house turns on it, so what is seated at rest is seated however it is trained.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,10 +16,10 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createMount, pin } from '../src/sim/boss.js';
 import { COLLARS as BASTION_COLLARS } from '../src/gen/capitals/bastionhull.js';
 import { COLLARS as MERIDIAN_COLLARS } from '../src/gen/capitals/talonhull.js';
-import { COLLAR_FOOT } from '../src/gen/capitals/works.js';
+import { COLLAR_WIDE } from '../src/gen/capitals/works.js';
 import { UNIT } from '../src/gen/capitals/loft.js';
 
-const ROUND = 24;
+const ROUND = 24, OPEN = 20;
 const COLLARS = { bastion: BASTION_COLLARS, meridian: MERIDIAN_COLLARS }, SIDE = { bastion: 'hegemony', meridian: 'compact' };
 /** A Hive-ark's part stands in a seat of its hull (hivefittings.js mount): its foot is this wide, and may hang this deep to meet it. */
 const PART = { r: 9, deep: 6 };
@@ -50,11 +51,22 @@ function under(near, from, down) {
   return left > 0 ? 0 : first;
 }
 
-/** How far short of the hull the foot of a fitting at `pos` comes at its worst, its rim `r` wide and `deep` under it: 0 or less, it is seated. */
-function gapUnder(triangles, { pos, up, r, deep }) {
+/** Whether triangle `t` is of the collar at `at` itself, which does not stand on its own sides: all of it within its drum. */
+const ofItself = (t, { at, up, reach, deep }) => [0, 3, 6].every((i) => {
+  A.fromArray(t, i).sub(at);
+  const h = A.dot(up);
+  return h < 0.05 && h > -deep - 0.05 && A.addScaledVector(up, -h).length() < reach + 0.05;
+});
+
+/**
+ * What is wrong under the foot of a fitting, its middle at `pos`, its rim `r` wide and `deep` under it: how far short of the hull it
+ * comes at its worst, or null if it is seated. `own`: the collar it is, if it is one (ofItself).
+ */
+function gapUnder(triangles, { pos, up, r, deep, own = null }) {
   const near = [], axis = new THREE.Vector3(), line = new THREE.Vector3();
   for (let i = 0; i < triangles.length; i += 9) {
     const t = triangles.slice(i, i + 9);
+    if (own && ofItself(t, own)) continue;
     // How near its middle passes to the line down through the fitting, less its own size.
     axis.set(t[0] + t[3] + t[6], t[1] + t[4] + t[7], t[2] + t[5] + t[8]).divideScalar(3);
     const size = Math.max(A.fromArray(t, 0).distanceTo(axis), B.fromArray(t, 3).distanceTo(axis), C.fromArray(t, 6).distanceTo(axis));
@@ -62,12 +74,14 @@ function gapUnder(triangles, { pos, up, r, deep }) {
     if (line.addScaledVector(up, -line.dot(up)).length() < r + size) near.push(t);
   }
   const x = new THREE.Vector3(Math.abs(up.y) < 0.5 ? 0 : 1, Math.abs(up.y) < 0.5 ? 1 : 0, 0).cross(up).normalize(), z = new THREE.Vector3().crossVectors(up, x), down = up.clone().negate();
-  let worst = -Infinity;
+  const short = (a, out) => under(near, pos.clone().addScaledVector(x, Math.cos(a) * out).addScaledVector(z, Math.sin(a) * out), down) - deep;
+  let worst = short(0.37, r / 8), open = 0; // (its middle, just beside the pinhole a drum's top has)
   for (let i = 0; i < ROUND; i++) {
-    const a = ((i + 0.37) / ROUND) * Math.PI * 2;
-    worst = Math.max(worst, under(near, pos.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r), down) - deep);
+    const gap = short(((i + 0.37) / ROUND) * Math.PI * 2, r);
+    if (own && gap > OPEN) open++;
+    else worst = Math.max(worst, gap);
   }
-  return worst;
+  return worst > 0 ? `${worst.toFixed(1)} over it` : open > ROUND / 3 ? `${open} of ${ROUND} of its rim over nothing` : null;
 }
 
 /** A gun's ring as it is drawn: how wide and how deep it goes, from `pieces`' own corners. */
@@ -93,10 +107,14 @@ function liveGuns(plan, fine) {
   });
 }
 
-/** The collars its hull carries under its parts, each from its own foot down: what it stands on is the hull under it, not itself. */
-const collars = (plan) => plan.partMounts.filter((m) => COLLARS[plan.design][m.kind]).map((m, i) => {
-  const u = COLLARS[plan.design][m.kind] * UNIT, up = new THREE.Vector3(...m.normal);
-  return { name: `collar ${i + 1} ${m.kind}`, pos: new THREE.Vector3(...m.pos).addScaledVector(up, -COLLAR_FOOT.deep * u - 0.01), up, r: COLLAR_FOOT.wide * u, deep: 0 };
+/** The collars its hull carries under its parts, each by its own foot, which is eight-sided: its rim is the round inside that. */
+const collars = (plan) => COLLARS[plan.design].map(({ at, up: [a, b, c], u, deep, wide = COLLAR_WIDE, inn = 0 }, i) => {
+  const up = new THREE.Vector3(a, b, c).normalize(), pos = new THREE.Vector3(...at).multiplyScalar(UNIT), inward = new THREE.Vector3(-Math.sign(at[0]), 0, 0);
+  inward.addScaledVector(up, -inward.dot(up)).normalize();
+  return {
+    name: `collar ${i + 1}`, pos: pos.clone().addScaledVector(inward, inn * u * UNIT), up, r: wide * u * UNIT * Math.cos(Math.PI / 8), deep: deep * u * UNIT,
+    own: { at: pos, up, reach: Math.max(COLLAR_WIDE, wide + inn) * u * UNIT, deep: deep * u * UNIT },
+  };
 });
 
 /** Everything `plan` is fitted with, its guns as drawn `fine` or far. */
@@ -117,7 +135,7 @@ for (const plan of [BASTION, MERIDIAN, HIVE]) {
       for (const fine of quality === 'high' ? [true, false] : [false]) {
         for (const f of fittings(plan, fine)) {
           const gap = gapUnder(hull, f);
-          if (gap > 0) floating.push(`${f.name} (${fine ? 'near' : 'far'}) ${gap.toFixed(1)} over it`);
+          if (gap) floating.push(`${f.name} (${fine ? 'near' : 'far'}) ${gap}`);
         }
       }
       assert.deepEqual(floating, []);

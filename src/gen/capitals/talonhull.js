@@ -114,7 +114,7 @@ export const BAYS = { zs: [-18.4, -9.1, 9.1, 17.9], y: 0, mouth: 8.1, tall: 3.6,
 export const ENGINES = { xs: [-6.2, 0, 6.2], y: 0, mouth: 45, radius: 2.35 };
 
 const SIDES = [1, -1];
-const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0 }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on })));
+const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0, foot }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on, foot })));
 const main = (name, s, x, z, rest, unit, off = 0.75, foot = 1.4) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot, spare: 1.5 });
 /**
  * Its main batteries (as the Bastion's, bastionhull.js GUNS), one on the crown of each of its fore shells, a pair on the after one,
@@ -130,17 +130,18 @@ export const GUNS = [
 const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
 /**
  * A small gun on a shell's lip or its fellow's belly, `t` of the way along: leaning down, so that one going for the emitters
- * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it.
+ * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it: its collar
+ * is a bracket, drawn in up to the plate.
  */
-const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1, foot: { deep: 2.2, wide: 1, inn: 1.2 } }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
-/** The unit of the collar (works.js) each kind of its parts stands in. */
-export const COLLARS = Object.freeze({ pdturret: 0.5 });
 /** Its small guns (`on`: the shell it stands on, from 1, or 0), six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
   { at: add(prowGun(-30.5, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),
   lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
 ]);
+/** The collars (works.js) they stand in. */
+export const COLLARS = POINTS.map(({ at, up, on, foot }) => ({ at, up, on, u: 0.6, deep: 0.9, ...foot }));
 /** Its shield emitters, a pair a section, each at the bottom of its well, under its shutter. */
 export const EMITTERS = OVER.map((s) => both([seat(s)]));
 /** Its fire control, a section's each. */

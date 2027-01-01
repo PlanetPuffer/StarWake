@@ -4,7 +4,7 @@
 // render/capitallife.js); here are what they stand on. In the ship kit's units.
 import { hash } from '../warships/fittings.js';
 import { add, beam, body, cross, dot, faces, lay, lerp, mirror, ports, sub } from './armour.js';
-import { BAYS, COLLARS, ENGINES, HOOD, LEAVES, OVER, PLINTH, POINTS, STERN, UNDER, coreRing, coreStations, crown, leavesOf, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
+import { BAYS, COLLARS, ENGINES, HOOD, LEAVES, OVER, PLINTH, STERN, UNDER, coreRing, coreStations, crown, leavesOf, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
 import { SIDES, bay, brick, collar, dish, figures, lattice, mix, rail, slabs, soup, spot, tinyGun } from './works.js';
 
 const MOUTH = BAYS.mouth, inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);
@@ -231,7 +231,7 @@ export function* talon(k) {
   k.tag(3, () => bridge(k));
   k.detail(() => small(k)); // its rails, tiny guns and boxes, its number too
   yield;
-  for (const { at, up, on } of POINTS) k.tag(on, () => collar(k, at, up, COLLARS.pdturret));
+  for (const c of COLLARS) k.tag(c.on, () => collar(k, c));
   yield;
   for (const x of ENGINES.xs) engine(k, x, ENGINES.radius);
   stern(k);

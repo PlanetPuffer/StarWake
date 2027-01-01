@@ -7606,6 +7606,17 @@ export const SCENARIOS = {
         { call: `(() => { window.__of = { ${design}: starwake.sim.capitals.at(-1) }; return 'ok'; })()` },
         ...Object.entries(views).flatMap(([name, [eye, at]]) => [CRUISER_EYE(design, eye, at), { shot: `${design}-${name}` }])])],
   },
+  'gun-seats-close': {
+    describe: "one of each kind of place a live turret, a terrace gun and a collar stands on both navies' capitals, 60 to 120 off and low over the hull: is there a gap under it?",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      ...Object.entries({
+        bastion: { bow: [[165, 70, -285], [101, 58, -236]], after: [[150, 72, 320], [91, 65, 266]], bilge: [[190, -62, 40], [113, -51, -6]], keel: [[140, -100, 50], [85, -73, 0]], terrace: [[205, 62, -100], [126, 46, -158]], belly: [[70, -185, 80], [0, -164, 20]], sternnode: [[70, 60, 450], [0, 32, 418]] },
+        meridian: { prow: [[110, 60, -345], [53, 42, -305]], under: [[120, -50, -320], [62, -38, -279]], lip: [[185, 30, -190], [116, 42, -146]], belly: [[160, -100, 100], [95, -80, 56]], after: [[250, 25, 250], [175, 42, 206]] },
+      }).flatMap(([design, views]) => [
+        { call: JUMP(4, JSON.stringify({ sectorSeed: SKIES.dark, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 } }), '!starwake.sim.home') }, HUD_OFF, { call: CAPITAL_AT(design, 600, 'lit') },
+        { call: `(() => { window.__of = { ${design}: starwake.sim.capitals.at(-1) }; return 'ok'; })()` },
+        ...Object.entries(views).flatMap(([name, [eye, at]]) => [CRUISER_EYE(design, eye, at, 42), { shot: `${design}-${name}` }])])],
+  },
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...BASTION_HULL],

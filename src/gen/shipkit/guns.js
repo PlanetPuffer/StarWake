@@ -79,10 +79,10 @@ export function light(k, side, at, n, { out = 1, u = 1, name = `turret${n}`, pai
   }, { far: true, name });
 }
 
-/** A light turret standing alone on the ring of a capital's point defence: its house `axis` + 0.1 over its foot, its muzzles 1.43 ahead and `x` * 1.5 either side. */
-export function pointDefence(k, side, { axis, quad, x, back }) {
+/** A light turret standing alone on the ring of a capital's point defence: its house `axis` + 0.1 over its foot, its muzzles 1.43 ahead and `x` * 1.5 either side, its `ring` going that far under its foot. */
+export function pointDefence(k, side, { axis, quad, x, back, ring = 0.15 }) {
   const fine = k.fine;
-  k.drum([0, 0], [[-0.15, 1.15, 1.15, 'dark'], [0.1, 1.1, 1.1, 'dark'], [0.16, 0.9, 0.9, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: fine ? 14 : 8, both: false, stand: [0, 0] });
+  k.drum([0, 0], [[-ring, 1.15, 1.15, 'dark'], [0.1, 1.1, 1.1, 'dark'], [0.16, 0.9, 0.9, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: fine ? 14 : 8, both: false, stand: [0, 0] });
   k.move([0, 0, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => k.place([0, axis + 0.1, 0.1], 1, () => {
     lightHouse(k, side, 1.5, (s) => s.turrets[0], { x, quad, tips: true, back, hinge: -0.1 }); // (pitched over its yaw's axis, where its ship aims it)
     k.box([0.42, 0.14, 0.42], [0, side === 'compact' ? 0.55 : 0.72, 0.45], { paint: 'lamp', both: false, cut: 0.04 });
@@ -93,11 +93,11 @@ export function pointDefence(k, side, { axis, quad, x, back }) {
  * A capital's heavy guns (its main batteries and terrace batteries). Compact: a long, flat, chamfered house with a
  * rangefinder across its back. Hegemony: a stepped citadel of slabs, armoured cheeks forward of its ring.
  * `xs` the barrels' places across (all of them); `deep` how much of its house's length it keeps, `masts` its aerials:
- * a gun drawn inside a capital's hit shapes has less of both.
+ * a gun drawn inside a capital's hit shapes has less of both. Its `ring` goes that far under its foot.
  */
-export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep = 1, masts = true }) {
+export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep = 1, masts = true, ring = 0.4 }) {
   const fine = k.fine, seg = fine ? 20 : 8, B = (size, at, o = {}) => k.box(size, at, { both: false, cut: 0.05, ...o });
-  k.drum([0, 0], [[-0.4, 1.2, 1.2, 'dark'], [0.1, 1.26, 1.26, 'dark'], [0.16, 1.1, 1.1, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg, both: false, stand: [0, 0] });
+  k.drum([0, 0], [[-ring, 1.2, 1.2, 'dark'], [0.1, 1.26, 1.26, 'dark'], [0.16, 1.1, 1.1, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg, both: false, stand: [0, 0] });
   k.detail(() => { for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; B([0.14, 0.14, 0.14], [Math.sin(a) * 1.22, 0.12, Math.cos(a) * 1.22], { paint: 'metal' }); } });
   const short = Math.min(1, long / 3.4);
   k.move([0, 0, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => {
@@ -142,25 +142,30 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
   }, { far: true });
 }
 
+/** How far into what it stands on a gun's ring goes, in the plan's units. */
+const SUNK = 1;
+
 /**
  * The family gun that stands where `plan`'s turret (shipplan.js turretDesign) does, `kind` 'pd' or 'heavy':
  * its muzzles end at the plan's guns, its trunnion is the plan's pivot, and it kicks as far. Plain rounded numbers:
- * a kit is cached by them (kitbuild.js).
+ * a kit is cached by them (kitbuild.js). `lift`: how far over what it stands on the plan's middle is held (sim/boss.js
+ * SEAT), so how far its ring goes down.
  */
-export function fitGun(plan, kind) {
+export function fitGun(plan, kind, lift = 0) {
   const [{ at, kick }] = plan.pivots, quad = plan.design === 'quad', round = (v) => Math.round(v * 1000) / 1000;
   const reach = at[2] - Math.min(...plan.guns.map((g) => g[2])), across = plan.guns.map((g) => g[0] - at[0]);
   const s = reach / (kind === 'pd' ? 1.43 : quad ? 1.8 : 2.2), axis = quad ? 0.3 : 0.4; // (a point defence's muzzles are 1.43 ahead: lightHouse at 1.5, 0.1 back)
   // A point defence's two columns stand between a quad's four guns; the bigger guns have a barrel for each.
   const x = across.reduce((sum, v) => sum + Math.abs(v), 0) / across.length / s / 1.5;
-  return { kind, axis, s: round(s), back: round(Math.abs(kick)), x: round(x), xs: across.map((v) => round(v / s)), long: round(reach / s), quad, at: [at[0], round(at[1] - (kind === 'pd' ? axis + 0.1 : axis) * s), at[2]] };
+  const foot = round(at[1] - (kind === 'pd' ? axis + 0.1 : axis) * s);
+  return { kind, axis, s: round(s), back: round(Math.abs(kick)), x: round(x), xs: across.map((v) => round(v / s)), long: round(reach / s), quad, ring: round((foot + lift + SUNK) / s), at: [at[0], foot, at[2]] };
 }
 
 /** `fit`'s gun (fitGun), of `side`, drawn into `k` in the plan's units. */
-export function drawGun(k, side, { kind, axis, s, back, x, xs, long, quad, at }) {
+export function drawGun(k, side, { kind, axis, s, back, x, xs, long, quad, ring, at }) {
   k.place(at, s, () => {
-    if (kind === 'pd') pointDefence(k, side, { axis, quad, x, back });
-    else heavy(k, side, { axis, long, xs, back, tips: true });
+    if (kind === 'pd') pointDefence(k, side, { axis, quad, x, back, ring });
+    else heavy(k, side, { axis, long, xs, back, ring, tips: true });
   });
 }
 
