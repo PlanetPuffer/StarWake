@@ -3,7 +3,7 @@
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
-//                                    [--film] [--gain 6]
+//                                    [--film] [--gain 6] [--only music|rest] [--seed 10]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
@@ -12,6 +12,7 @@
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
+// --only: the music alone, or all but the music, of the same fight. `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -58,6 +59,23 @@ const FIGHTS = {
     seconds: 100,
     set: `if (!sw.jumpToSector(2, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;`,
     cues: [...Array.from({ length: 200 }, (_, i) => [i / 2, `if (${i < 80 || i > 120} && sw.sim.phase !== 'wave') sw.sim.phaseTimer = 3;`]), [60, 'sw.sim.killAllEnemies(); sw.sim.skipWave();']].sort(([a], [b]) => a - b),
+  },
+  fightmusic: { // the recorded music of an ordinary fight: calm flight, a sector's last wave fought for real, your hull set to a fifth for 7 s and mended, the last of them shot down, calm again; what its music is told, as it is told
+    seconds: 75, fade: 4,
+    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)} const { sim, audio } = sw, { setHeat, setHurt } = audio, hull = sim.player.dmg;
+      globalThis.told = [];
+      const from = sim.time, say = (what) => told.push((sim.time - from).toFixed(1) + ' s ' + what);
+      audio.setHeat = (level) => { say('level ' + level + ' asked for'); setHeat(level); };
+      audio.setHurt = (on) => { say(on ? 'badly hurt' : 'well again'); setHurt(on); };
+      sw.say = say;`,
+    cues: Array.from({ length: 750 }, (_, i) => [i / 10, `const { sim } = sw, me = sim.player.dmg, set = (share, why) => { Object.assign(me, { shield: 0, hull: share * me.hullMax }); if (why) sw.say(why + ', hull set to ' + Math.round(100 * share) + ' %'); };
+      ${i < 120 ? "sim.invincible = true; if (sim.phase !== 'wave') sim.phaseTimer = 3;" : ''}
+      ${i === 120 ? "sim.invincible = false; sim.phase = 'breather'; sim.waveIndex = sim.waveTotal - 2; sim.phaseTimer = 0; sw.say('the last wave is called');" : ''}
+      ${i > 120 && i < 470 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
+      ${i === 470 ? "set(0.2, 'badly hurt');" : i > 470 && i < 540 ? 'if (me.hull < 0.15 * me.hullMax || me.hull > 0.24 * me.hullMax) set(0.2);' : ''}
+      ${i === 540 ? "set(0.8, 'mended');" : i > 540 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
+      ${i === 615 ? "sw.say(sim.enemies.filter((e) => e.alive && !e.friendly).length + ' left, shot down'); sim.skipWave();" : ''}
+      ${i > 615 ? 'if (sim.gate) sim.gate.radius = 0; /* no jump: calm to the end */' : ''}`]),
   },
   calmturns: { // five sectors by the real way out and its jump, no jump trap on the way, each with its piece of the calm music: a fight of 15 s in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
     seconds: 280, fade: 3,
@@ -194,12 +212,13 @@ const FIGHTS = {
 for (const [name, { seconds }] of Object.entries(FIGHTS)) if (opt.film && !seconds && opt.scenes.split(',').includes(name)) throw new Error(`${name} is no show: --film is for ${Object.keys(FIGHTS).filter((n) => FIGHTS[n].seconds)}`);
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, film, gain }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, film, gain, only }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
   const { off } = __sound;
   if (!off) throw new Error('M built no sound');
+  if (only) sw.audio.setVolume({ ...sw.audio.volume, ...Object.fromEntries((only === 'rest' ? ['music'] : ['yours', 'guns', 'hits', 'ships', 'warn', 'menus']).map((kind) => [kind, 0])) });
   await __sound.baked();
   for (const [name, fn] of Object.entries(sw.audio)) if (typeof fn === 'function' && !name.startsWith('set')) sw.audio[name] = (...a) => { asked[name] = (asked[name] ?? 0) + 1; return fn(...a); };
   if (opens || captions) words(opens);
@@ -391,7 +410,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       due.shift()[1](sw, strike, sw.sim.boss, side(true), side(false));
     }
     sw.advance(1 / 60);
-    const stands = [sw.sim.phase, sw.audio.music()], before = played.at(-1);
+    const level = sw.audio.fightLevel?.() ?? -1, stands = [sw.sim.phase, sw.audio.music() + (level < 0 ? '' : ` at level ${level}`)], before = played.at(-1);
     if (stands.some((x, i) => x !== before?.[i + 1])) played.push([n / 60, ...stands]);
     if (opens || captions) wordsDue(n / 60);
     const now = (span) => span && n >= 60 * span[0] && n < 60 * span[1];
@@ -461,7 +480,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       await tab.exposeFunction('filmFrame', async () => { reel.stdin.write(await tab.screenshot({ type: 'jpeg', quality: 88 })); });
     }
     await tab.evaluate(`globalThis.words = ${words}`);
-    const { pcm, asked, played, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), film: opt.film && FILM_RATE });
+    const { pcm, asked, played, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), only: opt.only, film: opt.film && FILM_RATE });
     if (reel) {
       reel.stdin.end();
       await once(reel, 'close');

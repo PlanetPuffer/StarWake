@@ -231,11 +231,13 @@ test('an ordinary fight is the recorded one, its breathers too, and its chord le
   audio.setScene({ scene: 'sector', stage: 3 });
   audio.setHeat(2);
   await to(60);
+  assert.equal(audio.fightLevel(), 2);
   audio.endMusic(true, null);
   audio.setScene(GATE);
   await to(64);
   audio.setScene(GATE);
   await to(85);
+  assert.equal(audio.fightLevel(), null);
   assert.equal(audio.music(), CALM[0].name);
   for (let at = 1; at < 85; at += 0.1) assert.equal(band(at), 0, `the band at ${at}`);
   joined(game, 2, 85, { heap: 4 * BAR }); // the calm piece comes a bar after the chord, over the bed that falls for four (how loud that is: fightplayer.test.js)

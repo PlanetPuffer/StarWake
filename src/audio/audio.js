@@ -257,6 +257,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
   /** What music plays now, in words (`heard` below): for the tests and the tools. */
   audio.music = () => (paged ? example : sound)?.heard() ?? '';
+  /** The level the recorded fight music plays at, 0 to 4; -1 as it leads in, null with no fight: for the tests and the tools. */
+  audio.fightLevel = () => sound?.fightLevel() ?? null;
   /** Baked sounds still being made (baked/shelf.js), 0 when all are there: for what records the game. */
   audio.baking = () => shelf.waiting;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
@@ -775,6 +777,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
     },
     /** What music is heard: the recorded pieces by name, `band`, both while one gives way to the other, or nothing. */
     heard: () => [...(fight.level() !== null || fight.left(ctx.currentTime) > 0 ? [FIGHT.name] : []), ...CALM.filter((piece) => packs && calm.heard().includes(packs.of(piece))).map(({ name }) => name), ...(band.resting(ctx.currentTime) ? [] : ['band'])].join(', '),
+    fightLevel: () => fight.level(),
     /** Seconds the music's ending has yet to run. */
     ending: () => band.ending(ctx.currentTime),
     close() {
