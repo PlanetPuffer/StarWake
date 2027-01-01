@@ -85,3 +85,10 @@ test('its railgun is seen: the tip opens and the lane grows out of the muzzle, e
   frame();
   assert.equal(count(), 0);
 });
+test('one that waits has its ring, drum and lamps wait with it, to be made ready before the first charge', () => {
+  const root = new THREE.Group(), view = createDestroyers(root, new THREE.Vector3(0, 0, -1)), held = () => { let n = 0; root.traverse((o) => { if (o.userData.waits && /seismic/.test(o.name)) n++; }); return n; };
+  const ship = view.waiting('hegemony');
+  assert.equal(held(), 3);
+  view.remove(ship);
+  assert.equal(held(), 0);
+});

@@ -611,6 +611,11 @@ export const SCENES = {
     e.flight.quaternion.setFromUnitVectors(new V(0, 0, -1), f.position.clone().sub(e.flight.position).normalize()); e.attacks.rest = 0;
     for (let i = 0; i < 900 && e.attacks.lane.phase !== 'wait'; i++) sw.advance(1 / 60);
     if (e.attacks.lane.phase !== 'wait') throw new Error('it never fired'); sw.advance(0.1); sw.view.redraw(); }`),
+  destroyerring: SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor; // the Hegemony's going from you, its seismic ring 130 wide either way, seen from 50 over its plane
+    s.killAllEnemies(); sw.advance(1); const e = s.spawnEnemy('destroyerhegemony', new V(0, -50, -200).applyQuaternion(f.quaternion).add(f.position), f.quaternion.clone(), undefined, { side: 'hegemony' });
+    e.attacks.rest = 0; const c = e.attacks.charge;
+    for (let i = 0; i < 900 && !(c.phase === 'ring' && c.r >= 130); i++) sw.advance(1 / 60);
+    if (c.phase !== 'ring') throw new Error('it let no ring go'); sw.view.redraw(); }`),
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
   beacon: BEACON(true),

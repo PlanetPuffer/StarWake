@@ -110,7 +110,7 @@ export function createSeismicRings(root) {
     const edge = new Mesh(ring, new ShaderMaterial({ uniforms: { uR: { value: 0 }, uBand: { value: BAND }, uLight: { value: 0 }, uSlit: { value: 0 }, uTime: { value: 0 }, uTone: { value: ORANGE } }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       transparent: true, depthWrite: false, side: DoubleSide, ...OVER }));
     const body = new Mesh(drum, new ShaderMaterial({ uniforms: { uLamp: { value: 0 }, uTone: { value: ORANGE } }, ...SEEN })), shine = new Mesh(glow, lamps);
-    edge.name = 'seismic ring'; body.name = 'seismic drum';
+    edge.name = 'seismic ring'; body.name = 'seismic drum'; shine.name = 'seismic lamps';
     edge.frustumCulled = body.frustumCulled = shine.frustumCulled = edge.visible = body.visible = false;
     root.add(edge, body.add(shine));
     pool.push({ edge, body, shine });

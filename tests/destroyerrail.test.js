@@ -162,6 +162,22 @@ test('a planet, a capital and a station stop the slug and the line: who is befor
     assert.ok(what === 'nothing' ? Math.abs(length - RAILGUN.reach) < 1 : length > 100 && length < 260, `${what}: ${length} long`);
   }
 });
+test('a cruiser across the lane is harmed by the slug its hull stops, and who is behind it is not', () => {
+  const s = facing(), scale = s.sim.difficulty.damage, cruiser = s.sim.callCruiser('bombard', new Vector3(1, 0, 0));
+  const hold = () => { // (broadside on, the middle of it on the lane)
+    cruiser.flight.position.copy(s.lane.from).addScaledVector(s.lane.dir, 250);
+    cruiser.flight.quaternion.setFromUnitVectors(new Vector3(1, 0, 0), s.lane.dir);
+    cruiser.flight.velocity.set(0, 0, 0);
+    cruiser.stun = 9;
+  };
+  s.until('hold');
+  const had = cruiser.dmg.hull + cruiser.dmg.shield;
+  s.step(RAILGUN.hold + 0.3, hold);
+  const slug = s.events.find((e) => e.type === 'destroyerSlug'), lost = had - cruiser.dmg.hull - cruiser.dmg.shield;
+  assert.ok(slug.to.distanceTo(slug.pos) < 260, `it went on to ${slug.to.distanceTo(slug.pos)}`);
+  assert.ok(lost > 10 * scale, `the cruiser lost ${lost}`);
+  assert.equal(s.lost, 0, 'you, behind it');
+});
 test('its line burns on after its death, and then is gone', () => {
   const s = facing(), scale = s.sim.difficulty.damage;
   s.until('wait');
