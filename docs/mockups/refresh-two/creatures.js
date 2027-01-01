@@ -15,7 +15,7 @@ import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
 const ACID = 0x86e010, Q = 0.1, { sin, cos, PI } = Math; // each is drawn ten units to its radius, nose at -z
 const SIDES = [-1, 1], PLATE = { 'fin a': 2, 'fin b': 3, 'husk a': 5, 'husk b': 3 };
 
-// ---------- the needlefin: one mesh, nothing of it moves but a bend down its length ----------
+// ---------- the needlefin: one mesh, nothing of it moves ----------
 /** A blade: a flat horn from `a` by `b` to its point `c`, `w` broad along `side`. */
 const blade = (s, a, b, c, w, paint, side = [0, 0, 1], rows = 2) => s.horn([a, b, c], [[w * 0.75, 0.12], [w, 0.1], [0.02, 0.02]], { side, n: 4, rows, paint, tip: null });
 
@@ -101,7 +101,7 @@ const TODAY = {
 const thing = (name, radius) => { if (name in DRAW) return grown(name, radius); const o = TODAY[name](); o.scale.multiplyScalar(radius); return o; };
 export const trianglesOf = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; }); return n; };
 
-/** Twenty as they turn together: along a bend, each banked into it and bent down its length as the shader would. */
+/** Twenty as they turn together: along a curve, each banked into it. No bend of the body is drawn. */
 function shoal(name) {
   const all = new THREE.Group(), one = thing(name, 1);
   for (let i = 0; i < 20; i++) {
