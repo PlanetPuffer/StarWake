@@ -1,7 +1,8 @@
 // The piece as notes, and nothing of how they sound: `parts()` gives each instrument what it plays, in seconds. Five parts
-// over the tune of the player's own side (src/audio/tunes.js), at half its speed; an answer to it and all else are new.
-import { MINOR, TUNES } from '../../../src/audio/tunes.js';
+// over a tune of our own for the player's side (candidates.mjs), at half its speed.
+import { CANDIDATES, semis } from './candidates.mjs';
 import { chance } from './dsp.mjs';
+import { hand } from './hand.mjs';
 
 // Beats each part starts on, and the speed (beats a minute) the players lean through.
 export const AT = { quiet: 0, pulse: 20, turn: 44, silence: 76, last: 78, end: 98 };
@@ -22,42 +23,14 @@ export const CHORDS = [
   [78, Fm, 3, 'Fm'], [82, Db, -1, 'Db'], [84, Ebm3, 1, 'Eb'], [86, Ab, 6, 'Ab'], [89, Ebm3, 5, 'Eb/G'], [90, Bbm, 8, 'Bbm'], [94, Db, -1, 'Db'], [96, Gb, 4, 'Gb'],
   [98, F5, 3, 'F5'],
 ];
-export const chordAt = (b) => CHORDS.findLast(([at]) => at <= b + 1e-6);
-const spans = (from, to) => CHORDS.map((c, i) => [c[0], CHORDS[i + 1]?.[0] ?? 104, c]).filter(([a]) => a >= from && a < to);
-/** The chord's tone nearest to note `midi`. */
-const near = (tones, midi) => { for (let d = 0; d < 7; d++) for (const m of [midi - d, midi + d]) if (tones.includes((((m - 2) % 12) + 12) % 12)) return m; return midi; };
+export const { chordAt, spans, near, phrase, inner, figure, beaten, lows } = hand(time, CHORDS, 104);
 
-/** The side's tune from beat `at`, its root `root`: `[beat, midi, beats]`. */
-const tune = (at, root) => TUNES.compact.map(([step, degree, long]) => [at + step / 2, root + MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7), long / 2]);
+/** The side's tune from beat `at`, its root `root`: `[beat, midi, beats]`. Which of the candidates: `TUNE=2` before the command. */
+export const PICKED = Number(process.env.TUNE ?? 1);
+export const tune = (at, root) => CANDIDATES[PICKED].map(([step, degree, long]) => [at + step / 2, root + semis(degree), long / 2]);
 const ANSWER = [[0, 57, 2], [2, 65, 4], [6, 67, 2], [8, 69, 3], [11, 70, 1], [12, 69, 3.9]];
 const COUNTER = [[78, 68, 2], [80, 72, 1], [81, 75, 1], [82, 77, 1], [83, 80, 1], [84, 79, 1], [85, 82, 1], [86, 84, 1.5], [87.5, 82, 0.5], [88, 80, 1], [89, 82, 1], [90, 85, 2], [92, 84, 0.5], [92.5, 82, 0.5], [93, 85, 1], [94, 89, 2], [96, 90, 1], [97, 85, 1], [98, 84, 3]];
 export const MELODY = [...tune(4, 62), ...tune(44, 50), ...ANSWER.map(([b, m, l]) => [b + 60, m, l]), ...tune(78, 65), [94, 68, 2], [96, 70, 2], [98, 72, 3]];
-
-/** Notes `[beat, midi, beats]` as one phrase from `lo` loud to `hi` in its middle and back, joined, in seconds; each long note swells a little too. */
-function phrase(notes, lo, hi, { up = 0, touch = 1, peak = 0.62 } = {}) {
-  const a = notes[0][0], z = notes.at(-1)[0] + notes.at(-1)[2];
-  const loud = (b) => { const u = (b - a) / (z - a); return lo + (hi - lo) * Math.sin(Math.PI / 2 * Math.min(1, u < peak ? u / peak : (1.25 - u) / (1.25 - peak))) ** 1.3; };
-  return notes.map(([b, m, l]) => ({ at: time(b), to: time(b + l * touch), midi: m + up, v: loud(b), w: loud(b + l) * (l >= 3 ? 1.06 : 0.97) }));
-}
-/** Chords as inner parts, each keeping near its `homes` note: one phrase a part. */
-const inner = (from, to, homes, v, { touch = 0.97, climb = 0 } = {}) => homes.map((home) => spans(from, to).map(([a, b, [, tones]]) => {
-  const u = (x) => (x - from) / (to - from);
-  return { at: time(a), to: time(a + (b - a) * touch), midi: near(tones, Math.round(home + climb * u(a))), v: v(u(a)), w: v(u(Math.min(b, to))) };
-}));
-/** The low strings' figure, a bar of sixteenths: threes and a four against the beat. Which tone of the chord over its low note, and how hard. */
-const FIGURE = [[2, 1], [0, 0.45], [0, 0.5], [3, 0.95], [0, 0.45], [0, 0.55], [1, 0.9], [0, 0.45], [0, 0.5], [0, 0.6], [3, 1], [0, 0.45], [0, 0.55], [2, 0.9], [1, 0.6], [0, 0.65]];
-function figure(from, to, home, v) {
-  const notes = [];
-  for (let n = 0; n < (to - from) * 4; n++) {
-    const b = from + n / 4, [pick, hard] = FIGURE[n % 16], [, tones] = chordAt(b), low = near(tones, home), ladder = [low];
-    for (let m = low + 1; ladder.length < 4; m++) if (tones.includes((((m - 2) % 12) + 12) % 12)) ladder.push(m);
-    notes.push([{ at: time(b), to: time(b + 0.17), midi: ladder[pick], v: v((b - from) / (to - from)) * hard, w: v((b - from) / (to - from)) * hard * 0.8 }]);
-  }
-  return notes;
-}
-/** Drum hits written out, a letter a sixteenth: X hard, x plain, o soft. */
-const beaten = (from, text, kind, v) => [...text.replace(/\s/g, '')].flatMap((c, n) => (c === '.' ? [] : [{ at: time(from + n / 4), v: v * { X: 1, x: 0.72, o: 0.42 }[c], kind }]));
-const lows = (from, to, home, v, more = {}) => spans(from, to).map(([a, b, [, , low]]) => ({ at: time(a), to: time(b) - 0.03, midi: home + low - (home + low > 45 && home < 30 ? 12 : 0), v, ...more }));
 
 /** What everybody plays. */
 export function parts() {
