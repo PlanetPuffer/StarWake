@@ -459,6 +459,9 @@ test("a menu's own sound wakes it, with no music, and it is asleep again 2 s aft
   timer.pass();
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended');
+  audio.pickup('hull');
+  audio.resume();
+  assert.equal(timer.due.length, 0, 'a run flown on is put to sleep by what a menu had asked');
 });
 
 test('on the settings page an example is heard: some of the music, or one sound, on a context of its own', async () => {
@@ -543,11 +546,49 @@ test('on the run-over screen every example is heard over the ending, and the end
     const heard = fake.nodes.filter((n) => n.began !== undefined && !before.has(n)).flatMap((n) => ways(n)).filter((way) => !way.includes(ROOM_WET));
     assert.ok(heard.some((way) => way.at(-BUS_FROM_END) > 0), `${id}: silent`); // what its bus lets through
   }
+  const before = fake.nodes.length;
   audio.sample('music');
-  assert.equal(timer.timers.length, 1, 'no music example on a run over');
+  await heardFrom();
+  playFor(fake, timer, 2);
+  assert.ok(fake.nodes.slice(before).some((n) => n.began !== undefined), 'no music example on a run over');
+  timer.pass(); // past the ending's time, the page still open
   audio.setPage(false);
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'running', 'the ending is lost');
+});
+
+test('an example made before the music is told plays it once it is', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = createAudio(fake.Ctx, { volume: ON, ...timer });
+  audio.setPage(true);
+  audio.sample('music');
+  const before = fake.nodes.length;
+  audio.setMusic(3, 'belt');
+  await heardFrom();
+  playFor(fake, timer, 2);
+  assert.ok(fake.nodes.slice(before).some((n) => n.began !== undefined), 'silent');
+});
+
+test('an example follows a volume change, rests on a hidden tab and ends with the sound', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.suspend();
+  audio.setPage(true);
+  const before = fake.nodes.length;
+  audio.sample('ships');
+  await heardFrom();
+  const notes = fake.nodes.slice(before).filter((n) => n.began !== undefined);
+  const letThrough = () => notes.flatMap((n) => ways(n)).filter((way) => !way.includes(ROOM_WET)).map((way) => way.at(-BUS_FROM_END));
+  const was = Math.max(...letThrough());
+  audio.setVolume(mergeVolume({ ...ON, ships: 0.5 }));
+  assert.ok(was > 0 && Math.max(...letThrough()) < was / 2, 'still at the old volume');
+  audio.setHidden(true);
+  await heardFrom();
+  assert.equal(fake.contexts[1].state, 'suspended', 'heard on a hidden tab');
+  audio.setHidden(false);
+  await heardFrom();
+  assert.equal(fake.contexts[1].state, 'running');
+  audio.setVolume(OFF);
+  timer.pass();
+  assert.equal(fake.contexts[1].state, 'closed', 'outlives the sound');
 });
 
 test('shutting the page fades its example out, then closes its context', async () => {
@@ -695,7 +736,10 @@ test('a held sound is as loud as the level it follows, its own bus or another', 
 test('an example in a menu is heard without the engine, whichever level the engine follows', () => {
   const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume(null, false), every: fakeTimer().every, later: () => () => {} });
   const loudest = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined)
-    .flatMap((n) => ways(n)).map((way) => way.reduce((a, b) => a * b, 1));
+    .filter((n) => !flown.has(n)).flatMap((n) => ways(n)).map((way) => way.reduce((a, b) => a * b, 1));
+  audio.resume();
+  audio.setEngine(1, true); // flown flat out before the page is opened
+  const flown = new Set(fake.nodes);
   for (const id of ['yours', 'ships', 'guns']) {
     audio.setPage(true);
     audio.sample(id);

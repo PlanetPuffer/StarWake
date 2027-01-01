@@ -155,7 +155,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     setMusic(seed, environment) {
       music = { seed, environment };
       sound?.setMusic(seed, environment);
+      example?.setMusic(seed, environment);
       settle(); // its timer, had there been no music till now
+      settleExample();
     },
     /** Where the music stands (score.js), from the next bar line or beat; null, it falls silent. */
     setScene(state) {
