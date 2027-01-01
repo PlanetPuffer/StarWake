@@ -269,8 +269,8 @@ The Compact's destroyer flies and fights with all five: its eight missiles (C1),
 - It never backs off, as the other navy's (build 2): who comes nearer than 450 is not kept away.
 - The Bloom neither takes one nor wakes its wreck.
 - A drone's 45 is its way beside the ship, which carries them along. Their places are fixed in the world's axes, 102 to 150 from its middle (they do not turn with it). They slide straight out to 66 first.
-- "Within 350" for a rack is from the ship's middle to open it, and from the drone to fire. They fire on small ships only.
-- A drone takes no side's lean (a quarter of the hull as shield, where the spec says none) and counts for no score, kill or drop.
+- "Within 350" (500 with the dish gone, after 0.5 s and not 1.5) for a rack is from the ship's middle to open it, and from the drone to fire. They fire on small ships only.
+- A drone takes no side's lean (a quarter of the hull as shield, where the spec says none). It is nobody's kill, whoever shot it: no score, count, drop, squadmate's log or wreck for a brood (`uncounted`, asked once, in `hurt`; no other role has it). No Rider and no waker of wrecks takes one (`untaken`).
 - Opening a rack takes its turn among the attacks, so the second may come later than 10 s.
 - A drone is drawn cheaply from 470 off, where the change does not show.
 
@@ -298,6 +298,8 @@ Those it misses on a straight course fly away from it: 950 is as far as a missil
 | good | 26 (26) | 2 | 0 | 100% | 0 | 0 | 0 | 2.7 s (2.7 s); 12 of 12 |
 
 A rack fills again 20 s after the last of its three is dead. In 40 s against one who does not shoot, none does; the weak hand sees 0.6 a fight.
+
+**One who shoots the dish first** (`compactfight.mjs --aim dish`, the same 12 seeds; the tool gives the table above with `--aim middle`): weak 151 a minute, 125 s, 8 of 12 destroyed; average 90, 16.3 s; good 23, 2.7 s. The sooner and farther rack of a ship with no dish changes none of these, nor 48 seeds: once its dish was gone no weak pilot was ever more than 327 off, and it counts only for one who stays 350 to 500 off.
 
 **An average and a good hand still break it far sooner than section 2 aims at** (20 to 40, 12 to 25), and the Hegemony's too (14.1 and 2.9 s, `pieces.mjs duel`). No figure was changed for it: **build 5 has to raise the hull of both** (section 2: the hull or how often it attacks, never the harm of one blow).
 
