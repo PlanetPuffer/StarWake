@@ -310,7 +310,7 @@ A rack fills again 20 s after the last of its three is dead. In 40 s against one
 
 ## Built: build 4, step 1 (fleet battles)
 
-Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **Off in play:** a battle brings them only when its options say `destroyers: true`, which `run.js` does not set. Without it a battle is the same to the last bit (`simtrace.mjs`, two battles, three seeds each, against the branch before). Attacks on your base are the next step.
+Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **Off in play:** a battle brings them only when its options say `destroyers: true`, which `run.js` does not set. Without it a battle is the same to the last bit (`simtrace.mjs`, two battles, three seeds each, against the branch before). Attacks on your base: step 2, below.
 
 - **Where:** `src/sim/battle.js` (how many, when), `fleetjobs.js` (`makeRoom`: what gives way), `world.js` (`bringDestroyer`, `bringLater`, who is hurt), `destroyer.js` (`AT_CAPITAL`, the turn at a capital's part).
 - **To see it:** the debug key Tab+X, in flight.
@@ -351,15 +351,16 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 
 **Why they made battles harder, and what was done** (the same 96 seeds in every cell, the average hand; `destroyerwar.mjs`; battles won, their minutes, harm to you a minute)
 
-| Sector, you fly for | Without: won, min, harm | Before: won, min, harm | Stations, weight 7 for all | Stations, 4 of yours, 11 of theirs | **As it is:** 1 of yours, 14 of theirs | Chance of so big a gap by luck |
-|---|---|---|---|---|---|---|
-| 8, Compact | 45, 6.7, 89 | 32, 7.1, 83 | 37, 7.0, 85 | 31, 7.1, 86 | **31, 6.9, 83** | 0.02 |
-| 8, Hegemony | 59, 7.2, 131 | 42, 7.1, 178 | 62, 7.2, 133 | 60, 7.5, 126 | **60, 7.5, 126** | 1 |
-| 10, Compact | 36, 6.7, 105 | 29, 6.6, 99 | 26, 6.7, 103 | 29, 7.0, 97 | **35, 6.7, 99** | 1 |
-| 10, Hegemony | 46, 7.3, 164 | 14, 6.7, 265 | 30, 7.1, 159 | 39, 7.6, 152 | **42, 7.5, 145** | 0.61 |
+| Sector, you fly for | Without: won, min, harm | Before: won, min, harm | Stations, weight 7 for all | Stations, 4 of yours, 11 of theirs | Stations, 1 of yours, 14 of theirs | **As it is:** the same, and your gunboat and frigate come too | Chance of so big a gap by luck |
+|---|---|---|---|---|---|---|---|
+| 8, Compact | 45, 6.7, 89 | 32, 7.1, 83 | 37, 7.0, 85 | 31, 7.1, 86 | 31, 6.9, 83 | **56, 6.7, 80** | 0.12 |
+| 8, Hegemony | 59, 7.2, 131 | 42, 7.1, 178 | 62, 7.2, 133 | 60, 7.5, 126 | 60, 7.5, 126 | **65, 7.3, 127** | 0.39 |
+| 10, Compact | 36, 6.7, 105 | 29, 6.6, 99 | 26, 6.7, 103 | 29, 7.0, 97 | 35, 6.7, 99 | **43, 6.7, 82** | 0.23 |
+| 10, Hegemony | 46, 7.3, 164 | 14, 6.7, 265 | 30, 7.1, 159 | 39, 7.6, 152 | 42, 7.5, 145 | **50, 7.5, 128** | 0.64 |
 
-- **The aim** (harm and length at most 10% above, no fewer wins than chance gives) is met in three rows. **In sector 8 the Compact's wins miss it.**
-- **That miss is your own destroyer, standing in for your gunboat and frigate:** with yours alone 32 won of 96, with the rival's alone 47, without any 45. Harm to you is no higher. No reserve weight touches it, as your first takes none. Not tried: your gunboat and frigate, or the frigate alone, come beside it.
+- **The aim** (harm and length at most 10% above, no fewer wins than chance gives) is met in all four rows. Harm to you is 3 to 22% lower.
+- **Before, in sector 8 the Compact's wins missed it** (31 against 45, chance 0.02): your own destroyer stood in for your gunboat and frigate. With yours alone 32 won of 96, with the rival's alone 47. So your pair now comes beside it, and the rival's destroyer still takes its pair's place.
+- **They may make battles a little easier:** every row is above, none by more than chance. The four together are 214 won of 384 against 186, and that gap is chance only 1 time in 40. The rival's first lives some 22 s in sector 8 when you fly for the Compact; yours outlives the battle.
 
 - **Before, they kept you under their capital's guns.** Flying for the Hegemony in sector 10 those turrets did 97 a minute to you with them and 56 without. With one of the rival's alive they did 118 to 135, with none 46 to 51.
 - **An earlier reading here was wrong:** what was counted as the rival capital's own harm was its named pilots'. Theirs went up too (79 against 38). The destroyers' own fire was 27, and their drones' 3.
