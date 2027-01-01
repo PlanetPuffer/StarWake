@@ -222,11 +222,10 @@ test('the mouse turns the aim only while input is active (flying), not on the ti
   const aim = createAimFrame();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
   lock();
-  mouse(0, 0); // the first movement after a lock is dropped
-  mouse(300, 120);
+  mouse(30, 12);
   assert.ok(straight(aim), 'turned while inactive');
   input.active = true;
-  mouse(100, 0);
+  mouse(10, 0);
   assert.ok(aim.forward(new Vector3()).x > 0, 'did not turn while active');
 });
 
@@ -240,7 +239,7 @@ test('unlocked, mouse movement does not turn the aim (the cursor position steers
   assert.deepEqual({ ...input.cursor }, { x: 700, y: 180 });
 });
 
-test('the first mouse movement after the lock lands is ignored, later ones turn the aim', () => {
+test('a jump as the lock lands is ignored, the hand's own movement turns the aim', () => {
   const { canvas, mouse, lock } = fakeBrowser();
   const aim = createAimFrame();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
