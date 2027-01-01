@@ -41,7 +41,7 @@ const FALLS = (role) => `const ship = boss?.split?.bodies.find((s) => s.role ===
 const DOWN = "const foe = sw.sim.duel.squad.ships.find((e) => e.alive); if (foe) { Object.assign(foe.dmg, { shield: 0, hull: 1 }); strike(foe, 1e6); }";
 /** Page code: the sector of a show, with `changes` (page code), you unhurt in it. */
 const SECTOR = (n, changes) => `if (!sw.jumpToSector(${n}, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, ${changes} })) throw new Error('no sector'); sw.sim.invincible = true;`;
-/** Each scene: page code to set it, and for a show its length, what is playing as it opens, and its `cues`, `[second, page code]`. */
+/** Each scene: page code to set it, and for a show its length, what is playing as it opens, how many of its last seconds `fade`, and its `cues`, `[second, page code]`. */
 const FIGHTS = {
   dogfight: { set: SCENES.space },
   battle: { set: `${SCENES.battle} sw.advance(45); // both fleets out in numbers` },
@@ -59,18 +59,19 @@ const FIGHTS = {
     set: `if (!sw.jumpToSector(2, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;`,
     cues: [...Array.from({ length: 200 }, (_, i) => [i / 2, `if (${i < 80 || i > 120} && sw.sim.phase !== 'wave') sw.sim.phaseTimer = 3;`]), [60, 'sw.sim.killAllEnemies(); sw.sim.skipWave();']].sort(([a], [b]) => a - b),
   },
-  calmturns: { // five sectors by the real way out and its jump, each with its piece of the calm music: something great near in the second, a fight in the third, a pause of 6 s in the fourth
-    seconds: 215,
+  calmturns: { // five sectors by the real way out and its jump, each with its piece of the calm music: a fight in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
+    seconds: 274, fade: 3,
     set: `${SECTOR(2, 'deadShip: false')} sw.sim.invincible = true; globalThis.told = []; globalThis.heardAt = 0;
       const get = window.fetch; window.fetch = (url, ...a) => { told.push(heardAt.toFixed(1) + ' s ' + String(url).split('/').pop()); return get(url, ...a); };`,
-    cues: [...Array.from({ length: 430 }, (_, i) => [i / 2, `globalThis.heardAt = ${i / 2}; sw.sim.invincible = true; if (${i < 196 || i > 240} && sw.sim.phase !== 'wave' && sw.sim.phase !== 'gate') sw.sim.phaseTimer = 3;`]),
-      ...[42, 84, 128, 172].flatMap((t, i) => [
-        [t - 2.5, `if (!sw.warpToRoute([{ index: 9, sectorSeed: ${11 + i}, environment: 'belt', planet: false, biome: null, boss: null, twist: null, deadShip: ${i === 0}, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }])) throw new Error('no route');`],
+    cues: [...Array.from({ length: 548 }, (_, i) => [i / 2, `globalThis.heardAt = ${i / 2}; sw.sim.invincible = true; if (${i < 232 || i > 261} && sw.sim.phase !== 'wave' && sw.sim.phase !== 'gate') sw.sim.phaseTimer = 3;
+        const shots = sw.sim.ordnance, { spawn } = shots; if (!shots.spared) Object.assign(shots, { spared: true, spawn: (m) => (m.target === sw.sim.player || m.kind === 'mine' ? null : spawn.call(shots, m)) });`]),
+      ...[42, 84, 162, 206].flatMap((t, i) => [
+        [t - 2.5, `if (!sw.warpToRoute([{ index: 9, sectorSeed: ${14 - i}, environment: 'belt', planet: false, biome: null, boss: null, twist: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }])) throw new Error('no route');`],
         [t, "const cards = document.querySelectorAll('.route-dest:not([data-base])'); cards[cards.length - 1].click(); told.push(heardAt + ' s the next sector');"]]),
-      ...Array.from({ length: 40 }, (_, i) => [56 + i / 2, "const ship = sw.sim.deadShip, me = sw.sim.player.flight; if (!ship) throw new Error('no dead ship'); me.position.copy(ship.flight.position); me.position.y += ship.radius + 400; me.velocity.set(0, 0, 0);"]),
-      [118, "told.push('118 s the fight is over'); sw.sim.killAllEnemies(); sw.sim.skipWave();"],
-      [150, "told.push('150 s paused'); sw.flies = sw.advance; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' })); if (sw.mode !== 'paused') throw new Error('not paused: ' + sw.mode); sw.advance = () => {};"],
-      [156, "told.push('156 s back'); sw.advance = sw.flies; document.querySelector('#btn-resume').click(); sw.loop.setPaused(true);"],
+      ...Array.from({ length: 124 }, (_, i) => [212 + i / 2, "const ship = sw.sim.deadShip, me = sw.sim.player.flight; if (!ship) throw new Error('no dead ship'); me.position.copy(ship.flight.position); me.position.y += ship.radius + 400; me.velocity.set(0, 0, 0);"]),
+      [131, "told.push('131 s the fight is over'); sw.sim.killAllEnemies(); sw.sim.skipWave();"],
+      [184, "told.push('184 s paused'); sw.flies = sw.advance; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' })); if (sw.mode !== 'paused') throw new Error('not paused: ' + sw.mode); sw.advance = () => {};"],
+      [190, "told.push('190 s back'); sw.advance = sw.flies; document.querySelector('#btn-resume').click(); sw.loop.setPaused(true);"],
     ].sort(([a], [b]) => a - b),
   },
   battlemusic: {
@@ -456,7 +457,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       reel.stdin.end();
       await once(reel, 'close');
     }
-    const made = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', '-', ...(reel ? ['-r', `${FILM_RATE}`, '-i', picture, '-c:v', 'copy', '-movflags', '+faststart'] : []), '-c:a', 'aac', '-b:a', '192k', to], { input: Buffer.from(pcm, 'base64') });
+    const made = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', '-', ...(reel ? ['-r', `${FILM_RATE}`, '-i', picture, '-c:v', 'copy', '-movflags', '+faststart'] : []), ...(show.fade ? ['-af', `afade=t=out:st=${seconds - show.fade}:d=${show.fade}`] : []), '-c:a', 'aac', '-b:a', '192k', to], { input: Buffer.from(pcm, 'base64') });
     if (made.status !== 0) throw new Error(`ffmpeg: ${made.stderr ?? made.error}`);
     if (reel) rmSync(picture);
     const heard = spawnSync('ffmpeg', ['-i', to, '-af', 'silencedetect=n=-60dB:d=0.2,volumedetect,ebur128=framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
