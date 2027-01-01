@@ -188,7 +188,7 @@ test('a step of it allocates next to nothing, warning or burning', () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), s = facing(), { ship, me, lane } = s;
   s.until('follow');
-  const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody };
+  const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody, against: () => true };
   for (const phase of ['follow', 'hold', 'wait', 'burn']) {
     const step = () => { lane.phase = phase; lane.t = 0.4; stepAttacks(ship, me.flight, DT, io, true); };
     for (let i = 0; i < 20000; i++) step();

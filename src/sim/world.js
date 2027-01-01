@@ -115,7 +115,7 @@ import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
-import { createAttacks, dropAttacks, stepAttacks, stepEmbers } from './hegemonyattacks.js';
+import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -288,6 +288,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
+  'destroyerCharge', 'destroyerRing', // the Hegemony's destroyer's seismic charge (seismic.js) rolls off its stern, and its ring goes out
   'yourSat', // your satellite over your base (satellite.js), by `what`: it is 'struck' by their cruiser or 'broken', its 'shield' is back, it 'mends' a ship, a berth is 'free' for you, you have 'docked', its great gun is 'ready' or 'fires', it 'wakes' from its searing, it has 'held'
   'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
   'satBelow', // …and that satellite over the ground under it (satbelow.js), by `what`: it stands 'above' you, is 'dark' (its gun gone) or 'falls'; it 'marks', 'fires', 'lands', has 'lost' a shot or 'spent' its last; its wreck has 'struck'
@@ -541,6 +542,7 @@ const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HAULER_BLAST = 60;   // the rogues' hauler goes up no bigger than this, long as it is
+const OWN_NAVY = 0.5;       // of what a destroyer of your own side does to others, to you in its way
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -7556,7 +7558,11 @@ const at = new Vector3(), turn = new Quaternion();
       for (const w of sim.wing) if (w.alive) each(w);
       for (const e of sim.enemies) if (e.alive && !e.mount && !arriving(e)) each(e);
     },
-    hurt: (who, amount, at, back, ship) => hurt(who, amount, at.clone(), back.clone(), null, null, ship.id),
+    hurt: (who, amount, at, back, ship) => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id),
+    against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,
+    rocks: (at, reach, out) => obstacleGrid.query(at, reach, out), breaks: (a) => { if (a.hp !== Infinity && !a.structure) crumble(a); },
+    rolls: (ship, charge, lasts) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts }),
+    rings: (ship, charge) => emit({ type: 'destroyerRing', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), up: charge.up.clone() }),
   };
   /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */
   function stepRails(dt) {
@@ -7566,8 +7572,8 @@ const at = new Vector3(), turn = new Quaternion();
       if (ship.alive) {
         const mark = quarry(ship, sim);
         stepAttacks(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship)); // (with nobody to go for, its mark is only a place)
-      } else stepEmbers(lane, dt, railIo);
-      if (ship.alive || lane.phase) sim.slugLanes[n++] = lane;
+      } else if (!stepLeft(ship, dt, railIo)) continue;
+      sim.slugLanes[n++] = lane;
     }
     sim.slugLanes.length = n;
   }

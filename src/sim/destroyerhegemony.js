@@ -1,6 +1,6 @@
 // How the Hegemony's destroyer flies (the destroyers' design, §2; its figures: destroyer.js): its nose on its mark, slowly in to where it holds, and there it
 // stops and turns with them. It never backs off, rams or flees. What lies in its way it goes round, and it never comes on faster than it can stop short of it.
-// While its railgun warns it stops and lays its nose where the slug will go (its attacks: hegemonyattacks.js). Nothing here imports ai.js, which hands it its `helm`. Nothing is made a step.
+// While its railgun warns it stops and lays its nose where the slug will go (its attacks: hegemonyattacks.js); a charge dropped, it holds straight on. Nothing here imports ai.js, which hands it its `helm`. Nothing is made a step.
 import { Vector3 } from 'three';
 import { REACH } from './destroyer.js';
 import { leadOf } from './hegemonyattacks.js';
@@ -33,6 +33,12 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
     }
     helm.steerToward(f, _way, c);
     c.throttle = helm.throttleFor(f, params, 0);
+    return c;
+  }
+  const rolling = ship.attacks?.charge.phase;
+  if (rolling === 'roll' || rolling === 'hush') { // straight on, away from it
+    helm.steerToward(f, _way.set(0, 0, -1).applyQuaternion(f.quaternion), c);
+    c.throttle = helm.throttleFor(f, params, f.velocity.length());
     return c;
   }
   const far = _to.copy(mark.position).sub(f.position).length(), middle = (hold[0] + hold[1]) / 2;
