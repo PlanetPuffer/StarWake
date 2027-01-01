@@ -157,11 +157,14 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 **The warnings are always heard.** In the sample fight the missile warning stood 22.8 dB over the rest in today's sound and 15.9 dB in the new. It must stand at least **20 dB** clear. In this order, until it does:
 
 1. Every heavy sound gives way in the warnings' own range: a dip at 1.3 to 2.4 kHz, baked in.
-2. The `warn` duck also turns `yours` down, to 0.7. Today it does not touch your own guns, and they are now the densest thing there.
+2. The `warn` duck also turns `yours` down, to 0.55. Today it does not touch your own guns, and they are now the densest thing there.
 3. Tails fall to half under any warning; the blow itself keeps its level.
 
 Not by making the warning louder. One rule for all of them: the missile warning, a boss's tell and a great gun's charge each stand at least 20 dB clear. Measured in the real mix in
-build 1: 22.6, 23.2 and 30.2 dB. They stood higher over today's sounds (the charge by 61 dB), and that is not the measure: heavier sounds fill more of the range.
+build 1, over nine sets of takes: the missile warning 20.4 to 23.7 dB (middle 21.4; today's 20.4 to 24.2), a boss's tell 26 dB and up, a great gun's
+charge 33 dB and up. The missile warning is a sweep through the dip's own range, so a figure from one set of takes is good to 2 or 3 dB only. The
+needle stream, which has no gaps, leaves out all of the dip's range, not half. They stood higher over today's sounds (the charge by 61 dB), and that is
+not the measure: heavier sounds fill more of the range.
 
 ## 5. What it costs
 
@@ -176,6 +179,20 @@ build 1: 22.6, 23.2 and 30.2 dB. They stood higher over today's sounds (the char
 | Audio thread, fleet battle (`soundcheck --budget`) | no more than today | not measured; fewer nodes a shot, so likely less |
 
 The heat of the computer matters to the owner: the workers run once for a few seconds and then are gone.
+
+**Build 1, measured** against main on this Mac (headless Chrome, no audio device; 2026-12-31):
+
+| | main | build 1 | how |
+|---|---|---|---|
+| Download, gzipped | 2,360,256 bytes | 2,369,557 (+9.3 KB) | the built file, `gzip -9` |
+| Samples held | none baked | 4.8 MB for the five made for everyone, 7.95 MB with all ten | buffer sizes |
+| Main thread, a shot, your eleven guns | 0.08 to 0.28 ms | 0.05 to 0.07 ms; 2 sources a shot for 3 to 13 | the game's `createAudio` off line, 150 shots a gun, twice |
+| A sound arriving | | 0.4 ms at the longest | the built game, three loads |
+| First worker to the five ready | | 0.53 to 0.55 s (all ten: 0.8 s, off line) | the built game, three loads |
+| Audio thread, 24 s of fleet battle | 822 ms to render | 805 ms | off line, the middle of 7 |
+| The same with your mass driver and flak firing | 957 ms | 915 ms | the same |
+
+Not measured: frames while baking in a fight.
 
 ## 6. Where it meets the music
 
