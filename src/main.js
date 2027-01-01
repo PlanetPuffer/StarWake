@@ -1073,6 +1073,7 @@ function frame(dt, alpha, interval = null) {
   const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
   const [alarm] = alarming(incoming);
   if (alarm) audio.missileWarn(alarm.urgent);
+  audio.sayWaiting();
   if (mode !== 'paused') hearHull(p, dt, mode === 'playing' && liveRun());
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {

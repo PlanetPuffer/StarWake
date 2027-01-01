@@ -23,6 +23,7 @@ import { SECTOR } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
+import { createWaiting } from './waiting.js';
 
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
@@ -37,7 +38,7 @@ const NOOP = () => {};
 const BAKED_BUSES = [...new Set(Object.keys(USERS).flatMap((user) => (SOUNDS[soundOf(user)].bus === 'yours' ? ['yours', 'guns'] : SOUNDS[soundOf(user)].bus)))];
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic', 'sayWaiting'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -128,6 +129,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     suspend: () => setPlaying(false),
     /** The run is over, its summary up: what the music ends on is heard out, under the sounds of what the run gained. */
     finish() {
+      sound?.forgetWaiting();
       const left = sound?.ending() ?? 0;
       if (left === 0) return setPlaying(false);
       inPlay = false;
@@ -484,6 +486,25 @@ function buildSound(ctx, every, shelf, yours) {
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
   const last = {}, own = {}; // when each sound last began, and when yours did
+  const waiting = createWaiting(play);
+  /** Sound `name`, `recipe` its entry in sounds.js, with its own arguments and then its place; `gap` seconds at least after the last. */
+  function play(name, recipe, a, b, c, gap) {
+    const t = ctx.currentTime, place = recipe.takes === 0 ? a : recipe.takes === 1 ? b : c;
+    const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
+    if (t - last[name] < apart) return;
+    const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
+    const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
+    const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
+    const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
+    const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
+    if (!out) return;
+    last[name] = t;
+    if (!place?.theirs) own[user ?? name] = t;
+    if (name === 'missileWarn') waiting.warned(t + long);
+    if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null, duck.at);
+    if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
+    else recipe.play(kit, t, out, a, b);
+  }
   return {
     /** What is heard (mix.js `hear`). */
     hear(gains, what, atOnce) {
@@ -517,22 +538,9 @@ function buildSound(ctx, every, shelf, yours) {
       stopTicking?.();
       stopTicking = null;
     },
-    /** Sound `name`, `recipe` its entry in sounds.js, with its own arguments and then its place; `gap` seconds at least after the last. */
+    /** One asked for now; a message waits while a missile's warning sounds. */
     play(name, recipe, a, b, c, gap) {
-      const t = ctx.currentTime, place = recipe.takes === 0 ? a : recipe.takes === 1 ? b : c;
-      const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
-      if (t - last[name] < apart) return;
-      const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
-      const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
-      const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
-      const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
-      const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
-      if (!out) return;
-      last[name] = t;
-      if (!place?.theirs) own[user ?? name] = t;
-      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null, duck.at);
-      if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
-      else recipe.play(kit, t, out, a, b);
+      if (!recipe.message || !waiting.keep(ctx.currentTime, name, recipe, a, b, c, gap)) play(name, recipe, a, b, c, gap);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */
     cut: (id) => mix.cut(id, ctx.currentTime),
@@ -592,9 +600,13 @@ function buildSound(ctx, every, shelf, yours) {
     /** This sector's music, from its first bar; the music already playing plays on. Heard once it is awake (`wake`). */
     setMusic(seed, environment) {
       if (seed === playing.seed && environment === playing.environment) return;
+      waiting.forget();
       Object.assign(playing, { seed, environment });
       band.start(seed, environment, ctx.currentTime);
     },
+    /** Every frame: the messages a missile's warning held back are said when it pauses. */
+    sayWaiting: () => waiting.run(ctx.currentTime),
+    forgetWaiting: waiting.forget,
     setScene: band.set,
     setHurt: band.hurt,
     /** Neither is made unheard, nor kept for later. */

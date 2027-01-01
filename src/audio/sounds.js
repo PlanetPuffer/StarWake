@@ -191,9 +191,9 @@ export const SOUNDS = Object.freeze({
   siren: { bus: 'warn', takes: 0, dur: 1, duck: 'warn', play(k, t, out) {
     for (let i = 0; i < 2; i++) k.tone('sawtooth', 420, 880, t + i * 0.55, 0.45, 0.035, out); } },
   /** A rival's hail, by its `side`. */
-  hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', play: playHail },
+  hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', message: true, play: playHail },
   /** A recording out of a satellite begins: one soft low note, swelling and dying away. */
-  recording: { bus: 'warn', takes: 0, dur: 1.2, play(k, t, out) {
+  recording: { bus: 'warn', takes: 0, dur: 1.2, message: true, play(k, t, out) {
     k.tone('sine', 294, 294, t, 1.2, 0.07, out, { a: 0.25 });
     k.tone('sine', 588, 588, t, 0.8, 0.012, out, { a: 0.2 }); } },
   /** The gate opens: four rising sines. */
