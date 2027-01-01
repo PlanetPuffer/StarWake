@@ -131,6 +131,7 @@ const HELD = {
     bombard: 30,
     crescent: 10,
     vigil: 20,
+    sheath: 40,
   },
 };
 

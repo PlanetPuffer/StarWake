@@ -65,6 +65,7 @@ import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { createMoveLog } from './input/handmoves.js';
 import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
@@ -190,7 +191,7 @@ function gunLevel(id) {
   return (level - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL) + OPEN_GUNS * (sim.player.wings?.t ?? 0);
 }
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
-const input = createInput(canvas, { tuning, aim });
+const input = createInput(canvas, { tuning, aim, onOddMove: createMoveLog(storage) });
 const hud = createHud(document.getElementById('hud'));
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const jump = createJump(gfx, { calm: () => lessMotion.matches });
@@ -1132,7 +1133,7 @@ function step(dt) {
   if (probe) probe.simMs += performance.now() - t0;
 }
 
-const loop = createLoop({ step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
+const loop = createLoop({ begin: input.frame, step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
 
 /** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
 function releaseControls() {
