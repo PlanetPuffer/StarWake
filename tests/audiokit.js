@@ -15,7 +15,7 @@ export function fakeContext() {
     return Object.assign(p, { setValueAtTime: event('set'), exponentialRampToValueAtTime: event('expRamp'), linearRampToValueAtTime: event('linRamp'), setTargetAtTime: event('target'), cancelScheduledValues: (at) => { p.events = p.events.filter((e) => e.at < at); } });
   };
   const node = (kind, extra = {}) => {
-    const n = { kind, to: [], connect(next) { n.to.push(next); return next; }, disconnect() { n.to = []; }, ...extra };
+    const n = { kind, to: [], connect(next) { n.to.push(next); return next; }, disconnect(one) { n.to = one ? n.to.filter((to) => to !== one) : []; }, ...extra };
     nodes.push(n);
     return n;
   };

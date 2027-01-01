@@ -7,13 +7,14 @@
 //   gap     seconds at least between two of it, or a function of its first argument
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
 //           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
-//           from its start) or null. One that turns others down is heard though its bus is full
+//           from its start; what it cuts, round `at` Hz) or null. One that turns others down is heard though its bus is full
 //   sure    heard though its bus is full, in place of the quietest there; or a function of its first argument
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { AIRFIELD_SOUNDS } from './airfield.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { LOCKS, lockOf } from './baked/users.js';
 import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
 import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { BULWARK_SOUNDS } from './bulwark.js';
@@ -150,7 +151,7 @@ export const SOUNDS = Object.freeze({
    * Called every frame an enemy locks or paints you: a low, harsh two-note beep, quicker and higher as its
    * `progress` (0–1) rises, so it is never taken for your own lock's tick.
    */
-  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: 'lock', hold: 0.35, play(k, t, out, progress) {
+  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: (progress) => ({ kind: 'lock', wait: 0, hold: 0.35, at: LOCKS[lockOf(progress)].at }), play(k, t, out, progress) {
     const f = 380 + 420 * progress;
     k.tone('sawtooth', f, f, t, 0.05, 0.03, out);
     k.tone('sawtooth', f * 1.5, f * 1.5, t + 0.05, 0.05, 0.025, out); } },

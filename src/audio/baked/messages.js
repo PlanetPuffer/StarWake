@@ -2,6 +2,7 @@
 // has to be learnt again. Nothing of them is left out for a warning's sake (`gives`), as they are what the rest gives way to.
 import { blank, boil, dies, drive, even, falls, filter, mix, noise, plate, put, RATE, ring, shape, strike, sub, times } from './dsp.js';
 import { puff } from './layers.js';
+import { LOCKS } from './users.js';
 
 const { max, min, PI, sin } = Math;
 /** A note of `parts`, [times the note, loudness], from `f` (a number or a function of seconds); two of each a hair apart, so that it lives. */
@@ -53,9 +54,9 @@ export const MESSAGES = {
     return mix(0.42, [one(880, 0.12), 0.8], [one(440, 0.19), 1, 0.16], [puff(r, 0.42, 'band', falls(3800, 260, 0.3), 0.8, 0.4, 0.004), 0.16], [sub(0.3, 110, 48, 0.1, 0.25), 0.45, 0.16]);
   } },
   /** An enemy's lock on you, its two notes quicker and higher the nearer it is: made at four heights, `p` from 0 to 1. */
-  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`lockWarn${k}`, { takes: 1, room: 'cabin', gives: 0, wet: -20, low: 0.01, air: 0.85, tail: 0.06, rapid: true, make() {
-    const f = 380 + 140 * k, one = (hz) => shape(speaker(note(0.052, hz, horn([4, 3, 3, 2][k]), 0.002), 1), held(0.003, 0.052, 0.012));
-    return mix(0.11, [one(f), 1], [one(f * 1.5), 0.85, 0.05]);
+  ...Object.fromEntries(LOCKS.map(({ f, parts: [low, high] }, k) => [`lockWarn${k}`, { takes: 1, room: 'cabin', gives: 0, wet: -20, low: 0.01, air: 0.85, tail: 0.06, rapid: true, make() {
+    const one = (hz, n) => shape(speaker(note(0.052, hz, horn(n), 0.002), 1), held(0.003, 0.052, 0.012));
+    return mix(0.11, [one(f, low), 1], [one(f * 1.5, high), 0.85, 0.05]);
   } }])),
   lowHull: { takes: 1, room: 'cabin', gives: 0, wet: -17, low: 0.05, air: 0.75, tail: 0.2, make(r) { // three even calls of the same horn on one low note, the last let sink; the hull creaks under each
     const one = (long, sag) => shape(speaker(note(long, (t) => 311 * (1 - sag * t), horn(6), 0.002), 1), held(0.006, long, 0.03)), steel = () => even(ring(0.16, strike(0.0015, r, 0.6), plate(r, 210, { top: 2600, t60: 0.14, most: 16 })));

@@ -19,16 +19,25 @@ export const BUSES = Object.freeze({
 const LOUD_SPARE = 2, LOUD = 0.6;
 /**
  * The warnings' own range (baked/bake.js leaves it free in the heavy sounds): while one sounds, these buses give up a duck's `dip` dB of it more, so that the
- * warning is heard through a fight that stays as loud as it was everywhere else. A peaking filter at `f` Hz.
+ * warning is heard through a fight that stays as loud as it was everywhere else. Round `f` Hz and `q` wide, or where the warning says it is strong.
  */
 export const DIP = Object.freeze({ f: 1770, q: 0.8, buses: ['yours', 'guns', 'hits', 'blasts'] });
+/** `dip` dB cut `q` wide, as what it is made of: the sound less `take` of itself through a bandpass of `Q`. */
+export const cutOf = (dip, q = DIP.q) => ({ take: 1 - 10 ** (-dip / 20), Q: q * 10 ** (-dip / 40) });
 /** How fast a bus is turned down: the time constant, seconds. */
 export const TURNS = 0.01;
 
-/** What each kind of moment turns down, to what share, how quickly it is back after (`after`, a time constant), and, a warning on you, how many dB of `DIP` with it. The deeper wins when two overlap. */
+/** Time constants till a cut given back is under a thousandth, and out of the way. */
+const GONE = 7;
+
+/**
+ * What each kind of moment turns down, to what share, how quickly it is back after (`after`, a time constant), and, a warning on you, how many dB of `DIP`
+ * with it, as wide as that or `q`. The deeper share wins when two overlap, and the wider cut. One that lasts over a second cuts 9 dB at the most, or a narrow piece: the
+ * fight is not to sound hollow for that long.
+ */
 export const DUCKS = Object.freeze({
   warn: { music: 0.6, guns: 0.5, hits: 0.35, blasts: 0.35, yours: 0.55, dip: 6, after: 0.15 },  // a missile on you, your hull low, a boss's tell
-  lock: { music: 0.7, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 18, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight stays near as loud and gives up more of the warnings' range
+  lock: { music: 0.7, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 24, q: 3, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight stays near as loud and gives up half an octave, where the lock is (users.js LOCKS)
   blow: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a boss's great blow, itself a hit or a blast: it does not turn itself far down
   bared: { music: 0.6, guns: 0.5, hits: 0.15, blasts: 0.15, yours: 0.5, dip: 12, after: 0.15 }, // your shield down: once, in the thick of the hits that broke it
   alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold
@@ -114,22 +123,25 @@ export function createMix(ctx, destination) {
     const input = ctx.createGain(), duck = ctx.createGain();
     input.gain.value = b.level;
     input.connect(duck);
-    let out = duck, dip = null;
-    if (DIP.buses.includes(name)) {
-      out = ctx.createBiquadFilter();
-      out.type = 'peaking';
-      out.frequency.value = DIP.f;
-      out.Q.value = DIP.q;
-      dip = out.gain;
-      duck.connect(out);
-    }
-    out.connect(sum);
+    const heard = [sum];
     if (b.room > 0) {
       const send = ctx.createGain();
       send.gain.value = b.room;
-      out.connect(send).connect(room);
+      send.connect(room);
+      heard.push(send);
     }
-    buses[name] = { input, inputs: new Map([[name, input]]), out: duck, wall: null, dull: false, duck: duck.gain, dip, set: new Map(), cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
+    for (const to of heard) duck.connect(to);
+    let cut = null; // the warnings' own range of it, taken from it again: in its place only while a warning sounds, and, as nothing of it is let by then, put in and out without a click
+    if (DIP.buses.includes(name)) {
+      cut = { band: ctx.createBiquadFilter(), less: ctx.createGain(), in: false, till: 0 };
+      cut.band.type = 'bandpass';
+      cut.band.frequency.value = DIP.f;
+      cut.band.Q.value = DIP.q;
+      cut.less.gain.value = 0;
+      cut.band.connect(cut.less);
+      for (const to of heard) cut.less.connect(to);
+    }
+    buses[name] = { input, inputs: new Map([[name, input]]), out: duck, wall: null, dull: false, duck: duck.gain, cut, set: new Map(), cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -180,6 +192,10 @@ export function createMix(ctx, destination) {
   const sweep = (t) => {
     for (const bus of Object.values(buses)) count(bus, t);
     while (over.length > 0 && over[0].end + SPENT < t) over.shift().out.disconnect();
+    for (const { out, cut } of Object.values(buses)) if (cut?.in && cut.till < t) {
+      out.disconnect(cut.band);
+      cut.in = false;
+    }
   };
   /** The quietest sound of `bus` that gives way, faded out; whether there was one. */
   const makeRoom = (bus, t) => {
@@ -195,12 +211,19 @@ export function createMix(ctx, destination) {
     sound.out.gain.setTargetAtTime(0, t, TURN);
     over.push({ end: t, out: sound.out });
   };
-  /** What the `downs` of a bus bring it to between them, each the deepest there is: to what share, and how many dB out of the warnings' own range. */
-  const deepest = (downs) => ({ to: Math.min(1, ...downs.map((d) => d.to)), dip: Math.max(0, ...downs.map((d) => d.dip)) });
+  /** What the `downs` of a bus bring it to between them: to the lowest share there is, and `by` the one whose cut it has, the widest, then the deepest, then the last begun. */
+  const deepest = (downs) => ({ to: Math.min(1, ...downs.map((d) => d.to)), by: downs.filter((d) => d.dip > 0).sort((a, b) => a.q - b.q || b.dip - a.dip || b.from - a.from)[0] ?? null });
+  const sameCut = (a, b) => a === b || Boolean(a && b) && a.dip === b.dip && a.q === b.q && a.f === b.f;
   /** Turn `bus` down, and up again, as its `downs` ask from `t` on, `at` being where it is held now (`deepest`): at each of their beginnings and ends, to the deepest there is then. */
   const turn = (bus, t, at) => {
     bus.duck.cancelScheduledValues(t);
-    bus.dip?.cancelScheduledValues(t);
+    const { cut } = bus, dips = bus.downs.filter((d) => d.dip > 0);
+    if (cut) for (const param of [cut.less.gain, cut.band.frequency, cut.band.Q]) param.cancelScheduledValues(t);
+    if (cut && dips.length > 0) {
+      cut.till = Math.max(...dips.map((d) => d.until + GONE * d.after));
+      if (!cut.in) bus.out.connect(cut.band);
+      cut.in = true;
+    }
     const times = new Set([t]);
     for (const { from, until } of bus.downs) times.add(Math.max(t, from)).add(until);
     for (const time of [...times].sort((a, b) => a - b)) {
@@ -208,7 +231,14 @@ export function createMix(ctx, destination) {
       const ended = bus.downs.find(({ until }) => until === time);
       if (ended) bus.back = ended.after;
       if (now.to !== at.to) bus.duck.setTargetAtTime(now.to, time, now.to < at.to ? TURNS : bus.back);
-      if (bus.dip && now.dip !== at.dip) bus.dip.setTargetAtTime(0 - now.dip, time, now.dip > at.dip ? TURNS : bus.back);
+      if (cut && !sameCut(now.by, at.by)) {
+        if (now.by) {
+          const { take, Q } = cutOf(now.by.dip, now.by.q);
+          cut.band.frequency.setTargetAtTime(now.by.f, time, TURNS);
+          cut.band.Q.setTargetAtTime(Q, time, TURNS);
+          cut.less.gain.setTargetAtTime(-take, time, TURNS);
+        } else cut.less.gain.setTargetAtTime(0, time, bus.back);
+      }
       at = now;
     }
   };
@@ -285,9 +315,9 @@ export function createMix(ctx, destination) {
         tail.hushed = false;
       }
     },
-    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`, or till what is `of` that is cut. */
-    duck(kind, t, dur, of = null) {
-      const { after, dip = 0, ...shares } = DUCKS[kind], now = ctx.currentTime;
+    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`, or till what is `of` that is cut; what it cuts, round `f` Hz. */
+    duck(kind, t, dur, of = null, f = DIP.f) {
+      const { after, dip = 0, q = DIP.q, ...shares } = DUCKS[kind], now = ctx.currentTime;
       if (TAILS.by.includes(kind)) {
         quietTill = Math.max(quietTill, t + dur);
         for (const tail of tails) {
@@ -299,9 +329,9 @@ export function createMix(ctx, destination) {
         const bus = buses[name];
         bus.downs = bus.downs.filter((d) => d.until >= now);
         const at = deepest(bus.downs.filter((d) => d.from < now));
-        const same = bus.downs.find((d) => d.kind === kind && d.of === of && d.from <= t && t <= d.until);
+        const same = bus.downs.find((d) => d.kind === kind && d.of === of && d.f === f && d.from <= t && t <= d.until);
         if (same) same.until = Math.max(same.until, t + dur);
-        else bus.downs.push({ kind, of, to, dip, after, from: t, until: t + dur });
+        else bus.downs.push({ kind, of, to, dip, q, f, after, from: t, until: t + dur });
         turn(bus, now, at);
       }
     },

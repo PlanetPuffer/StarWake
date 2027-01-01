@@ -7,7 +7,7 @@ import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { MESSAGES } from '../src/audio/baked/messages.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
-import { DIP, DUCKS, TURNS } from '../src/audio/mix.js';
+import { cutOf, DIP, DUCKS, TURNS } from '../src/audio/mix.js';
 import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
@@ -54,23 +54,36 @@ const kept = {};
 export const baked = (of) => (kept[of] ??= bake(of, 1, { ...HEAVY, ...MESSAGES }));
 const full = (x) => Float32Array.from({ length: x.length * 2 }, (_, i) => x[i >> 1]);
 
-/** What the warnings `warned` bring `bus` to over `n` samples, from `still` to what `to` says of each one's duck, the `deeper` of two: as fast as mix.js turns it, and back. */
-function turned(warned, n, still, to, deeper) {
-  const at = new Float32Array(n), ends = warned.map(([from, until, duck]) => [from * RATE, until * RATE, to(duck), duck.after]);
-  for (let i = 0, now = still, back = 0.25; i < n; i++) {
-    let aim = still;
-    for (const [from, until, v, after] of ends) if (i >= from && i < until) { aim = deeper(aim, v); back = after; }
-    at[i] = now += (aim - now) / (RATE * (aim === still ? back : TURNS));
+/** The `warned` sounding at each of `n` samples, as [what of them, sample by sample]: `first`, compared two by two, says which of several stands. */
+function standing(warned, n, first) {
+  const at = new Array(n).fill(null);
+  for (const one of [...warned].sort((a, b) => first(b, a))) at.fill(one, one.from * RATE, one.until * RATE);
+  return at;
+}
+/** What the warnings `warned` bring `bus` to over `n` samples, one of its `tail` or not: as fast as mix.js turns it, and back. */
+function turned(warned, n, bus, tail) {
+  const at = new Float32Array(n), stands = standing(warned, n, (a, b) => (a.duck[bus] ?? 1) - (b.duck[bus] ?? 1));
+  for (let i = 0, now = 1, back = 0.25; i < n; i++) {
+    if (stands[i]) back = stands[i].duck.after;
+    const aim = stands[i] ? (stands[i].duck[bus] ?? 1) * tail : 1;
+    at[i] = now += (aim - now) / (RATE * (stands[i] ? TURNS : back));
   }
   return at;
 }
-/** `x` with `dip` dB, a figure a sample, taken out of the warnings' own range: the browser's peaking filter, its figure new every 128 samples. */
-function dipped(x, dip) {
-  const y = new Float32Array(x.length), w = (2 * PI * DIP.f) / RATE, bend = sin(w) / (2 * DIP.q), c = -2 * cos(w);
-  for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, up = 0, down = 0; i < x.length; i++) {
-    if (i % 128 === 0) { const a = 10 ** (dip[i] / 40); up = bend * a; down = bend / a; }
-    y[i] = ((1 + up) * x[i] + c * x1 + (1 - up) * x2 - c * y1 - (1 - down) * y2) / (1 + down);
-    x2 = x1; x1 = x[i]; y2 = y1; y1 = y[i];
+/** `x` less what the warnings `warned` cut of it (mix.js `cutOf`): the browser's bandpass, its figures new every 128 samples. */
+function dipped(x, warned) {
+  const y = new Float32Array(x.length), wide = ({ duck }) => duck.q ?? DIP.q, stands = standing(warned.filter(({ duck }) => duck.dip), x.length, (a, b) => wide(a) - wide(b) || b.duck.dip - a.duck.dip || b.from - a.from);
+  for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, c = 0, k = 0, norm = 1, less = 0, back = 0.25; i < x.length; i++) {
+    const one = stands[i], { take, Q } = one && i % 128 === 0 ? cutOf(one.duck.dip, wide(one)) : {};
+    if (take) {
+      const w = (2 * PI * one.f) / RATE, bend = sin(w) / (2 * Q);
+      norm = 1 + bend; k = bend / norm; c = (2 * cos(w)) / norm;
+      back = one.duck.after;
+    }
+    less += ((one ? cutOf(one.duck.dip).take : 0) - less) / (RATE * (one ? TURNS : back));
+    const band = k * (x[i] - x2) + c * y1 - ((2 - norm) / norm) * y2;
+    y[i] = x[i] - less * band;
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = band;
   }
   return y;
 }
@@ -85,7 +98,8 @@ export function fight(list, seconds) {
     if (SOUNDS[game].bus !== 'warn') continue;
     const user = userOf(game, ...args);
     put(warns, USERS[user] && BAKED_SHEET[user] ? baked(USERS[user].recipe).takes[0].map((v) => v * bakedLevel(user, ...args)) : plain(game, args), 1, t);
-    warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05, DUCKS[SOUNDS[game].duck] ?? DUCKS.warn]);
+    const { duck, hold = long(SOUNDS[game], args) } = SOUNDS[game], says = typeof duck === 'function' ? duck(...args) : { kind: duck, hold };
+    warned.push({ from: t, until: t + says.hold + 0.05, duck: DUCKS[says.kind] ?? DUCKS.warn, f: says.at ?? DIP.f });
   }
   const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds + 8) }).x;
   for (const [t, name, place] of list) {
@@ -98,8 +112,8 @@ export function fight(list, seconds) {
     put(heard(bus, 0.5), full(tail[0]), level * near ** 0.6, t);
   }
   for (const { bus, tail, x } of Object.values(buses)) {
-    const share = turned(warned, x.length, 1, (duck) => (duck[bus] ?? 1) * tail, min), y = x.map((v, i) => v * share[i]);
-    put(rest, DIP.buses.includes(bus) ? dipped(y, turned(warned, x.length, 0, (duck) => -(duck.dip ?? 0), min)) : y);
+    const share = turned(warned, x.length, bus, tail), y = x.map((v, i) => v * share[i]);
+    put(rest, DIP.buses.includes(bus) ? dipped(y, warned) : y);
   }
   return [[warns, warns], [rest, rest]];
 }

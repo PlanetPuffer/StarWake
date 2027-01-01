@@ -530,7 +530,7 @@ function buildSound(ctx, every, shelf, yours) {
       if (!out) return;
       last[name] = t;
       if (!place?.theirs) own[user ?? name] = t;
-      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
+      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null, duck.at);
       if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
       else recipe.play(kit, t, out, a, b);
     },

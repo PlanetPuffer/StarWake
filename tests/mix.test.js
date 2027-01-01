@@ -6,7 +6,7 @@ import { mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
-import { BUSES, DIP, DUCKS, RINGING, TURNS, createMix } from '../src/audio/mix.js';
+import { BUSES, DIP, DUCKS, cutOf, RINGING, TURNS, createMix } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { ALSO, EARLY, WAYS } from './soundways.js';
@@ -115,24 +115,52 @@ test('each kind of moment turns down what gives way to it, and that comes back',
   }
 });
 
-test('a warning also takes its own range out of the fight while it sounds, of two the deeper, and gives it back', () => {
-  const { mix, ctx } = mixed(), filterOf = (name) => mix.bus(name).to[0].to[0];
-  for (const name of Object.keys(BUSES)) assert.equal(filterOf(name).type === 'peaking', DIP.buses.includes(name), name);
-  const { frequency, Q, gain } = filterOf('hits');
-  assert.deepEqual([frequency.value, Q.value], [DIP.f, DIP.q]);
+/** What is cut of bus `name`: its band, and how much of it is taken. */
+const cutter = (mix, name) => { const band = mix.bus(name).to[0].to.find((n) => n.type === 'bandpass'); return band && { band, less: band.to[0].gain }; };
+const said = (param) => param.events.map(({ v, at, over }) => [v, at, over]);
+
+test('a warning also takes its own range out of the fight while it sounds, and gives it back', () => {
+  const { mix, ctx } = mixed();
   mix.duck('big', 0, 3);
-  assert.equal(gain.events.length, 0, 'what is no warning dips nothing');
+  for (const name of Object.keys(BUSES)) assert.ok(!cutter(mix, name), `${name}: what is no warning cuts nothing`);
   mix.duck('warn', 1, 0.5);
-  assert.deepEqual(gain.events.map(({ v, at, over }) => [v, at, over]), [[-DUCKS.warn.dip, 1, TURNS], [0, 1.5, DUCKS.warn.after]]);
+  for (const name of Object.keys(BUSES)) assert.equal(Boolean(cutter(mix, name)), DIP.buses.includes(name), name);
+  const { band, less } = cutter(mix, 'hits'), { take, Q } = cutOf(DUCKS.warn.dip);
+  assert.deepEqual([said(less), said(band.frequency), said(band.Q)], [[[-take, 1, TURNS], [0, 1.5, DUCKS.warn.after]], [[DIP.f, 1, TURNS]], [[Q, 1, TURNS]]]);
   ctx.currentTime = 1.2;
   mix.duck('warn', 1.2, 2, 'held');
   mix.cut('held', 1.3);
-  assert.deepEqual(gain.events.filter((e) => e.at > 1).map(({ v, at }) => [v, at]).at(-1), [0, 1.5], 'cut, and its dip stayed');
+  assert.deepEqual(said(less).filter(([, at]) => at > 1).at(-1).slice(0, 2), [0, 1.5], 'cut, and its dip stayed');
 });
 
-test('the fight does not go quiet for a lock, which lasts: 3 dB at the most, and the rest out of the range it is heard in', () => {
-  const { after, dip, ...shares } = DUCKS.lock;
-  assert.ok(dip > DUCKS.warn.dip);
+test('a lock cuts where it is strong, and a missile on you in the midst of it has the wide cut it needs', () => {
+  const { mix } = mixed();
+  mix.duck('lock', 1, 2, null, 1560);
+  mix.duck('warn', 2, 0.3);
+  const { band, less } = cutter(mix, 'yours'), lock = cutOf(DUCKS.lock.dip, DUCKS.lock.q), warn = cutOf(DUCKS.warn.dip);
+  assert.deepEqual(said(band.frequency).map(([v, at]) => [v, at]), [[1560, 1], [DIP.f, 2], [1560, 2.3]]);
+  assert.deepEqual(said(less).map(([v, at]) => [v, at]), [[-lock.take, 1], [-warn.take, 2], [-lock.take, 2.3], [0, 3]]);
+});
+
+test('the filter stands in a bus only while a warning sounds and its cut is given back', () => {
+  const { mix, ctx } = mixed(), at = (t) => { ctx.currentTime = t; mix.open('hits', t, 0.1); return Boolean(cutter(mix, 'hits')); };
+  assert.ok(!at(0));
+  mix.duck('warn', 0.5, 0.5);
+  assert.ok(at(0.9) && at(1.3), 'taken out while it still cuts');
+  assert.ok(!at(1 + 10 * DUCKS.warn.after), 'left in');
+  mix.duck('lock', 4, 0.35);
+  assert.ok(at(4.1), 'not put back for the next');
+});
+
+test('what lasts or runs on for over a second leaves the fight whole: 9 dB cut at the most, or a narrow piece, and a lock turns it down 3 dB', () => {
+  for (const [name, { bus, dur, duck, hold, gap }] of Object.entries(SOUNDS)) for (const args of [...Object.values(WAYS[name] ?? { plain: [] }), ...(ALSO[name] ?? [])]) {
+    if (bus !== 'warn' || !duck) continue;
+    const { kind, hold: held } = typeof duck === 'function' ? duck(...args) ?? {} : { kind: duck, hold }, long = typeof dur === 'function' ? dur(...args) : dur;
+    if (!kind || !(Math.max(long, held ?? 0) > 1 || gap)) continue; // one of a gap is asked for again and again
+    const { dip = 0, q = DIP.q } = DUCKS[kind];
+    assert.ok(dip <= 9 || q >= 3, `${name}: ${dip} dB`);
+  }
+  const { after, dip, q, ...shares } = DUCKS.lock;
   for (const [name, share] of Object.entries(shares)) assert.ok(share >= 0.7, name);
 });
 
@@ -207,8 +235,8 @@ test('a hit on you and your kill are heard though the hits are full', () => {
 });
 
 test('warnings never give way, and nothing turns up', () => {
-  for (const { after, dip = 0, ...turn } of Object.values(DUCKS)) {
-    assert.ok(!('warn' in turn) && after > 0 && dip >= 0);
+  for (const { after, dip = 0, q = 1, ...turn } of Object.values(DUCKS)) {
+    assert.ok(q > 0 && !('warn' in turn) && after > 0 && dip >= 0);
     assert.ok(!DIP.buses.includes('warn'));
     for (const share of Object.values(turn)) assert.ok(share >= 0 && share < 1);
   }
