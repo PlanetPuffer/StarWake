@@ -8,7 +8,7 @@ import { get, use, want } from './kitbuild.js';
 import { WRECK_LIFE, droneLights, hullMaterial, lightsMaterial } from './swarmlook.js';
 
 const MOST = 36;         // drawn at once: six of a ship, and what is adrift of the ones before
-const NEAR = 400;        // the nearest of them closer than this, they are drawn whole (the hull's own, farther out, is always plain by then)
+const NEAR = 470;        // the nearest of them closer than this, they are drawn whole: 150 at most from a hull itself whole to 620, so never whole beside a plain one
 const FLASH = 0.9;       // how wide the light at its muzzle grows as it is about to fire (a Swarm drone's is 1.7: six of these hang side by side)
 const RISE = 9;          // how far inside the hull a new one starts
 const LAMPS = { idle: 0.35, warns: 0.8, warms: 2 }; // how lit its gun is, how long before a shot it brightens (s), and how fast a new one's light (a second)
