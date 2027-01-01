@@ -138,5 +138,5 @@ export const WARNINGS = {
   'a missile': every(0.22, 2, 4, 'missileWarn'), 'a missile, urgent': every(0.09, 2, 4, 'missileWarn', true),
   'your shield down': [[2, 'shieldDown']],
   'your hull low': [[2, 'lowHull']],
-  "an enemy's lock begun": every(0.27, 2, 4, 'lockWarn', 0.15), "an enemy's lock half on": every(0.17, 2, 4, 'lockWarn', 0.6), "an enemy's lock all but on": every(0.1, 2, 4, 'lockWarn', 0.9),
+  "an enemy's lock begun": every(0.27, 2, 4, 'lockWarn', 0.15), "an enemy's lock a third on": every(0.22, 2, 4, 'lockWarn', 0.35), "an enemy's lock half on": every(0.17, 2, 4, 'lockWarn', 0.6), "an enemy's lock all but on": every(0.1, 2, 4, 'lockWarn', 0.9),
 };
