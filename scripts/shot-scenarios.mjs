@@ -5997,10 +5997,11 @@ export const SCENARIOS = {
     ],
   },
   pause: {
-    describe: 'the title and the pause screen, and the settings page from each: its three tabs (take it at --size 1440x900 and 1920x1080)',
+    describe: 'the title and the pause screen, and the settings page from each and from the hangar\'s corner button: its three tabs (take it at --size 1440x900 and 1920x1080)',
     steps: ({ side, sector }) => [
       { shot: '1-title' }, { click: '#btn-settings' }, { wait: 300 }, { shot: '2-title-settings' }, { key: 'Escape' },
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, ...launchFromDock(sector),
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: '2-hangar-corner' },
+      { click: '#btn-corner' }, { wait: 300 }, { shot: '2-hangar-settings' }, { key: 'Escape' }, { wait: 300 }, ...launchFromDock(sector),
       { key: 'Escape' }, { wait: 400 }, { shot: '3-paused' }, { key: 'KeyM' }, // M: sound on, for the page
       { click: '#btn-settings' }, { wait: 300 }, { shot: '4-sound' },
       { click: '#set-tab-graphics' }, { shot: '5-graphics' },
