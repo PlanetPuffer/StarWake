@@ -16,13 +16,14 @@ const { createCruiserFight } = await import('../src/render/cruiserfight.js');
 const V = (...p) => new THREE.Vector3(...p);
 export const EYE = V(0, 0, 400);
 /** Its hull as near by and as far off: the kit it is of, and what is drawn. */
-export const [fine, far] = [true, false].map((f) => { const k = createKit({ fine: f }); rogueCruiser(k); return { k, geometry: k.finish({ shade: false }) }; });
+export const drawn = (fine, back) => { const k = createKit({ fine }); rogueCruiser(k, back); return { k, geometry: k.finish({ shade: false }) }; };
+export const [fine, far] = [true, false].map((f) => drawn(f));
 
-/** Every triangle of her as it stands in `state`, less what is `gone` and the plates of her return: { part, slot, p: [a, b, c] }. */
+/** Every triangle of her as it stands in `state`, less what is `gone`: { part, slot, p: [a, b, c] }. */
 export function stood(state, { gone = [], of = fine } = {}) {
   const { part, slot, round, position } = of.geometry.attributes, moves = createMoves(of.k.parts), out = [];
   moves.set({ ...restState(), lean: 0, parted: 0, guns: [], ...state });
-  for (const name of [...gone, ...of.k.parts.map((p) => p.name).filter((n) => n.startsWith('rough'))]) moves.hide(name);
+  for (const name of gone) moves.hide(name);
   for (let v = 0; v < part.count; v += 3) {
     if (round.getX(v) || moves.gone(part.getX(v), 0)) continue;
     out.push({ part: of.k.parts[part.getX(v)]?.name ?? 'hull', slot: SLOTS[slot.getX(v)], p: [0, 1, 2].map((i) => moves.carry(V().fromBufferAttribute(position, v + i), part.getX(v))) });

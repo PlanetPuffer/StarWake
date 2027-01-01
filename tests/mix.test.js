@@ -5,7 +5,7 @@ import { comingIn } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
-import { BUSES, DUCKS, createMix } from '../src/audio/mix.js';
+import { BUSES, DUCKS, RINGING, createMix } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { ALSO, EARLY, WAYS } from './soundways.js';
@@ -121,7 +121,7 @@ test('what gave way to a sound that is cut comes back with it, and nothing else 
   mix.duck('warn', 0, 7);
   ctx.currentTime = 1;
   mix.cut('it', 1);
-  assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [1, DUCKS.warn.music]);
+  assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [DUCKS.warn.yours, DUCKS.warn.music]);
 });
 
 test('a warning that is cut leaves what gave way to another still sounding turned down', () => {
@@ -319,4 +319,66 @@ test('thirty-six ships firing at once fill the guns to their limit and no furthe
   }
   assert.ok(most > cap && most <= cap + 2, `${most} at once`);
   assert.ok(letIn > 0.9 * near, `${letIn} of ${near} near ones heard`);
+});
+
+test('a sound that rings on past its place is not cut, and is unplugged when it has rung out', () => {
+  const { mix } = mixed(), out = mix.open('guns', 0, 0.5, { rings: 2 });
+  mix.open('guns', 1, 0.1);
+  assert.equal(mix.playing(1, 'guns'), 1, 'it still holds its place');
+  assert.deepEqual([out.to.length, out.gain.events.length], [1, 0], 'its ring is cut');
+  mix.open('guns', 2.2, 0.1);
+  assert.equal(out.to.length, 0);
+});
+
+test('more rings than a bus carries: the quietest and oldest is let go over 60 ms, and only of its own bus', () => {
+  const { mix } = mixed(), mine = mix.open('yours', 0, 0.1, { rings: 9, near: 0.03 }), outs = [];
+  const faded = (out) => out.gain.events.filter((e) => e.kind === 'target' && e.v === 0);
+  for (let i = 0; i < 12; i++) outs.push(mix.open('guns', i * 0.2, 0.1, { rings: 9, near: i === 3 ? 0.1 : 0.5 }));
+  mix.playing(3, 'guns');
+  mix.playing(3, 'yours');
+  const gone = outs.filter((out) => faded(out).length > 0);
+  assert.equal(outs.length - gone.length, RINGING, 'so many ring on');
+  assert.ok(gone.includes(outs[3]) && gone.includes(outs[0]), 'not the quietest and the oldest');
+  assert.equal(faded(gone[0])[0].over * 3, 0.06, 'cut, not let go');
+  assert.equal(faded(mine).length, 0, "your own gun's ring is dropped for others'");
+});
+
+test('what rings on of one that is gone ends with it', () => {
+  const { mix } = mixed(), out = mix.open('guns', 0, 0.1, { rings: 5, of: 7 });
+  mix.cut(7, 1);
+  assert.ok(out.gain.events.some((e) => e.v === 0));
+});
+
+test('with the baked sounds, which ring longer, as many are heard as with the plain ones', () => {
+  const heard = (baked) => {
+    const take = { duration: 1.5 }, shelf = { want() {}, ready: () => (baked ? { takes: [take, take], tail: { duration: 2 }, rapid: false } : undefined) };
+    const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, shelf, ...fakeTimer() });
+    audio.resume();
+    const there = { near: 0.4, side: 0, level: 1, theirs: true }, count = { launches: 0, others: 0 };
+    for (let i = 0; i < 40; i++) {
+      for (const [t, of, play] of [[i * 0.1, 'launches', () => audio.seeker(0, there)], [i * 0.1 + 0.05, 'others', () => audio.foe('kinetic', there)]]) {
+        fake.clock().currentTime = t;
+        const before = fake.nodes.length;
+        play();
+        if (fake.nodes.slice(before).some((n) => n.kind === 'gain')) count[of]++;
+      }
+    }
+    return count;
+  };
+  const plain = heard(false), baked = heard(true);
+  assert.ok(baked.launches >= plain.launches && baked.others >= plain.others, `${JSON.stringify(baked)} against ${JSON.stringify(plain)}`);
+});
+
+test("the tails a cut warning hushed come back with the buses, and another warning's stay hushed", () => {
+  const { mix, ctx } = mixed(), to = (tail) => tail.gain.events.at(-1)?.v ?? tail.gain.value;
+  const before = mix.tail('yours', 0, 5, {});
+  mix.duck('warn', 0, 4, 'boss');
+  const under = mix.tail('yours', 0, 5, {});
+  ctx.currentTime = 0.5;
+  mix.cut('boss', 0.5);
+  assert.deepEqual([to(before), to(under), to(mix.tail('yours', 0.5, 1, {}))], [1, 1, 1]);
+  mix.duck('alarm', 0.5, 4, 'trap');
+  mix.duck('warn', 0.5, 1, 'other');
+  mix.cut('other', 0.6);
+  assert.ok(to(before) < 1 && to(mix.tail('yours', 0.6, 1, {})) < 1);
 });

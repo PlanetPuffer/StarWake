@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { ARENA_RADIUS } from '../src/gen/scene.js';
 import { ENGINES, FINS, GUNS, HOLDS, MEETS, PARTS, PEAKS, PROW, UNIT, LENGTH, aimOf, boreOf, clear, drawnIn, finFrame, muzzleAt, peakAt, peakClear, standing } from '../src/gen/roguecruiserplan.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
-import { balled, far, fine, room, stood } from './roguecruiserlook.js';
+import { balled, drawn, far, fine, room, stood } from './roguecruiserlook.js';
 
 const { FAR, JET, ROGUE_CRUISER, createRogueCruiser } = await import('../src/render/roguecruiser.js');
 const { COLOR } = await import('../src/render/thrusters.js');
@@ -91,25 +91,28 @@ function* targets(act, most) {
   }
 }
 
-/** The least `gun`'s line clears by past its own shot's half width, over the grid, with her point `parted`: against what is drawn, each gun looking at the target. */
-function clearance(i, parted) {
+/** Her new, and come back with the most on her: what it wears then stands in the way of nothing it fires. */
+const LOOKS = [['new', fine], ['come back', drawn(true, { escapes: 3, plated: 'explosive' })]];
+
+/** The least `gun`'s line clears by past its own shot's half width, over the grid, with her point `parted`: against what is drawn, `of`, each gun looking at the target. */
+function clearance(i, parted, of) {
   let least = Infinity;
   const name = GUNS[i].name;
   for (const target of targets(1, HOLDS)) {
     assert.ok(clear(i, target, { act: 1, parted, gone: [] }), `${name} may fire at ${target.toArray().map(Math.round)}`);
     const guns = GUNS.map((_, j) => ({ ...aimOf(j, target, 1), kick: 0 }));
-    const others = balled(stood({ act: 1, parted, guns }).filter((t) => t.part !== name && t.part !== `${name} barrels` && t.p.some((c) => c.z < -20)));
+    const others = balled(stood({ act: 1, parted, guns }, { of }).filter((t) => t.part !== name && t.part !== `${name} barrels` && t.p.some((c) => c.z < -20)));
     for (let m = 0; m < (GUNS[i].kind === 'hegemony' ? 2 : 1); m++) least = Math.min(least, room(muzzleAt(i, m, 1, guns[i]), target, others) - boreOf(i));
   }
   return least;
 }
-for (const parted of [0, 1]) test(`open, no gun's shot comes nearer her own hull than its own half width, her point ${parted ? 'parted' : 'whole'}`, () => {
-  const least = GUNS.map((_, i) => clearance(i, parted));
+for (const [look, of] of LOOKS) for (const parted of [0, 1]) test(`open, no gun's shot comes nearer her own hull than its own half width, her point ${parted ? 'parted' : 'whole'}, ${look}`, () => {
+  const least = GUNS.map((_, i) => clearance(i, parted, of));
   console.log(`clears by, in the world's units, point ${parted ? 'parted' : 'whole'}: ${least.map((v, i) => `${GUNS[i].name} ${(v * UNIT).toFixed(1)}`).join(', ')}`);
   for (const [i, v] of least.entries()) assert.ok(v > 0, `${GUNS[i].name}: ${v}`);
 });
-test('shut, the peaks\' beams go clear of her point, to where they meet and anywhere she looks', () => {
-  const others = balled(stood({ act: 0 }).filter((t) => !t.part.startsWith('peak'))), least = PEAKS.map((p, i) => Math.min(...[V(0, 0, -MEETS), ...targets(0, HOLDS)].map((target) => {
+for (const [look, of] of LOOKS) test(`shut, the peaks' beams go clear of her point, to where they meet and anywhere she looks, ${look}`, () => {
+  const others = balled(stood({ act: 0 }, { of }).filter((t) => !t.part.startsWith('peak'))), least = PEAKS.map((p, i) => Math.min(...[V(0, 0, -MEETS), ...targets(0, HOLDS)].map((target) => {
     assert.ok(peakClear(i, target, { gone: [] }), `${p.name} may fire at ${target.toArray().map(Math.round)}`);
     return room(peakAt(i, 0), target, others) - p.r;
   })));
@@ -126,10 +129,10 @@ test('shut, the peaks\' beams go clear of her point, to where they meet and anyw
   console.log(`parted, the peaks' beams would cross a prong at ${crossed} of the grid, and are refused at ${no}`);
   assert.ok(crossed > 0 && no >= crossed);
 });
-test('a gun whose line would cross her says so, wherever it is asked to fire', () => {
+for (const [look, of] of LOOKS) test(`a gun whose line would cross her says so, wherever it is asked to fire, ${look}`, () => {
   let no = 0, crossed = 0;
   for (const target of targets(1, 38 * DEG)) {
-    const guns = GUNS.map((_, j) => ({ ...aimOf(j, target, 1), kick: 0 })), tris = balled(stood({ act: 1, guns }).filter((t) => t.p.some((c) => c.z < -20)));
+    const guns = GUNS.map((_, j) => ({ ...aimOf(j, target, 1), kick: 0 })), tris = balled(stood({ act: 1, guns }, { of }).filter((t) => t.p.some((c) => c.z < -20)));
     GUNS.forEach((g, i) => {
       const says = clear(i, target), shots = g.kind === 'hegemony' ? [0, 1] : [0], swing = Math.hypot(guns[i].yaw, guns[i].pitch);
       if (swing > 1.3) { assert.ok(!says); return; }
@@ -151,7 +154,7 @@ test('a muzzle is where its barrel is drawn to end, and looks where it is aimed'
   });
 });
 
-test('each part comes off with all it carries, leaves its stump, and is patched when she comes back', () => {
+test('each part comes off with all it carries, and leaves its stump', () => {
   const ship = createRogueCruiser(), size = (o) => stood({ act: 1 }, o).length;
   for (const p of PARTS.filter((q) => q.off)) {
     const left = stood({ act: 1 }, { gone: [p.name] });
@@ -159,7 +162,6 @@ test('each part comes off with all it carries, leaves its stump, and is patched 
     ship.lose(p.name);
   }
   assert.throws(() => ship.lose('rudder'));
-  for (const p of PARTS.filter((q) => q.off)) ship.patch(p.name);
   ship.scar([7, 7, -20]);
   ship.update(0.1, V(0, 0, 200));
   assert.equal(ship.draws, 2);

@@ -175,6 +175,7 @@ import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
 import { createWaveCruiser, leadsLast } from './cruiserwave.js';
 import { REACH as CRUISER_REACH, createRogueCruisers } from './roguecruiser.js';
+import { FRESH, bountyOf } from './roguecruiserback.js';
 import { createRivalSat, lighter, satelliteStand } from './rivalsat.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { createSatBelow } from './satbelow.js';
@@ -1274,6 +1275,7 @@ export function createSim({
   const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
   // Whether the rogues' cruiser may come with this sector's raid (see run.js planWaves): once a run, in no rogue space, and where no other cruiser is due.
   const roguesOwn = Boolean(plan.litter) || rogueHeld(territory);
+  const itsMemory = sector?.sheath ?? FRESH; // what it remembers of you (see roguecruiserback.js)
   const maySheath = ordinary && !trapped && !roguesOwn && !cruiserDue && !sector.cruiserMet;
   // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
   const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
@@ -1513,6 +1515,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     rogueCruiserMet: false, // it is in this sector, standing or lying: the run has met it
+    rogueCruiserEnd: null, // how its meeting here ended, or stands while it is off and far from you: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
@@ -5216,9 +5219,9 @@ export function createSim({
     foes: (each) => forRogue(each), shock: (who, harm, c) => hurt(who, harm * damageScale(c), null, null, null, null, c.id),
   });
 
-  /** The rogues' cruiser comes, with what it has in sector `sector`; `more`: how (`from`, where its raid jumps in) and with how much of its `hull` (roguecruiser.js stand). */
-  function callRogueCruiser(sector, more = {}) {
-    return terrain || !player.alive ? null : rogueCruisers.stand({ sector, palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat'), ...more });
+  /** The rogues' cruiser comes, with what it has in sector `number`; `more`: how (`from`, where its raid jumps in), and what it remembers (`back`) if not what this sector was handed (roguecruiser.js stand). */
+  function callRogueCruiser(number, more = {}) {
+    return terrain || !player.alive ? null : rogueCruisers.stand({ sector: number, back: itsMemory, palette: pickSidePalette(createRng(seed).fork('rogue cruiser paint'), 'rogue', 'gunboat'), ...more });
   }
 
   /** Where the rogues' cruiser lies dark: far out, clear of everything, behind a great thing as you start if there is one with room behind it. Null with no such place. */
@@ -6900,7 +6903,7 @@ export function createSim({
     else if (by === 'wing' && sim.baseFight?.sat) sim.baseFight.sat.hit(ship);
     else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship, sim.time);
     else if (groundFight && by === null && source >= 0) amount *= groundFight.takes(ship, source); // your side's guns: they hit what you have shot harder
-    if (ship.struckHull) amount = ship.struckHull(amount, hitPos, vel, fromDir, by, source); // rockets on their rails, coils on a back (see vehicles.js)
+    if (ship.struckHull) amount = ship.struckHull(amount, hitPos, vel, fromDir, by, source, kind); // rockets on their rails, coils on a back (see vehicles.js)
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
@@ -7027,6 +7030,9 @@ export function createSim({
     if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && mini()?.has(ship)) noteHarm(mini().core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
+    const { hurtBy } = of ?? ship, sum = hurtBy?.[by]; // the rogues' cruiser remembers what hurt it (see roguecruiserback.js)
+    if (sum) hurtBy.last = kind;
+    if (sum && kind) sum[kind] = (sum[kind] ?? 0) + r.shieldDamage + r.hullDamage;
     if (sim.waveCruiser && (of === sim.waveCruiser || ship === sim.waveCruiser) && (by === 'player' || by === 'wing')) noteHarm(sim.waveCruiser, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (ship === sim.crescent && ship.laden && ourFire(by)) ship.laden.yours += r.hullDamage; // (over your base: your own harm hurries its pods, none of the base's)
     if (of?.unspoken && by === 'player' && !BY_ITSELF.has(source)) rivalSat.touched(ship, r.shieldDamage + r.hullDamage); // (what you fire: a mate's shots, or a drone's, are no attack of yours)
@@ -7259,7 +7265,8 @@ export function createSim({
   const onTheirGround = (ship) => (plan.litter && Number.isInteger(ship.wave) ? ROGUE_PAY : 1);
   /** A rogue's bounty is paid, whoever of yours downed it: a Reaver's and their cruiser's are their own. */
   function rogueBounty(ship, by) {
-    const credits = Math.round(onTheirGround(ship) * (ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain)));
+    const base = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain);
+    const credits = Math.round(onTheirGround(ship) * (ship.back ? bountyOf(base, ship.back) : base));
     sim.bounty += credits;
     emit({ type: 'bounty', name: null, credits, by });
   }
@@ -14384,9 +14391,9 @@ export function createSim({
     sim.traffic = createCityTraffic(sim, { emit, ram: (amount, dir) => hurt(player, amount * rammed(player), null, _w.copy(dir), null) });
   }
   if (sim.rogueCruiserDue === 'edge') {
-    const dark = edgeSpot();
+    const dark = itsMemory.escapes ? null : edgeSpot();
     if (dark) callRogueCruiser(sector.number, { dark });
-    else sim.rogueCruiserDue = 'raid'; // no clear place for it to lie: it comes with the raid instead
+    else sim.rogueCruiserDue = 'raid'; // it comes back, or there is no clear place for it to lie: it comes with the raid instead
   }
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing
   sim.ordnance.onDown = (o, chained) => {

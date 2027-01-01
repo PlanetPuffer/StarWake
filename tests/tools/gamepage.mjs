@@ -35,9 +35,9 @@ const SHEATH = (far, round, state = '') => `{
     Object.assign(ship.state, { act: 1, parted: 1, spark: 1, engine: 0.4, heat: [1, 0.6, 0.2], jets: [1, 0.5, 0], bores: ship.state.bores.map(() => 1) }${state && `, ${state}`});
     sw.advance(0.05);
   }`;
-/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's). */
-const SHEATHFLIES = (far, then = '') => `{
-    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(11), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
+/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's), and come back with the memory `back` (roguecruiserback.js). */
+const SHEATHFLIES = (far, then = '', back) => `{
+    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(11, ${JSON.stringify({ back })}), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
     let t = 0;
     for (; t < 60 && !(c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((o) => o.fire > 0.3)); t += 0.1) on(0.1);
     if (t >= 60) throw new Error('it never glides');
@@ -684,6 +684,7 @@ export const SCENES = {
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
   rogueship: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATH(330, 0.7), // …with their cruiser before you, open and all of it lit; and it far off and alone, to be neared (--nearing 1800: no step may change it)
   roguecruiserglides: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330), // …and flown by the sim in the same fight: on its jets, with two parts off and its stumps burning, and come apart in three
+  roguecruiserback: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, '', { escapes: 3, plated: 'explosive' }), // …come back a third time: its stripes, cages and plates
   roguecruiserparts: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, "for (const i of [0, 3]) ship.hurt(c.parts[i].of, c.flight.velocity); on(0.6);"),
   roguecruiserbreaks: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, 'c.alive = false; ship.breakUp(); on(3.6);'),
   roguecruiserfires: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, SHEATHFIRES([['rockets', 0], ['lightning', 0], ['lamps', 0.6], ['volley', 1.6], ['thorns', 2]], "arms.row.fill > 0 && arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'burn')")), // …and firing all it can at once: rockets out, lamps and lightning burning, a volley's lanes, a row of thorns; its charge's beams as they come at you; and, to set them against, holding its fire
@@ -1431,9 +1432,9 @@ export function builtPage() {
 
 /** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`, with esbuild `plugins`; its path. */
 export async function otherPage(name, { minify, plugins = [] }) {
-  const { build } = await import('esbuild');
+  const { build } = await import('esbuild'), { baker } = await import('../../scripts/baker.mjs');
   const { outputFiles: [bundle] } = await build({
-    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,
+    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins, define: await baker(),
   });
   const file = join(root, 'shots', `${name}.html`);
   mkdirSync(join(root, 'shots'), { recursive: true });

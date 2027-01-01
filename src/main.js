@@ -100,7 +100,7 @@ import { createDiggerEar } from './audio/diggerear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
-import { SOUND_OF } from './audio/weapons.js';
+import { SOUND_OF, yourSounds } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
@@ -307,6 +307,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
@@ -501,7 +502,7 @@ function* makeSector(r, known = null) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
-  const made = yield* buildView(next, gfx, onBase(r) ? base : null);
+  const made = yield* buildView(next, gfx, onBase(r) ? base : null, r.sheath);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
@@ -1295,6 +1296,11 @@ function backToBay() {
   bay.open(bayModel(run, sim, progress));
 }
 
+/** The sounds of what your ship now carries, asked for before it is fired. */
+function carried() {
+  audio.carry(yourSounds(sim.loadout));
+}
+
 /**
  * A refit aboard, free and at once: the run's own loadout of its ship becomes `picked` and the sim re-arms (see
  * landing.js refitAboard and world.js refit). Saved loadouts are untouched. Whether it was made (only aboard).
@@ -1303,6 +1309,7 @@ function refit(picked) {
   const r = refitAboard(run, sim, progress, picked);
   if (!sim.refit(r.loadout, r.consumables)) return false;
   run = r.run;
+  carried();
   return true;
 }
 
@@ -1316,6 +1323,7 @@ function swapInBay(id) {
   const r = swapAboard(run, sim, progress, id);
   if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
   run = r.run;
+  carried();
   hud.show(swapMessage(id));
   audio.shipBought();
   bay.update(bayModel(run, sim, progress));
@@ -1333,6 +1341,7 @@ function flyGiven() {
   if (!r) return;
   run = r.run;
   sim.armGiven(r.ship, r.loadout, r.consumables);
+  carried();
   loadouts = { ...loadouts, [run.ship]: loadouts[run.ship] ?? run.loadouts[run.ship] };
   saveLoadouts();
 }
@@ -1373,7 +1382,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base, foesOf(progress));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base, foesOf(progress), progress.sheath);
   way = [];
   sightings = {};
   domeTaught = wallTaught = false;
