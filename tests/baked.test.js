@@ -104,7 +104,7 @@ test('your own guns are asked for before the rest, chosen before the sound is on
 });
 
 test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
-  const { audio, shots, clock, bring } = playing();
+  const { audio, shots, clock, bring } = playing(['blaster']);
   audio.blaster(0);
   const [plain, none] = shots();
   assert.ok(plain > 0 && none === 0);
@@ -236,7 +236,7 @@ test('a group at 0 silences the tails of its sounds, and with every group that h
   assert.ok(mix.tail('yours', 0.1, 2, { near: 1 }));
 
   const asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined }, timer = fakeTimer();
-  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0, hits: 0 };
+  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0, hits: 0, warn: 0 };
   const audio = createAudio(Ctx, { volume, every: timer.every, later: timer.later, shelf });
   audio.resume();
   audio.blaster(0);
@@ -246,7 +246,7 @@ test('a group at 0 silences the tails of its sounds, and with every group that h
 });
 
 test("allies' shots do not keep your own gun on the plain sound", () => {
-  const { audio, shots, clock, bring } = playing();
+  const { audio, shots, clock, bring } = playing(['blaster']);
   audio.blaster(0);
   for (let i = 1; i < 20; i++) { // they fire without a pause from before it is baked
     clock().currentTime = i / 10;

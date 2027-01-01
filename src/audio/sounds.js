@@ -150,7 +150,7 @@ export const SOUNDS = Object.freeze({
    * Called every frame an enemy locks or paints you: a low, harsh two-note beep, quicker and higher as its
    * `progress` (0–1) rises, so it is never taken for your own lock's tick.
    */
-  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: 'warn', hold: 0.35, play(k, t, out, progress) {
+  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: 'lock', hold: 0.35, play(k, t, out, progress) {
     const f = 380 + 420 * progress;
     k.tone('sawtooth', f, f, t, 0.05, 0.03, out);
     k.tone('sawtooth', f * 1.5, f * 1.5, t + 0.05, 0.05, 0.025, out); } },

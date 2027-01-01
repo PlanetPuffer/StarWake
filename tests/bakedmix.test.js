@@ -21,12 +21,12 @@ test('every warning stands at least 20 dB clear of the fight, where it is cleare
 });
 
 /**
- * How far each warning stands over them, dB: [the warning, in the dogfight, in the battle]. The lock's two thin notes are 20 dB over no thick fight
- * (14 over the plain sounds, in the battle), nor your shield's two beside a large ship's death: what they keep is held here until they have sounds of their own.
+ * How far each warning stands over them, dB: [in the dogfight, in the battle]. An enemy's lock is a thin sound, kept as quiet as it was, and lasts, so that
+ * the fight is not to go quiet for it: 20 in the battle would ask for one or the other.
  */
 const OVER_HITS = {
-  'a missile': [CLEAR, 20], 'a missile, urgent': [CLEAR, 20], 'your shield down': [CLEAR, 17],
-  "an enemy's lock begun": [16, 7], "an enemy's lock all but on": [11, 9],
+  'a missile': [CLEAR, 20], 'a missile, urgent': [CLEAR, 20], 'your shield down': [CLEAR, 20], 'your hull low': [CLEAR, 20],
+  "an enemy's lock begun": [20, 16], "an enemy's lock half on": [20, 15], "an enemy's lock all but on": [20, 18],
 };
 for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => {
   const by = clearOf(WARNINGS[name], where);

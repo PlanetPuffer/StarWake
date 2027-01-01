@@ -14,6 +14,8 @@ function note(seconds, f, parts, apart = 0.003) {
   return even(x);
 }
 const REED = [[1, 1], [2, 0.55], [3, 0.5], [4, 0.22], [5, 0.25], [7, 0.1]], GLASS = [[1, 1], [2, 0.3], [3, 0.12], [4.02, 0.06]];
+/** A horn of our own, its strength in the one partial `n`, over the heavy sounds' gap (1.3 to 2.4 kHz), its note under it and the rest a thin colour. */
+const horn = (n, own = 0.3, thin = 0.12) => Array.from({ length: n + 2 }, (_, i) => [i + 1, i + 1 === n ? 1 : i ? thin : own]);
 /** Up within `a` seconds, held, and down within `b` before `end`. */
 const held = (a, end, b) => (t) => min(1, t / a) * min(1, max(0, (end - t) / b));
 /** Something solid going home: a touch of metal, and the weight behind it. */
@@ -51,12 +53,12 @@ export const MESSAGES = {
     return mix(0.42, [one(880, 0.12), 0.8], [one(440, 0.19), 1, 0.16], [puff(r, 0.42, 'band', falls(3800, 260, 0.3), 0.8, 0.4, 0.004), 0.16], [sub(0.3, 110, 48, 0.1, 0.25), 0.45, 0.16]);
   } },
   /** An enemy's lock on you, its two notes quicker and higher the nearer it is: made at four heights, `p` from 0 to 1. */
-  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`lockWarn${k}`, { takes: 1, room: 'cabin', gives: 0, wet: -20, low: 0.01, air: 0.5, tail: 0.06, rapid: true, make() {
-    const f = 380 + 140 * k, one = (hz) => shape(speaker(note(0.052, hz, REED, 0.004), 2.2), held(0.003, 0.052, 0.012));
+  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`lockWarn${k}`, { takes: 1, room: 'cabin', gives: 0, wet: -20, low: 0.01, air: 0.85, tail: 0.06, rapid: true, make() {
+    const f = 380 + 140 * k, one = (hz) => shape(speaker(note(0.052, hz, horn([4, 3, 3, 2][k]), 0.002), 1), held(0.003, 0.052, 0.012));
     return mix(0.11, [one(f), 1], [one(f * 1.5), 0.85, 0.05]);
   } }])),
-  lowHull: { takes: 1, room: 'cabin', gives: 0, wet: -17, low: 0.06, air: 0.35, tail: 0.2, make(r) { // three even calls of the same horn on one low note, the last let sink; the hull creaks under each
-    const one = (long, sag) => shape(speaker(note(long, (t) => 311 * (1 - sag * t), REED, 0.007), 2.6), held(0.006, long, 0.03)), steel = () => even(ring(0.16, strike(0.0015, r, 0.6), plate(r, 210, { top: 2600, t60: 0.14, most: 16 })));
+  lowHull: { takes: 1, room: 'cabin', gives: 0, wet: -17, low: 0.05, air: 0.75, tail: 0.2, make(r) { // three even calls of the same horn on one low note, the last let sink; the hull creaks under each
+    const one = (long, sag) => shape(speaker(note(long, (t) => 311 * (1 - sag * t), horn(6), 0.002), 1), held(0.006, long, 0.03)), steel = () => even(ring(0.16, strike(0.0015, r, 0.6), plate(r, 210, { top: 2600, t60: 0.14, most: 16 })));
     return mix(0.7, ...[0, 0.2, 0.4].flatMap((at, i) => [[one(i < 2 ? 0.11 : 0.27, i < 2 ? 0 : 0.5), 1, at], [steel(), 0.35, at]]));
   } },
 };

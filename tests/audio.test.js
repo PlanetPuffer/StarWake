@@ -715,7 +715,7 @@ test('acid on the plates bolted to you, twenty drops a second, is heard four tim
 
 /** The gains on each way from node `n` to the speaker, no node passed twice (the room feeds itself). */
 const ways = (n, through = [], seen = new Set()) => (n.kind === 'out' ? [through] : n.to.filter((next) => next.kind && !seen.has(next))
-  .flatMap((next) => ways(next, next.gain ? [...through, next.gain.events.at(-1)?.v ?? next.gain.value] : through, new Set([...seen, n]))));
+  .flatMap((next) => ways(next, next.kind === 'gain' ? [...through, next.gain.events.at(-1)?.v ?? next.gain.value] : through, new Set([...seen, n]))));
 
 test('a held sound is as loud as the level it follows, its own bus or another', () => {
   // Levels apart, so each gain (a level's square) says whose it is.

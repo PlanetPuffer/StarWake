@@ -50,7 +50,7 @@ export function fakeContext() {
     createOscillator() { return source('osc', (n) => `osc:${n.type}`); }
     createBufferSource() { return Object.assign(source('noise', () => 'noise'), { playbackRate: param(1) }); }
     createBiquadFilter() {
-      const f = node('filter', { type: 'lowpass', frequency: param(350), Q: param() }), { connect } = f;
+      const f = node('filter', { type: 'lowpass', frequency: param(350), Q: param(), gain: param() }), { connect } = f;
       f.connect = (next) => { log.push(`filter:${f.type}`); return connect(next); };
       return f;
     }

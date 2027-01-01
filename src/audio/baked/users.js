@@ -7,7 +7,7 @@ import { BIG } from '../fight.js';
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'hailCompact', 'hailHegemony', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -65,6 +65,7 @@ export const USERS = Object.freeze({
   lowHull: use('lowHull'),
   'hail.compact': use('hailCompact'),
   'hail.hegemony': use('hailHegemony'),
+  swarmOrders: use('objective'),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */

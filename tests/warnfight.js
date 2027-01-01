@@ -7,11 +7,11 @@ import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { MESSAGES } from '../src/audio/baked/messages.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
-import { DUCKS } from '../src/audio/mix.js';
+import { DIP, DUCKS, TURNS } from '../src/audio/mix.js';
 import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
-const { exp, log, max, min, PI, sin } = Math;
+const { cos, exp, log, max, min, PI, sin } = Math;
 const WAVES = { sine: sin, thump: sin, square: (p) => (sin(p) < 0 ? -1 : 1), sawtooth: (p) => 2 * ((p / (2 * PI)) % 1) - 1, triangle: (p) => 1 - 4 * Math.abs(((p / (2 * PI)) % 1) - 0.5) };
 
 /** The makers of src/audio/kit.js that the fight's sounds use, in plain maths, added into `to`. */
@@ -54,22 +54,32 @@ const kept = {};
 export const baked = (of) => (kept[of] ??= bake(of, 1, { ...HEAVY, ...MESSAGES }));
 const full = (x) => Float32Array.from({ length: x.length * 2 }, (_, i) => x[i >> 1]);
 
-/** How far what is on `bus` is turned down through `n` samples by the warnings `warned`, a `tail` to that share of it again: as fast as mix.js turns it, and back. */
-function ducked(warned, bus, tail, n) {
-  const at = new Float32Array(n).fill(1), ends = warned.map(([from, until, { after, ...share }]) => [from * RATE, until * RATE, (share[bus] ?? 1) * tail, after]);
-  for (let i = 0, now = 1, back = 0.25; i < n; i++) {
-    let to = 1;
-    for (const [from, until, share, after] of ends) if (i >= from && i < until) { to = min(to, share); back = after; }
-    at[i] = now += (to - now) / (RATE * (to < now ? 0.02 : back));
+/** What the warnings `warned` bring `bus` to over `n` samples, from `still` to what `to` says of each one's duck, the `deeper` of two: as fast as mix.js turns it, and back. */
+function turned(warned, n, still, to, deeper) {
+  const at = new Float32Array(n), ends = warned.map(([from, until, duck]) => [from * RATE, until * RATE, to(duck), duck.after]);
+  for (let i = 0, now = still, back = 0.25; i < n; i++) {
+    let aim = still;
+    for (const [from, until, v, after] of ends) if (i >= from && i < until) { aim = deeper(aim, v); back = after; }
+    at[i] = now += (aim - now) / (RATE * (aim === still ? back : TURNS));
   }
   return at;
+}
+/** `x` with `dip` dB, a figure a sample, taken out of the warnings' own range: the browser's peaking filter, its figure new every 128 samples. */
+function dipped(x, dip) {
+  const y = new Float32Array(x.length), w = (2 * PI * DIP.f) / RATE, bend = sin(w) / (2 * DIP.q), c = -2 * cos(w);
+  for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, up = 0, down = 0; i < x.length; i++) {
+    if (i % 128 === 0) { const a = 10 ** (dip[i] / 40); up = bend * a; down = bend / a; }
+    y[i] = ((1 + up) * x[i] + c * x1 + (1 - up) * x2 - c * y1 - (1 - down) * y2) / (1 + down);
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = y[i];
+  }
+  return y;
 }
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
  * those of later builds as loud as the plain one they stand for.
  */
 export function fight(list, seconds) {
-  const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], turns = {}, r = dice(5);
+  const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], r = dice(5);
   for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
     if (SOUNDS[game].bus !== 'warn') continue;
@@ -77,15 +87,19 @@ export function fight(list, seconds) {
     put(warns, USERS[user] && BAKED_SHEET[user] ? baked(USERS[user].recipe).takes[0].map((v) => v * bakedLevel(user, ...args)) : plain(game, args), 1, t);
     warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05, DUCKS[SOUNDS[game].duck] ?? DUCKS.warn]);
   }
+  const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds + 8) }).x;
   for (const [t, name, place] of list) {
     if (!PAIRS[name]) continue;
     const [game, ...args] = PAIRS[name], bus = SOUNDS[game].bus === 'yours' && place?.theirs ? 'guns' : SOUNDS[game].bus;
     if (bus === 'warn') continue;
-    const near = place?.near ?? 1, turned = (x, tail) => { const to = turns[bus + tail] ??= ducked(warned, bus, tail, warns.length), from = Math.round(t * RATE); return x.map((v, i) => v * (to[from + i] ?? 1)); };
-    const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)];
+    const near = place?.near ?? 1, of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)];
     const user = userOf(game, ...args), level = user && USERS[user] ? bakedLevel(user, ...args) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
-    put(rest, turned(take, 1), level * near, t);
-    put(rest, turned(full(tail[0]), 0.5), level * near ** 0.6, t);
+    put(heard(bus, 1), take, level * near, t);
+    put(heard(bus, 0.5), full(tail[0]), level * near ** 0.6, t);
+  }
+  for (const { bus, tail, x } of Object.values(buses)) {
+    const share = turned(warned, x.length, 1, (duck) => (duck[bus] ?? 1) * tail, min), y = x.map((v, i) => v * share[i]);
+    put(rest, DIP.buses.includes(bus) ? dipped(y, turned(warned, x.length, 0, (duck) => -(duck.dip ?? 0), min)) : y);
   }
   return [[warns, warns], [rest, rest]];
 }
@@ -110,5 +124,5 @@ export const WARNINGS = {
   'a missile': every(0.22, 2, 4, 'missileWarn'), 'a missile, urgent': every(0.09, 2, 4, 'missileWarn', true),
   'your shield down': [[2, 'shieldDown']],
   'your hull low': [[2, 'lowHull']],
-  "an enemy's lock begun": every(0.27, 2, 4, 'lockWarn', 0.15), "an enemy's lock all but on": every(0.1, 2, 4, 'lockWarn', 0.9),
+  "an enemy's lock begun": every(0.27, 2, 4, 'lockWarn', 0.15), "an enemy's lock half on": every(0.17, 2, 4, 'lockWarn', 0.6), "an enemy's lock all but on": every(0.1, 2, 4, 'lockWarn', 0.9),
 };

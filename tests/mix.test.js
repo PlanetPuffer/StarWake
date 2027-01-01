@@ -6,7 +6,7 @@ import { mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
-import { BUSES, DUCKS, RINGING, createMix } from '../src/audio/mix.js';
+import { BUSES, DIP, DUCKS, RINGING, TURNS, createMix } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { ALSO, EARLY, WAYS } from './soundways.js';
@@ -110,9 +110,30 @@ test('each kind of moment turns down what gives way to it, and that comes back',
     for (const name of Object.keys(BUSES)) {
       const { events } = turned(mix, name);
       if (turn[name] === undefined) assert.equal(events.length, 0, `${kind} turned ${name} down`);
-      else assert.deepEqual(events.map(({ v, at, over }) => [v, at, over]), [[turn[name], 1, 0.02], [1, 1.5, after]], `${kind}: ${name}`);
+      else assert.deepEqual(events.map(({ v, at, over }) => [v, at, over]), [[turn[name], 1, TURNS], [1, 1.5, after]], `${kind}: ${name}`);
     }
   }
+});
+
+test('a warning also takes its own range out of the fight while it sounds, of two the deeper, and gives it back', () => {
+  const { mix, ctx } = mixed(), filterOf = (name) => mix.bus(name).to[0].to[0];
+  for (const name of Object.keys(BUSES)) assert.equal(filterOf(name).type === 'peaking', DIP.buses.includes(name), name);
+  const { frequency, Q, gain } = filterOf('hits');
+  assert.deepEqual([frequency.value, Q.value], [DIP.f, DIP.q]);
+  mix.duck('big', 0, 3);
+  assert.equal(gain.events.length, 0, 'what is no warning dips nothing');
+  mix.duck('warn', 1, 0.5);
+  assert.deepEqual(gain.events.map(({ v, at, over }) => [v, at, over]), [[-DUCKS.warn.dip, 1, TURNS], [0, 1.5, DUCKS.warn.after]]);
+  ctx.currentTime = 1.2;
+  mix.duck('warn', 1.2, 2, 'held');
+  mix.cut('held', 1.3);
+  assert.deepEqual(gain.events.filter((e) => e.at > 1).map(({ v, at }) => [v, at]).at(-1), [0, 1.5], 'cut, and its dip stayed');
+});
+
+test('the fight does not go quiet for a lock, which lasts: 3 dB at the most, and the rest out of the range it is heard in', () => {
+  const { after, dip, ...shares } = DUCKS.lock;
+  assert.ok(dip > DUCKS.warn.dip);
+  for (const [name, share] of Object.entries(shares)) assert.ok(share >= 0.7, name);
 });
 
 /** Where bus `name` is being turned to at `t`: the last event begun by then. */
@@ -151,7 +172,7 @@ test('an alarm is not held down by the warnings that come after it, however many
     mix.duck('warn', t, 0.3);
   }
   assert.deepEqual([1, 1.5, 19, 21].map((t) => turnedTo(mix, 'guns', t)), [DUCKS.alarm.guns, DUCKS.warn.guns, DUCKS.warn.guns, 1]);
-  assert.deepEqual(turned(mix, 'guns').events.map(({ v, over }) => [v, over]), [[DUCKS.alarm.guns, 0.02], [DUCKS.warn.guns, DUCKS.alarm.after], [1, DUCKS.warn.after]], 'a run of them pumps');
+  assert.deepEqual(turned(mix, 'guns').events.map(({ v, over }) => [v, over]), [[DUCKS.alarm.guns, TURNS], [DUCKS.warn.guns, DUCKS.alarm.after], [1, DUCKS.warn.after]], 'a run of them pumps');
 });
 
 test('what is to be turned down later is, whatever is before it', () => {
@@ -186,8 +207,9 @@ test('a hit on you and your kill are heard though the hits are full', () => {
 });
 
 test('warnings never give way, and nothing turns up', () => {
-  for (const { after, ...turn } of Object.values(DUCKS)) {
-    assert.ok(!('warn' in turn) && after > 0);
+  for (const { after, dip = 0, ...turn } of Object.values(DUCKS)) {
+    assert.ok(!('warn' in turn) && after > 0 && dip >= 0);
+    assert.ok(!DIP.buses.includes('warn'));
     for (const share of Object.values(turn)) assert.ok(share >= 0 && share < 1);
   }
 });

@@ -497,14 +497,15 @@ export const BAKED_SHEET = Object.freeze({
   section: 0.645,
   frameBlows: 0.595,
   missileWarn: 0.0941,
-  'lockWarn.0': 0.0267,
-  'lockWarn.1': 0.0272,
-  'lockWarn.2': 0.0275,
-  'lockWarn.3': 0.0284,
+  'lockWarn.0': 0.0262,
+  'lockWarn.1': 0.0274,
+  'lockWarn.2': 0.0282,
+  'lockWarn.3': 0.0288,
   shieldDown: 0.108,
-  lowHull: 0.117,
+  lowHull: 0.128,
   'hail.compact': 0.151,
   'hail.hegemony': 0.154,
+  swarmOrders: 0.115,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {

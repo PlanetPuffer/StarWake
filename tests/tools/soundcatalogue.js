@@ -143,6 +143,7 @@ const warnings = () => [
   run('Hits', 'Drops of acid on you', 'The rogues’ cruiser spits on you: heard ten times a second at the most', 6, 0.1, 'dropOnYou', true),
   twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
+  twice('Warnings', 'Your hull is low', 'Your hull falls under a quarter', 'lowHull'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
