@@ -501,7 +501,7 @@ function* makeSector(r, known = null) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
     yield* base.settling(FIGHT_START);
   }
-  const made = yield* buildView(next, gfx, onBase(r) ? base : null);
+  const made = yield* buildView(next, gfx, onBase(r) ? base : null, r.sheath);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;

@@ -205,7 +205,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 
 ## 11. What it may cost
 
-- 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots. Built: 17,802 near, 3,964 far off. The change between them can be seen at any distance the ship is met at, so it is drawn whole out to 5,500, past the width of a sector: that costs nothing that can be measured.
+- 15,000 to 18,000 triangles near, 4,000 far off, two draws, and one instanced draw for its jets and shots. Built: 17,114 near as you first meet it, 17,954 at the most when it comes back; 3,982 far off. The change between them can be seen at any distance the ship is met at, so it is drawn whole out to 5,500, past the width of a sector: that costs nothing that can be measured.
 - The frame with a raid, your squadron and all its attacks: under 7 ms on High (M2 Pro). The budget is 12.
 - In the sim its flying allocates nothing a step. (The mockup's `share` does: PR 2 rewrites it.)
 
@@ -228,14 +228,14 @@ Settled by "Yes exactly as pictured", 30 December 2026: all its attacks, and the
 
 ## 14. Built: PR 1, the model
 
-`src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `patch`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
+`src/gen/roguecruiserplan.js` is its plan: every part's place, size and share of the hull, how each stands as it opens (`standing`), where a muzzle is as its gun is aimed (`aimOf`, `muzzleAt`), a fin's mouth and the way it blows (`finFrame`), and whether a shot is clear (`clear`, `peakClear`). `src/gen/shipkit/roguecruiser.js` draws it; `src/render/roguecruiser.js` shows it (`act` opens it, `parted` parts the point, `lose`, `scar`). Its pictures: `docs/mockups/rogue-cruiser/built.jpg`.
 
 What differs from the picture the owner picked, and why:
 
 - **The guns stand further out and forward,** each on an arm that runs out as the skin slides back, and **the point draws in by 30** as it opens. In the rough model every gun fired through its own nose.
 - **The guns turn on pins** in their mounts, not at the arm's foot: turned at the foot, a muzzle swung across the point.
 - **The jets leave a mouth** in each fin's end. In the rough model they stood beside it.
-- **New:** the two Bloom peaks on the skin, the four prongs in the point, stumps, and the rough plates of its return.
+- **New:** the two Bloom peaks on the skin, the four prongs in the point, and stumps.
 - **The peaks lie flat** (the owner, 30 Dec 2026, of the horns they were: "Flatter"): each a low, broad fairing in three lapping plates along a shoulder of the skin, its light at the skin's lip. Their beams clear the point by 1.2 beyond a beam's own half width with a target 60 off its nose and as far aside as it looks, by more at every range it fights at (`peakClear`, which now thins a prong toward its tip as it is drawn).
 
 ## 15. Built: PR 2, its flying
@@ -359,3 +359,19 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **Its engines first** is the surest way at 150% for an average or strong hand; a weapon it is not plated against is the next, for every hand.
 - **At 150%, its weapon unchanged,** an average hand seldom stops it: it is fresh as it leaves, because its wear goes by its hull and its plates (section 3).
 - **Over a third in one attack** happens to weak hands alone: 46% at the worst, at 150%. A third was wanted for every hand. Open.
+
+## Built: how it looks when it comes back
+
+`src/gen/shipkit/roguecruiserback.js` draws it from what it remembers of you (`sim/roguecruiserback.js`): `escapes`, 1 to 3, and `plated`, the kind of weapon that hurt it most. `rogueCruiserSteps(back)` keeps one shape, for the memory the run has (`buildView` is handed it), so nothing is drawn anew in a fight. Far off it has its stripes, plates and cages too.
+
+- **Stripes:** an ivory one right across each fin for each escape, on both broad faces, five units wide.
+- **Scars:** two burnt places in its skin at the first escape, two more at each after it, always the same ones, each with a crooked plate nailed over a part of it.
+- **Bolted on again:** bronze boards over a burnt band at the root of a fin, one more fin each time. Its first engine is of other metal from the second escape, its third from the third.
+- **Plates,** seven of them, each standing off the skin, told apart by shape and by light:
+  - against energy, bright mirrors in a thin dark frame;
+  - against solid shot, thick dark slabs, one on another, with bronze bolts;
+  - against rockets, pale grids of bars held well off the hull;
+  - against acid, pale tiles lapping aft like a roof's.
+- **Cages:** bars round each engine, open where another engine stands. One goes with its engine.
+- **What it costs:** nothing that can be measured on High (5.4 ms a frame in its fight, as before). The ship is now drawn a part at a time: no step over 4.2 ms once warm, where the whole drawing was one of 14.
+- **To see it:** `npm run shot -- rogue-cruiser-back` (all kinds in a row), `rogue-cruiser-returned` and `rogue-cruiser-returned-seat` (in the fight).

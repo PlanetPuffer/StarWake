@@ -2,19 +2,19 @@
 // Its whole armoured skin slides back along the hull until it slams against three engines, each off another ship, and its rear edge folds out into
 // three heat fins. On the bare neck it leaves, six guns out of three navies run out on raking arms, and the point parts into prongs. Where all of
 // it stands is its plan's (gen/roguecruiserplan.js), and what moves is named as the plan names it: each part comes off with all it carries and
-// leaves a stump. `roughs`: the plates nailed over those stumps when it comes back, none drawn until they are asked for (`roughPlate`).
+// leaves a stump. What it wears when it comes back is in roguecruiserback.js.
 import * as THREE from 'three';
 import { DEFENCE_PAINTS } from '../palettes.js';
-import { ENGINES, FINS, GUNS, MUZZLE, PARTS, PEAKS, PRONGS, PROW, SKIN, drawnIn, finFrame, finTurn, runOut, slid } from '../roguecruiserplan.js';
+import { ENGINES, FINS, GUNS, MUZZLE, PEAKS, PRONGS, PROW, SKIN, drawnIn, finFrame, finTurn, runOut, slid } from '../roguecruiserplan.js';
 import { armoured, cutBox, hash, hazard, lights, loft, pipes } from '../warships/bargeparts.js';
 import { panel, stood } from '../warships/ringwork.js';
-import { STOCKS } from './kit.js';
+import { cage, plates, scars, straps, stripes } from './roguecruiserback.js';
 
 const { mouth: MOUTH, tail: TAIL } = SKIN, TAU = Math.PI * 2;
 const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 /** Worn bare steel and the rogues' own hard red. `mark` is hazard yellow; `iron` and `keen` the Compact's ivory and blue, `bar` the Hegemony's bronze, `flesh` the Bloom's violet shell: the prizes. `lamp`, `vein`, `fibre` and `primer` are metal by how hot it is, nearest the fire first; `heat` the windows. */
 export const PALETTE = Object.freeze({ ...DEFENCE_PAINTS.rogue, body: 0xb6bcc4, patch: 0xdedacd, dark: 0x7d8592, metal: 0xe2e5e8, accent: 0xd8301f, fire: 0xff4a1c, glow: 0xff5a26, engine: 0xff4a1c, finish: 'worn', rim: 0x454c5a, fill: 0.37 });
-export const PAINTS = Object.freeze({ mark: C(0xe8b41e), iron: C(0xe6dfcd), keen: C(0x3a86e0), bar: C(0xc8742e), flesh: C(0x8a63ad), skin: C(0x9dff50, 1.1), heat: C(0xffdca0, 2.1), lamp: C(0xff7a20, 1.25), vein: C(0xf23c0a, 1.7), fibre: C(0xa42408, 1.2), primer: C(0x74443a) });
+export const PAINTS = Object.freeze({ mark: C(0xe8b41e), iron: C(0xe6dfcd), keen: C(0x3a86e0), bar: C(0xc8742e), flesh: C(0x8a63ad), skin: C(0x9dff50, 1.1), heat: C(0xffdca0, 2.1), lamp: C(0xff7a20, 1.25), vein: C(0xf23c0a, 1.7), fibre: C(0xa42408, 1.2), primer: C(0x74443a), glass: C(0xdff0ff, 1.15) });
 /** What a fin's metal gives off and is painted at each of four heats, cold to white: cold, it is the red of her skin. */
 export const HEATS = Object.freeze([
   { lamp: C(0xc42a1c), vein: C(0xce2d1e), fibre: C(0xd8301f), primer: C(0x8d8f96) },
@@ -38,26 +38,6 @@ function brick(k, [w, h, l], [x, y, z], paint, a = 0) {
 const near = (k, draw) => k.detail(draw);
 /** Yellow and black bars, only where something moves. */
 const warn = (k, h, j, z, u) => k.repainted({ accent: 'mark' }, () => hazard(k, h, j, z, u, { bar: 0.6, rise: 0.3 }));
-
-// ---------- what comes off, and the plates over where it was ----------
-const OFF = PARTS.filter((p) => p.off).map((p) => p.name), RACKED = STOCKS; // the first of them are rounds of a rack each, the rest parts
-/** How the plate over the stump of part `name` is shown: `{ stock }`, the rack whose one round it is, or `{ part }`, a part that is hidden till then; null for one that gets none. */
-export function roughPlate(name) {
-  const i = OFF.indexOf(name);
-  return i < 0 || name.startsWith('peak') ? null : i < RACKED ? { stock: i } : { part: `rough ${name}` };
-}
-function rough(k, name, draw) {
-  const { stock, part } = roughPlate(name);
-  if (part) k.move([0, 0, 0], () => ({}), draw, { far: true, name: part }); else k.load(stock, 0, draw);
-}
-/** Odd bits of plate nailed crosswise over a hole `w` by `l`, lying flat with +y out, on three different hulls' paint. */
-function boards(k, w, l, salt) {
-  for (let i = 0; i < (k.fine ? 3 : 1); i++) {
-    const a = (hash(i, salt) - 0.5) * 0.7, z = (i - 1) * l * 0.42;
-    brick(k, [w * (1.7 + 0.4 * hash(i, salt + 1)), 0.5, l * 0.86], [(hash(i, salt + 2) - 0.5) * w * 0.4, 0.25 + 0.34 * (i % 2), z], ['patch', 'iron', 'bar'][(i + salt) % 3], a);
-  }
-  near(k, () => { for (const x of [-0.7, 0.7]) brick(k, [0.4, 0.3, l * 1.9], [x * w, 0.9, 0], 'dark'); }); // two straps over them
-}
 
 // ---------- the point ----------
 function point(k) {
@@ -84,7 +64,6 @@ function neck(k) {
   // Its fore end, what is left when the point is gone: a stub with its plate torn back.
   loft(k, [[PROW.foot - 1.4, cutBox(2.1, 2.3, 0.7)], [PROW.foot + 5, cutBox(2.3, 2.5, 0.8)]], { paint: () => 'soot', ends: ['dark', null] });
   near(k, () => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, r = [1.9 * Math.sin(a), 2.1 * Math.cos(a)]; k.rod([...r, PROW.foot], [r[0] * 1.1, r[1] * 1.1, PROW.foot - 2 - 1.4 * hash(i, 3)], 0.34, { r1: 0.1, seg: 4, paint: i % 2 ? 'metal' : 'dark' }); } });
-  rough(k, 'prow', () => k.turned(([x, y, z]) => [x, z, -y + PROW.foot - 1.2], () => { brick(k, [5.4, 1.1, 6], [0, 0.4, 0], 'patch'); boards(k, 1.9, 2.3, 1); }));
   plated(k, [[PROW.foot + 5, cutBox(2.3, 2.5, 0.8)], [-14, cutBox(2.8, 3, 0.9)], [-12.5, cutBox(3.2, 3.6, 1)], [0, cutBox(3.2, 3.6, 1)]], { across: 1, long: 4.6, salt: 9, of: [['dark', 0.8], ['body', 0.2]], small: 0.15, ends: [null, 'dark'] });
   for (const a of [0, 1, 2, 3]) { const p = [Math.sin(a * TAU / 4) * 3.1, Math.cos(a * TAU / 4) * 4.1]; k.rod([...p, -22], [...p, 33], 0.5, { seg: 6, paint: 'metal' }); }
   for (const [z, w, t] of [[-15.4, 3.6, 4.7], [-3.6, 5.8, 5.8], [2.2, 5.8, 5.8], [8, 5.8, 5.8]]) if (k.fine || z < 0) k.drum([0, 0], [[z, 3, 3.4, 'mark'], [z, w, t, 'mark'], [z + 1.1, w, t, 'mark'], [z + 1.1, 3, 3.4, 'mark']], { seg: 8, both: false }); // the skin rides on the after ones
@@ -146,18 +125,17 @@ function gun(k, i) {
     });
     k.move(on(pins[1], pins[2]), (s) => { const aim = s.guns?.[i], t = runOut(i, s.act ?? 0); return { turn: [(aim?.pitch ?? 0) * t, -(aim?.yaw ?? 0) * t, 0], slide: [0, 0, (aim?.kick ?? 0) * 1.4] }; }, () => set(() => (k.fine ? BARRELS[kind](k) : k.coarser(0.5, () => BARRELS[kind](k)))), { far: true, name: `${name} barrels` });
   }, { far: true, name });
-  rough(k, name, () => stood(k, from(2), way, [0, 0, -1], 1, () => boards(k, 1.1, 1.5, i)));
 }
 
 // ---------- the engines ----------
 /** One of her engines, its middle line at [x, y], from its mouth to its bell: a mouth shut with a plate, plated drum, bare works amidships behind it, and a bell. */
-function engine(k, { name, at: [x, y], z: [z0, z1], r }, { salt, of = STEEL, bare }) {
+function engine(k, i, { escapes }, { salt, of = STEEL, bare }) {
+  const { name, at: [x, y], z: [z0, z1], r } = ENGINES[i];
   const oct = (q) => cutBox(q, q, q * 0.56, x, y), at = (t) => z0 + (z1 - z0) * t;
   // The mount it hangs on: what is left when it is gone.
   if (k.fine) k.drum([x, y], [[z0 + 2.6, 0.01, 0.01, 'soot'], [z0 + 2.6, r * 0.5, r * 0.5, 'dark'], [z0 - 1.5, r * 0.5, r * 0.5, 'dark']].toReversed(), { seg: 10, both: false });
   k.rod([x * 0.35, y * 0.35, z0 + 1], [x, y, z0 + 1], r * 0.26, { seg: 6, paint: 'metal' });
   near(k, () => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + salt; k.rod([x + Math.cos(a) * r * 0.34, y + Math.sin(a) * r * 0.34, z0 + 2], [x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, z0 + 3.4 + 1.6 * hash(i, salt)], r * 0.05, { seg: 4, paint: i % 2 ? 'metal' : 'vein' }); } });
-  rough(k, name, () => k.turned(([a, b, c]) => [x + a, y - c, z0 + 2.8 + b], () => { brick(k, [r * 1.15, 0.7, r * 1.15], [0, 0.2, 0], 'dark'); boards(k, r * 0.34, r * 0.34, salt); }));
   k.move([x, y, z0], () => ({}), () => {
     plated(k, [[z0, oct(r * 0.8)], [at(0.05), oct(r * 1.02)], [at(0.22), oct(r * 1.05)]], { across: 1, long: 4, salt, of: STEEL, small: 0, ends: ['soot', 'dark'] });
     k.drum([x, y], [[z0 - 0.02, r * 0.3, r * 0.3, 'dark'], [z0 - 0.02, r * 0.66, r * 0.66, 'dark'], [z0 + 0.4, r * 0.7, r * 0.7, 'dark']].toReversed(), { seg: 12, both: false });
@@ -166,10 +144,11 @@ function engine(k, { name, at: [x, y], z: [z0, z1], r }, { salt, of = STEEL, bar
     // Bare works, where nobody put the plate back: a hot core in a cage of pipes.
     k.drum([x, y], [[at(0.21), r * 0.72, r * 0.72, 'lamp'], [at(0.23 + bare), r * 0.72, r * 0.72, 'lamp']], { seg: 14, both: false });
     const n = k.fine ? 12 : 4;
-    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * (k.fine ? 0.075 : 0.13), { seg: 4, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'vein' : 'fibre', ends: false }); }
+    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, q = r * (0.8 + 0.06 * (i % 2)); k.rod([x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.2)], [x + Math.cos(a) * q, y + Math.sin(a) * q, at(0.24 + bare)], r * (k.fine ? 0.075 : 0.13), { seg: 4, ends: false, paint: i % 5 === 2 ? 'mark' : i % 2 ? 'vein' : 'fibre', ends: false }); }
     const drum = plated(k, [[at(0.23 + bare), oct(r)], [at(0.74), oct(r)], [z1 - r * 0.58, oct(r * 0.84)]], { across: 1, long: 4.4, salt: salt + 5, of, small: 0.06 });
-    near(k, () => { for (let j = 0; j < 8; j++) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: 'metal' }); });
-    k.bell([x, y, z1], r * 0.86, r * 0.86, { both: false, still: true, long: 0.62, depth: 0.6, seg: k.fine ? 18 : 12, petals: 'metal' });
+    if (!escapes) near(k, () => { for (let j = 0; j < 8; j++) panel(k, drum, j, [at(0.6), at(0.65)], [0, 1], { rise: 0.36, paint: 'metal' }); });
+    k.bell([x, y, z1], r * 0.86, r * 0.86, { both: false, still: true, long: 0.62, depth: 0.6, seg: k.fine ? (escapes ? 14 : 18) : 12, petals: 'metal' });
+    if (escapes) cage(k, i, ENGINES[i]);
   }, { far: true, name });
 }
 
@@ -178,7 +157,7 @@ function engine(k, { name, at: [x, y], z: [z0, z1], r }, { salt, of = STEEL, bar
  * Fin `f` along -z from its hinge at the origin, its outer face up: a slab as thick as armour, its tiles in three lanes, hottest at the root, and at its end the
  * mouth its jet leaves by, a slot in heavy lips with the fire down it.
  */
-function blade(k, { long, wide, root, thick, mouth }, salt) {
+function blade(k, { long, wide, root, thick, mouth }, salt, escapes) {
   const w = (t) => root + (wide - root) * t, T = (t) => thick * (1 - 0.25 * t), out = (t) => cutBox(w(t), T(t), T(t) * 0.6);
   const h = loft(k, [[-long, out(1)], [-long * 0.5, out(0.5)], [0, out(0)]], { paint: (j, z) => (k.fine && j % 4 === 0 ? 'dark' : ['lamp', 'vein', 'fibre', 'accent'][Math.min(3, Math.floor((-z / long) * 4.6))]), ends: [null, 'dark'], step: long / 4 });
   const lay = (j, t0, t1, u, paint, rise, cut = 0) => panel(k, h, j, [-long * t1 + 0.12, -long * t0 - 0.12], u, { rise, paint, cut });
@@ -190,6 +169,8 @@ function blade(k, { long, wide, root, thick, mouth }, salt) {
     for (const j of [2, 6]) { let t = 0.04; for (const [paint, to] of HOT) { lay(j, t, to, [0.03, 0.97], paint, 0.2); t = to; } }
   });
   for (let j = 0; j < 8; j += k.fine ? 1 : 4) lay(j, 0.86, 0.985, [0.02, 0.98], 'metal', 0.5);
+  stripes(k, h, long, escapes);
+  if (salt < escapes) straps(k, h, long, root); // one more fin has been off at each escape
   // The mouth: its end is closed but for the slot; heavy lips stand round that, and the fire lies down it.
   const [mw, mh, lip] = [mouth.wide, mouth.high, mouth.lip], slot = (d) => cutBox(mw + d, mh + d, 0.35 + d * 0.5), E = -long - lip;
   loft(k, [[E, slot(0.75)], [-long + 0.1, slot(1)], [-long + 0.4, slot(1)]], { paint: () => 'dark', ends: [null, null] });
@@ -209,31 +190,49 @@ function shoulder(z) {
   const i = z < SHEET[1][0] ? 0 : 1, t = (z - SHEET[i][0]) / (SHEET[i + 1][0] - SHEET[i][0]), [w, h, c] = [1, 2, 3].map((n) => SHEET[i][n] + (SHEET[i + 1][n] - SHEET[i][n]) * t);
   return [w - c / 2, h - c / 2];
 }
-function skin(k) {
-  k.move([0, 0, 0], (s) => ({ slide: [0, 0, slid(s.act ?? 0)] }), () => {
-    const h = plated(k, SHEET.map(([z, ...o]) => [z, cutBox(...o)]), { across: 2, long: 7.4, salt: 15, of: RED, small: 0.03, rise: 0.16, gone: 0.01, ends: [null, null] });
+/** Her sheath and what rides on it: a generator, the sheath first and then a thing at a time. */
+function* skin(k, { escapes, plated: kind }) {
+  let sheath, h;
+  k.move([0, 0, 0], (s) => ({ slide: [0, 0, slid(s.act ?? 0)] }), (part) => {
+    sheath = part;
+    h = plated(k, SHEET.map(([z, ...o]) => [z, cutBox(...o)]), { across: 2, long: 7.4, salt: 15, of: RED, small: 0.03, rise: 0.16, gone: 0.01, ends: [null, null] });
     // It is hollow: a lip at its mouth, its dark inside, and a ring at its rear edge.
     loft(k, [[MOUTH - 0.05, cutBox(3.45, 5.5, 1.1)], [MOUTH + 0.1, cutBox(3.9, 6, 1.3)]], { paint: () => 'metal', ends: [null, null] });
     k.turned(([x, y, z]) => [-x, y, z], () => loft(k, [[MOUTH, cutBox(3.45, 5.5, 1.1)], [-24, cutBox(8.2, 8, 2.35)], [TAIL, cutBox(9.2, 8.6, 2.55)]], { paint: () => 'soot', ends: [null, null] })); // (turned inside out)
     loft(k, [[TAIL, cutBox(9.6, 9, 2.7)], [TAIL + 0.1, cutBox(5.8, 5.8, 1.4)]], { paint: () => 'dark', ends: [null, null] });
     for (let j = 0; j < 8; j++) { if (k.fine || j % 2 === 0) panel(k, h, j, [MOUTH + 0.2, MOUTH + 2.2], [0, 1], { rise: 0.42, paint: 'metal' }); near(k, () => panel(k, h, j, [TAIL - 2.6, TAIL - 0.2], [0, 1], { rise: 0.5, paint: 'dark' })); } // its lips
     near(k, () => { for (const j of [2, 6]) warn(k, h, j, [-9.4, -7], [0.05, 0.95]); });
-    panel(k, h, 2, [-23, -14], [0.12, 0.62], { rise: 0.4, paint: 'iron' }); near(k, () => panel(k, h, 2, [-20, -18], [0.12, 0.62], { rise: 0.5, paint: 'keen' })); // a plate off somebody's navy
-    panel(k, h, 0, [-31, -24], [0.3, 0.95], { rise: 0.4, paint: 'bar' });
+  }, { far: true, name: 'skin' });
+  const on = (draw) => k.ride(sheath, false, draw);
+  yield;
+  on(() => {
+    if (kind) plates(k, h, kind); else {
+      panel(k, h, 2, [-23, -14], [0.12, 0.62], { rise: 0.4, paint: 'iron' }); near(k, () => panel(k, h, 2, [-20, -18], [0.12, 0.62], { rise: 0.5, paint: 'keen' })); // a plate off somebody's navy
+      panel(k, h, 0, [-31, -24], [0.3, 0.95], { rise: 0.4, paint: 'bar' });
+    }
+    scars(k, h, escapes);
+  });
+  yield;
+  on(() => {
     // Its bridge rides on it, low.
     const house = plated(k, [[-20, cutBox(1.6, 0.6, 0.2, -1.5, 9)], [-16.5, cutBox(3.2, 1.9, 0.6, -1.5, 10)], [-8, cutBox(3.4, 2.1, 0.6, -1.5, 10.2)]], { faces: [0, 1, 2, 6, 7], across: 1, long: 3, salt: 3, of: STEEL, small: 0.3 });
     for (const j of [2, 6]) panel(k, house, j, [-16.2, -9], [0.3, 0.8], { rise: 0.2, paint: 'heat' });
     brick(k, [4.2, 0.8, 0.5], [-1.5, 10.7, -17], 'heat');
     near(k, () => { for (const j of [3, 5]) lights(k, h, j, 0.5, [-30, -11], { gap: 2, wide: 0.7, tall: 0.35, off: 0.3, on: 0.7, salt: j }); });
-    FINS.forEach((f, i) => {
+  });
+  for (const [i, f] of FINS.entries()) {
+    yield;
+    on(() => {
       const out = f.out, n = [out[1], -out[0], 0], foot = (x, y, z) => f.at.map((v, c) => v + n[c] * x + out[c] * y + (c === 2 ? z : 0));
       // Its hinge: two lugs, and the scorched root between them, which is all that stays when it is shot off.
       if (k.fine) for (const s of [1, -1]) k.rod(foot(s * f.root * 1.1, -0.7, 0.4), foot(s * f.root * 1.32, -0.7, 0.4), 2.8, { seg: 8, paint: 'metal' });
       stood(k, foot(0, -0.9, -0.6), out, [0, 0, 1], 1, () => brick(k, [f.root * 1.9, 1.8, 1.6], [0, 0, 0], 'primer'));
-      k.move(f.at, (s) => ({ turn: finTurn(i, s.act ?? 0, s.lean ?? 0) }), () => { const { way, face } = finFrame(i, 0); stood(k, f.at, face.toArray(), way.toArray(), 1, () => blade(k, f, i)); }, { far: true, name: f.name });
-      rough(k, f.name, () => stood(k, foot(0, 0.4, 0), out, [0, 0, -1], 1, () => boards(k, f.root * 0.62, 1.5, i + 4)));
+      k.move(f.at, (s) => ({ turn: finTurn(i, s.act ?? 0, s.lean ?? 0) }), () => { const { way, face } = finFrame(i, 0); stood(k, f.at, face.toArray(), way.toArray(), 1, () => blade(k, f, i, escapes)); }, { far: true, name: f.name });
     });
-    PEAKS.forEach(({ name, foot, at }) => {
+  }
+  for (const { name, foot, at } of PEAKS) {
+    yield;
+    on(() => {
       const s = Math.sign(at[0]);
       /** Across her shoulder at `z`: a low hump `w` to either side along it, `h` proud of it, its edges sunk in it. */
       const lying = (z, w, h) => {
@@ -251,17 +250,25 @@ function skin(k) {
         lit(k, at[0], at[1], at[2] + 0.2, 0.45);
       }, { far: true, name });
     });
-  }, { far: true, name: 'skin' });
+  }
 }
 
-export function rogueCruiser(k) {
-  skin(k); // first: her fins are the parts after it
+/** Her whole drawing, by what she remembers of you (sim/roguecruiserback.js): how often she got away, and the kind of weapon her plates are against. A section at a time. */
+export function* drawing(k, { escapes = 0, plated: kind = null } = {}) {
+  const back = { escapes, plated: kind }, other = [['bar', 0.6], ['primer', 0.25], ['patch', 0.15]];
+  yield* skin(k, back); // first: her fins are the parts after it
+  yield;
   point(k);
   neck(k);
-  GUNS.forEach((_, i) => gun(k, i));
-  engine(k, ENGINES[0], { salt: 31, bare: 0.28 });
-  engine(k, ENGINES[1], { salt: 47, bare: 0.24, of: [['iron', 0.7], ['keen', 0.12], ['patch', 0.18]] }); // one off a Compact ship
-  engine(k, ENGINES[2], { salt: 71, bare: 0.3 });
+  yield;
+  for (let i = 0; i < GUNS.length; i++) { gun(k, i); yield; }
+  engine(k, 0, back, { salt: 31, bare: 0.28, of: escapes > 1 ? other : STEEL }); // (shot off, and another bolted on)
+  yield;
+  engine(k, 1, back, { salt: 47, bare: 0.24, of: [['iron', 0.7], ['keen', 0.12], ['patch', 0.18]] }); // one off a Compact ship
+  yield;
+  engine(k, 2, back, { salt: 71, bare: 0.3, of: escapes > 2 ? other : STEEL });
 }
+/** All of it at once. */
+export function rogueCruiser(k, back) { for (const _ of drawing(k, back)); }
 /** How far each of her dials goes, for the drawing check: open, her point parted, her fins leaning, her guns swung. */
 export const TRAVEL = Object.freeze({ act: [0, 1], parted: [0, 1], lean: [-0.55, 0.55], turretYaw: [-0.6, 0.6], turretPitch: [-0.6, 0.6] });
