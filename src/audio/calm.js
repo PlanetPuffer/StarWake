@@ -45,20 +45,27 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
   let origin = null, bar = 0;    // the clock time of bar 0, and a bar's seconds
   let planned = -1;              // the last bar laid out
   let wanted = null, near = false;
+  let last = null;               // the last pack asked for: what comes back after a fight
   let now = null;                // the piece playing
   const leaving = [];            // pieces falling, until they are out
-  const kept = new WeakMap();    // the sounds that come again and again, by their packed bytes
+  const kept = new Map();        // by pack: its sounds that come again and again, by their packed bytes
   const timeOf = (b) => origin + b * bar;
 
-  function soundOf(layer, n, name) {
-    const bytes = layer.pieces[n];
-    const sound = kept.get(bytes) ?? { buffer: null, failed: false };
-    if (!sound.asked) {
-      sound.asked = true;
-      unpack(bytes, layer.rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
-      if (LOOPS.includes(name) || (name === 'bed' && n === 0)) kept.set(bytes, sound); // a bed's start too: a piece begins with it
+  /** Piece `n` of layer `name` of `pack`, unpacked or on its way to be. */
+  function soundOf(pack, name, n) {
+    const { pieces, rate } = pack.layers[name], bytes = pieces[n], known = kept.get(pack)?.get(bytes);
+    if (known) return known;
+    const sound = { buffer: null, failed: false };
+    unpack(bytes, rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
+    if (LOOPS.includes(name) || (name === 'bed' && n === 0)) { // a bed's start too: a piece begins with it
+      if (!kept.has(pack)) kept.set(pack, new Map());
+      kept.get(pack).set(bytes, sound);
     }
     return sound;
+  }
+  /** Only the sounds of what plays, what falls and what comes next are kept. */
+  function letGo() {
+    for (const pack of kept.keys()) if (pack !== last && pack !== now?.pack && !leaving.some(({ piece }) => piece.pack === pack)) kept.delete(pack);
   }
   const create = (pack) => {
     const all = lane(out);
@@ -67,7 +74,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
   /** Layer `name` of `piece` from bar `b`, `at` loud. */
   function take(piece, name, b, at = 1) {
     const layer = piece.pack.layers[name], to = lane(piece[name]?.node ?? piece.all.node, at);
-    const one = { name, layer, start: b, to, next: 0, sound: null, sources: [] };
+    const one = { name, layer, start: b, to, next: 0, sound: null, sources: new Set() };
     piece.takes.push(one);
     return one;
   }
@@ -129,7 +136,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       for (;;) {
         const b = one.start + one.next * long;
         if (one.next >= one.layer.pieces.length || clock < timeOf(b - AHEAD)) break;
-        one.sound ??= soundOf(one.layer, one.next, one.name);
+        one.sound ??= soundOf(piece.pack, one.name, one.next);
         if (one.sound.buffer === null && !one.sound.failed) break;
         const last = one.next === one.layer.pieces.length - 1, end = timeOf(last ? one.start + one.layer.bars : b + long);
         // late: the rest of it, from the next bar
@@ -140,8 +147,11 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
           source.connect(edge.node);
           edge.go(from - lead, [[from - lead + (lead ? SEAM : 0.3), 1], [end - SEAM / 2, 1], [end + SEAM / 2, 0]]);
           source.start(from - lead, from - lead - timeOf(b) + spare);
-          source.onended = () => edge.node.disconnect();
-          one.sources.push(source);
+          source.onended = () => {
+            edge.node.disconnect();
+            one.sources.delete(source);
+          };
+          one.sources.add(source);
         }
         one.sound = null;
         one.next++;
@@ -158,11 +168,16 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     leaving.push({ piece, end: way.at(-1)[0] });
   }
   /** What `pack` starts with. */
-  const firstOf = (pack) => [...loopsOf(pack), 'bed'].map((name) => soundOf(pack.layers[name], 0, name));
+  const firstOf = (pack) => [...loopsOf(pack), 'bed'].map((name) => soundOf(pack, name, 0));
 
   return {
     /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it; null, what plays falls at once. */
-    play(pack) { wanted = pack; },
+    play(pack) {
+      wanted = pack;
+      if (!pack || pack === last) return;
+      last = pack;
+      letGo();
+    },
     /** Whether something great is near: the swell comes, when it may. */
     near(on) { near = on; },
     /** Whether what is to play cannot: one of its first sounds would not be unpacked. */
@@ -201,10 +216,13 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
           for (const one of piece.takes) for (const s of one.sources) s.stop();
           piece.all.node.disconnect();
           leaving.splice(i, 1);
+          letGo();
         }
       }
     },
     /** What is laid out, for the tests and the tools: `[layer, bar it starts in]` of the piece playing. */
     laid: () => now?.takes.map((x) => [x.name, x.start]) ?? [],
+    /** The packs with sounds kept unpacked, for the tests and the tools. */
+    held: () => [...kept.keys()],
   };
 }

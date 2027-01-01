@@ -107,13 +107,14 @@ test('a pack that does not come is waited for 4 s, and then left for this stretc
   assert.ok(band(6.9) > 0);
 });
 
-test('a new sector draws again, and is fetched only with sound on', async (t) => {
+test('a new sector draws another piece, and it is fetched only with sound on', async (t) => {
   const { audio, asked, to, calm } = await flown(t);
   await to(20);
   audio.setMusic(8, 'belt');
-  await to(24);
-  assert.deepEqual(asked, [CALM[0].file], 'kept, not fetched twice');
-  assert.ok(calm(23) > 0.1, 'the same piece plays on');
+  await to(26);
+  assert.equal(asked.length, 2);
+  assert.ok(asked[0] !== asked[1], 'the same piece twice running');
+  assert.ok(calm(21) > 0.1 && calm(25) > 0.1, 'a hole between the two');
   const off = [], { every, later } = fakeTimer(), silent = createAudio(fakeContext().Ctx, { every, later, packs: createPacks((f) => { off.push(f); return new Promise(() => {}); }) });
   silent.setMusic(1, 'belt');
   silent.resume();

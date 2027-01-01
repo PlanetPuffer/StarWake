@@ -1,36 +1,38 @@
-// The packs of recorded music as they are wanted: each fetched once, from beside the page, and kept for every sound built.
+// The packs of recorded music as they are wanted: each fetched from beside the page, and kept for every sound built while its sector and the
+// next last; the page's own cache makes a second fetch cheap.
 import { readPack } from './pack.js';
 
 const fromPage = (file) => fetch(new URL(`music/${file}`, document.baseURI));
 
-/** The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is no page to fetch from. One that fails is `broken`, without a word, until `again`. */
+/** The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is no page to fetch from. One that fails is broken, without a word, until the next `turn`. */
 export function createPacks(get = globalThis.document ? fromPage : null) {
-  const kept = new Map(); // by file: the pack; 'coming', or 'broken'
-  const ask = async (file) => {
+  const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
+  let before = null, here = null; // the files of the last sector's piece, which may still be heard, and this one's
+  const ask = async (file, own) => {
     try {
       const answer = await get(file);
-      kept.set(file, answer.ok ? readPack(await answer.arrayBuffer()) : 'broken');
-    } catch {
-      kept.set(file, 'broken');
-    }
+      if (answer.ok) own.pack = readPack(await answer.arrayBuffer());
+    } catch { /* broken */ }
+    own.coming = false;
   };
   return {
     /** Has `piece` fetched, if it has not been asked for. */
     want({ file }) {
       if (kept.has(file)) return;
-      kept.set(file, get ? 'coming' : 'broken');
-      if (get) ask(file);
+      const own = { coming: Boolean(get), pack: null };
+      kept.set(file, own);
+      if (get) ask(file, own);
     },
     /** `piece`'s pack; or null: not asked for, still on its way, or broken. */
-    of({ file }) {
-      const pack = kept.get(file);
-      return typeof pack === 'object' ? pack : null;
-    },
+    of: ({ file }) => kept.get(file)?.pack ?? null,
     /** Whether `piece` may still come. */
-    coming: ({ file }) => kept.get(file) === 'coming',
+    coming: ({ file }) => kept.get(file)?.coming ?? false,
     /** `piece` could not be unpacked. */
-    drop({ file }) { kept.set(file, 'broken'); },
-    /** A new sector: what was broken may be asked for once more. */
-    again() { for (const [file, pack] of kept) if (pack === 'broken') kept.delete(file); },
+    drop({ file }) { kept.set(file, { coming: false, pack: null }); },
+    /** A new sector, whose piece is `piece`: only that and the last sector's are kept, and what was broken may be asked for once more. */
+    turn({ file }) {
+      if (file !== here) [before, here] = [here, file];
+      for (const [name, { coming, pack }] of kept) if ((name !== before && name !== here) || !(coming || pack)) kept.delete(name);
+    },
   };
 }

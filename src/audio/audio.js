@@ -176,7 +176,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       if (seed === music?.seed && environment === music.environment) return;
       draw ??= createTurns(CALM, createRng(seed).fork('music'));
       music = { seed, environment, piece: draw() };
-      packs.again();
+      packs.turn(music.piece);
       if (sound) fetchPack();
       sound?.setMusic(music);
       example?.setMusic(music);
