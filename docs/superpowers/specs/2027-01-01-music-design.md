@@ -101,7 +101,7 @@ What is played once starts `spare` (0.1 s) before its beat, at the very start of
 ### One file or not
 
 **(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and has a folder `music/` beside it, 7.0 MB with the four calm pieces and the fight's. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+So the page stays one file and has a folder `music/` beside it, 8.5 MB with the four calm pieces and two fights'. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
 Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
@@ -299,8 +299,9 @@ One level up a bar, and a drum fill under a step to 3 or 4; down one level every
 
 | Style | Score and pack | Bar, key | What the layers are |
 |---|---|---|---|
-| Orchestra (Built) | `orchestra-fight`, 1.2 MB | four beats, D minor | the strings' run, low strings, brass, the horns' tune |
-| The chase (pack built; not yet drawn by any fight) | `chase-fight`, 0.9 MB | two bars of seven eighths to the clock's bar (182 a minute for a quarter note, 2.5 % quicker than the sample); D minor, a tone under the sample | the plucked riff with its hook, the growl and cellos, tubas and trombones, the sample's own tune on horns, trombones and violins, once every four bars of the clock; no second tune |
+| Orchestra | `orchestra-fight`, 1.2 MB | four beats, 104 a minute; D minor | the strings' run, low strings, brass, the horns' tune |
+| The chase | `chase-fight`, 0.9 MB | two bars of seven eighths to the clock's bar (182 a minute for a quarter note, 2.5 % quicker than the sample); D minor, a tone under the sample | the plucked riff with its hook, the growl and cellos, tubas and trombones, the sample's own tune on horns, trombones and violins, once every four bars of the clock; no second tune |
+| The synths | `synth-fight`, 1.5 MB | four beats, 104 where the sample had 106; D minor, four half steps down | the sample's arpeggio, its eighth-note bass for low strings, its pad wide open for brass, its own tune; made from its material, for it had none: the pulse, the fills, the heartbeat and the low choir |
 
 **Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 

@@ -22,8 +22,8 @@ if (!isMainThread) {
   const { seated } = await import('./hall.mjs');
   const band = { ...await import('./blown.mjs'), ...await import('./struck.mjs'), ...await import('./pipes.mjs'), ...await import('./synth.mjs'), ...await import('./plucked.mjs'), ...await import('./wind.mjs') }, { used, ...section } = (await import('./recorded.mjs')).recorded(notes);
   Object.assign(band, section);
-  const heard = band[part.split('.').at(-1)](parts()[part], length); // from seats in the hall, or close by, as it is
-  const { near, far } = heard.near ? heard : seated(heard, length, { dry: NEAR[part] ?? DRY[part.split('.').at(-1)], seed: (WAS[part] ?? part).length });
+  const played = band[part.split('.').at(-1)](parts()[part], length); // in seats, or as the ears have it
+  const { near, far } = played.near ? played : seated(played, length, { dry: NEAR[part] ?? DRY[part.split('.').at(-1)], seed: (WAS[part] ?? part).length });
   writeFileSync(file, Buffer.concat([...near, far].map((b) => Buffer.from(b.buffer, b.byteOffset, b.byteLength))));
   writeFileSync(`${file}.json`, JSON.stringify(Object.keys(used)));
   parentPort.postMessage('done');
