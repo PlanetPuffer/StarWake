@@ -13,14 +13,16 @@ export const creep = (rise, [first, ...rest]) => [{ ...first, rise }, ...rest];
 /** `table[instrument][midi]`: what is out of tune as recorded or played, in half steps, by what the stems measured (tuned.py). */
 export const trimmer = (table) => (name, line) => line.map((x) => ({ ...x, midi: x.midi + (table[name]?.[x.midi] ?? 0) }));
 
-/** Hands for `chords`, each `[bar, low note, four voices]`, the last one only the end. */
+/** Hands for `chords`, each `[bar, low note, four voices]`, the last one only the end. A line of the organ's sounds by its number (its tuning,
+ * its overtones): with `first`, the chord that the sample's organ began at, a line has the number it had there, and so the sample's very sound. */
 export function hands(chords) {
-  const spans = (from, to) => chords.slice(0, -1).map((c, n) => [c[0], chords[n + 1][0], c[1], c[2]]).filter(([a]) => a >= from && a < to);
+  const round = chords.length - 1, as = (n, first) => (n - first + round) % round;
+  const spans = (from, to) => chords.slice(0, -1).map((c, n) => [c[0], chords[n + 1][0], c[1], c[2], n]).filter(([a]) => a >= from && a < to);
   return {
     /** An organ that breathes once a chord; `line(a, b)` is its loudness through the chord from bar a to b. */
-    breaths: (from, to, line, more) => [0, 1, 2, 3].flatMap((k) => spans(from, to).map(([a, b, , voices]) => under([[a - 0.25, voices[k], (b - a) * 0.5], [a - 0.25 + (b - a) * 0.5, voices[k], (b - a) * 0.5 + 0.35]], line(a, b), more))),
+    breaths: (from, to, line, more, first) => [0, 1, 2, 3].flatMap((k) => spans(from, to).map(([a, b, , voices, n]) => under([[a - 0.25, voices[k], (b - a) * 0.5], [a - 0.25 + (b - a) * 0.5, voices[k], (b - a) * 0.5 + 0.35]], line(a, b), first === undefined ? more : { ...more, as: k * round + as(n, first) }))),
     /** The low note of each, and its octave. */
-    deep: (from, to, line) => spans(from, to).flatMap(([a, b, low]) => [low, low + 12].map((m, n) => under([[a - 0.1, m, (b - a) / 2], [(a + b) / 2 - 0.1, m, (b - a) / 2 + 0.2]], line.map(([x, v]) => [x, v * (n ? 0.75 : 1)]), { rise: 0.9, fall: 0.6, sung: 0 }))),
+    deep: (from, to, line, first) => spans(from, to).flatMap(([a, b, low, , c]) => [low, low + 12].map((m, n) => under([[a - 0.1, m, (b - a) / 2], [(a + b) / 2 - 0.1, m, (b - a) / 2 + 0.2]], line.map(([x, v]) => [x, v * (n ? 0.75 : 1)]), { rise: 0.9, fall: 0.6, sung: 0, as: first === undefined ? first : as(c, first) * 2 + n }))),
     /** Voice `k` in strings from bar `from`, in the middle of a chord if need be, creeping in. */
     voice: (k, from, to, line) => creep(2.4, under(spans(0, to).filter(([, b]) => b > from).map(([a, b, , v]) => [Math.max(a, from), v[k], b - Math.max(a, from)]), line)),
   };

@@ -12,16 +12,16 @@ const vowel = (f) => 1 + MOUTH.reduce((s, [at, much]) => s + much * Math.exp(-0.
  */
 export const pipes = (lines, length) => {
   const seats = [-7, -4.2, -1.4, 1.4, 4.2, 7].map((x, n) => ({ x, z: 19 + (n % 2), buf: new Float32Array(length) }));
-  lines.forEach((line, k) => RANKS.forEach(([times, loud, overtones, opens], r) => {
-    const own = chance(700 + k * 31 + r), start = Math.max(0, Math.floor(line[0].at * RATE)), { rise = 1.6, sung = 0.4 } = line[0], { to, fall = 1.1 } = line.at(-1);
+  lines.forEach((line, n) => RANKS.forEach(([times, loud, overtones, opens], r) => {
+    const k = line[0].as ?? n, own = chance(700 + k * 31 + r), start = Math.max(0, Math.floor(line[0].at * RATE)), { rise = 1.6, sung = 0.4 } = line[0], { to, fall = 1.1 } = line.at(-1);
     const top = Math.max(...line.map(({ midi }) => hz(midi))) * times, many = Math.min(overtones, Math.floor(5200 / top)), off = own.normal() * 1.8, { buf } = seats[(k * 2 + r) % 6];
     if (many < 1 || Math.min(...line.map(({ midi }) => hz(midi))) * times < 27) return;
     const falls = Array.from({ length: many }, (_, h) => (0.8 + 0.4 * own()) * (h % 2 ? 0.7 : 1)), breath = biquad('band', Math.min(top * 2, 3000), 1.2), sway = 0.11 + 0.08 * own(), tremble = own() * 6;
-    let n = 0, p = own() * 6, e = 0, amps = [], stop = Math.floor((to + fall * 6) * RATE);
+    let on = 0, p = own() * 6, e = 0, amps = [], stop = Math.floor((to + fall * 6) * RATE);
     for (let i = start; i < stop && i < length; i++) {
       const t = i / RATE;
-      while (n + 1 < line.length && t >= line[n + 1].at) n++;
-      const x = line[n], before = line[n - 1]?.midi ?? x.midi, s = clamp((t - x.at) / (x.slide ?? 0.3), 0, 1), midi = x.midi + (before - x.midi) * (0.5 + 0.5 * Math.cos(Math.PI * s));
+      while (on + 1 < line.length && t >= line[on + 1].at) on++;
+      const x = line[on], before = line[on - 1]?.midi ?? x.midi, s = clamp((t - x.at) / (x.slide ?? 0.3), 0, 1), midi = x.midi + (before - x.midi) * (0.5 + 0.5 * Math.cos(Math.PI * s));
       const want = t < to ? x.v + ((x.w ?? x.v) - x.v) * clamp((t - x.at) / (x.to - x.at), 0, 1) : 0, came = Math.min(1, (t - line[0].at) / rise);
       e += (want - e) / ((t < to ? 0.22 : fall) * RATE);
       const f = hz(midi) * times * 2 ** ((off + 1.5 * Math.sin(2 * Math.PI * sway * t + r) + 2.5 * sung * Math.sin(2 * Math.PI * 4.3 * t + tremble)) / 1200);

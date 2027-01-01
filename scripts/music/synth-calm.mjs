@@ -28,11 +28,11 @@ export function parts() {
   const lights = (from, to) => beats(from, to).map(([b, n]) => { const v = CHORDS.findLast(([a]) => a <= b + 1e-6)[2]; return { at: time(b), midi: [v[1], v[3], v[2] + 12, v[3], v[2], v[1] + 12][n % 6], v: [0.9, 0.5, 0.7, 0.75, 0.5, 0.6][n % 6] }; });
   const breath = (a, b) => [[a - 0.25, 0.14], [(a + b) / 2, 0.34], [b + 0.1, 0.12]], soft = { rise: 1.6, fall: 0.8, sung: 0.3 }, low = [[0, 0.42], [4, 0.34], [22, 0.34], [26, 0.42]];
   return {
-    'air.ship': [{ at: 0, to: 63, v: 1, soft: 3, round: 60 }],
-    'bed.pipes': breaths(0, 13, breath, soft), 'bed.deep.pipes': deep(0, 13, low), 'bed.tick': ticks(0, 13), 'bed.glow': lights(0, 13),
+    'air.ship': [{ at: time(4), to: time(9), v: 1, soft: time(1), round: time(4) }],
+    'bed.pipes': breaths(0, 13, breath, soft, 1), 'bed.deep.pipes': deep(0, 13, low, 1), 'bed.tick': ticks(0, 13), 'bed.glow': lights(0, 13),
     'bed.violins': { held: [trimmed('violins', creep(2.4, held(81, [[0, 0.31], [2, 0.34], [7, 0]])))] },
     'first.warm': under(tune(SYNTHS, 0, 4, 2.4), warm, { slide: 0.24 }), 'second.warm': under(tune(SYNTHS, 8, 8, 2.4), warm, { slide: 0.24 }),
-    'swell.under.pipes': breaths(13, 26, breath, soft), 'swell.under.deep.pipes': deep(13, 26, low), 'swell.tick': ticks(13, 26), 'swell.glow': lights(13, 26),
+    'swell.under.pipes': breaths(13, 26, breath, soft, 1), 'swell.under.deep.pipes': deep(13, 26, low, 1), 'swell.tick': ticks(13, 26), 'swell.glow': lights(13, 26),
     'swell.solo': { held: [trimmed('solo', creep(1.4, under(second, singing, { slide: 0.14 })))] },
     'swell.tune.cellos': { held: [trimmed('cellos', creep(1.2, under(second, singing, { slide: 0.14 })))] },
     'swell.pipes': breaths(13, 26, () => swell, { rise: 1.1, fall: 0.9, sung: 0.3 }).concat(breaths(19, 22, () => swell, { rise: 1.4, fall: 1.1, sung: 0.2 }).map((l) => l.map((x) => ({ ...x, midi: x.midi + 12, v: x.v * 0.6, w: x.w * 0.6 })))),
@@ -47,15 +47,21 @@ export function parts() {
   };
 }
 // Each: loudness of its loudest stretch (LU under the battle's drums), to the tail (dB), lows cut (Hz), and how many tenths of a second that
-// stretch is; or whose loudness it shares, the same player in another part.
+// stretch is; or whose loudness it shares, the same player in another part. The bed's are what gives it the sample's loudness: there its loudest
+// stretch was later, over the swell.
 export const DESK = {
-  'air.ship': [-26, -20, 0, 32], 'bed.pipes': [-20, -5, 110, 32], 'bed.deep.pipes': [-19, -13, 26, 32], 'bed.violins': [-25, -3, 300, 32], 'bed.tick': [-35, 2, 500, 32], 'bed.glow': [-23, -3, 150, 32],
+  'air.ship': [-26, -20, 0, 32], 'bed.pipes': [-20.6, -5, 110, 32], 'bed.deep.pipes': [-19.2, -13, 26, 32], 'bed.violins': [-25, -3, 300, 32], 'bed.tick': [-35.1, 2, 500, 32], 'bed.glow': [-23, -3, 150, 32],
   'first.warm': [-9.5, -6, 80, 32], 'second.warm': 'first.warm',
   'swell.under.pipes': 'bed.pipes', 'swell.under.deep.pipes': 'bed.deep.pipes', 'swell.tick': 'bed.tick', 'swell.glow': 'bed.glow', 'swell.solo': [-8.5, -6, 80, 32], 'swell.tune.cellos': [-15, -5, 80, 32],
   'swell.pipes': [-10, -5, 100, 32], 'swell.deep.pipes': [-9, -13, 26, 32], 'swell.cellos': [-12, -6, 70, 32], 'swell.violas': [-12, -6, 120, 32], 'swell.violins': [-10, -5, 240, 32], 'swell.metal': [-19, -5, 90, 32],
   'horn.violins': 'bed.violins',
 };
+/** What a part was called in the sample: its echoes go by its name, and are the sample's own. */
+export const WAS = {
+  'bed.tick': 'tick.tick', 'bed.glow': 'tick.glow', 'first.warm': 'tune.warm', 'second.warm': 'tune.warm', 'swell.solo': 'tune.solo', 'swell.tune.cellos': 'tune.cellos',
+  'swell.under.pipes': 'bed.pipes', 'swell.under.deep.pipes': 'bed.deep.pipes', 'swell.tick': 'tick.tick', 'swell.glow': 'tick.glow', 'horn.violins': 'bed.violins',
+};
 /** The layers: the film's bar they are cut from, bars with what rings after, bars after which they come again; `bed`, bars from a swell's start to the next bed. */
-export const LAYERS = { air: { from: 4, bars: 5, every: 4 }, bed: { from: 0, bars: 16, every: 13 }, first: { from: 4, bars: 13 }, second: { from: 8, bars: 9 }, swell: { from: 11, bars: 18, bed: 15 }, horn: { from: 22, bars: 7 } };
+export const LAYERS = { air: { from: 4, bars: 5, every: 4 }, bed: { from: 0, bars: 16, every: 13 }, first: { from: 4, bars: 12 }, second: { from: 8, bars: 8 }, swell: { from: 11, bars: 18, bed: 15 }, horn: { from: 22, bars: 7 } };
 /** What the last stage is set by, and how loud that was in the film (LUFS). */
-export const FULL = 'swell', LOUD = -17.5;
+export const FULL = 'swell', LOUD = -16.4;
