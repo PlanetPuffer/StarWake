@@ -9,9 +9,12 @@ const SETTLE = 0.3, RATE = 48000; // s the mix takes to come to its level: cut o
 async function render(events, seconds, which, options, seed = 5) {
   const off = new OfflineAudioContext(2, Math.ceil((seconds + SETTLE) * RATE), RATE), player = createPlayer(off, which, { ...options, rnd: dice(seed) });
   const at = new Map();
+  let fault = null; // a sound that throws would leave the context waiting for ever
   for (const [t, name, arg] of events) { const block = Math.round(((t + SETTLE) * RATE) / 128); at.set(block, [...(at.get(block) ?? []), [name, arg]]); }
-  for (const [block, calls] of at) off.suspend((block * 128) / RATE).then(() => { for (const [name, arg] of calls) player.call(off.currentTime, name, arg); off.resume(); });
-  const t0 = performance.now(), b = await off.startRendering(), cost = performance.now() - t0, from = Math.ceil(SETTLE * RATE);
+  for (const [block, calls] of at) off.suspend((block * 128) / RATE).then(() => { try { for (const [name, arg] of calls) player.call(off.currentTime, name, arg); } catch (e) { fault ??= e; } off.resume(); });
+  const t0 = performance.now(), b = await off.startRendering();
+  if (fault) throw fault;
+  const cost = performance.now() - t0, from = Math.ceil(SETTLE * RATE);
   return { ears: [0, 1].map((i) => b.getChannelData(i).slice(from)), cost };
 }
 const text = (ears) => { // 32-bit, the ears in turn, as base64

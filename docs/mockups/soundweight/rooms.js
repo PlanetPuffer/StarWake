@@ -24,9 +24,9 @@ const ears = (seed, make) => [0, 1].map((ear) => {
 export const ROOMS = {
   /** A great metal hall: thick with early echoes, its walls ringing a little. */
   hall: () => ears(11, (r) => {
-    const x = dark(1.5, r, [[90, 1.1, 1.5, 0.02], [220, 1.2, 1.4, 0.012], [600, 0.9, 1.05, 0.008], [1700, 0.5, 0.6, 0.005], [4200, 0.22, 0.3, 0.003]]);
+    const x = dark(1.5, r, [[90, 0.6, 1.3, 0.02], [220, 1.1, 1.4, 0.012], [600, 0.9, 1.05, 0.008], [1700, 0.5, 0.6, 0.005], [4200, 0.22, 0.3, 0.003]]);
     put(x, slaps(1.5, r, [[0.011, 0.9, 5000], [0.019, 0.7, 4500], [0.031, 0.8, 4000], [0.047, 0.6, 3000], [0.068, 0.5, 2500]]));
-    return put(x, even(ring(1.5, strike(0.004, r), plate(r, 95, { top: 1500, t60: 0.9, most: 30 }))), 0.25);
+    return put(x, even(ring(1.5, strike(0.004, r), plate(r, 140, { top: 2600, t60: 0.7, most: 70, tilt: 0 }))), 0.25);
   }),
   /** Open space, as a film has it: far walls of wreck answering, and a long low roll after them. */
   open: () => ears(23, (r) => {
