@@ -10,7 +10,7 @@ import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
 import { TURNING_POINT } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { emitterOf } from '../src/sim/boss.js';
 import { segmentSphereHit } from '../src/sim/collision.js';
@@ -132,6 +132,30 @@ export function cruiserSector(design, { seed = 7 } = {}) {
     sim.drainEvents();
   }
   return sim;
+}
+
+/**
+ * A belt sector as cruiserSector's, with `beside` of a navy's destroyers `role` at work round you (0: none). The Compact's are timed while they fill it most: one's drones
+ * at the least, most often both's, and a salvo on its way (a side's destroyers attack by turns, so there is never a second eight).
+ */
+export function destroyerSector(role, { seed = 7, beside = 2 } = {}) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } }), me = sim.player.flight.position;
+  sim.invincible = true;
+  const ships = Array.from({ length: beside }, (_, i) => sim.spawnEnemy(role, me.clone().add(new Vector3(i ? -260 : 260, 60, -320)), new Quaternion(), 5 + i, { side: role.slice('destroyer'.length) }));
+  for (const ship of ships) ship.dmg.hull = ship.dmg.hullMax = 1e6; // (they stand as long as they are timed)
+  if (beside && role === 'destroyercompact') sim.benchBusy = () => dronesUp(sim) >= 6 && salvoUp(sim) >= 6;
+  for (let i = 0; i < 12 / DT; i++) {
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+/** How many of its drones fly, and of the missiles of a destroyer's salvo. */
+export const dronesUp = (sim) => sim.enemies.filter((e) => e.alive && e.role === 'deckdrone').length;
+export function salvoUp(sim) {
+  let n = 0;
+  sim.ordnance.forEachActive((o) => { if (o.leap && o.owner === 'enemy') n++; });
+  return n;
 }
 
 /**

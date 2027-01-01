@@ -30,7 +30,8 @@ export const PARTS = Object.freeze({
 });
 
 /** Whether the Compact's still has its dish. */
-export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
+const dishOff = (p) => p.does === 'dish' && p.off;
+export const dishStands = (ship) => !ship.pieces.list.some(dishOff);
 
 /** `flight` with `lost` of the two engines gone: one, half its turn; both, no turn and 0.35 of its speed. */
 export function limping(flight, lost) {
