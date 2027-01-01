@@ -1,0 +1,201 @@
+// The player of the calm pieces: recorded layers (pack.js) laid on one clock of bars, which starts with the first of them and runs on. A piece
+// plays as the flight did that it was cut from: air and tick run on, a bed comes every so many bars with one of the tune's
+// quiet phrases or none, and near something great the swell comes once, whole, with the far horn after it. The bed is shut while it sounds,
+// for its low notes clash with the swell's. Nothing is ever stopped while it is heard: what leaves falls, and what comes, comes on a bar.
+import { unpackSound } from './pack.js';
+
+const SOON = 0.1;       // s from a piece being ready to its first note
+const SEAM = 0.02;      // s two pieces of a layer cross over in
+const AHEAD = 2;        // bars before it is heard that a piece is unpacked
+const WAITS = 11, YOUNG = 7; // bars into a bed: a swell may start over its end; before YOUNG it need not wait for that, the bed falls
+const FALL = 2;         // bars anything leaving falls over
+const HORN = 16, BED = 18;   // bars from a swell's start to the horn, and to the next bed
+const RISE = [[4, 0.37], [12, 1]];                              // the tick's loudness by beats: as a piece starts,
+const SINK = [[2, 0.44], [10, 0.37], [22, 0], [62, 0], [74, 0.87], [86, 1]]; // and from a swell's start
+const LOOPS = new Set(['air', 'tick']);
+
+/** The player on `ctx`, out to `out`. `rng` (core/rng.js) chooses the phrases; `unpack(bytes, rate)` gives a promise of a piece's sound. */
+export function createCalm(ctx, out, rng, unpack = unpackSound) {
+  /** A gain that knows where it will be at any time, so that a new way can start from there without a corner. */
+  function lane(to, at = 1) {
+    const node = ctx.createGain(), g = node.gain;
+    let points = [[0, at]];
+    g.value = at;
+    node.connect(to);
+    const value = (t) => {
+      const n = points.findIndex(([when]) => when > t);
+      if (n <= 0) return points[n < 0 ? points.length - 1 : 0][1];
+      const [[a, from], [b, next]] = [points[n - 1], points[n]];
+      return from + (next - from) * (t - a) / (b - a);
+    };
+    /** From `t` on, through `way`: `[time, loudness]`, each after the last. */
+    const go = (t, way) => {
+      const from = value(t);
+      points = [[t, from], ...way];
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(from, t);
+      for (const [when, loud] of way) g.linearRampToValueAtTime(loud, when);
+    };
+    return { node, value, go };
+  }
+
+  let origin = null, bar = 0;    // the clock time of bar 0, and a bar's seconds
+  let planned = -1;              // the last bar laid out
+  let wanted = null, near = false;
+  let now = null;                // the piece playing
+  const leaving = [];            // pieces falling, until they are out
+  const kept = new WeakMap();    // the sounds that come again and again, by their packed bytes
+  const timeOf = (b) => origin + b * bar;
+
+  function soundOf(layer, n, name) {
+    const bytes = layer.pieces[n];
+    const sound = kept.get(bytes) ?? { buffer: null, failed: false };
+    if (!sound.asked) {
+      sound.asked = true;
+      unpack(bytes, layer.rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
+      if (LOOPS.has(name) || (name === 'bed' && n === 0)) kept.set(bytes, sound); // a bed's start too: a piece begins with it
+    }
+    return sound;
+  }
+  const create = (pack) => {
+    const all = lane(out);
+    return { pack, all, tick: lane(all.node, 0), air: lane(all.node, 0), takes: [], runs: 0, bed: null, bedNext: 0, swell: null, after: false, phrase: null, began: null };
+  };
+  /** Layer `name` of `piece` from bar `b`. */
+  function take(piece, name, b) {
+    const layer = piece.pack.layers[name], to = lane(piece[name]?.node ?? piece.all.node);
+    const one = { name, layer, start: b, to, next: 0, sound: null, sources: [] };
+    piece.takes.push(one);
+    return one;
+  }
+  const fall = (one, b) => one.to.go(timeOf(b), [[timeOf(b + FALL), 0]]);
+  const beats = (way, b) => way.map(([beat, loud]) => [timeOf(b) + beat * bar / 4, loud]);
+
+  function begin(piece, b) {
+    Object.assign(piece, { began: b, runs: b, bedNext: b });
+    piece.tick.go(timeOf(b), beats(RISE, b));
+    piece.air.go(timeOf(b), [[timeOf(b + 1), 1]]);
+  }
+  /** What starts in bar `b` of `piece`. */
+  function lay(piece, b) {
+    if (b >= piece.runs) {
+      for (const name of LOOPS) take(piece, name, b);
+      piece.runs = b + piece.pack.layers.air.every;
+    }
+    const { swell } = piece;
+    if (swell !== null && b >= swell.start) {
+      if (!near && b < swell.start + HORN) { // left early
+        fall(swell, b);
+        for (const x of piece.takes) if (x.name === 'horn') x.start = b;
+        piece.tick.go(timeOf(b), [[timeOf(b + 3), 1]]);
+        piece.bedNext = b + FALL;
+        piece.swell = null;
+      } else if (b >= swell.start + BED) piece.swell = null;
+    } else if (swell === null && near && b > piece.began) {
+      const age = b - piece.bed, young = age < YOUNG && !piece.after;
+      if (piece.bed !== null && (age >= WAITS || young)) {
+        const s = young ? b + FALL : b;
+        if (young) for (const x of piece.takes) if (['bed', 'first', 'second'].includes(x.name)) fall(x, b);
+        piece.swell = take(piece, 'swell', s);
+        take(piece, 'horn', s + HORN);
+        piece.tick.go(timeOf(s), beats(SINK, s));
+        piece.bedNext = s + BED;
+        piece.after = true;
+        piece.bed = null;
+        return;
+      }
+    }
+    if (piece.swell === null && b >= piece.bedNext) {
+      if (piece.bed !== null) piece.after = false; // a whole bed since the last swell
+      piece.bed = b;
+      piece.bedNext = b + piece.pack.layers.bed.every;
+      take(piece, 'bed', b);
+      piece.phrase = rng.pick(['first', 'second', null].filter((x) => x !== piece.phrase));
+      if (piece.phrase) take(piece, piece.phrase, b + piece.pack.layers[piece.phrase].from);
+    }
+  }
+  /** The pieces of sound that are due are unpacked, and started as they come. */
+  function feed(piece, clock) {
+    const { spare, piece: long } = piece.pack;
+    for (const one of piece.takes) {
+      for (;;) {
+        const b = one.start + one.next * long;
+        if (one.next >= one.layer.pieces.length || clock < timeOf(b - AHEAD)) break;
+        one.sound ??= soundOf(one.layer, one.next, one.name);
+        if (one.sound.buffer === null && !one.sound.failed) break;
+        const last = one.next === one.layer.pieces.length - 1, end = timeOf(last ? one.start + one.layer.bars : b + long);
+        // late: the rest of it, from the next bar
+        const from = clock + SOON < timeOf(b) - spare ? timeOf(b) : timeOf(Math.max(b, Math.ceil((clock + SOON - origin) / bar)));
+        if (one.sound.buffer && from < end) {
+          const source = ctx.createBufferSource(), edge = lane(one.to.node, 0), lead = from > timeOf(b) ? 0 : SEAM / 2;
+          source.buffer = one.sound.buffer;
+          source.connect(edge.node);
+          edge.go(from - lead, [[from - lead + (lead ? SEAM : 0.3), 1], [end - SEAM / 2, 1], [end + SEAM / 2, 0]]);
+          source.start(from - lead, from - lead - timeOf(b) + spare);
+          source.onended = () => edge.node.disconnect();
+          one.sources.push(source);
+        }
+        one.sound = null;
+        one.next++;
+      }
+    }
+    piece.takes = piece.takes.filter((x) => {
+      const over = clock > timeOf(x.start + x.layer.bars) + 1;
+      if (over) x.to.node.disconnect();
+      return !over;
+    });
+  }
+  function leave(piece, t, seconds) {
+    piece.all.go(t, [[t + seconds, 0]]);
+    leaving.push({ piece, end: t + seconds });
+  }
+  /** Whether what `pack` starts with is unpacked. */
+  function ready(pack) {
+    const sounds = ['air', 'tick', 'bed'].map((name) => soundOf(pack.layers[name], 0, name));
+    return sounds.every((s) => s.buffer || s.failed);
+  }
+
+  return {
+    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it; null, what plays falls at once. */
+    play(pack) { wanted = pack; },
+    /** Whether something great is near: the swell comes, when it may. */
+    near(on) { near = on; },
+    /** Lays out and starts all that is due; asked every few ms, `clock` the context's time. */
+    run(clock) {
+      if (origin !== null && !now && !leaving.length && !wanted) return;
+      if (now && !wanted) {
+        leave(now, clock, bar);
+        now = null;
+      }
+      const coming = wanted && wanted !== now?.pack && ready(wanted);
+      if (coming && origin === null) {
+        bar = wanted.bar;
+        origin = clock + SOON;
+      }
+      if (origin === null) return;
+      const due = Math.floor((clock + SOON - origin) / bar) + 1;
+      if (due > planned + 2) planned = due - 1; // it slept, or nothing was played
+      for (; planned < due; planned++) {
+        const b = planned + 1;
+        if (coming && now?.pack !== wanted) {
+          if (now) leave(now, timeOf(b), FALL * bar);
+          now = create(wanted);
+          begin(now, b);
+        }
+        if (now) lay(now, b);
+      }
+      if (now) feed(now, clock);
+      for (let i = leaving.length - 1; i >= 0; i--) {
+        const { piece, end } = leaving[i];
+        if (clock <= end) feed(piece, clock);
+        else {
+          for (const one of piece.takes) for (const s of one.sources) s.stop();
+          piece.all.node.disconnect();
+          leaving.splice(i, 1);
+        }
+      }
+    },
+    /** What is laid out, for the tests and the tools: `[layer, bar it starts in]` of the piece playing. */
+    laid: () => now?.takes.map((x) => [x.name, x.start]) ?? [],
+  };
+}

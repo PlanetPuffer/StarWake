@@ -1,0 +1,62 @@
+// The calm pieces: their packs in music/, the turns they take (src/audio/turns.js), and their player (src/audio/calm.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createCalm } from '../src/audio/calm.js';
+import { readPack } from '../src/audio/pack.js';
+import { CALM, createTurns } from '../src/audio/turns.js';
+import { createRng } from '../src/core/rng.js';
+
+const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+
+test('each calm pack is there and whole, and its pieces cover its layers\' bars', () => {
+  for (const piece of CALM) {
+    const bytes = bytesOf(piece), pack = readPack(bytes);
+    for (const [name, { bars, pieces }] of Object.entries(pack.layers)) {
+      assert.equal(pieces.length, Math.ceil(bars / pack.piece), name);
+      for (const p of pieces) assert.equal(String.fromCharCode(...new Uint8Array(p, 0, 4)), 'OggS', name);
+    }
+    assert.throws(() => readPack(bytes.slice(0, bytes.byteLength - 10)), RangeError);
+  }
+});
+
+test('no piece twice running, and the one with two cards the commonest', () => {
+  const four = ['a', 'b', 'c', 'd'].map((name, i) => ({ name, cards: i ? 1 : 2 })), draw = createTurns(four, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
+  assert.ok(had.every((x, i) => x !== had[i - 1]));
+  assert.equal(had.filter((x) => x === 'a').length, 2000);
+  assert.equal(createTurns(CALM, createRng(1))(), CALM[0]);
+});
+
+/** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
+async function player() {
+  const starts = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
+  const calm = createCalm({ createGain: node, createBufferSource: () => ({ ...node(), start: (t) => starts.push(t), stop() {} }) }, {}, createRng(5), async () => ({}));
+  let t = 0;
+  const to = async (end) => { for (; t < end; t += 0.1) { calm.run(t); await null; } };
+  return { calm, pack: readPack(bytesOf(CALM[0])), starts, to };
+}
+
+test('a piece starts with its air, tick and bed, every sound on the clock\'s bars', async () => {
+  const { calm, pack, starts, to } = await player();
+  await to(1);
+  assert.equal(starts.length, 0);
+  calm.play(pack);
+  await to(40);
+  assert.deepEqual([...new Set(calm.laid().map(([name]) => name))].filter((n) => ['air', 'tick', 'bed'].includes(n)).sort(), ['air', 'bed', 'tick']);
+  assert.ok(starts[0] < 1.3, 'the first note as soon as it is unpacked');
+  const phase = starts.map((t) => ((t - starts[0]) / pack.bar) % 1);
+  assert.ok(phase.every((p) => Math.min(p, 1 - p) < 0.01), phase.map((p) => p.toFixed(2)).join(' '));
+});
+
+test('near something great: one swell, its horn 16 bars on, and no bed until 18 after it began', async () => {
+  const { calm, pack, to } = await player();
+  calm.play(pack);
+  await to(8 * pack.bar);
+  calm.near(true);
+  await to(14 * pack.bar);
+  const at = (name) => calm.laid().filter(([n]) => n === name).map(([, b]) => b), [swell] = at('swell');
+  assert.equal(swell, 11);
+  assert.deepEqual(at('horn'), [swell + 16]);
+  await to(30.5 * pack.bar);
+  assert.deepEqual(at('bed'), [swell + 18]);
+});
