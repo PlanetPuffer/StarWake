@@ -11,6 +11,8 @@ const add = (a, b, q = 1) => a.map((v, i) => v + b[i] * q), list = (n, f) => Arr
 // ---------- paint ----------
 // The hull's bone is a little duller than the shell that grew on it: both are paints of the one material.
 const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass: 'dark' }; // (no canopy shows the sky: none looks out of it)
+/** Whose old bone goes further, or the model check reads them too dark: the band round each mine is bone, and a pulsedrone's whole horn (a rogue's dish of odd plates reads as it is). */
+const boned = ({ role, side }) => (role === 'minelayer' ? { accent: 'primer' } : role === 'pulsedrone' && side !== 'rogue' ? { accent: 'primer', dark: 'iron' } : null);
 // ---------- the hull it lies on ----------
 const hulls = new Map();
 /** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what moves there (`hinge`), what stands on it or moves (`held`) and how many triangles it is (`count`). */
@@ -220,7 +222,7 @@ const GROW = {
 export function* capturedSteps(k, spec, lost, middle) {
   const h = yield* survey(spec), gone = LOST[lost]?.(h) ?? (() => false), t = 0.026 * middle, s = shellwork(k, { size: 0.1 * middle }), L = h.hi[2] - h.lo[2], small = h.count < SMALL;
   let made;
-  const old = (on) => on.repainted(OLD, () => { made = drawRaider(on, spec); });
+  const old = (on) => on.repainted({ ...OLD, ...boned(spec) }, () => { made = drawRaider(on, spec); });
   if (LOST[lost]) yield* cut(k, gone, old); else old(k);
   yield;
   const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? BACK + 0.04 : 0.12) * L;
