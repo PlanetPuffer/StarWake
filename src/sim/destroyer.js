@@ -27,6 +27,9 @@ export const PARTS = Object.freeze({
   compact: [{ name: 'dish', does: 'dish', share: 0.22, r: 11, at: [0, 10, -13] }, { name: 'rack-r', at: [27.5, -0.5, 11.75], ...RACK }, { name: 'rack-l', at: [-27.5, -0.5, 11.75], ...RACK }, { name: 'engine-r', at: [15.75, 0, 47], ...ENGINE }, { name: 'engine-l', at: [-15.75, 0, 47], ...ENGINE }],
 });
 
+/** Whether the Compact's still has its dish. */
+export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
+
 /** `flight` with `lost` of the two engines gone: one, half its turn; both, no turn and 0.35 of its speed. */
 export function limping(flight, lost) {
   const turn = [1, 0.5, 0][lost], pace = lost > 1 ? 0.35 : 1;

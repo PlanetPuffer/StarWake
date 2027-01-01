@@ -3,7 +3,7 @@
 // of hatches lift, eight missiles go straight up, and come round at their marks: most at whom it is after, never more than three at you while your squad is in
 // reach. After each salvo, and alone farther off, the great hatch opens and one goes up that no shield stops. Its dish steers them all; that gone, or the ship, they fly straight on a second later. They fly in the pool of every missile (ordnance.js). Nothing is made a step.
 import { Vector3 } from 'three';
-import { DESTROYERS, TURN_GAP, inOrder, stepTurn } from './destroyer.js';
+import { DESTROYERS, TURN_GAP, dishStands, inOrder, stepTurn } from './destroyer.js';
 import { flyDestroyer } from './destroyerflight.js';
 import { createRacks, letsOut } from './deckdrones.js';
 
@@ -23,7 +23,7 @@ export const SALVO = Object.freeze({
  */
 export const BREACH = Object.freeze({ range: 1600, warns: 1.6, speed: 85, turnRate: 1, skin: 18, life: 19, damage: 18, blind: 1, up: 60, hatch: Object.freeze([0, 13.9, 7.25]) });
 /**
- * Yours turned back, `every` s at most, its dish standing: a hostile small ship's missile within `range`, the dish turns to it for `warns` s and it comes about, first for a place `wide` off,
+ * Yours turned back, `every` s at most, its dish standing: a hostile ship's missile (world.js senderFor) within `range`, the dish turns to it for `warns` s and it comes about, first for a place `wide` off,
  * out to the side, so that whoever sent it is warned for `warns` s at the least, and flies on at him as an ENEMY_MISSILE: its own harm, `most` at the most. Never begun within `clear` s of another's first coming at you.
  */
 export const TURNBACK = Object.freeze({ every: 20, range: 500, warns: 1.2, clear: 1.5, most: 27, wide: 90 });
@@ -32,10 +32,8 @@ const _from = new Vector3(), _via = new Vector3(), _vel = new Vector3(), _back =
 
 /** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone; and its dish's turning: `phase` null or 'lights' (`t` seconds left) at the `missile` of that `serial`, `wait` seconds to the next. */
 export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 }, racks: createRacks() });
-/** Whether its dish still stands. */
 /** Its jamming: your radar is snow while you are so near one of them and its dish stands (world.js `jams`). */
 export const SNOW = Object.freeze({ range: 900 });
-export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
 
 /** How many of the eight go for each of `n` marks, whom it is after first and you (if you are one) at `you` (-1: you are none), into `out`. */
 export function shareOut(n, you, out) {

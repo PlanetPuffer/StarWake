@@ -114,10 +114,10 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { BOXES, LAST_BLAST, SMALL, bears, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, bears, createPlates, createTurns, dishStands, plateAt, throughPlate } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
-import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW, dishStands } from './destroyercompact.js';
+import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { DRONES, dropDrones, stepRacks } from './deckdrones.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
@@ -5609,8 +5609,8 @@ export function createSim({
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 
-  /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
   const goesDead = (drone) => { drone.dark = true; destroy(drone, null); }; // (with its ship)
+  /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
   function letsGo(ship) {
     if (ship.plates) dropAttacks(ship);
     else if (ship.turns) { dropSalvo(ship); dropDrones(ship, goesDead); sim.ordnance.blind(ship.id, SALVO.blind); if (sim.snow === ship) jams(ship); }
@@ -6381,7 +6381,7 @@ export function createSim({
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
     const fall = Boolean(ROLE_STATS[ship.role].bodies);
-    if (by === 'player' && !ROLE_STATS[ship.role].uncounted) {
+    if (by === 'player') {
       defeat((ship.role === 'vehicle' && unitPage(ship.plan.design)) || ship.role, ship.side);
       if (!fall) {
         const f = player.flight;
@@ -6391,8 +6391,8 @@ export function createSim({
         scoreKill(ship);
         yourKill(ship);
       }
-    } else if (by === 'wing' && !fall && !ROLE_STATS[ship.role].uncounted) scoreWingKill(ship);
-    if (by && !ROLE_STATS[ship.role].uncounted) {
+    } else if (by === 'wing' && !fall) scoreWingKill(ship);
+    if (by) {
       if (ship.kit) {
         if (!wasPaid) kitDrops(ship);
       } else if (!wasPaid && !ship.woken) dropFrom(ship); // a woken wreck dropped what it had as it first died
@@ -7111,6 +7111,7 @@ const at = new Vector3(), turn = new Quaternion();
       lastWatch.beaten();
     } else if (r.destroyed && ship.guard) destroy(ship, by); // driven off: nobody's kill
     else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
+    else if (r.destroyed && ROLE_STATS[ship.role]?.uncounted) destroy(ship, null); // nobody's kill, whoever shot it: no score, log, drop or food
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side
       if (killer) {
@@ -7567,7 +7568,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
   const _hatch = new Vector3();
   const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false, jammed: false, clear: false, drones: false }; // (`told`: what has been said of the Compact's destroyers this fight)
-  /** Who sent missile `o`, if it is one `ship`'s dish may turn: a small ship hostile to it, no part of a big one, nothing of the Bloom's. Else null. */
+  /** Who sent missile `o`, if it is one `ship`'s dish may turn: one its small guns may fire at, big or small, still alive; no part of a ship, nothing on the ground, no post's gun, not the boss, nothing of the Bloom's. Else null. */
   function senderFor(ship, o) {
     for (const s of smallMarks(ship)) if (s.id === o.source) return s.alive && !s.mount && !s.grounded && !s.ofPost && s !== sim.boss && s.side !== 'bloom' ? s : null;
     return null;

@@ -2,15 +2,16 @@
 // place of its own by its ship, hangs there and fires at whoever is nearest. No passes, no ramming, no formation. A rack fills again once its last is gone, never once it is
 // shot off. They are enemies of the role `deckdrone`, moved here and not by ai.js; the world steps them and makes them (world.js railIo).
 import { DECK_DRONE_UNIT, DRONE_GUN } from '../gen/warships/swarm.js';
+import { dishStands } from './destroyer.js';
 import { Quaternion, Vector3 } from 'three';
 
 /**
- * Someone within `near` of it for `waits` s, a full rack's lamps light for `lights` s and its drones leave, the other's no sooner than `apart` s after. Each slides straight `out` of its cell (from its
+ * Someone within `near` of it for `waits` s (`blind`: once its dish is gone), a full rack's lamps light for `lights` s and its drones leave, the other's no sooner than `apart` s after. Each slides straight `out` of its cell (from its
  * ship's middle, clear of all its hull as that turns), then flies to its place, `off` from the middle, at `speed` beside its ship, and sways `sways` about it. It turns at `turn` radians a second, fires first `first` s
  * after it is there and then `every` s, at the nearest within `reach` of it. The rack is full `again` s after its last is gone, the new ones on their way up for the last `rises`.
  */
 export const DRONES = Object.freeze({
-  hull: 62, near: 350, waits: 1.5, lights: 0.8, apart: 10, again: 20, rises: 3, out: 66, speed: 45, off: Object.freeze([102, 150]), sways: 5, turn: 1.5, first: 2, every: 3.2, reach: 350,
+  hull: 62, near: 350, waits: 1.5, blind: Object.freeze({ near: 500, waits: 0.5 }), lights: 0.8, apart: 10, again: 20, rises: 3, out: 66, speed: 45, off: Object.freeze([102, 150]), sways: 5, turn: 1.5, first: 2, every: 3.2, reach: 350,
   bolt: Object.freeze({ damage: 2, speed: 220, spread: 2 }), radius: 4.15, muzzle: DRONE_GUN * DECK_DRONE_UNIT,
   lean: 0.0633, // the racks stand along the hull's side, which draws in to the stern: their cells face so far aft (radians)
   cells: Object.freeze([[5.31, -0.15, 0.314], [5.18, -0.15, 2.364], [5.05, -0.15, 4.414]].map(([x, y, z]) => Object.freeze([x * 5, y * 5, z * 5]))), // a right rack's (as they are drawn: gen/shipkit/destroyers.js MUZZLES); the left's the other way
@@ -38,9 +39,12 @@ function ready(ship) {
   return -1;
 }
 
+/** How near someone must come to `ship` for a rack to open, and for how long. */
+const opens = (ship) => (dishStands(ship) ? DRONES : DRONES.blind);
+
 /** The turn that lets a rack out, as destroyer.js `stepTurn` takes it: over as they leave. */
 export const letsOut = Object.freeze({
-  fits: (ship) => ship.attacks.racks.near >= DRONES.waits - OVER && ship.attacks.racks.rest <= OVER && ready(ship) >= 0,
+  fits: (ship) => ship.attacks.racks.near >= opens(ship).waits - OVER && ship.attacks.racks.rest <= OVER && ready(ship) >= 0,
   starts(ship, mark, io) {
     const { racks } = ship.attacks;
     racks.at = ready(ship);
@@ -81,7 +85,7 @@ function leave(ship, racks, r, i, io) {
 /** `ship`'s racks and all it has out, over `dt`: who is close, the filling, and each drone's flight and fire; `able` false while nothing of it fires. */
 export function stepRacks(ship, dt, io, able = true) {
   const { racks } = ship.attacks;
-  racks.near = io.close(ship, DRONES.near) ? racks.near + dt : 0;
+  racks.near = io.close(ship, opens(ship).near) ? racks.near + dt : 0;
   racks.rest = Math.max(0, racks.rest - dt);
   for (const rack of racks.list) {
     for (let i = rack.out.length - 1; i >= 0; i--) if (!rack.out[i].alive) { rack.out[i] = rack.out[rack.out.length - 1]; rack.out.pop(); }

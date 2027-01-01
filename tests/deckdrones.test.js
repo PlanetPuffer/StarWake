@@ -5,7 +5,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { DRONES, createRacks, letsOut, risen, stepRacks } from '../src/sim/deckdrones.js';
-import { BOXES } from '../src/sim/destroyer.js';
+import { BOXES, dishStands } from '../src/sim/destroyer.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createDestroyers } from '../src/render/destroyerview.js';
@@ -29,7 +29,7 @@ function beside(off = [0, 60, 260], { spin = 0, seed = 5, yours = false } = {}) 
       for (let t = 0; t < seconds - 1e-9; t += DT) {
         me.flight.position.copy(s.at); me.flight.velocity.set(0, 0, 0); me.flight.throttle = 0;
         me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
-        if (ship.alive) { s.turned += spin * DT; ship.flight.position.copy(home); ship.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), s.turned); ship.flight.velocity.set(0, 0, 0); if (ship.attacks.now !== 'drones') ship.attacks.rest = s.racks.near < DRONES.waits ? 1 : 0; }
+        if (ship.alive) { s.turned += spin * DT; ship.flight.position.copy(home); ship.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), s.turned); ship.flight.velocity.set(0, 0, 0); if (ship.attacks.now !== 'drones') ship.attacks.rest = s.racks.near < (dishStands(ship) ? DRONES : DRONES.blind).waits ? 1 : 0; }
         if (ship.attacks.now && ship.attacks.now !== 'drones') { ship.attacks.salvo.phase = ship.attacks.breach.phase = null; }
         sim.step(DT, controls(sim));
         s.lost += me.dmg.hullMax - me.dmg.hull;
@@ -64,6 +64,21 @@ test('someone close for 1.5 s, its lamps 0.8 s, and three are out; three more 10
   const far = beside([0, 0, 420]);
   far.step(6);
   assert.equal(far.out.length, 0, 'nobody within 350');
+});
+
+test('its dish gone: someone within 500 for 0.5 s opens a rack, within 350 as soon; beyond 500 nobody does', () => {
+  const blind = (off) => { const s = beside(off); s.ship.pieces.list.find((p) => p.does === 'dish').off = true; return s; };
+  for (const off of [[0, 0, 420], [0, 60, 260]]) {
+    const s = blind(off), first = s.until(() => s.out.length > 0);
+    assert.ok(Math.abs(first - 1.3) < 0.1, `${off}: after ${first} s`);
+  }
+  const far = blind([0, 0, 540]);
+  far.step(6);
+  assert.equal(far.out.length, 0, 'nobody within 500');
+  const late = beside([0, 0, 420]);
+  late.step(5);
+  late.ship.pieces.list.find((p) => p.does === 'dish').off = true;
+  assert.ok(Math.abs(late.until(() => late.out.length > 0) - 1.3) < 0.1, 'shot off later, from then');
 });
 
 test('each leaves clear of the hull, the racks and the others, and hangs in a place of its own 40 to 150 from the hull, its ship turning or not', () => {
