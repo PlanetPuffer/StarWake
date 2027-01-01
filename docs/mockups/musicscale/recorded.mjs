@@ -114,13 +114,13 @@ export function recorded(folder) {
   /** The softer, the darker: two gentle slopes that open with `loud`. */
   const opened = (kit) => { let a = 0, b = 0; return (x, loud) => { const g = 1 - Math.exp(-2 * Math.PI * Math.min(20000, kit.top[0] + (kit.top[1] - kit.top[0]) * Math.min(1.1, loud) ** 1.3) / RATE); a += (x - a) * g; b += (a - b) * g; return b; }; };
 
-  /** One player's phrase of held notes added to `buf`. */
+  /** One player's phrase of held notes added to `buf`. A note with a `rise` of its own (s) creeps in over it, dark first, each player at another moment. */
   const sing = (buf, kit, phrase, n, rnd) => {
     const tune = rnd.normal() * kit.cents, slur = 0.075;
     let wander = 0;
     for (const [k, x] of phrase.entries()) {
       const joined = k > 0 && x.at - phrase[k - 1].to < 0.03, joins = k + 1 < phrase.length && phrase[k + 1].at - x.to < 0.03, soft = kit.soft && Math.max(x.v, x.w) < 0.4, from = soft ? { ...kit, ...kit.soft, name: `${kit.name} soft` } : kit;
-      const fit = near(from, x.midi), rec = fit[n % fit.length], inside = joined || kit.inside, ratio = 2 ** ((x.midi - rec.midi) / 12), rise = joined ? slur : kit.rise, late = joined ? rnd.normal() * 0.008 - slur / 2 : rnd.normal() * kit.late + (inside ? -rise * 0.5 : -rec.lead * 0.8 / RATE);
+      const fit = near(from, x.midi), rec = fit[n % fit.length], inside = joined || kit.inside, ratio = 2 ** ((x.midi - rec.midi) / 12), creeps = !joined && x.rise, rise = joined ? slur : x.rise ?? kit.rise, late = joined ? rnd.normal() * 0.008 - slur / 2 : rnd.normal() * (creeps ? rise * 0.12 : kit.late) + (inside ? -rise * 0.5 : -rec.lead * 0.8 / RATE);
       const start = Math.floor(Math.max(0, x.at + late) * RATE), held = Math.floor((x.to - x.at - late + (joins ? slur / 2 : 0)) * RATE), total = held + Math.floor((joins ? 0 : kit.fall * 4) * RATE), own = (0.92 + 0.16 * rnd());
       const glide = joined && x.slide ? phrase[k - 1].midi - x.midi : 0; // a slide starts on the note before
       const src = spin(from, rec, x.midi, Math.ceil((total + (glide > 0 ? x.slide * RATE * (2 ** (glide / 12) - 1) : 0)) * ratio * 1.01) + 64, rnd, n, inside), open = opened(kit);
@@ -129,9 +129,9 @@ export function recorded(folder) {
         if (i % 64 === 0) wander += (rnd.noise() - wander) * 0.02;
         const t = i / RATE, still = glide && t < x.slide ? glide * (0.5 + 0.5 * Math.cos(Math.PI * t / x.slide)) : 0;
         p += ratio * 2 ** ((tune + wander * 25) / 1200 + still / 12);
-        const loud = x.v + (x.w - x.v) * Math.min(1, i / held), up = t < rise ? Math.sin(Math.PI / 2 * t / rise) : 1, left = held - i;
+        const loud = x.v + (x.w - x.v) * Math.min(1, i / held), up = t < rise ? Math.sin(Math.PI / 2 * t / rise) ** (creeps ? 2 : 1) : 1, left = held - i;
         const down = joins ? (left < slur * RATE ? Math.sin(Math.PI / 2 * Math.max(0, left) / (slur * RATE)) : 1) : left < 0 ? Math.exp(left / (kit.fall * RATE)) * Math.min(1, (total - i) / 960) : 1;
-        buf[start + i] += open(read(src, p), loud) * loud ** kit.power * up * down * own;
+        buf[start + i] += open(read(src, p), creeps ? loud * up : loud) * loud ** kit.power * up * down * own;
       }
     }
   };
