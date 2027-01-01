@@ -47,6 +47,7 @@ import { armyShapes, createBloomArmyView } from './bloomarmy.js';
 import { createCruiserAboveView } from './cruiserabove.js';
 import { createSatBelowView } from './satbelow.js';
 import { createCruiserFight } from './cruiserfight.js';
+import { createDestroyers } from './destroyerview.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
 import { createSatelliteOver } from './base/satellite.js';
@@ -221,9 +222,10 @@ function standIn(base, root, scene) {
 /**
  * The view of `sim`, made in steps: a generator that yields between them and returns the view, with nothing compiled and
  * not yet on screen (see `enter`), so another can go on drawing meanwhile. With your `base` (see base.js) the ship
- * stands there, seen from the base's own still camera; the base outlives the view.
+ * stands there, seen from the base's own still camera; the base outlives the view. `sheath`: what the rogues' cruiser remembers of you in this run
+ * (sim/roguecruiserback.js), for how it looks.
  */
-export function* buildView(sim, gfx, base = null) {
+export function* buildView(sim, gfx, base = null, sheath = null) {
   const { camera } = gfx;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
@@ -306,6 +308,7 @@ export function* buildView(sim, gfx, base = null) {
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
+  const destroyers = createDestroyers(root, new THREE.Vector3(...sim.plan.star.pos)); // (none stands in a run yet: `npm run shot -- destroyers` puts them there)
   if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
   const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
   if (sim.baseFight?.packs) yield* armyShapes();
@@ -405,7 +408,7 @@ export function* buildView(sim, gfx, base = null) {
   const readied = new Map(); // what was asked for before it came, by design: whether it is made ready yet
   /** A cruiser of `design` made ready while this is on screen: its steps. */
   function* ready(design) {
-    yield* cruiserFight.prepare(design);
+    yield* cruiserFight.prepare(design, sheath);
     yield* warmWaiting(gfx, scene);
   }
 
@@ -456,6 +459,7 @@ export function* buildView(sim, gfx, base = null) {
     overhead?.sync(dt, time);
     landed?.sync(dt, time, camera.position); // (after it: what lies in its seats)
     cruisers.update(dt, time, gfx.quality, camera.position);
+    destroyers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
@@ -543,7 +547,7 @@ export function* buildView(sim, gfx, base = null) {
     effects,
     /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
     shelled: war?.struck ?? null,
-    cruisers, satBelow,
+    cruisers, destroyers, satBelow,
     crescent,
     satellite,
     poseOf,
@@ -577,7 +581,7 @@ export function* buildView(sim, gfx, base = null) {
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
-      else if (sim.rogueCruiserDue) yield* cruiserFight.prepare('sheath');
+      else if (sim.rogueCruiserDue) yield* cruiserFight.prepare('sheath', sheath);
       else if (sim.baseFight?.cruiserDue) yield* cruiserFight.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
@@ -641,6 +645,7 @@ export function* buildView(sim, gfx, base = null) {
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         cruisers.update(0, time, gfx.quality, camera.position);
+        destroyers.update(0, time, gfx.quality, camera.position);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
         if (base && sim.baseFight) actors.postGuns(camera.position);
@@ -665,6 +670,7 @@ export function* buildView(sim, gfx, base = null) {
       satellite?.dispose();
       crescent.dispose();
       cruisers.dispose();
+      destroyers.dispose();
       guards.dispose();
       crewLook.dispose();
       spaceEvents.dispose();

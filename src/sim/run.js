@@ -25,6 +25,7 @@ import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { RAIDED, raidAt, raidCard } from './capitalraid.js';
 import { partsOf } from './capitalparts.js';
+import { FRESH, afterMeeting, nextFrom } from './roguecruiserback.js';
 import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, scarsAfter, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
@@ -935,9 +936,9 @@ export function planWaves(rng, s, environment = null, {
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `capital` is your side's capital as it was left (capitalstate.js shipIn): the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `foes` is what it knows of the navies' ships it may fight (capitalstate.js foesOf). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `sheath` is what the rogues' cruiser remembers (roguecruiserback.js). `foes` is what it knows of the navies' ships it may fight (capitalstate.js foesOf). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null, foes = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null, foes = null, sheath = FRESH) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   const run = {
@@ -973,7 +974,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     rogue: false,    // this sector is the rogues' space, over their shore where it goes down to a planet
     rogueOffered: false, // a route has offered it, which none does twice in a run (see offerRogues)
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
-    cruiserMet: false, // the rogues' cruiser has stood in a sector of this run (see roguecruiser.js), so no other has it (see planWaves)
+    sheath, // what the rogues' cruiser remembers of you (see roguecruiserback.js)
+    sheathFrom: 0, // …and the sector from which it may come (see planWaves): once a run, and again two sectors after one it got away in
     afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
@@ -1217,7 +1219,8 @@ export function advanceRun(flown, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
-    cruiserMet: run.cruiserMet || Boolean(sim.rogueCruiserMet),
+    sheath: afterMeeting(run.sheath, sim),
+    sheathFrom: nextFrom(run.sheathFrom, sim, run.sector),
     afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     environment: sim.plan.environment,
@@ -1351,7 +1354,8 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
-      ...(run.cruiserMet && { cruiserMet: true }),
+      ...(run.sector < run.sheathFrom && { cruiserMet: true }),
+      ...(run.sheath.escapes > 0 && { sheath: run.sheath }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
       ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
@@ -1685,6 +1689,7 @@ export function endRun(flown, sim, progress) {
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
       capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
+      sheath: afterMeeting(run.sheath, sim),
       warsWon: war.line?.resolved?.won ? { ...progress.warsWon, [run.side]: (progress.warsWon[run.side] ?? 0) + 1 } : progress.warsWon,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       voyage: bankVoyage(progress.voyage, voyageAfter(run, sim)),

@@ -57,7 +57,7 @@ const HEARD = 1;                       // and turn to a call this long after it
  * `tires`: they see that they miss and come round again, where the others may trail one that turns with them for good, and brake before one that all but stands, and let their boost fill to shake off what rides them (tools/roguepay.mjs);
  * `takes(foe)`: whether they will go for that one just now (surfacekit.js); `spot(foe, from)`: where on it they aim, its middle if not told (a ring's is a hole: gateways.js). `foe()` of what it returns: who that is.
  */
-export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, tires = false, takes = () => true, spot = (e) => e.flight.position } = {}) {
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, tires = false, takes = () => true, spot = (e) => e.flight.position, bolt = TUNING_DEFAULTS.boltSpeed } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
   let foe = null, pass = 0, circled = 0, vain = 0, left = 0, shotAt = null, started = false;
@@ -75,7 +75,7 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
     if (!foe) return controls(sim, { throttle: 0.5, boost: ridden });
     const d = dist(foe), at = spot(foe, f.position);
     if (p.hasLead && p.target === foe && at === foe.flight.position) want.copy(p.lead);
-    else if (!leadTarget(f.position, at, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(at);
+    else if (!leadTarget(f.position, at, rel.copy(foe.flight.velocity).sub(f.velocity), bolt, want)) want.copy(at);
     want.sub(f.position).normalize();
     // A shut shell takes little: a hunter flies round to its mouth.
     const round = hunts && d < SHELL_RANGE && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;

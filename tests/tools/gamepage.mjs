@@ -35,9 +35,9 @@ const SHEATH = (far, round, state = '') => `{
     Object.assign(ship.state, { act: 1, parted: 1, spark: 1, engine: 0.4, heat: [1, 0.6, 0.2], jets: [1, 0.5, 0], bores: ship.state.bores.map(() => 1) }${state && `, ${state}`});
     sw.advance(0.05);
   }`;
-/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's). */
-const SHEATHFLIES = (far, then = '') => `{
-    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(11), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
+/** Page code: the rogues' cruiser as the sim flies it, gliding on its jets, you `far` before it; with `then` done to it (`c` the sim's, `ship` the picture's), and come back with the memory `back` (roguecruiserback.js). */
+const SHEATHFLIES = (far, then = '', back) => `{
+    const s = sw.sim, f = s.player.flight, c = s.callRogueCruiser(11, ${JSON.stringify({ back })}), stood = f.position.clone(), on = (n) => { for (let i = 0; i < n * 60; i++) { f.position.copy(stood); sw.advance(1 / 60); } };
     let t = 0;
     for (; t < 60 && !(c.fly.state === 'glide' && c.fly.act === 1 && c.fly.fins.some((o) => o.fire > 0.3)); t += 0.1) on(0.1);
     if (t >= 60) throw new Error('it never glides');
@@ -581,6 +581,10 @@ const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.gro
     const V = sim.player.flight.position.constructor, spot = (i) => { const u = 520 + (i * 53) % 210, v = -150 + (i * 97) % 300, x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + 60 + (i * 41) % 130, z); };
     up().forEach((e, i) => e.flight.position.copy(spot(i)));
     for (let i = 0; i < 5; i++) { const [e] = sim.spawnGroup('strafer', spot(20 + i), 1, undefined, i, { side: theirs, radius: 7 }); e.falls = true; sw.advance(1 / 60); sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 0.1, radius: 5 }); sw.advance(0.1); } }`;
+/** Page code: the navies' destroyers stood ahead of you, each `[side, its place in your ship's frame]`, a quarter turned to you. */
+const DESTROYERS = (ships) => SPACE('belt', 12, `{ const f = sw.sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor; sw.view.destroyers.clear();
+    for (const [side, at] of ${JSON.stringify(ships)}) sw.view.destroyers.add(side, { position: new V(...at).applyQuaternion(f.quaternion).add(f.position), quaternion: f.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), 2.3)) });
+    sw.sim.invincible = true; sw.view.redraw(); }`);
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -599,6 +603,9 @@ export const SCENES = {
     sw.sim.invincible = true; sw.advance(1);
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
+  destroyers: DESTROYERS([-1, 0, 1].flatMap((i) => [['hegemony', [i * 130, 45, -330]], ['compact', [i * 130, -45, -330]]])), // three of each navy's ahead of you, all near enough to be drawn whole (in no run yet)
+  destroyersnone: DESTROYERS([]), // the same without
+  destroyersfar: DESTROYERS([['hegemony', [-60, 0, -640]], ['compact', [60, 0, -640]]]), // one of each just past where its cheap drawing takes over, for --nearing
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
   beacon: BEACON(true),
@@ -658,6 +665,7 @@ export const SCENES = {
   roguethick: ROGUES('way[0].clone().lerp(way[1], 0.25)', 'way.at(-1).clone()'),
   rogueship: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATH(330, 0.7), // …with their cruiser before you, open and all of it lit; and it far off and alone, to be neared (--nearing 1800: no step may change it)
   roguecruiserglides: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330), // …and flown by the sim in the same fight: on its jets, with two parts off and its stumps burning, and come apart in three
+  roguecruiserback: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, '', { escapes: 3, plated: 'explosive' }), // …come back a third time: its stripes, cages and plates
   roguecruiserparts: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, "for (const i of [0, 3]) ship.hurt(c.parts[i].of, c.flight.velocity); on(0.6);"),
   roguecruiserbreaks: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, 'c.alive = false; ship.breakUp(); on(3.6);'),
   roguecruiserfires: ROGUES('new V(0, 0, 0)', 'new V(0, 0, -100)') + SHEATHFLIES(330, SHEATHFIRES([['rockets', 0], ['lightning', 0], ['lamps', 0.6], ['volley', 1.6], ['thorns', 2]], "arms.row.fill > 0 && arms.lines.some((l) => l.ship.of === 'prow' && l.phase === 'burn')")), // …and firing all it can at once: rockets out, lamps and lightning burning, a volley's lanes, a row of thorns; its charge's beams as they come at you; and, to set them against, holding its fire
