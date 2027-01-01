@@ -1413,9 +1413,9 @@ export function builtPage() {
 
 /** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`, with esbuild `plugins`; its path. */
 export async function otherPage(name, { minify, plugins = [] }) {
-  const { build } = await import('esbuild');
+  const { build } = await import('esbuild'), { baker } = await import('../../scripts/baker.mjs');
   const { outputFiles: [bundle] } = await build({
-    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,
+    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins, define: await baker(),
   });
   const file = join(root, 'shots', `${name}.html`);
   mkdirSync(join(root, 'shots'), { recursive: true });

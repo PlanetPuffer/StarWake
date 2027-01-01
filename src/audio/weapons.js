@@ -59,10 +59,11 @@ export const WEAPON_SOUNDS = Object.freeze({
     k.tone('triangle', f * 0.5, f * 0.28, t, 0.026, 0.075, out);
     k.tone('sine', 260, 120, t, mid(0.025, 0.045, x), mid(0.04, 0.11, x), out);
   }),
-  /** A spark tearing: splinters over a mains buzz. */
+  /** A clean zap: a fast glide down into the coil's note. */
   arc: gun(0.16, (k, t, out, x = 0) => {
-    crackle(k, t, mid(0.07, 0.12, x), mid(6, 10, x) | 0, 0.17, out, 2900);
-    k.buzz('sawtooth', 118 * k.about(0.05), 96, 3.02, 1.5, t, mid(0.08, 0.12, x), mid(0.06, 0.1, x), out);
+    const n = k.about(0.05);
+    k.tone('sine', 2300 * n, 440 * n, t, mid(0.14, 0.16, x), 0.12, out, { a: 0.003, slide: 0.075 });
+    k.tone('triangle', 220 * n, 216 * n, t, mid(0.12, 0.16, x), 0.08, out, { a: 0.02 });
     if (x > 0) k.tone('thump', 140, 52, t, 0.12, 0.2 * x, out);
   }),
   /** A hammer on an anvil: the Ricochet gun's slug leaving. */
@@ -136,11 +137,11 @@ export const WEAPON_SOUNDS = Object.freeze({
   } },
   /** The lights go: a slam, and everything winding down. */
   emp: gun(over(1.03, 1.53), (k, t, out, x = 0) => {
-    k.tone('thump', 92, 28, t, mid(0.6, 0.9, x), 0.5, out);
-    k.burst(t, 0.06, 0.2, 'highpass', 4500, 1500, out);
-    k.buzz('sawtooth', 640, 42, 0.5, 1.4, t + 0.01, mid(1, 1.5, x), 0.1, out);
-    k.burst(t, mid(0.9, 1.3, x), 0.16, 'bandpass', 4200, 130, out, { q: 1.4 });
-    crackle(k, t + 0.15, 0.7, 10, 0.06, out, 3400);
+    const blow = t + 0.26, long = mid(0.75, 1.2, x); // the pull, a beat of nothing, then the thunder
+    k.tone('sine', 62, 150, t, 0.2, 0.2, out, { a: 0.18 });
+    k.tone('thump', 92, 28, blow, long, 0.5, out);
+    k.burst(blow, long, 0.2, 'lowpass', 900, 80, out, { a: 0.012 });
+    k.tone('triangle', 165, 60, blow, long, 0.09, out, { a: 0.02 });
   }),
   /** The siege mortar: down a long pipe. */
   mortar: gun(0.84, (k, t, out, x = 0) => {
@@ -255,8 +256,8 @@ export const POWER_SOUNDS = Object.freeze({
   // the Compact's: clean, exact, a fifth in all of them
   arcburst: power(0.54, (k, t, out) => {
     k.tone('thump', 100, 34, t, 0.5, 0.42, out);
-    crackle(k, t, 0.55, 18, 0.16, out, 3100);
-    k.buzz('sawtooth', 196, 98, 1.5, 1.4, t, 0.35, 0.09, out); }),
+    for (const [at, loud, f] of [[0, 1, 1700], [0.13, 0.65, 2020], [0.26, 0.5, 2410]]) k.tone('sine', f, 392, t + at, 0.24, 0.12 * loud, out, { a: 0.004, slide: 0.09 });
+    k.tone('triangle', 196, 190, t, 0.5, 0.09, out, { a: 0.02 }); }),
   /** In, nothing, out. */
   phaseblink: power(0.49, (k, t, out) => {
     k.burst(t, 0.1, 0.18, 'bandpass', 600, 5000, out, { a: 0.09, q: 1.2 });
@@ -358,3 +359,9 @@ export const SOUND_OF = Object.freeze({
   pulse: 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'massdriver', acidsprayer: 'spray',
   seeker: 'seeker', penetrator: 'penetrator', swarm: 'swarm', lance: 'beam', flak: 'flak', mines: 'mineDrop', emp: 'emp', siegemortar: 'mortar', sporepod: 'pod',
 });
+
+/** The names of the sounds a loadout fires: its guns', and its abilities' (each ability's sound is named as it is). */
+export const yourSounds = ({ primary, secondaries, abilities }) => [
+  ...[primary, ...secondaries].map((item) => SOUND_OF[item?.id]),
+  ...Object.values(abilities ?? {}).map((pick) => pick?.id),
+].filter(Boolean);
