@@ -402,3 +402,36 @@ Build 2, hits and blasts: the nine recipes of order 2, and everything of its row
   both; the limiter takes off 3.8 and 3.6 dB in the middle of that second. Audio thread 20.7 and 22.2 ms a second (21.3 with build 1 alone), main thread 1.1 and 0.9. So the audio thread does 1.5 ms a second more than the old sounds, over the "no more than today" of section 5.
 - Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.
 - Recordings (`soundrecord.mjs`, films with `--sound`) wait for the baked sounds (`audio.baking`).
+
+Build 6, messages and warnings:
+
+- Twenty recipes in `src/audio/baked/messages.js`: the missile, a lock at four heights (`LOCKS`), your shield down, your hull low, your own lock, the paint, the two hails, orders (the squadron's too), the recording, the
+  jump trap's siren, the town siren, the two horns, the Warden's lamps and the ticks of the Keep's and the Storm Fort's flak rings. The siren, the horns and the lamps ring outdoors, the rest in the cabin.
+- **Left plain on purpose:** Communion's hint (a voice already) and `lockingUp`, a five-second hum as a boss's parts join: an engine, not a message.
+- **Your hull low is new** (`src/audio/lowhull.js`): three even calls at 311 Hz as hull and flesh together fall under a quarter in flight, once, and again only after you are mended over a third. It waits 0.12 s, so the blow
+  that kills you warns of nothing; a run that starts so does not warn.
+- **A lock's cut.** It lasts, so it may not hold the fight down as a missile does. Each height is two notes whose strong parts lie together, and the fight gives up one narrow piece there (24 dB, Q 3, at 1.56 to 2.4 kHz) with 3 dB
+  over all (`DUCKS.lock`). The other warnings take a wider, shallower piece of their own range. No filter stands in a bus but while a warning sounds.
+- **Messages wait** (`src/audio/waiting.js`): a hail, orders, a recording or Communion's hint asked for while a missile's warning sounds is said once the last chirp is 0.3 s past, or after 1.5 s; the newest of two of a kind; none outlives its sector.
+- **A place in the mix takes its input as one ear.** Before, a stereo tail ringing in a place made every plain sound there 3 dB louder in the middle and 5.9 at the side; now nothing changes at any side. What it costs: the tail
+  itself, its two unlike ears folded into one, is mostly 2 to 3.5 dB (0.2 to 5.8) under the same tail unplaced. A sound takes its place once, so there is no step within one.
+- **Baked from the first time.** What every sector needs is made as sound comes on (`ORDER`, now with the jump trap's siren). A sector's own (`sectorSounds`: the recording of a voyage, the town siren of an attack on your base,
+  the horns of a ground battle, the Keep's and the Storm Fort's ticks, the Warden's lamps) is asked for as the sector is made, before the rest, so the jump covers it. All of it is made in the workers; the game's own thread only copies
+  the samples in, and the largest copy is still the big blast's 2.5 MB. Memory: 0.4 MB more for everyone (16.3 MB kept), 0.2 to 0.4 MB in a voyage, the Keep's, the Fort's or a Warden's sector, **1.6 MB in a ground battle and
+  1.5 MB in an attack on your base**. Those two were held before too, from the first call on. All recipes together 25.4 MB of the 40.
+- **How clear each warning stands, dB,** over hits and blasts as thick as the game's own fights throw them. *Chrome*: one recording of the built game's mix, limiter and all. *Maths*: `node tests/tools/warnclear.mjs`, without the limiter.
+
+  | Warning | Dogfight, Chrome | Maths | Fleet battle, Chrome | Maths |
+  |---|---|---|---|---|
+  | missile | 25.6 | 26.4 | 19.4 | 22.2 |
+  | missile, urgent | 27.3 | 26.1 | 25.3 | 23.4 |
+  | your shield down | 29.2 | 31.8 | 17.7 | 22.5 |
+  | your hull low | 33.7 | 31.6 | 23.0 | 21.9 |
+  | a lock begun | 20.4 | 20.2 | 15.1 | 14.8 |
+  | a lock half on | 24.9 | 25.5 | 21.0 | 22.2 |
+  | a lock all but on | 20.9 | 22.7 | 19.9 | 20.3 |
+  Under the 20 dB of section 5 in Chrome, all in a fleet battle: a lock begun, your shield going down, and by a hair the missile and a lock all but on. Each but the missile (20.8 in build 2's maths) is clearer there than build 2 left it.
+  Chrome is within 2.8 dB of the maths but for your shield going down in a fleet battle (-4.8): the limiter is still held down by the hits that broke it, and the maths has no limiter.
+- **Loudness** in Chrome: the fleet battle -22.4 to -22.5 LUFS, the dogfight -26.9 to -27.1. **Cost** in the sample battle: audio thread 42.4 ms a second, main's 43.2, the best of five in turns; game thread 2.5 and 2.4.
+- **Apart** (0 is the same; the Devilfish's two nearest signs are 0.54): the hegemony's hail and the growl of a short tell 0.43, their horn and the hegemony's arrival 0.45, the two hails 0.49, your own lock and a far missile 0.50, all others 0.59 and over.
+- **Not built:** section 12 gives build 6 three more recipes, `tell`, `whistle` and `chime` (the bosses' tells and alarms, falling shells, the gate's notes). They play as before; no build has them yet.
