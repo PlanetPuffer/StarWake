@@ -163,7 +163,7 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 Not by making the warning louder. One rule for all of them: the missile warning, a boss's tell and a great gun's charge each stand at least 20 dB clear. Measured in the real mix in
 build 1, over nine sets of takes: the missile warning 20.4 to 23.7 dB (middle 21.4; today's 20.4 to 24.2), a boss's tell 26 dB and up, a great gun's
 charge 33 dB and up. The missile warning is a sweep through the dip's own range, so a figure from one set of takes is good to 2 or 3 dB only. The
-needle stream, which has no gaps, leaves out all of the dip's range, not half. They stood higher over today's sounds (the charge by 61 dB), and that is
+needle stream, which has no gaps, leaves out all of the dip's range, not half. One pairing is under: an arc burst fired during a missile warning leaves it 12.7 dB clear (an arc gun 15.0; the EMP 24.0, and 23.8 under a tell). They stood higher over today's sounds (the charge by 61 dB), and that is
 not the measure: heavier sounds fill more of the range.
 
 ## 5. What it costs
@@ -184,11 +184,11 @@ The heat of the computer matters to the owner: the workers run once for a few se
 
 | | main | build 1 | how |
 |---|---|---|---|
-| Download, gzipped | 2,360,256 bytes | 2,369,557 (+9.3 KB) | the built file, `gzip -9` |
-| Samples held | none baked | 4.8 MB for the five made for everyone, 7.95 MB with all ten | buffer sizes |
+| Download, gzipped | 2,360,256 bytes | 2,370,399 (+10.1 KB) | the built file, `gzip -9`; with the three electric sounds |
+| Samples held | none baked | 3.9 MB for the five made for everyone, 8.6 MB with all twelve | buffer sizes |
 | Main thread, a shot, your eleven guns | 0.08 to 0.28 ms | 0.05 to 0.07 ms; 2 sources a shot for 3 to 13 | the game's `createAudio` off line, 150 shots a gun, twice |
 | A sound arriving | | 0.4 ms at the longest | the built game, three loads |
-| First worker to the five ready | | 0.53 to 0.55 s (all ten: 0.8 s, off line) | the built game, three loads |
+| First worker to the five ready | | 0.53 to 0.55 s (the first ten: 0.8 s, off line) | the built game, three loads |
 | Audio thread, 24 s of fleet battle | 822 ms to render | 805 ms | off line, the middle of 7 |
 | The same with your mass driver and flak firing | 957 ms | 915 ms | the same |
 
