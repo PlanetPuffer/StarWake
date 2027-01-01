@@ -372,14 +372,14 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **Off in play:** it comes only when the fight says `destroyers: true`, which `run.js` does not set.
 
 - **Where:** `src/sim/baseraiders.js` (`BIG`: when, its room, its place), `basespace.js` (it comes; it is kept), `baseboth.js` (the record of a fight on the ground and over it), `pieces.js` (what had come off it).
-- **To see it:** Tab+A from sector 7, and climb, or wait for the fight over the planet: some 45 s in.
+- **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: it comes once the attack is 45 s old and there is room for it.
 - **To measure it:** `basefight.mjs --kind space --destroyers`, the same seeds without it beside it.
 
 **Rulings as it was built**
 - **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. From 45 s the next 3 places are held for it. A heavy one already there fights on.
-- **As their other raiders it comes at half:** half the hull and plates, half the harm (its drones too), and 15% of the pay, its parts and drones as well.
+- **As their other raiders it comes at half:** half the hull and plates, half the harm (its drones too), and 15% of the pay, its parts' too. Its drones pay nothing, as anywhere.
 - **It stays over the planet,** never in the air or on the ground. It comes in 900 to 1,150 out their way and 300 to 480 over the base. Its flight turns it out of the planet's air whoever it is after.
-- **Go down and come up again,** and it is where you left it, with what you had shot off it. Killed once, it does not come again.
+- **Go down and come up again,** and it is where you left it, with what you had shot off it; its drones are in their racks again. Killed once, it does not come again.
 - **What it does to your base's pieces:** the walls, turrets and houses are never in its reach. It is never sent at the satellite, but a slug of its railgun that meets the satellite harms it by the graze of any such slug. Its ring and its missiles do nothing to it. The Compact's dish jams your radar only near it, as anywhere.
 
 **Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.

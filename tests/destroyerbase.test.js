@@ -57,7 +57,7 @@ test('it takes the room of three raiders and the place of their heavies', () => 
     });
     assert.ok(with_ > 60, 'it came');
     assert.deepEqual([...heavy], [], 'no other heavy beside it');
-    assert.ok(high <= most + 1, `${size}: room for ${high} of ${most}`); // (one more with many of yours up)
+    assert.ok(high <= most, `${size}: room for ${high} of ${most}`);
   }
 });
 
