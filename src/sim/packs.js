@@ -75,7 +75,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   /** How far along its way `pack` halts, before a section that stands. */
   const haltsAt = ({ way, lane, halt }) => onto(way.laid, way.went, lane.went[lane.breach]) - halt;
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
-  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole });
+  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, cars, lane: along, laidOf, haltsAt, whole });
   const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, cars, lane: along, whole, ways, rng: rng.fork('diggers') });
   const skyguards = createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */

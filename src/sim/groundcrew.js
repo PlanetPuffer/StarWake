@@ -65,13 +65,15 @@ const drives = () => ({ way: [], face: null, speed: 0, yaw: null, by: null, wait
 const halt = (drive) => { drive.way.length = 0; drive.face = null; };
 const arrived = (drive) => drive.way.length === 0 && drive.face === null;
 
+/** The radius that one who stands on the ground takes up there: its own, or its plan's `ground` for a body that is longer than that. */
+const roomOf = ({ plan }) => plan.ground ?? plan.radius;
 /** Whether `ship` stands on the ground itself. */
 const onGround = (ship, terrain) => Math.abs(ship.flight.position.y - ship.plan.foot - terrain.surfaceAt(ship.flight.position.x, ship.flight.position.z)) < OFF_GROUND;
 
 /** Whether `ship` can stand at (x, z): dry level ground, clear of whatever is solid there and of all else that stands on it. */
 function fits(sim, ship, x, z) {
   const { terrain } = sim;
-  for (const e of sim.enemies) if (e !== ship && e.alive && e.grounded && flat(e, x, z) < (e.plan.radius + ship.plan.radius) * ROOM) return false;
+  for (const e of sim.enemies) if (e !== ship && e.alive && e.grounded && flat(e, x, z) < (roomOf(e) + ship.plan.radius) * ROOM) return false;
   const y = terrain.surfaceAt(x, z), room = ship.plan.radius * ROOM;
   if (terrain.open && !terrain.open(x, z, ship.plan.radius * NARROW)) return false; // your base's own walls and houses
   _near.length = 0;
@@ -108,7 +110,7 @@ function roomAhead(sim, ship, x, z, ux, uz, left) {
   let least = left, who = null;
   for (const e of sim.enemies) {
     if (e === ship || !e.grounded || !e.alive || e.under) continue;
-    const dx = e.flight.position.x - x, dz = e.flight.position.z - z, on = dx * ux + dz * uz, keeps = (e.plan.radius + ship.plan.radius) * ROOM - GRAZE;
+    const dx = e.flight.position.x - x, dz = e.flight.position.z - z, on = dx * ux + dz * uz, keeps = (roomOf(e) + ship.plan.radius) * ROOM - GRAZE;
     if (on <= 0 || on - keeps - SPARE >= least) continue;
     const across = dx * uz - dz * ux;
     if (Math.abs(across) >= keeps) continue;

@@ -1727,7 +1727,7 @@ function bellDesign() {
 }
 /** What goes ahead of some of them (sim/bulwark.js): its gate before, the rest of it behind, hung low (drawn in gen/shipkit/bulwark.js). */
 function bulwarkDesign() {
-  return { design: 'bulwark', reach: BULWARK_REACH, foot: 5.46, parts: [part('gate', 'box', [11.6, 6.2, 2.4], [0, 0.9, -4.4]), part('body', 'box', [10.6, 5.2, 10], [0, 0, 2.4], { material: 'accent' })], engines: [], guns: [] };
+  return { design: 'bulwark', reach: BULWARK_REACH, foot: 5.46, ground: 13.5, parts: [part('gate', 'box', [11.6, 6.2, 2.4], [0, 0.9, -4.4]), part('body', 'box', [10.6, 5.2, 10], [0, 0, 2.4], { material: 'accent' })], engines: [], guns: [] };
 }
 
 /** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
@@ -2082,7 +2082,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
+  const { design, engines, boxes, mounts, slots, emitter, foot, ground, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2133,6 +2133,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
     ...(foot !== undefined && { foot: foot * s }),
+    ...(ground !== undefined && { ground: ground * s }),
     ...(deck !== undefined && { deck: deck * s }),
     ...(sears && { sears: sears.map(({ at, out }) => ({ at: scale3(at, s), out })) }),
     ...(hinge && { hinge: scale3(hinge, s) }),
