@@ -29,16 +29,16 @@ const roll = (r, s, from, to, over, t60, a, hz) => even(times(shape(filter(filte
 /** The charge in it: a low chord, a fifth and an octave, sagging as it dies. */
 const hum = (r, s, f, t60, sag = 0.8, a = 0.006) => even(mix(s, ...[[1, 1], [1.5, 0.7], [2, 0.5], [3, 0.3]].map(([k, g]) => [glide(s, falls(f * k, f * k * sag, t60), soft(a, t60 / k ** 0.5), { phase: r() * 6 }), g])));
 const THUNDER = {
-  arc: { takes: 6, room: 'hall', wet: -13, low: 0.3, air: null, tail: 0.6, rapid: true, make(r) {
+  arc: { takes: 6, room: 'hall', wet: -13, low: 0.22, air: 0.08, tail: 0.6, rapid: true, make(r) {
     const s = 0.2;
-    return held(mix(s, [clap(r, 0.0021 * r.about(0.1), 6500), 1], [clap(r, 0.0036, 1100), 0.24, 0.024 * r.about(0.25)], [roll(r, s, 1100, 170, 0.08, 0.3, 0.02, 14), 0.5], [hum(r, s, 233 * r.about(0.04), 0.3), 0.5], [sub(s, 110, 48, 0.06, 0.26, 1.2), 0.6]));
+    return held(mix(s, [clap(r, 0.0021 * r.about(0.1), 6500), 1], [clap(r, 0.0036, 1100), 0.18, 0.024 * r.about(0.25)], [roll(r, s, 1100, 170, 0.08, 0.3, 0.02, 14), 0.5], [hum(r, s, 233 * r.about(0.04), 0.3), 0.75], [sub(s, 110, 48, 0.06, 0.26, 1.2), 0.6]));
   } },
-  arcburst: { takes: 3, room: 'open', wet: -9, low: 0.4, air: null, tail: 1.5, make(r) {
+  arcburst: { takes: 3, room: 'open', wet: -9, low: 0.28, air: 0.06, tail: 1.5, make(r) {
     const s = 0.54, x = mix(s, [roll(r, s, 800, 100, 0.2, 0.8, 0.02, 9), 0.9], [hum(r, s, 147, 0.5), 0.3], [sub(s, 105, 38, 0.12, 0.55, 1.3), 0.95]);
     for (const [at, loud, t] of [[0, 1, 0.0042], [0.13, 0.62, 0.0036], [0.26, 0.45, 0.0036]]) { put(x, clap(r, t * r.about(0.1), at ? 3000 : 5500), loud, at); put(x, sub(0.16, 150, 60, 0.04, 0.14, 1.2), loud * 0.5, at); }
     return held(x);
   } },
-  emp: { takes: 2, room: 'open', wet: -8, low: 0.5, air: null, tail: 2.4, make(r) {
+  emp: { takes: 2, room: 'open', wet: -8, low: 0.34, air: 0.04, tail: 2.4, make(r) {
     const s = EMP, rest = s - BLOW, pull = shape(mix(PULL + 0.02, [roll(r, PULL + 0.02, 300, 1100, 0.5, 9, 0.001, 9), 0.6], [glide(PULL + 0.02, (t) => 62 * 2 ** (1.3 * t / PULL), () => 1), 0.8], [glide(PULL + 0.02, (t) => 124 * 2 ** (1.3 * t / PULL), () => 1), 0.4]), swell(PULL));
     const out = mix(rest, [clap(r, 0.009, 2600), 0.8], [roll(r, rest, 700, 75, 0.4, 1.3, 0.02, 7), 0.7], [hum(r, rest, 110, 0.9, 0.35, 0.02), 0.35], [sub(rest, 88, 27, 0.35, 1.2, 1.4), 1.1]);
     return held(mix(s, [even(pull), 0.45], [out, 1, BLOW]), 0.5);
@@ -51,49 +51,50 @@ const zap = (s, f0, f1, over, t60, r, a = 0.0025) => even(mix(s, [glide(s, falls
 /** A coil: its note and two over it, the pairs a few hertz apart so that it breathes. */
 const coil = (r, s, f, t60, a, bend = () => 1) => even(mix(s, ...[[1, 1], [2, 0.55], [3, 0.3], [4, 0.14]].flatMap(([k, g]) => [-1, 1].map((side) => [glide(s, (t) => (f * k + side * 2.5) * bend(t), soft(a, t60 / k ** 0.4), { phase: r() * 6 }), g * 0.5]))));
 const CLEAN = {
-  arc: { takes: 6, room: 'hall', wet: -14, low: 0.16, air: null, tail: 0.5, rapid: true, make(r) {
+  arc: { takes: 6, room: 'hall', wet: -14, low: 0.16, air: 0.2, tail: 0.5, rapid: true, make(r) {
     const s = 0.2, n = r.about(0.05);
     return held(mix(s, [zap(s, 2300 * n, 440 * n, 0.075, 0.2, r), 1], [coil(r, s, 220 * n, 0.3, 0.02), 0.8], [sub(s, 120, 70, 0.04, 0.2, 1), 0.4]), 0.5);
   } },
-  arcburst: { takes: 3, room: 'hall', wet: -11, low: 0.25, air: null, tail: 1.1, make(r) {
-    const s = 0.54, n = r.about(0.03), x = mix(s, [coil(r, s, 147 * n, 0.7, 0.02, (t) => 1 - 0.12 * t / s), 0.8], [sub(s, 110, 46, 0.1, 0.5, 1), 0.7]);
-    for (const [at, loud, k] of [[0, 1, 1], [0.13, 0.65, 1.19], [0.26, 0.5, 1.42]]) put(x, zap(0.26, 1700 * n * k, 220 * n * k, 0.09, 0.24, r, 0.004), loud, at);
+  arcburst: { takes: 3, room: 'hall', wet: -11, low: 0.16, air: 0.14, tail: 1.1, make(r) {
+    const s = 0.54, n = r.about(0.03), x = mix(s, [coil(r, s, 196 * n, 0.7, 0.02, (t) => 1 - 0.03 * t / s), 0.8], [sub(s, 110, 46, 0.1, 0.5, 1), 0.7]);
+    for (const [at, loud, k] of [[0, 1, 1], [0.13, 0.65, 1.19], [0.26, 0.5, 1.42]]) put(x, zap(0.26, 1700 * n * k, 392 * n, 0.09, 0.24, r, 0.004), loud, at);
     return held(x, 0.5);
   } },
-  emp: { takes: 2, room: 'open', wet: -9, low: 0.4, air: null, tail: 2.2, make(r) {
+  emp: { takes: 2, room: 'open', wet: -9, low: 0.28, air: 0.06, tail: 2.2, make(r) {
     const s = EMP, rest = s - BLOW, l = PULL + 0.02, up = (k) => glide(l, (t) => 110 * k * 2 ** (1.6 * (t / PULL) ** 1.5), () => 1, { phase: r() * 6 });
     const pull = shape(mix(l, [up(1), 1], [up(1.5), 0.6], [up(3), 0.3]), swell(PULL));
     const down = (t) => 2 ** (-2.3 * min(1, t / 0.75)); // everything running down
-    const out = mix(rest, [zap(rest, 1300, 82, 0.13, 0.5, r, 0.004), 0.6], [coil(r, rest, 220, 1.1, 0.015, down), 0.6], [sub(rest, 92, 29, 0.35, 1.2, 1.1), 1]);
+    const out = mix(rest, [zap(rest, 1300, 110, 0.13, 0.5, r, 0.004), 0.6], [coil(r, rest, 220, 1.1, 0.015, down), 0.6], [sub(rest, 92, 29, 0.35, 1.2, 1.1), 1]);
     return held(mix(s, [even(pull), 0.45], [out, 1, BLOW]), 0.5);
   } },
 };
 
 // 3. PLASMA: a soft heavy whoomp, and a cloud of near notes over it that bends down and swims.
 const whoomp = (r, s, top, to, a, t60) => even(shape(filter(filter(noise(s, r), 'low', (t) => to + (top - to) * soft(a, t60 * 0.5)(t), 0.9), 'low', top * 1.3, 0.6), soft(a, t60)));
-/** Notes a fourth or so apart from `f` up (nearer ones would grate), each two a few hertz from each other so that it swims; all bend down to `to` of their pitch by the end. */
-const shimmer = (r, s, f, to, a, t60, n = 5) => even(mix(s, ...Array.from({ length: 2 * n }, (_, i) => { const k = i >> 1, at = f * 1.37 ** k * r.about(0.01), by = (i % 2 ? 1 : -1) * r.in(1.5, 3.5), die = soft(a * (1 + 0.3 * k), t60 * 0.88 ** k); return [glide(s, (t) => at * (1 - (1 - to) * min(1, t / s) ** 0.7) + by, die, { phase: r() * 6 }), 0.5 * 0.78 ** k]; })));
+/** Notes a fifth apart from `f` up (nearer ones would grate once bent low), each two a few hertz from each other so that it swims; all bend down to `to` of their pitch by the end. */
+const shimmer = (r, s, f, to, a, t60, n = 5) => even(mix(s, ...Array.from({ length: 2 * n }, (_, i) => { const k = i >> 1, at = f * 1.5 ** k * r.about(0.01), by = (i % 2 ? 1 : -1) * r.in(1.5, 3.5), die = soft(a * (1 + 0.3 * k), t60 * 0.88 ** k); return [glide(s, (t) => at * (1 - (1 - to) * min(1, t / s) ** 0.7) + by, die, { phase: r() * 6 }), 0.5 * 0.78 ** k]; })));
 const PLASMA = {
-  arc: { takes: 6, room: 'hall', wet: -9, low: 0.28, air: null, tail: 0.7, rapid: true, make(r) {
+  arc: { takes: 6, room: 'hall', wet: -9, low: 0.24, air: 0.17, tail: 0.7, rapid: true, make(r) {
     const s = 0.2, n = r.about(0.06);
     return held(mix(s, [whoomp(r, s, 1000, 200, 0.016, 0.2), 0.6], [shimmer(r, s, 760 * n, 0.5, 0.008, 0.32), 0.8], [sub(s, 130 * n, 62, 0.07, 0.3, 1), 0.8]), 0.5);
   } },
-  arcburst: { takes: 3, room: 'open', wet: -7, low: 0.38, air: null, tail: 1.5, make(r) {
+  arcburst: { takes: 3, room: 'open', wet: -7, low: 0.3, air: 0.06, tail: 1.5, make(r) {
     const s = 0.54, x = mix(s, [shimmer(r, s, 560, 0.45, 0.015, 0.6), 0.5], [sub(s, 120, 40, 0.14, 0.55, 1.1), 0.9]);
     for (const [at, loud] of [[0, 1], [0.13, 0.65], [0.26, 0.5]]) { put(x, whoomp(r, 0.28, 900, 130, 0.016, 0.26), loud, at); put(x, sub(0.2, 170, 66, 0.05, 0.18, 1), loud * 0.5, at + 0.004); }
     return held(x, 0.5);
   } },
-  emp: { takes: 2, room: 'open', wet: -6, low: 0.5, air: null, tail: 2.6, make(r) {
+  emp: { takes: 2, room: 'open', wet: -6, low: 0.36, air: 0.04, tail: 2.6, make(r) {
     const s = EMP, rest = s - BLOW, l = PULL + 0.02;
     const pull = shape(mix(l, [even(filter(filter(noise(l, r), 'low', (t) => 200 + 900 * (t / PULL) ** 2, 1.1), 'low', 1500, 0.6)), 0.6], [shimmer(r, l, 420, 1.5, 0.001, 9), 0.6], [glide(l, (t) => 70 * 2 ** (t / PULL), () => 1), 0.8]), swell(PULL));
     const out = mix(rest, [whoomp(r, rest, 800, 70, 0.03, 1), 0.8], [shimmer(r, rest, 480, 0.28, 0.03, 1), 0.45], [sub(rest, 86, 27, 0.35, 1.25, 1.2), 1.1]);
-    return held(mix(s, [even(pull), 0.45], [out, 1, BLOW]), 0.5);
+    return held(mix(s, [even(pull), 0.45], [out, 1, BLOW]), 0.6, 1.3);
   } },
 };
 
-const blow = { emp: BLOW };
+/** Where a sound's blow is when not at 0, and where it strikes again, s. */
+const blow = { emp: BLOW }, strikes = { arcburst: [0.13, 0.26] };
 export const WAYS = {
-  thunder: { title: 'THUNDER', recipes: THUNDER, users: USERS, blow },
-  clean: { title: 'CLEAN ZAP', recipes: CLEAN, users: USERS, blow },
-  plasma: { title: 'PLASMA', recipes: PLASMA, users: USERS, blow },
+  thunder: { title: 'THUNDER', recipes: THUNDER, users: USERS, blow, strikes },
+  clean: { title: 'CLEAN ZAP', recipes: CLEAN, users: USERS, blow, strikes },
+  plasma: { title: 'PLASMA', recipes: PLASMA, users: USERS, blow, strikes },
 };
