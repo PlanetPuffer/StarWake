@@ -1,7 +1,7 @@
 // The calm pieces: their packs in music/, the turns they take (src/audio/turns.js), and their player (src/audio/calm.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
@@ -21,11 +21,11 @@ test('each calm pack is there and whole, and its pieces cover its layers\' bars'
   }
 });
 
-test('no piece twice running, and the one with two cards the commonest', () => {
-  const four = ['a', 'b', 'c', 'd'].map((name, i) => ({ name, cards: i ? 1 : 2 })), draw = createTurns(four, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
+test('all four calm pieces come, none twice running, and the Bloom\'s the commonest', () => {
+  const draw = createTurns(CALM, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
   assert.ok(had.every((x, i) => x !== had[i - 1]));
-  assert.equal(had.filter((x) => x === 'a').length, 2000);
-  assert.equal(createTurns(CALM, createRng(1))(), CALM[0]);
+  const times = Object.fromEntries(['bloom-calm', 'synth-calm', 'piano-calm', 'title-calm'].map((name) => [name, had.filter((x) => x === name).length]));
+  assert.deepEqual(times, { 'bloom-calm': 2000, 'synth-calm': 1000, 'piano-calm': 1000, 'title-calm': 1000 });
 });
 
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
@@ -85,8 +85,23 @@ test('a swell opens over a bed\'s last bars, whenever it comes', async () => {
   assert.deepEqual(laid.filter(([n]) => n === 'bed'), [['bed', 0]], 'the bed under it is its own, where it should be');
 });
 
+test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening', async () => {
+  for (const piece of CALM) {
+    const pack = readPack(bytesOf(piece)), { bed, swell, horn } = pack.layers;
+    for (let at = 1; at <= bed.every; at++) {
+      const { laid } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
+      if (at >= 7 && at < 11) assert.equal(s, undefined, `${piece.name}: near in bar ${at}, it waits for the bed's end`);
+      else {
+        assert.equal(s, at < 7 ? at + 2 : at, `${piece.name}: near in bar ${at}`);
+        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, `${piece.name}: near in bar ${at}`);
+        assert.deepEqual(had('horn'), [s + horn.from - swell.from]);
+      }
+    }
+  }
+});
+
 test('a piece whose tick lies in its bed plays, its horn and its next bed where its own swell has them', async () => {
-  const file = readdirSync(new URL('../music/', import.meta.url)).find((f) => f.startsWith('synth-calm.')), pack = readPack(bytesOf({ file }));
+  const pack = readPack(bytesOf(CALM.find(({ name }) => name === 'synth-calm')));
   assert.ok(!pack.layers.tick);
   const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from;
   assert.deepEqual(laid.filter(([n]) => n === 'swell' || n === 'horn'), [['swell', 11], ['horn', 11 + from('horn') - from('swell')]]);

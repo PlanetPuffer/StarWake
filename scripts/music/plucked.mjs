@@ -1,4 +1,4 @@
-// What is struck on a string by code: a felt piano, its lid off, some way down the hall.
+// What is struck or plucked on a string by code: a felt piano, its lid off, some way down the hall, and soft basses.
 import { RATE, biquad, chance, clamp, hz, through } from './dsp.mjs';
 
 const pair = (length) => [new Float32Array(length), new Float32Array(length)];
@@ -39,3 +39,20 @@ export function felt(notes, length) {
   }
   return out.map((buf, e) => ({ x: e ? 1.6 : -1.6, z: 7, buf: through(buf, biquad('peak', 240, 0.8, 1.5), biquad('high', 42, 0.7), biquad('low', 1700, 0.6), biquad('high', 55, 0.7)) }));
 }
+
+/** Notes `{ at, midi, v }` from four basses plucked softly, each a hair off the others: a thumb's round start, and high overtones that are gone
+ * at once. `as`: the note's number, if not its place in the row, for its moment, its place on the string and its thumb go by it. */
+export const pluck = (notes, length) => [[3.2, 8.6], [4.4, 9], [3.8, 10], [5.2, 10.2]].map(([x, z], s) => {
+  const buf = new Float32Array(length), off = [-2, 1.5, -0.8, 2.2][s], thumb = 0.05 * RATE, rnd = chance(1900 + s * 37);
+  const draws = Array.from({ length: 1 + Math.max(...notes.map(({ as }, n) => as ?? n)) }, () => ({ late: rnd(), place: 0.24 + 0.06 * rnd(), skin: Float32Array.from({ length: thumb }, rnd.noise) }));
+  for (const [n, { at, midi, v, as = n }] of notes.entries()) {
+    const { late, place, skin } = draws[as], f = hz(midi + off / 100), start = Math.floor((at + 0.012 * late) * RATE), long = 2.3 * (73 / f) ** 0.4;
+    for (let h = 1; h <= 14; h++) {
+      const w = 2 * Math.PI * f * h * Math.sqrt(1 + 0.00005 * h * h) / RATE, dies = long / (1 + 0.55 * (h - 1)), loud = v * Math.sin(Math.PI * h * place) / h ** (2.1 - 0.5 * v) * (h === 1 ? 0.8 : 1);
+      for (let i = 0, stop = Math.floor(Math.min(4 * dies, 5) * RATE / 2); i < stop && start + i < length; i++) buf[start + i] += Math.sin(w * i) * loud * Math.exp(-3.4 * i / (dies * RATE)) * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, i / 430))) * Math.min(1, (stop - i) / 2400);
+    }
+    let soft = 0;
+    for (let i = 0; i < thumb && start + i < length; i++) { soft += (skin[i] - soft) * 0.08; buf[start + i] += soft * v * 0.2 * Math.sin(Math.PI * i / thumb); }
+  }
+  return { x, z, buf: through(buf, biquad('peak', 110, 0.9, 3), biquad('peak', 420, 1, 2), biquad('low', 1900, 0.6)) };
+});

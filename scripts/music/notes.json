@@ -11,9 +11,17 @@
    "from": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
    "sha256": "53d730723e78dce38aa8dd1c68801b4056a01885d8047453115e715db160b4bd"
   },
+  "Brass_FHorn_sus_MOHorn_sus_D4_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+   "sha256": "f3a9bcf457c299b0fe8bc157bb576c0471ed69e4ba4c3c3431a5155c97dd8597"
+  },
   "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
    "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_F3_v1_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v1_1.wav",
+   "sha256": "c649f427225de8eded2d917f683cce2e18c031d0ea0a4f18b09e81a58d1aedc9"
   },
   "Percussion_gongHit_f": {
    "from": "Percussion/gongHit_f.wav",
