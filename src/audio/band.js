@@ -148,6 +148,7 @@ export function createBand(kit, out, score = SCORE) {
     desk = desks[desk === desks[0] ? 1 : 0];
     level(layers, t, 0.03);
     desk.all.gain.setTargetAtTime(1, t, 0.01);
+    left = t + seconds;
   }
 
   let plan = null, state = null; // the sector's music, and what is playing of it (null: nothing)
@@ -157,6 +158,8 @@ export function createBand(kit, out, score = SCORE) {
   let hurt = false, beat = 0; // your hull nearly gone, and the clock time of your heart's next beat
   let bar = 0, step = 0, at = Infinity; // where the players are, and the clock time of their next step (never, until it starts)
   let ends = 0; // the clock time the last ending is out
+  let left = 0; // and the desk last left
+  let fresh = false; // a new sector's music was asked for over another's, which has yet to fade
 
   /** Whether what is asked for is a stage that does not wait for the bar (score.js `now`), not a change within it. */
   const urgent = () => next !== null && score.partOf(next).now && !(state?.scene === next.scene && state.stage === next.stage);
@@ -171,6 +174,7 @@ export function createBand(kit, out, score = SCORE) {
     }
     state = next;
     next = undefined;
+    fresh = false;
   }
   /** The ending is played, all of it queued here; what comes after it waits till it is nearly out. */
   function end() {
@@ -199,16 +203,17 @@ export function createBand(kit, out, score = SCORE) {
     start(seed, environment, t) {
       plan = planMusic(seed, environment);
       if (next === undefined) next = state;
+      fresh ||= state !== null;
       state = last = fill = null;
       step = 0;
       at = t + SOON;
     },
     /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */
-    set(to) { next = same(to, state) ? undefined : to; },
+    set(to) { next = same(to, state) && !fresh ? undefined : to; },
     /** The drums fill what is left of the bar. */
     fill() { if (state) fill ??= 'due'; },
-    /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. */
-    end(won, side) { if (state) last = { won, side }; },
+    /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. Nothing playing, there is none, unless `over` other music. */
+    end(won, side, over = false) { if (state || over) last = { won, side }; },
     /** Your hull is nearly gone: the band goes under water and your heart is heard, so the warnings and the hits stand clear. */
     hurt(on) {
       if (on === hurt) return;
@@ -253,6 +258,8 @@ export function createBand(kit, out, score = SCORE) {
         heart(0.6, beat + SECOND, to);
       }
     },
+    /** Whether by `t` nothing of it is heard, or asked for: its last desk is 26 dB down, and falling. */
+    resting: (t) => state === null && !last && next === undefined && t >= ends && t >= left,
     /** Seconds from `t` till the last ending is heard out. */
     ending: (t) => Math.max(0, ends - t),
     /** Each layer's gains, to hear one alone (tests/tools/soundcheck.mjs --layers). */

@@ -1,10 +1,10 @@
 // The packs of recorded music as they are wanted: each fetched once, from beside the page, and kept for every sound built.
 import { readPack } from './pack.js';
 
-const fromPage = (file) => (globalThis.document ? fetch(new URL(`music/${file}`, document.baseURI)) : Promise.reject(new Error('no page')));
+const fromPage = (file) => fetch(new URL(`music/${file}`, document.baseURI));
 
-/** The packs of the pieces of turns.js. `get(file)` gives a promise of a Response. One that fails is `broken`, without a word, until `again`. */
-export function createPacks(get = fromPage) {
+/** The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is no page to fetch from. One that fails is `broken`, without a word, until `again`. */
+export function createPacks(get = globalThis.document ? fromPage : null) {
   const kept = new Map(); // by file: the pack; 'coming', or 'broken'
   const ask = async (file) => {
     try {
@@ -18,8 +18,8 @@ export function createPacks(get = fromPage) {
     /** Has `piece` fetched, if it has not been asked for. */
     want({ file }) {
       if (kept.has(file)) return;
-      kept.set(file, 'coming');
-      ask(file);
+      kept.set(file, get ? 'coming' : 'broken');
+      if (get) ask(file);
     },
     /** `piece`'s pack; or null: not asked for, still on its way, or broken. */
     of({ file }) {
