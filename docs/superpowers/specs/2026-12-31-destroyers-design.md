@@ -144,8 +144,8 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 ## 7. What is seen and heard
 
-- **Far form:** under 3,000 triangles, no change that can be seen; until proven, drawn whole to 5,500 as the rogues' cruiser is.
-- **Triangles.** The Compact's is 16,752 today, some 7,000 of them six racked drones. *(Proposed)* A racked drone is drawn without what its cell hides (its after half and underside), at most 400 each: 2,400. As it leaves, the Swarm's whole drone takes its place in the same step and pose, so that only what was hidden is new. Limit for each ship whole: 12,500 near, two draws, and one instanced draw for shots and embers. The Hegemony's has not been counted here.
+- **Far form:** at most 6,000 triangles, drawn with the same moving parts. As built: Hegemony 5,907, Compact 5,446.
+- **Triangles.** At most 14,000 near (the hull; engine flames, 904 a ship, are on top). As built: Hegemony 12,803 near with its flames (hull 11,899), Compact 13,564 (hull 12,660). A racked drone is drawn without what its cell hides (390; at most 400). As it leaves, the Swarm's whole drone takes its place in the same step and pose, so that only what was hidden is new. Two draws a ship, and one instanced draw for shots and embers.
 - **Wreck:** it breaks across the waist in two pieces and burns out as a cruiser's do (`breakUp`, `comeApart` in `cruiser.js`), at a third of the size; its blast 25 within 40. The pieces fade out of your sight only.
 - **Sounds**, from the library, each its own: the rail's rising whine and one flat crack; the charge's drop, true silence for 0.35 s (only the world's sounds, never voices or warnings), then a low thump; six small pops; eight soft hatch knocks and a tick at each jump; one long low note for the penetrating missile; the dish's rising hum; static while jammed.
 - **Comms,** few words, each at most once a fight. Nothing of it in the middle of the screen but the missile warning the game already has, for H3, C1 and C2.
@@ -192,6 +192,15 @@ Each is one PR, off in play until build 5: until then only a debug key brings on
 6. **Pages, sounds, comms, changelog.** Sonnet, *small*. `encounterfacts.js`, `encounters.js`, `messages.js`, `src/audio/sounds.js`. Run `encounterpages`, `soundevents`, `mix`. Film: none; the two pages as pictures.
 
 Builds 2 and 3 use sounds the game has; 6 gives them their own.
+
+## Built: build 1
+
+The two models, drawn only: no run brings one yet.
+
+- **Where:** `src/gen/shipkit/destroyers.js` (shapes, fittings, `MUZZLES`), `src/render/destroyerview.js` (near and far form, parts shot off and thrown off), `npm run shot -- destroyers --side compact|hegemony`, `docs/mockups/destroyers/built.js` (beside the approved round three), `tests/destroyermodel.test.js`.
+- **Checked:** `modelcheck` clean on both at rest and through every travel; every muzzle and hatch has a clear way out.
+- **Frame** (`gpuframe`, best of 5, High / Low): two destroyers 5.2 / 1.5 ms against 4.7 / 1.0 without; from afar 4.7 / 1.0. Where the far form takes over, 0.082% of the picture changes.
+- **Making a shape** (best of 3 fresh processes, on a busy machine): all slices under 8 ms but one of each near form (Hegemony 10, Compact 9.4), both in the kit's shared finishing, not in these drawings; under 6 ms once warm.
 
 ## 11. Doubts about the drawing
 
