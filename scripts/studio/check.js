@@ -486,9 +486,9 @@ function broken(body) {
  * What is wrong with `model`: `{ name, findings, declared, unused, length, poses, ms }`. A finding is `{ kind, part,
  * says, by, when, at }`, `by` in the drawing's own units.
  */
-export function checkModel(model) {
+export function checkModel(model, { cuts = true } = {}) { // `cuts` false: no look for parts that swing into each other, most of the work
   if (model.walker) { // a great walker is its body and one leg, each looked at alone
-    const { body, leg } = WALKER_DESIGNS[model.walker], [a, b] = [body, leg].map((warship) => checkModel({ name: model.name, warship, allow: model.allow }));
+    const { body, leg } = WALKER_DESIGNS[model.walker], [a, b] = [body, leg].map((warship) => checkModel({ name: model.name, warship, allow: model.allow }, { cuts }));
     return { ...a, findings: [...a.findings, ...b.findings], declared: [...a.declared, ...b.declared], unused: a.unused.filter((u) => b.unused.includes(u)), poses: a.poses + b.poses, ms: a.ms + b.ms };
   }
   const started = performance.now();
@@ -555,7 +555,7 @@ export function checkModel(model) {
     const A = pick(now[i]), B = pick(now[j]);
     return `${i} ${j} ${A.flatMap((a) => B.map((b) => Math.round(Math.hypot(...sub(a, b)) / (gap * 0.25)))).join()}`;
   };
-  const skins = bodies.map((b) => skinPoints(b.rest, deep * 2));
+  const skins = cuts ? bodies.map((b) => skinPoints(b.rest, deep * 2)) : [];
   /** Point `at` of a skin, where its triangle's corners `p` now are. */
   const sample = (p, [t, u, v]) => [0, 1, 2].map((k) => p[t + k] * (1 - u - v) + p[t + 3 + k] * u + p[t + 6 + k] * v);
   /** How deep `point` is inside any of the closed lumps `solids`, placed as `lumpsAt`. */
@@ -629,7 +629,7 @@ export function checkModel(model) {
       found(`apart ${i}`, 'carried', bodies[i].name, by, pose.label, `${bodies[i].name}: does not touch what carries it (${bodies[c].name}), ${percent(by)} off`, bodies[i].lumps[0], { pose, red: trisOf(bodies[i].lumps) });
     }
     // What a part has swung into: its points that were clear of the other as drawn, and now lie deep in it.
-    if (pose === rest) continue;
+    if (!cuts || pose === rest) continue;
     for (let i = 0; i < bodies.length; i++) for (let j = 0; j < bodies.length; j++) {
       if (i === j || !there(i) || !there(j)) continue;
       const s = stances.get(i < j ? `${i} ${j}` : `${j} ${i}`), k = `${i}>${j} ${s}`;

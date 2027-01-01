@@ -1,5 +1,5 @@
-// The pause screen's Controls section, driven through the DOM stand-in (domkit.js): a button per action, the "press
-// a key" state announced and cancelled, a swap, a refusal, reset, and Esc closing it.
+// The settings page's Controls tab, driven through the DOM stand-in (domkit.js): a button per action, the "press
+// a key" state announced and cancelled, a swap, a refusal, reset, and closing it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeElement, installDom } from './domkit.js';
@@ -13,8 +13,7 @@ function open() {
   const root = new FakeElement('section');
   const keys = new EventTarget();
   const saved = [];
-  let closed = 0;
-  const controls = createControls(root, { keys, onChange: (b) => saved.push(b), onClose: () => closed++ });
+  const controls = createControls(root, { keys, onChange: (b) => saved.push(b) });
   root.__keys = keys;
   controls.open();
   const button = (id) => root.querySelectorAll('button').find((b) => b.dataset.action === id);
@@ -27,7 +26,7 @@ function open() {
     keys.dispatchEvent(e);
     return !stopped;
   };
-  return { root, controls, button, status, press, saved, closed: () => closed };
+  return { root, controls, button, status, press, saved };
 }
 
 test('every action is a real button naming its key, in the order of the table', () => {
@@ -65,7 +64,7 @@ test('a taken key swaps the two, and says so', () => {
 });
 
 test('a refused key says why and keeps waiting; Esc cancels and changes nothing', () => {
-  const { button, status, press, saved, closed } = open();
+  const { button, status, press, saved } = open();
   button('throttleUp').click();
   press('KeyI');
   assert.match(status.textContent, /debug key/i);
@@ -79,7 +78,6 @@ test('a refused key says why and keeps waiting; Esc cancels and changes nothing'
   assert.match(status.textContent, /cancel/i);
   assert.deepEqual(currentBindings(), defaultBindings());
   assert.equal(saved.length, 0);
-  assert.equal(closed(), 0, 'cancelling a rebind is not closing the section');
 });
 
 test('moving away from the waiting button, or clicking it again, cancels', () => {
@@ -113,17 +111,6 @@ test('reset puts the defaults back and saves them', () => {
   assert.equal(button('boost').getAttribute('aria-label'), 'Boost: Space');
 });
 
-test('opening puts focus on the first action; closing gives it back to what opened the section', () => {
-  setBindings(defaultBindings());
-  const root = new FakeElement('section');
-  const opener = new FakeElement('button');
-  const controls = createControls(root, { keys: new EventTarget(), onChange: () => {}, onClose: () => {} });
-  controls.open(opener);
-  assert.equal(document.activeElement?.dataset.action, 'throttleUp');
-  root.querySelector('.controls-done').click();
-  assert.equal(document.activeElement, opener);
-});
-
 test("binding a key swallows its keyup, so Space bound to the focused button does not click it into waiting again", () => {
   const { root, button, press } = open();
   const keys = root.__keys;
@@ -141,15 +128,14 @@ test("binding a key swallows its keyup, so Space bound to the focused button doe
   assert.deepEqual(up('Space'), { prevented: false, stopped: false }, 'only the one keyup');
 });
 
-test('Esc with nothing waiting, or Done, closes the section', () => {
-  const { root, press, closed, controls } = open();
-  assert.equal(press('Escape'), false);
-  assert.equal(closed(), 1);
+test("Esc with nothing waiting is the page's to hear; closed, no key is taken", () => {
+  const { button, press, controls } = open();
+  assert.equal(press('Escape'), true);
+  button('boost').click();
+  controls.close();
   assert.equal(controls.isOpen, false);
-  assert.equal(press('Escape'), true, 'closed: Esc is the game\'s again');
-  controls.open();
-  root.querySelector('.controls-done').click();
-  assert.equal(closed(), 2);
+  assert.equal(press('KeyB'), true, 'a dropped rebind still took the key');
+  assert.equal(currentBindings().boost, 'Space');
 });
 
 test('the brake: Shift binds to it, a taken key is refused in its own words, and the note says so', () => {

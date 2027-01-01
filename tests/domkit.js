@@ -17,6 +17,7 @@ export class FakeElement {
     this.className = '';
     this.hidden = false;
     this.disabled = false;
+    this.tabIndex = 0; // only what takes focus is asked for it
     this.scrollTop = 0;
     this.clientWidth = 400;
     this.clientHeight = 300;
@@ -45,11 +46,14 @@ export class FakeElement {
   setAttribute(k, v) {
     if (k.startsWith('data-')) this.dataset[camel(k.slice(5))] = String(v);
     else if (k === 'class') this.className = String(v);
+    else if (k === 'hidden') this.hidden = true;
+    else if (k === 'value') this.value = this.attrs.value = String(v);
     else this.attrs[k] = String(v);
   }
   getAttribute(k) {
     if (k.startsWith('data-')) return this.dataset[camel(k.slice(5))] ?? null;
     if (k === 'class') return this.className;
+    if (k === 'hidden') return this.hidden ? '' : null;
     return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
   }
   hasAttribute(k) { return this.getAttribute(k) !== null; }
@@ -99,7 +103,20 @@ export class FakeElement {
   }
 
   getBoundingClientRect() { return { left: this.offsetLeft, top: this.offsetTop, right: this.offsetLeft + this.offsetWidth, bottom: this.offsetTop + this.clientHeight }; }
-  matches(selector) { return parse(selector).every((test) => test(this)); }
+  /** A list of selectors, each compound selectors read as ancestor and descendant: `a, [x="y"] button`. */
+  matches(selector) {
+    return selector.split(',').some((one) => {
+      const [own, ...above] = one.trim().split(/\s+(?![^[]*\])/).reverse().map(parse);
+      const passes = (e, tests) => tests.every((test) => test(e));
+      if (!passes(this, own)) return false;
+      let n = this;
+      for (const tests of above) {
+        do n = n.parentElement; while (n && !passes(n, tests));
+        if (!n) return false;
+      }
+      return true;
+    });
+  }
   closest(selector) {
     for (let n = this; n; n = n.parentElement) if (n.matches(selector)) return n;
     return null;

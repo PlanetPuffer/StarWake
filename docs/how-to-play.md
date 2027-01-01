@@ -19,15 +19,25 @@ For building and running the game, see the [README](../README.md).
 | A / D | Roll |
 | Space | Boost |
 | Shift | Slow down (hold), to your least speed; let go and the ship returns to the throttle you had set. It ends a boost. Over a planet it stops short of a stall |
-| Esc | Pause: Resume, Loadout, Quality, Frame rate (60, or the display's own: smoother on a fast screen, and a good deal hotter), Sound and End run |
-| M | Sound on / off (off until you turn it on; the toggle is also in the top-right corner of the menus and on the pause screen) |
+| Esc | Pause: Resume, Loadout, Settings and End run. On the settings page it goes back, without resuming |
+| M | Sound on / off (off until you turn it on; the switch is also on the settings page) |
 | `` ` `` | Tuning panel |
 
 Every action keeps working while you hold Shift. A few things a page cannot stop: on Windows, five quick taps of
 Shift open the Sticky Keys prompt and the right Shift held for 8 seconds the Filter Keys one (its settings can turn
 both off), and Firefox opens its menu on a right click, the secondary's trigger, with Shift held. If they get in your
-way, bind another key to **Slow down** in the pause screen's Controls. Shift is the one modifier you can bind, and
-only to slowing down.
+way, bind another key to **Slow down** on the settings page's Controls tab. Shift is the one modifier you can bind,
+and only to slowing down.
+
+## Settings
+
+**Settings** (on the title and the pause screen, and a small button in the corner of the hangar and the other screens
+between runs, aboard a capital and in the warp) has three tabs. **Sound**: the on/off switch, a slider for the whole
+game and one for each kind of sound, each with a button that plays an example, and **Back to normal**. The warnings
+slider is the one that tells you of missiles. **Graphics**: quality (Low for a computer that stutters or runs hot),
+frame rate (60, or the display's own: smoother on a fast screen, and a good deal hotter) and strange sights (Less
+calms the strangest ones; the fight is the same). **Controls**: click an action, then press its new key. Tab and the
+arrows reach everything, and Left and Right turn the tabs.
 
 ## A run
 

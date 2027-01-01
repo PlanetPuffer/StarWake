@@ -2,12 +2,14 @@
 // stands it to measure how light it reads (`show`, stage.js).
 import { createRng } from '../../src/core/rng.js';
 import { DROPSHIP_PAINTS, VEHICLE_PAINTS, wornPalette } from '../../src/gen/palettes.js';
+import { CAPTURED_PALETTE, lossesFor } from '../../src/gen/fusion.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { FREIGHTER_LOOKS } from '../../src/gen/shipkit/freighters.js';
 import { LOSES } from '../../src/render/freighterlook.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
+import { drawCaptured } from '../../src/gen/shipkit/captured.js';
 import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
 import { ARMY, wholeBell, wholePod } from '../../src/gen/shipkit/bloomarmy.js';
 import { GUARD_AXLE, GUARD_BORNE, GUARD_DRUM, SKYGUARD } from '../../src/gen/shipkit/skyguard.js';
@@ -62,7 +64,7 @@ import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { COMMAND_UNIT, DRONE_UNIT, FLAG_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone, drawFlag } from '../../src/gen/warships/swarm.js';
 import { PIECES } from '../../src/sim/pieces.js';
-import { hardware, specOf } from '../../src/render/kitbuild.js';
+import { hardware, middleOf, specOf } from '../../src/render/kitbuild.js';
 
 /** Kit `k` with nothing drawn on its moving parts `names`. */
 const less = (k, names) => ({ ...k, get fine() { return k.fine; }, move: (at, pose, draw, o) => (names.includes(o?.name) ? undefined : k.move(at, pose, draw, o)) });
@@ -217,6 +219,13 @@ const ALL = [
     allow: HANGS[role],
     show: raiderShow(role, side, alt),
   })))),
+  // The navies' and the rogues' ships the Bloom has captured, by what each lost.
+  ...RAIDER_ROLES.flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).flatMap((alt) => (lossesFor(role, side, alt) ?? []).map((lost) => ({
+    name: `captured ${role} ${side}${alt ? ' other layout' : ''} ${lost}`,
+    draw: (k) => { drawCaptured(k, { role, side, alt }, lost, middleOf(role)); },
+    palette: CAPTURED_PALETTE, travel: LAID[role], allow: HANGS[role],
+    show: { kind: 'raider', role, side, alt, captured: lost },
+  }))))),
   // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
   ...Object.entries(PIECES).flatMap(([role, { list }]) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
     name: `stripped ${side} ${role}${alt ? ' abreast' : ''}`,

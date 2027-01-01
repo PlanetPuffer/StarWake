@@ -91,7 +91,8 @@ test('a fusion spawns for the Bloom in its host build, flesh over its hull, and 
     assert.equal(e.fusion, host);
     assert.equal(e.class, f.class);
     assert.equal(e.plan.design, `${host}-gunboat`);
-    assert.ok(e.plan.parts.some((p) => p.material === 'flesh'));
+    assert.ok(e.plan.captured, 'its hull captured');
+    assert.ok(!e.plan.parts.some((p) => p.material === 'flesh'), 'and no lump on it that is not drawn');
     assert.equal(e.dmg.shieldMax, 0);
     assert.ok(Math.abs(e.dmg.fleshMax - f.flesh * tough) < 1e-9);
     assert.ok(Math.abs(e.dmg.hullMax - f.hull * tough) < 1e-9);

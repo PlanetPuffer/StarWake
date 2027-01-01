@@ -1,6 +1,6 @@
 ### Added
 
-- **A frame-rate limit, so the computer runs cooler.** The pause screen has
+- **A frame-rate limit, so the computer runs cooler.** The settings page has
   `Frame rate: 60` beside Quality, and it is the default. On a display faster
   than 60 Hz the game draws every second (third, fourth) refresh, evenly
   spaced: 60 frames a second on a 120 or 240 Hz screen, 72 on 144, 55 on 165,

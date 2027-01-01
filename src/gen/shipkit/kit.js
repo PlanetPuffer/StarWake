@@ -400,14 +400,18 @@ export function createKit({ fine = true } = {}) {
   }
 
   /** `draw()` with each paint `names` has in it put down as the one it says: what stands on a hull in paints of its own. */
-  function repainted(names, draw) { const was = renamed; renamed = names; draw(); renamed = was; }
+  function repainted(names, draw) { const was = renamed; renamed = names; return until(draw(), () => { renamed = was; }); }
 
   /** `draw()` less every triangle that `hidden(a, b, c)`, its corners as they are put down, says lies out of sight in something else. */
   function without(hidden, draw) {
     const out = hides;
     hides = hidden;
-    draw();
-    hides = out;
+    return until(draw(), () => { hides = out; });
+  }
+  /** `done()` once what `drawn` began is all drawn: now, or, where it is drawn a slice at a time (a generator), at its end (the slices to `yield*` in its place). */
+  function until(drawn, done) {
+    if (!drawn?.next) return done();
+    return (function* () { const made = yield* drawn; done(); return made; })();
   }
   /** `draw()` drawn plainer, for a small thing on a big ship: its drums with `share` of their sides, its round hulls with half, its boxes' ends uncut. */
   function coarser(share, draw) {

@@ -46,3 +46,8 @@ test('every test, tool and script finds the files and names it imports', async (
   }).catch((e) => e);
   assert.deepEqual(errors.map((e) => `${e.location?.file}:${e.location?.line} ${e.text}`), []);
 });
+
+test('no source module reads Node’s `process`: the game runs in a browser, which has none, and a test in Node would not see it', () => {
+  const found = sources(SRC).filter((f) => /(?<![.\w])process\.\w/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(found.map((f) => f.slice(SRC.length + 1)), []);
+});
