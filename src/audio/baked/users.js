@@ -18,8 +18,8 @@ export const FINDS = Object.freeze({ findsKeep: 1.3, findsFort: 1 });
 /** Which of them a lock that far on (0 to 1) is nearest to. */
 export const lockOf = (progress) => Math.round(Math.max(0, Math.min(1, progress)) * (LOCKS.length - 1));
 
-/** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
+/** The recipes baked for everyone, in this order; your own guns' and a sector's own (`sectorSounds`) before them, the others when first asked for. */
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -106,5 +106,13 @@ const KINDS = {
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
+/**
+ * The entries of `USERS` that only some sectors can play and that are heard once or twice there, so made ahead: of what `sim` was made with, the recording you are
+ * sent for, the siren of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps.
+ */
+export const sectorSounds = ({ voyage, baseFight, front, walker, fort, enemies }) => [
+  voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
+  enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
+].filter(Boolean);
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];

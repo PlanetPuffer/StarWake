@@ -58,7 +58,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let awake = false; // whether the sound was, when last settled
   let paged = false; // while the settings page is open
   let example = null, heardOf = null, forgetExample = NOOP; // its sound, once an example is asked for; what of it is heard now, 'music' or buses
-  let yours = []; // the recipes your ship's guns play, asked for before the rest
+  let yours = [], near = []; // the recipes your ship's guns play and those of this sector's own, asked for before the rest
   let music = null, scene = QUIET, hurt = false; // this sector's music, where it stands and your hull: for a sound built mid-sector
   /** A sound built as the game now stands, or null where there is none to be had. */
   function build() {
@@ -69,7 +69,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     } catch {
       return null; // refused: silent
     }
-    const built = buildSound(ctx, every, shelf, yours);
+    const built = buildSound(ctx, every, shelf, yours, near);
     if (music) built.setMusic(music.seed, music.environment);
     built.setScene(scene);
     built.setHurt(hurt);
@@ -122,8 +122,13 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     volume,
     /** What your ship now carries, by its sounds' names: made first, so its first shot is already the heavy one. */
     carry(names) {
-      yours = [...new Set(names.flatMap((name) => USERS[name]?.recipe ?? []))];
+      yours = recipesOf(names);
       sound?.carry(yours);
+    },
+    /** What only the sector being made can play (`sectorSounds`): made before it is heard, so its first time is the heavy one too. */
+    expect(names) {
+      near = recipesOf(names);
+      sound?.expect(near);
     },
     resume: () => setPlaying(true),
     suspend: () => setPlaying(false),
@@ -232,10 +237,13 @@ function repeat(fn, ms) {
   return () => clearInterval(id);
 }
 
+/** The recipes that entries `names` of `USERS` play, each once; one that has none gives none. */
+const recipesOf = (names) => [...new Set(names.flatMap((name) => USERS[name]?.recipe ?? []))];
+
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
-function buildSound(ctx, every, shelf, yours) {
+function buildSound(ctx, every, shelf, yours, near) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
-  let carried = yours, effects = false; // your guns' recipes, and whether a bus a baked sound plays on is turned up: nothing is baked before
+  let carried = yours, expected = near, effects = false; // your guns' recipes, the sector's own, and whether a bus a baked sound plays on is turned up: nothing is baked before
   shelf.want([], (ears, rate) => {
     const b = ctx.createBuffer(ears.length, ears[0].length, rate);
     ears.forEach((x, i) => b.copyToChannel(x, i));
@@ -509,12 +517,16 @@ function buildSound(ctx, every, shelf, yours) {
     /** What is heard (mix.js `hear`). */
     hear(gains, what, atOnce) {
       const on = BAKED_BUSES.some((bus) => gains[bus] > 0);
-      if (on && !effects) shelf.want([...new Set([...carried, ...ORDER])]);
+      if (on && !effects) shelf.want([...new Set([...carried, ...expected, ...ORDER])]);
       effects = on;
       mix.hear(gains, what, atOnce);
     },
     carry(recipes) {
       carried = recipes;
+      if (effects) shelf.want(recipes, undefined, true);
+    },
+    expect(recipes) {
+      expected = recipes;
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),

@@ -79,6 +79,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
+import { sectorSounds } from './audio/baked/users.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
@@ -309,6 +310,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  audio.expect(sectorSounds(sim)); // (one shown at once, or again after the other place of an attack)
   carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
@@ -498,6 +500,7 @@ function announceSector() {
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
+  audio.expect(sectorSounds(next)); // the jump covers their making
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {

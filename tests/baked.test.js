@@ -8,15 +8,19 @@ import { bake } from '../src/audio/baked/bake.js';
 import { loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { FINDS, ORDER, USERS, soundOf, userOf } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
+import { createSim } from '../src/sim/world.js';
 import { ATTACKS } from '../src/sim/fortattacks.js';
 import { KEEP } from '../src/sim/walkerkeep.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
+import { warSim } from './groundwarkit.js';
+import { walkerGround } from './walkerkit.js';
+import { wardenSim } from './wardenkit.js';
 
 for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked, no two takes alike, the same every time`, () => {
   const { takes, tail } = bake(name), again = bake(name);
@@ -100,7 +104,7 @@ function playing(guns = null) {
   audio.resume();
   let seen = nodes.length;
   const shots = () => { const now = nodes.slice(seen).filter((n) => n.began !== undefined); seen = nodes.length; const baked = now.filter((n) => n.playbackRate?.value !== 1 && n.playbackRate).length; return [now.length - baked, baked]; };
-  return { audio, shots, clock, bring: () => give(workers[0]), asked: () => workers[0].asked };
+  return { audio, shots, clock, bring: () => give(workers[0]), bringAll: () => { for (const w of workers) while (!w.gone) give(w); }, asked: () => workers[0].asked };
 }
 
 test('your own guns are asked for before the rest, chosen before the sound is on or after', () => {
@@ -112,6 +116,56 @@ test('your own guns are asked for before the rest, chosen before the sound is on
   bring();
   bring();
   assert.deepEqual(asked(), ['cannon', 'lance', 'pulse']);
+});
+
+/** What no weapon or hit plays: a message, a warning or a signal, by its arguments, and where it can be heard: 'all', or the name of its place. */
+const SIGNALS = [
+  ['missileWarn', [], 'all'], ['lockWarn', [0], 'all'], ['lockWarn', [1], 'all'], ['shieldDown', [], 'all'], ['lowHull', [], 'all'], ['lockTone', [], 'all'], ['paint', [], 'all'],
+  ['hail', ['compact'], 'all'], ['hail', ['hegemony'], 'all'], ['swarmOrders', [], 'all'], ['siren', [], 'all'],
+  ['recording', [], 'voyage'], ['townSiren', [], 'attack'], ['horn', [true], 'front'], ['horn', [false], 'front'],
+  ['walkerFinds', [KEEP.flak.warn], 'keep'], ['walkerFinds', [ATTACKS.flak.warn], 'fort'], ['wardenLamps', [0.5], 'warden'],
+];
+const PLACES = {
+  voyage: { voyage: {}, enemies: [] }, attack: { baseFight: {}, groundFight: {}, enemies: [] }, front: { front: {}, groundFight: {}, enemies: [] },
+  keep: { walker: { id: 'keep' }, enemies: [] }, fort: { fort: {}, enemies: [] }, warden: { enemies: [{ role: 'dart' }, { role: 'warden' }] },
+};
+
+test('every signal is the baked one from its first time, those of a place once its sector is made', () => {
+  for (const [name, args, where] of SIGNALS) {
+    const { audio, shots, bringAll } = playing();
+    bringAll();
+    if (where !== 'all') {
+      const made = sectorSounds(PLACES[where]);
+      assert.ok(made.includes(userOf(name, ...args)), `${name}: not of ${where}`);
+      audio.expect(made);
+      bringAll();
+    }
+    shots();
+    audio[name](...args);
+    const [plain, baked] = shots();
+    assert.ok(plain === 0 && baked >= 2, `${name}(${args}): ${plain} plain, ${baked} baked`);
+  }
+  assert.deepEqual(sectorSounds({ enemies: [{ role: 'dart' }], walker: { id: 'siege' } }), [], 'a sector with none of them asks for nothing');
+});
+
+test("a sector's own are asked for before what every sector needs, and once the sound is on if it was not", () => {
+  const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names, _, soon) => (soon ? asked.unshift(...names) : asked.push(...names)), ready: () => undefined };
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
+  audio.carry(['beam']);
+  audio.expect(['townSiren']);
+  assert.deepEqual(asked, []);
+  audio.resume();
+  assert.deepEqual(asked, ['lance', 'townSiren', ...ORDER]);
+  audio.expect(['horn.ours', 'horn.theirs']);
+  assert.deepEqual(asked.slice(0, 2), ['hornOurs', 'hornTheirs']);
+});
+
+test('the game says itself what of a place a sector has: a keep that walks, a fort and a warden', () => {
+  assert.ok(sectorSounds(walkerGround({ seed: 2, sector: 8, walker: 'keep' })).includes('walkerFinds.keep'));
+  assert.ok(sectorSounds(createSim({ seed: 3, surface: { biome: 'city', walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } })).includes('walkerFinds.fort'));
+  assert.ok(sectorSounds(wardenSim().sim).includes('wardenLamps'));
+  const fought = sectorSounds(warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }));
+  assert.deepEqual(['horn.ours', 'horn.theirs', 'walkerFinds.keep'].filter((name) => !fought.includes(name)), []);
 });
 
 test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
