@@ -17,7 +17,7 @@ const MENDED = /^captured (warden|buzzsaw hegemony|courier rogue)/;
 test('no lump of a mended one stands further off than its builder’s own ship has one', () => {
   const seen = new Map(); // (a builder's own ship stands beside several)
   const most = (m) => {
-    if (!seen.has(m.name)) seen.set(m.name, Math.max(0, ...checkModel(m).findings.filter((f) => f.kind === 'loose').map((f) => f.by)));
+    if (!seen.has(m.name)) seen.set(m.name, Math.max(0, ...checkModel(m, { cuts: false }).findings.filter((f) => f.kind === 'loose').map((f) => f.by)));
     return seen.get(m.name);
   };
   const looked = captured.filter((m) => MENDED.test(m.name));
