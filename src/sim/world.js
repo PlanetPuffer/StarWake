@@ -114,6 +114,8 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
+import { SMALL, createPlates, plateAt, throughPlate } from './destroyer.js';
+import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -371,7 +373,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
+  dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, destroyerhegemony: 380, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, droneswarm: 0, commanddrone: 800, flagdrone: 1600, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200, greatgate: 4000, gatebow: 250, gategun: 200, gatehood: 100, gatehorn: 250, gatepetal: 50, gateeye: 0, gateheart: 0,
   generator: 300, airfield: 300, reactor: 1800, flak: 250, hive: 350, // (a yard's reactor, one of two or three, pays for its guns too, most of which die with it unpaid, so that the shore pays what another ground does)
@@ -5766,6 +5768,7 @@ export function createSim({
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
+    if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns() });
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
@@ -7004,7 +7007,7 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos, by) : null);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;
@@ -7104,6 +7107,14 @@ export function createSim({
     const off = from && hurtPiece(ship, amount, from, at);
     if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
   }
+  /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off. */
+  const platesMeet = (ship, at, by) => (blow) => {
+    const plate = plateAt(ship.plates, _plateAt.copy(at).sub(ship.flight.position).applyQuaternion(_plateTurn.copy(ship.flight.quaternion).invert())), stood = plate && !plate.off;
+    const through = throughPlate(plate, blow);
+    if (stood && plate.off) emit({ type: 'pieceOff', id: ship.id, piece: plate.name, does: 'plate', pos: at.clone(), by });
+    return through;
+  };
+  const _plateAt = new Vector3(), _plateTurn = new Quaternion();
   let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
 
   /**
@@ -9697,6 +9708,11 @@ export function createSim({
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
   });
+  /** A bolt of a destroyer's small gun (smallguns.js). */
+  const smallShot = (ship, from, dir) => {
+    spreadDirection(dir, SMALL.spread, ship.draws ?? rng, dir);
+    if (flyerShot(ship, from, dir, { speed: SMALL.speed, damage: SMALL.damage, life: (SMALL.range * 1.2) / SMALL.speed })) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: dir.clone() });
+  };
   /** A striker's shot, along the line it showed (see bloomflyers.js). */
   function fireStrike(ship) {
     muzzle(ship, 0, _from);
@@ -14168,6 +14184,7 @@ export function createSim({
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {
       if (anchored(e)) return;
+      if (e.small && e.stun <= 0 && !arriving(e)) stepSmallGuns(e, !e.friendly && player.alive && !player.unseen ? player.flight : null, e.friendly ? sim.enemies : sim.wing, dt, smallShot);
       const fly = terrain && !e.stats.creature && !e.stats.hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
       if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
       else if (e.role === 'greatgate' && !arriving(e)) flyGate(e, e.ai.at, dt); // …and so does this

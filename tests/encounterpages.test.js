@@ -43,7 +43,7 @@ test("a side's page keeps the catalogue's kinds and order: its shared ships, the
   const sections = (id) => pageOf(id).sections.map((s) => [s.title, s.ids]);
   const shared = sectionIds('Ships').filter((id) => SIDE_ROLES.has(id));
   assert.deepEqual(sections('compact'), [['Ships', [...shared, 'aegis']], ['Machines', sectionIds('Machines')]]);
-  assert.deepEqual(sections('hegemony'), [['Ships', [...shared, 'tether']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('hegemony'), [['Ships', [...shared, 'tether', 'destroyerhegemony']], ['Machines', sectionIds('Machines')]]);
   assert.deepEqual(sections('rogue'), [['Ships', [...shared, 'reaver']], ['Machines', sectionIds('Machines')]]);
   assert.deepEqual(sections('bloom'), [['Creatures', sectionIds('Creatures')]]);
 });

@@ -10,10 +10,14 @@ export const DESTROYERS = Object.freeze({
   compact: Object.freeze({ hull: 420, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]) }),
 });
 
-/** The boxes the Hegemony's is hit by (centre, half sizes): its gun, its bow, its waist, its stern and its engines. */
+/** The boxes the Hegemony's is hit by (centre, half sizes): its gun, its bow, its waist, its stern's two houses, the block on the higher one's roof and its low end, and its engines. */
 export const BOXES = Object.freeze({
-  hegemony: Object.freeze([[0, 7.5, -48, 11.7, 6.5, 9.5], [0, 2, -33.5, 15, 13, 5], [0, 2, 2, 19, 13.2, 30.5], [0, 3.8, 41.3, 20.7, 15, 8.8], [0, -1.9, 53, 20.7, 9.1, 2.9]].map(Object.freeze)),
+  hegemony: Object.freeze([[0, 7.5, -47.6, 11.7, 6.4, 9.1], [0, 3.1, -33.5, 11.7, 11.6, 5], [0, 2, 2, 19, 13.2, 30.5], [13.4, 4.2, 37.7, 7.3, 12.9, 5.2], [-7.3, 2.9, 37.7, 13.4, 11.7, 5.2], [12.5, 17.9, 39.1, 3.2, 0.85, 2.7], [0, 0.8, 46.5, 20.7, 9.6, 3.6], [0, -1.9, 53, 20.7, 9.1, 2.9]].map(Object.freeze)),
 });
+
+/** How far from its middle one reaches; and the boxes of its hull that keep a shot from the parts behind them (pieces.js): the waist, and what stands between the engines. */
+export const REACH = 58;
+export const COVERS = Object.freeze({ hegemony: Object.freeze([[0, 2, 2, 19, 13.2, 30.5], [0, 0, 44, 5, 12, 12]].map(Object.freeze)) });
 
 const ENGINE = { does: 'engine', share: 0.2, r: 6 };
 /** What can be shot off one (pieces.js), by the name it is drawn under: each its `share` of the hull. */
@@ -24,7 +28,7 @@ export const PARTS = Object.freeze({
 /** `flight` with `lost` of the two engines gone: one, half its turn; both, no turn and 0.35 of its speed. */
 export function limping(flight, lost) {
   const turn = [1, 0.5, 0][lost], pace = lost > 1 ? 0.35 : 1;
-  return { ...flight, maxSpeed: flight.maxSpeed * pace, accel: flight.accel * pace, yawRate: flight.yawRate * turn, pitchRate: flight.pitchRate * turn };
+  return { ...flight, maxSpeed: flight.maxSpeed * pace, accel: flight.accel * pace, yawRate: flight.yawRate * turn, pitchRate: flight.pitchRate * turn, rollRate: flight.rollRate * turn };
 }
 
 // ---------- the plates ----------
@@ -52,24 +56,26 @@ export function throughPlate(plate, blow) {
 export const isBare = (plates, side) => plates.filter((p) => p.side === side && p.off).length > 1;
 
 // ---------- the small guns ----------
-/** Its four small guns: a bolt's harm before the sector's scale, its speed and spread (radians), seconds between two of one gun, and how far off they fire. */
-export const SMALL = Object.freeze({ damage: 2, speed: 240, spread: (1.5 * Math.PI) / 180, every: 1.5, range: 500 });
+/** Its four small guns: a bolt's harm before the sector's scale, its speed and spread (degrees), seconds between two of one gun, and how far off they fire. */
+export const SMALL = Object.freeze({ damage: 2, speed: 240, spread: 1.5, every: 1.5, range: 500 });
 /** The ports they fire out of: either flank, above and below. Set so that one at least bears on any place. */
-export const PORTS = Object.freeze({ hegemony: Object.freeze([[20, 2, -18], [-20, 2, -18], [0, 19.5, 50], [0, -11.5, -38.2]].map(Object.freeze)) });
+export const PORTS = Object.freeze({ hegemony: Object.freeze([[19.1, 2, -10], [-19.1, 2, -10], [15, 19.6, 41], [0, -11.5, -29.5]].map(Object.freeze)) });
 /** Whether the way from port `from` to the place `to` is clear of the ship's own `boxes`. */
 export function bears(boxes, from, to) {
-  const way = [to.x - from[0], to.y - from[1], to.z - from[2]];
-  return !boxes.some((b) => {
-    let near = 0, far = 1;
-    for (let i = 0; i < 3; i++) {
-      const gap = from[i] - b[i], half = b[i + 3];
-      if (way[i] === 0) { if (Math.abs(gap) >= half) return false; continue; }
-      const p = (-half - gap) / way[i], q = (half - gap) / way[i];
-      near = Math.max(near, Math.min(p, q));
-      far = Math.min(far, Math.max(p, q));
-    }
-    return near < far;
-  });
+  for (const b of boxes) if (crosses(b, from, to)) return false;
+  return true;
+}
+/** Whether the way from `from` to `to` goes through box `b`. (Asked each step: nothing is made.) */
+function crosses(b, from, to) {
+  let near = 0, far = 1;
+  for (let i = 0; i < 3; i++) {
+    const way = (i === 0 ? to.x : i === 1 ? to.y : to.z) - from[i], gap = from[i] - b[i], half = b[i + 3];
+    if (way === 0) { if (Math.abs(gap) >= half) return false; continue; }
+    const p = (-half - gap) / way, q = (half - gap) / way;
+    near = Math.max(near, Math.min(p, q));
+    far = Math.min(far, Math.max(p, q));
+  }
+  return near < far;
 }
 
 // ---------- whose turn ----------

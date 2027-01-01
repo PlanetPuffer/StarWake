@@ -1,7 +1,8 @@
 // What the navies' destroyers share as they fight (src/sim/destroyer.js; docs/superpowers/specs/2026-12-31-destroyers-design.md §2, §4, §5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { get } from '../src/render/kitbuild.js';
 import { MUZZLES, DESTROYERS as DRAWN } from '../src/gen/shipkit/destroyers.js';
 import { BOXES, DESTROYERS, PARTS, PLATES, PORTS, TURN_GAP, bears, createPlates, createTurns, isBare, limping, plateAt, throughPlate } from '../src/sim/destroyer.js';
 
@@ -57,6 +58,20 @@ test('one or more of its small guns bears on any place within their range, and n
       const to = V(r * Math.cos(a), y, r * Math.sin(a)).multiplyScalar(d);
       assert.ok(PORTS.hegemony.some((p) => bears(boxes, p, to)), `nothing bears on ${to.toArray().map(Math.round)}`);
     }
+  }
+});
+
+test('its boxes are as it is drawn, and its small guns fire out of its skin', () => {
+  const mesh = new Mesh(get({ warship: DRAWN.hegemony }, true).geometry, new MeshBasicMaterial({ side: DoubleSide })), { unit } = DRAWN.hegemony, at = mesh.geometry.attributes.position, p = V(0, 0, 0);
+  const gap = (b) => Math.hypot(...[0, 1, 2].map((a) => Math.max(0, Math.abs(p.getComponent(a) - b[a]) - b[a + 3])));
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i).multiplyScalar(unit);
+    const out = Math.min(...BOXES.hegemony.map(gap));
+    assert.ok(out < 2, `${p.toArray().map((v) => v.toFixed(1))} is ${out.toFixed(1)} out of its boxes`);
+  }
+  for (const [i, out] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].entries()) {
+    const way = V(...out).negate(), hit = new Raycaster(V(...PORTS.hegemony[i]).divideScalar(unit), way).intersectObject(mesh)[0];
+    assert.ok(hit?.distance * unit < 1, `port ${i}: ${hit && hit.distance * unit} off the skin`);
   }
 });
 

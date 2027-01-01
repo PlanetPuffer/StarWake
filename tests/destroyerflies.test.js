@@ -1,0 +1,73 @@
+// The Hegemony's destroyer in the sim (docs/superpowers/specs/2026-12-31-destroyers-design.md, build 2): its flight, its hull, plates, parts and small guns.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { DT, arena, controls, openSpace } from './simkit.js';
+
+/** One in open space, `off` units from you at rest, on your `way`; you cannot die. */
+function facing(off, way = [0, 0, -1]) {
+  const sim = arena();
+  openSpace(sim);
+  const ship = sim.spawnEnemy('destroyerhegemony', new Vector3(...way).multiplyScalar(off).add(sim.player.flight.position), new Quaternion(), { side: 'hegemony' });
+  sim.drainEvents();
+  return { sim, ship, me: sim.player, at: sim.player.flight.position.clone() };
+}
+function fly({ sim, me, at }, seconds, each = () => {}) {
+  for (let t = 0; t < seconds; t += DT) {
+    me.flight.position.copy(at); me.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    each();
+    me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
+  }
+}
+const shoot = ({ sim, ship }, at, out, damage) => {
+  const to = new Vector3(...at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), way = new Vector3(...out).applyQuaternion(ship.flight.quaternion);
+  ship.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: to.clone().addScaledVector(way, 60), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+  const was = ship.dmg.hull, events = [];
+  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  return { lost: was - ship.dmg.hull, off: events.filter((e) => e.type === 'pieceOff').map((e) => e.piece) };
+};
+
+test('it comes in to between 350 and 600 off, holds there with its nose on you, and never rams', () => {
+  for (const from of [1000, 450]) {
+    const s = facing(from);
+    fly(s, 40);
+    const d = s.ship.flight.position.distanceTo(s.at), nose = new Vector3(0, 0, -1).applyQuaternion(s.ship.flight.quaternion).dot(s.at.clone().sub(s.ship.flight.position).normalize());
+    assert.ok(d >= 350 && d <= 600, `from ${from}: ${d.toFixed(0)} off`);
+    assert.ok(nose > 0.98, `nose ${nose.toFixed(3)}`);
+  }
+});
+test('its plates take their share of a blow, the bare place more, and the bow nothing', () => {
+  const s = facing(450);
+  shoot(s, [15, 2, -33], [1, 0, 0], 20); // (its shield stays down for a while after a blow)
+  const bow = shoot(s, [15, 2, -33], [1, 0, 0], 20).lost;
+  const first = shoot(s, [20, 2, 15.25], [1, 0, 0], 20), bare = shoot(s, [20, 2, 15.25], [1, 0, 0], 20);
+  assert.ok(bow > 0);
+  assert.deepEqual(first.off, ['plate-r2']);
+  assert.ok(Math.abs(first.lost / bow - 0.3) < 0.01, `first ${first.lost} of ${bow}`);
+  assert.ok(Math.abs(bare.lost / bow - 1.25) < 0.01, `bare ${bare.lost} of ${bow}`);
+});
+test('its gun and its engines come off; one engine gone slows its turn, both stop it', () => {
+  const s = facing(450), { ship } = s, big = ship.dmg.hullMax * 0.6;
+  for (const [name, at, out] of [['gun', [0, 7.5, -48], [0, 0, -1]], ['engine-r', [12.5, 0, 53], [1, 0, 0]], ['engine-l', [-12.5, 0, 53], [-1, 0, 0]]]) {
+    ship.dmg.hull = ship.dmg.hullMax;
+    assert.deepEqual(shoot(s, at, out, big).off, [name]);
+    if (name === 'engine-r') assert.equal(ship.pieces.flight.yawRate, 0.16);
+  }
+  assert.equal(ship.pieces.flight.yawRate, 0);
+  ship.dmg.hull = ship.dmg.hullMax;
+  const was = ship.flight.quaternion.clone();
+  s.at.x += 400;
+  fly(s, 2);
+  const now = ship.flight.quaternion.clone();
+  fly(s, 5);
+  assert.ok(now.angleTo(ship.flight.quaternion) < 0.02, `turned ${now.angleTo(ship.flight.quaternion)}, ${was.angleTo(now)} before`);
+});
+test('its small guns wear 0.5 to 1.5 a second off one who sits still at 300', () => {
+  const s = facing(300), { me } = s;
+  s.sim.invincible = false;
+  let lost = 0;
+  fly(s, 60, () => { lost += me.dmg.hullMax - me.dmg.hull; });
+  assert.ok(lost / 60 >= 0.5 && lost / 60 <= 1.5, `${(lost / 60).toFixed(2)} a second`);
+});

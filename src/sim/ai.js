@@ -12,6 +12,8 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
+import { DESTROYERS } from './destroyer.js';
+import { flyDestroyer } from './destroyerhegemony.js';
 import { FORT } from '../gen/fortplan.js';
 import { REACHES as BARGE_REACHES, UNIT as BARGE_UNIT } from '../gen/warships/bargelayout.js';
 import { MathUtils, Quaternion, Vector3 } from 'three';
@@ -198,6 +200,8 @@ export const ROLE_STATS = {
     class: 'armoured', hull: 110, shield: 30, fireInterval: 0.5, tractor: TETHER_TRACTOR,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 8, pitchRate: 1.0, yawRate: 0.9, rollRate: 1.4, alignRate: 1.6 },
   },
+  // The Hegemony's destroyer (destroyer.js): its plates and what is shot off it are there and in pieces.js, its flight in destroyerhegemony.js.
+  destroyerhegemony: { class: 'armoured', big: true, hull: DESTROYERS.hegemony.hull, shield: DESTROYERS.hegemony.shield, fireInterval: Infinity, hovers: true, flight: DESTROYERS.hegemony.flight },
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
@@ -1090,7 +1094,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'destroyerhegemony', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -2987,6 +2991,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
+  destroyerhegemony: (ship, sim, dt) => flyDestroyer(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,

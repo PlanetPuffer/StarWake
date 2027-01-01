@@ -129,6 +129,10 @@ const ENTRIES = {
     name: 'Tether', description: `A Hegemony frigate: an armoured spine with two long clamp arms reaching forward. It closes on you, guns firing, and a faint amber line shows as it aims its tractor; then the beam takes hold and reels you in before its guns for up to ${ROLE_STATS.tether.tractor.hold} seconds. It reels in your wingmen too.`,
     tip: `Boost hard against the pull: ${ROLE_STATS.tether.tractor.strain} second of boost breaks you free. Or shoot an arm off: it lets go at once and never takes hold again. A stun breaks its hold, and loses an aim it is charging.`,
   },
+  destroyerhegemony: {
+    name: 'Destroyer', description: 'A Hegemony warship between a cruiser and a frigate, three armour plates down either flank. It comes slowly in, holds its distance and keeps its nose on you, four small guns firing from ports in its hull.',
+    tip: 'Hold a heavy weapon on one flank: a strong blow throws a plate off, and the bare place behind it takes more. An engine gone halves its turn, and with both gone it cannot turn at all.',
+  },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
