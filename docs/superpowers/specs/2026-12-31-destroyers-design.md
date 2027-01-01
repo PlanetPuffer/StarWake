@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** builds 1 and 2 of section 10 are built: the two models, and the Hegemony's in flight and fight (see "Built: build 1" and "Built: build 2"). No run brings one yet: only the debug key Tab+F2 does. Builds 3 to 6 (the Compact's, fleets and bases, ordinary sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 to 3 of section 10 and the fleet battles of build 4 are built (see the "Built" sections). No run brings one yet: only the debug keys Tab+F2, Tab+F4 and Tab+X do. Bases, ordinary sectors, pages and sounds are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -308,6 +308,20 @@ A rack fills again 20 s after the last of its three is dead. In 40 s against one
 **Time of a step** (ms, mean, before the drones): empty space 0.012, one Compact's 0.017, one of each 0.018.
 
 **Not built for either navy:** the pay for each part shot off (section 2).
+
+## Built: build 4, step 1 (fleet battles)
+
+Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **Off in play:** a battle brings them only when its options say `destroyers: true`, which `run.js` does not set. Without it a battle is the same to the last bit (`simtrace.mjs`, two battles, three seeds each, against the branch before). Attacks on your base are the next step.
+
+- **Where:** `src/sim/battle.js` (how many, when), `fleetjobs.js` (`makeRoom`: what gives way), `world.js` (`bringDestroyer`, `bringLater`, who is hurt), `destroyer.js` (`AT_CAPITAL`, the turn at a capital's part).
+- **To see it:** the debug key Tab+X, in flight.
+- **To measure it:** `tests/tools/destroyerwar.mjs`, the same seeds with them and without.
+
+**Rulings as it was built**
+- "Later ships" are a side's reserve, which its bays send out all battle long. It has no waves with times of their own. So each later destroyer takes 7 of the reserve's weight and jumps in as the escort does, the second at 45 s, the third at 120 s. Battles last some 6 to 8 minutes, so nearly all see all of them.
+- The third attack of every three that can harm a part is the one for the capital. With no part in its sight, that turn waits for one.
+- A great missile's way is judged from the point where it turns in, not from the ship's middle. This holds for a lone one too.
+- No Bloom fleet battle exists to bring one to. Its count is 0.
 
 ## 11. Doubts about the drawing
 
