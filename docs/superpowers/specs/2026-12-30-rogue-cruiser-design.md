@@ -67,8 +67,8 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 | 3 | Hegemony: the great shot | an amber lane from the muzzle follows 1.9 s, stays laid 0.9 s | one shell the length of the lane | leave the lane | 45 |
 | 4 | Hegemony: the volley | four lanes laid at once, still from the first, 1.5 s | a shell down each, 0.17 s apart | change your way once they are laid | 22 a shell |
 | 5 | Hegemony: two great rockets | both muzzles glow 0.7 s | slow, turning after you, 92 | shoot them: 20 hull each; or outrun them | 24 each |
-| 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | out of the row's plane once it shows | 8 a thorn |
-| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | break across it once it lights: it leads whoever was crossing it already | 1 a blob, 20 a second |
+| 6 | Bloom: the thorns | a green row fills from the gun out, 1.25 s: it shows the plane | nine in one flat row that closes on you, 1.75 s in flight | out of the row's plane once it shows | 8 a thorn; 6 with another attack, 3 in H |
+| 7 | Bloom: acid spit | none of its own | a stream of small blobs at whoever is near | break across it once it lights: it leads whoever was crossing it already | 1 a blob, 20 a second; 0.35 a blob with another attack |
 | 8 | Bloom: the charge | two peaks light as the skin shuts, 2.35 s | two beams meet 360 ahead of it; it comes behind them | break aside once; it hardly turns | 12 each 0.7 s in the beams |
 | 9 | All three navies at once | the warnings of 1, 4 and 6, begun within half a second | the lines hold the middle, the lanes shut one side, the thorns come flat | up or down, or the side with no lanes | as above |
 | 10 | Its own: the nose's lightning | the point parts into its prongs and sparks run between them, 0.6 s; a thin crackling thread feels its way to you, 1.4 s, then stays laid 1.1 s, always | the lightning runs down the thread | off the thread once it is laid | 14 as it connects, then a shock of 2 every half second for 3 s |
@@ -107,18 +107,18 @@ Measured in real fights, from an attack's end to the next warning: about 7 s in 
 - **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it pairs any two attacks it still has whose ways out do not shut each other, under the same rules; with no such pair it uses what it has one at a time, every 2.5 s; with none it only flies, and its hull is all it has.
 - **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has been laid before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
 - **What it begins it ends.** A gun whose mark goes where it cannot fire, past its swing or behind another part of the ship, stays as it last lay on the ship, and follows again when it can. Only the gun shot off, its mark dead or the fins shutting ends an attack as it follows; the lightning is broken off by distance too. A line that is laid ends if the ship turns so far that its own hull is in the way. Either half of two that is over leaves the other to go on. The thorns are thrown with a shorter lead where the full one is not clear.
-- **It stays open till an attack is fired out.** Only a charge shuts it in the middle of one, and leaving for good waits too: some 6 s at most, 8 with its rockets to come; rockets already out do not hold it.
-- **How much lands.** *(Owner: accepted.)* Sector 9, 24 battles of 100 s in each stage, you whole at every attack and it held in that stage:
+- **It stays open till an attack is fired out.** Only a charge shuts it in the middle of one, or its hull: at 15 % it drops what it has not fired (section 8). Its time up, it fires out what it has begun: some 6 s at most, 8 with its rockets to come; rockets already out do not hold it.
+- **How much lands.** *(Owner: accepted.)* Sector 9 at its own harm, 24 battles of 100 s in each stage, you whole at every attack and it held in that stage:
 
 | You | % that land, stage 1 / 2 / 3 | Harm a minute |
 |---|---|---|
-| fly straight | 75 / 88 / 89 | 99 / 177 / 197 |
-| circle steadily | 79 / 85 / 91 | 94 / 168 / 187 |
-| weave | 40 / 53 / 67 | 45 / 85 / 104 |
-| dodge, an average hand | 26 / 28 / 40 | 34 / 48 / 80 |
-| dodge, a good hand | 18 / 21 / 28 | 30 / 30 / 41 |
+| fly straight | 75 / 88 / 89 | 129 / 211 / 211 |
+| circle steadily | 79 / 85 / 91 | 122 / 205 / 206 |
+| weave | 40 / 53 / 67 | 59 / 104 / 106 |
+| dodge, an average hand | 26 / 28 / 40 | 45 / 49 / 61 |
+| dodge, a good hand | 18 / 21 / 28 | 41 / 24 / 24 |
 
-  The most one attack takes of a healthy ship is 30 %, off whoever flies straight on.
+  The most one attack takes of a whole ship, alone or with others, is a third *(Ruling)*, at the harm of the sectors it comes to (1.3 from sector 6 on), off whoever does nothing about it: 33.1 % in 200 battles each of sectors 7 and 11. So a blob and a thorn do less with another attack beside them (section 4's table of attacks). `tests/roguecruisertogether.test.js` holds it.
 - **It begins nothing it cannot end:** none with less left of the glide than it takes. With two due and no two that can be begun it does one alone, but never in the last stage. A squadmate it has drawn and has nothing to begin at is let go for whoever it can reach.
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
 - **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage a charge comes with the lightning (C) while its point is on, the one time anything else comes as it runs: a thread it laid while still open.
@@ -168,7 +168,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
+- **It runs below 15% of its hull, every time,** at 150% too: it drops what it has not fired yet, whatever it is *(Ruling)*, shuts, and leaves; what burns or is in the air goes on. It goes 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from you and yours and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -372,7 +372,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 
 - **Its engines first** is the surest way at 150% for an average or strong hand; a weapon it is not plated against is the next, for every hand.
 - **At 150%, its weapon unchanged,** an average hand seldom stops it: it is fresh as it leaves, because its wear goes by its hull and its plates (section 3).
-- **Over a third in one attack** happens to weak hands alone: 46% at the worst, at 150%. A third was wanted for every hand. Open.
+- **Over a third in one attack** was a weak hand's 46% at the worst, at 150%. No more: the most any one takes is a third (section 4), measured after this table.
 
 ## Built: how it looks when it comes back
 
