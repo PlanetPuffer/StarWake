@@ -12,9 +12,13 @@ const BEGINS = EDGE_END - SOFT_EDGE; // where it begins, past the edge (so, insi
 /** What is left of a speed outward `deep` in the wall: none of it taken where it begins, so that nobody feels where that is. */
 const shareLeft = (deep) => 1 - Math.min(1, Math.max(0, deep) / SOFT_EDGE) ** 2;
 
-/** Where a move outward ends, by how deep in the wall it is, that began at `from` and would have ended at `to`, slowed by shareLeft all the way, however long. */
+/**
+ * Where a move outward ends, by how deep in the wall it is, that began at `from` and would have ended at `to`, slowed by
+ * shareLeft all the way, however long. From the wall's end or beyond (put there by no move of its own) it goes nowhere.
+ */
 function reached(from, to) {
-  const start = Math.min(Math.max(0, from) / SOFT_EDGE, 1 - 1e-9);
+  if (from >= SOFT_EDGE) return from;
+  const start = Math.max(0, from) / SOFT_EDGE;
   return SOFT_EDGE * Math.tanh(Math.atanh(start) + to / SOFT_EDGE - start);
 }
 
@@ -25,7 +29,7 @@ const _n = new Vector3();
  * with no edge, and taken again after (`sphere`, `square`), so its velocity is at all times the one it truly has.
  */
 export function createSoftEdge(position) {
-  const at = position.clone(), taken = new Vector3(); // where it last left the ship, and the speed it holds back
+  const at = position.clone(), taken = new Vector3(); // where the edge last left it or its step began, and the speed held back there
 
   /** Along the way out `n`, the ship was `from` past the edge (less than 0: inside it) and now is `to`. Whether it is past it, slowed. */
   function slow(f, n, from, to) {
@@ -44,6 +48,11 @@ export function createSoftEdge(position) {
   }
 
   return {
+    /** A step begins: only what moves the ship from here on is a move outward. Put elsewhere since the last, it has no speed held back. */
+    begin(f) {
+      if (!at.equals(f.position)) this.leave(f.position);
+      this.free(f);
+    },
     free(f) {
       f.velocity.add(taken);
       taken.set(0, 0, 0);

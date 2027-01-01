@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { EDGE_END, SOFT_EDGE } from '../src/sim/softedge.js';
+import { createSoftEdge, EDGE_END, SOFT_EDGE } from '../src/sim/softedge.js';
 import { SURFACE } from '../src/gen/terrain.js';
 import { knockFlight, upOf } from '../src/sim/flight.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
@@ -100,7 +100,6 @@ test('no shove, knock, pull, blink or lock takes it past the limit either', () =
   put(shoved, new Vector3(1590, 0, 0), OUT);
   assert.ok(fly(shoved, 15, OUT, pastSphere, { boost: true }, (f, _, i) => {
     if (i % 20 === 0) { f.velocity.addScaledVector(OUT, 400); knockFlight(f, OUT, 1); }
-    f.position.addScaledVector(OUT, i % 50 === 0 ? 40 : 0);
   }) <= MOST);
 
   const pulled = space();
@@ -114,6 +113,42 @@ test('no shove, knock, pull, blink or lock takes it past the limit either', () =
     put(sim, new Vector3(1580, 0, 0), OUT);
     const far = fly(sim, 20, OUT, pastSphere, (i) => ({ ability: i % 30 === 10, boost: i % 200 > 60 }));
     assert.ok(far > 0 && far <= MOST, `${id}: ${far.toFixed(0)} out`);
+  }
+});
+
+test('any one move, however long, ends within the wall; a ship put elsewhere keeps none of the speed held back', () => {
+  for (const from of [0, 1500, 1610, 1619]) {
+    const f = { position: new Vector3(from, 0, 0), velocity: new Vector3(300, 0, 0) };
+    const edge = createSoftEdge(f.position);
+    edge.begin(f);
+    f.position.x += 5000;
+    edge.sphere(f, 1600);
+    assert.ok(f.position.x > from && f.position.x < 1600 + EDGE_END + 1e-9, `${from} to ${f.position.x}`);
+    assert.ok(f.velocity.x < 1, `still ${f.velocity.x}`);
+    f.position.set(0, 0, 0);
+    f.velocity.set(0, 0, 20);
+    edge.begin(f);
+    assert.deepEqual(f.velocity.toArray(), [0, 0, 20]);
+  }
+});
+
+test('a phase blink along the edge or back in goes its full way from past it, and outward never shows you beyond it', () => {
+  for (const [way, least, most] of [[new Vector3(0, 1, 0), 180, 201], [OUT.clone().negate(), 180, 201], [OUT, 0, 20]]) {
+    const sim = arena({ abilities: { compact: { id: 'phaseblink', level: 1 } } }, {}, 5, { ship: shipStats({ ...startingProgress(0), side: 'compact' }) });
+    openSpace(sim);
+    sim.invincible = true;
+    put(sim, new Vector3(1590, 0, 0), OUT);
+    assert.ok(fly(sim, 6, OUT, pastSphere) > 0, 'not past the edge');
+    sim.player.flight.quaternion.copy(nose(way));
+    sim.drainEvents();
+    let blinked = null;
+    const out = fly(sim, 1, way, pastSphere, (i) => ({ ability: i === 10 }), () => {
+      blinked ??= sim.drainEvents().find((e) => e.type === 'blink') ?? null;
+    });
+    assert.ok(out <= EDGE_END, `drawn ${out.toFixed(0)} past it`);
+    const far = blinked.from.distanceTo(blinked.to);
+    assert.ok(far >= least && far <= most, `blinked ${far.toFixed(0)}`);
+    assert.ok(blinked.to.length() <= 1621, `landed at ${blinked.to.length().toFixed(0)}`);
   }
 });
 

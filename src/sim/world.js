@@ -4636,14 +4636,16 @@ export function createSim({
     }
   }
 
-  /** Whether a ship of `radius` jumping from `from` lands clear at `p`: out of rock, hulk and prop by BLINK_CLEAR of its radius, above the ground, inside the arena. */
-  const landsClear = (from, p, radius) => roomAt(p) >= radius * BLINK_CLEAR && !outsideArena(p) && !(terrain && groundHit(from, p) !== null);
-  /** `ship` is at `to` at once, by a phase jump: yours, or a Ghost's. */
+  /** Whether a ship of `radius` jumping from `from` lands clear at `p`: out of rock, hulk and prop by BLINK_CLEAR of its radius, above the ground. */
+  const landsClear = (from, p, radius) => roomAt(p) >= radius * BLINK_CLEAR && !(terrain && groundHit(from, p) !== null);
+  /** `ship` is at `to` at once, by a phase jump: yours, which the arena's edge cuts short as it does any way out, or a Ghost's. */
   function leap(ship, to) {
-    const from = ship.flight.position.clone();
-    ship.flight.position.copy(to);
+    const f = ship.flight, from = f.position.clone();
+    if (ship === player) edge.free(f);
+    f.position.copy(to);
+    if (ship === player) holdAtEdge();
     for (const part of ship.parts ?? []) pin(part);
-    emit({ type: 'blink', id: ship.id, from, to: to.clone() });
+    emit({ type: 'blink', id: ship.id, from, to: f.position.clone() });
   }
   /** A phase blink: the ship jumps `distance` along its nose at once, as far as it can land clear, keeping its speed and heading. */
   function blink({ distance }) {
@@ -4651,7 +4653,7 @@ export function createSim({
     forwardOf(f.quaternion, _fwd);
     for (let d = distance; ; d -= BLINK_STEP) {
       to.copy(f.position).addScaledVector(_fwd, Math.max(0, d));
-      if (d <= 0 || landsClear(f.position, to, player.radius)) break;
+      if (d <= 0 || (landsClear(f.position, to, player.radius) && !(terrain && to.y > terrain.ceiling && edgeCeiling() === Infinity))) break; // (nor does it jump out of a ceiling that is flown out of)
     }
     leap(player, to);
   }
@@ -11232,13 +11234,16 @@ export function createSim({
     if (ship.outside && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
   }
 
+  /** The height you can climb no higher than, or Infinity: a surface leg is left by its ceiling, but the one that ends its sector. */
+  const edgeCeiling = () => (stage !== 'surface' || (endsOnSurface && !climbsAway()) ? terrain.ceiling : Infinity);
+
   /** You at the arena's edge: slowed on your way out, and nothing else (see softedge.js). */
   function holdAtEdge() {
     const f = player.flight, was = player.outside === true;
     if (starFight?.endless) {
       edge.leave(f.position);
       player.outside = false;
-    } else if (terrain) player.outside = edge.square(f, SURFACE.half, stage !== 'surface' || (endsOnSurface && !climbsAway()) ? terrain.ceiling : Infinity); // a surface leg is left by its ceiling, but the one that ends its sector
+    } else if (terrain) player.outside = edge.square(f, SURFACE.half, edgeCeiling());
     else player.outside = edge.sphere(f, plan.arena);
     if (player.outside === was) return;
     const again = sim.time < edgeTold + EDGE_TOLD;
@@ -12604,6 +12609,7 @@ export function createSim({
       },
       returns() { // the bodies stay where they are and all that flies goes back to them, for the sector's edge is round them too
         moves(away.at.sub(player.flight.position));
+        edge.leave(player.flight.position);
         bodies.push(...away.bodies);
         away = null;
       },
@@ -12614,7 +12620,7 @@ export function createSim({
       },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,
       leap: (to) => leap(foe, to),
-      clear: (from, to) => landsClear(from, to, foe.radius) && fight.jump?.holds(to) !== false,
+      clear: (from, to) => landsClear(from, to, foe.radius) && !outsideArena(to) && fight.jump?.holds(to) !== false,
       second: (stats, shot) => fireSecondary(foe, stats, shot),
       arc() {
         emit({ type: 'arcBurst', pos: foe.flight.position.clone(), radius: ARC.radius });
@@ -14180,7 +14186,7 @@ export function createSim({
       const aimDir = climbing ? upward(f, _home) : controls.aimDir;
       const aimUp = climbing ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
-      edge.free(f);
+      edge.begin(f);
       const fly = terrain ? stepAtmosphere : stepFlight, road = starFight?.jump; // (road: inside the jump, it carries you)
       road?.before();
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
@@ -14367,6 +14373,10 @@ export function createSim({
     for (const f of sim.freighters) if (f.alive) stepDamageable(f.dmg, dt);
     compactWing();
 
+    if (player.alive && !player.landing) { // what it ran into, or what ran into it, pushes it no farther out either
+      edge.free(player.flight);
+      holdAtEdge();
+    }
     if (player.alive) {
       stepDamageable(player.dmg, dt);
       if (player.dmg.shield >= player.dmg.shieldMax) player.novaArmed = true;
