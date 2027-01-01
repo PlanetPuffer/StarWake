@@ -27,7 +27,7 @@ import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
 import { raiderTell } from '../src/render/raidertells.js';
-import { ROLE_STATS, TENDER_EVERY, TENDER_TELL } from '../src/sim/ai.js';
+import { ROLE_STATS, TENDER_EVERY, TENDER_TELL, rideable } from '../src/sim/ai.js';
 
 stubCanvas();
 const drawn = [];
@@ -424,6 +424,18 @@ test('every ship that can wake as the Bloom’s is captured, not left as it was:
     }
   }
   assert.ok(woken >= 42, `${woken} woken`);
+});
+
+test('a dropship, a lander, a mine tender and the old guard never wake as the Bloom’s; a rider that took one would leave its look as it is', () => {
+  const plans = [planShip(createRng(1), 'dropship'), planLander(createRng(1), 'compact'), planLander(createRng(1), 'hegemony'), planShip(createRng(1), 'tender'), planShip(createRng(4), 'oldguard', null, null, 1, 1)];
+  for (const plan of plans) {
+    for (const side of RAIDER_SIDES) assert.equal(wakeAs({ role: plan.role, side }), null, `${side} ${plan.design}`);
+    const paint = pickPalette(createRng(1), 'raider', plan.role), taken = capture(plan, paint, 1);
+    assert.equal(taken.palette, paint, plan.design);
+    assert.equal(taken.plan.captured, undefined, plan.design);
+    assert.ok(isKitPlan(taken.plan), `${plan.design} is drawn by the kit, with no lumps on it`);
+  }
+  assert.equal(rideable({ guard: {} }, { enemies: [] }), false, 'the old guard is never ridden');
 });
 
 test('a captured elite keeps its wingtip strobes, in the Bloom’s own light', () => {

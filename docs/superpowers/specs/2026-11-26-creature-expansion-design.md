@@ -404,6 +404,13 @@ so Bloom space would have its raider roles. Numbers as above unless named here.
   - **Look:** its host's hull (`planSideShip` of the host) captured (`fusion.js capture`): the Bloom's paint and shell,
     and one part of it (`LOSSES`, drawn from its own `fork('captured')`) grown again, or none where that says `'none'`,
     with no paint bounty. The Aegis, the Tether and the Reaver are captured as the shared roles are.
+    The Tether loses only its last 17%, its two drives, and grows them again under sloped plates. A dropship, a lander
+    and a mine tender never wake, and by the code no rider shares a sector with them: one taken all the same would look
+    as it did, in its own paint. The old guard is never ridden.
+  - **Its wreck** is cut from its plan, which carries no lumps now, so it breaks as its untouched ship does. Against the
+    lumped plan the pieces' reach is within a tenth on average for 42 of the 45 builds; the Hegemony's courier (12%)
+    and shielder (12%) and the Compact's buzzsaw (9%, its largest piece 11%) break into smaller ones. Those three leave no
+    hulk. Of the kinds that do, the most is the Tether's 6%. *(Measured, 300 looks each)*
   - **Where:** the Bloom's raider groups. A raider group that a border gives the Bloom (`BORDER_SHARE`, unchanged) is
     a skimmer shoal (its size drawn from `SKIMMER_SHOAL`), or at `fusionShare(s)` a fusion of a host drawn from the Compact, the Hegemony
     and the rogues (`FUSION_HOSTS`); an elite or a lead (its kit its host's) is always a fusion. In Bloom space the
