@@ -62,7 +62,7 @@ if (isMainThread) {
     if (place === 'hyper') { // the last of the fight, drawn out nine times and lifted: grains of 0.4 s, far more slowly read than laid
       const rnd = chance(5), grain = Math.round(0.4 * RATE), start = time(AT.hyper) - 1.3, hp = [0, 1].map(() => biquad('high', 140, 0.7));
       const laid = pair();
-      for (let t = -1; t < 7; t += 0.05) { const src = Math.floor((start + (t + 1) / 9 + 0.04 * rnd.noise()) * RATE), put = Math.floor((time(AT.hyper) + t) * RATE), v = Math.min(1, (t + 1) / 1.1) * (t < 2 ? 1 : ((7 - t) / 5) ** 1.5); for (const e of [0, 1]) for (let i = 0; i < grain; i++) laid[e][put + i] += drawn[e][src + i] * v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain)) * 1.1; }
+      for (let t = -1; t < 7; t += 0.05) { const src = Math.floor((start + (t + 1) / 9 + 0.04 * rnd.noise()) * RATE), put = Math.floor((time(AT.hyper) + t) * RATE), v = Math.min(1, (t + 1) / 1.1) * (t < 2 ? 1 : ((7 - t) / 5) ** 1.5); for (const e of [0, 1]) for (let i = 0; i < grain; i++) laid[e][put + i] += drawn[e][src + i] * v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / grain)) * 1.5; }
       for (const e of [0, 1]) for (let i = 0; i < total; i++) { const x = hp[e](laid[e][i]) / g; bus.rest[e][i] += x; send.rest[i] += x * 0.35; }
     }
     for (const to of ['tune', 'rest']) {

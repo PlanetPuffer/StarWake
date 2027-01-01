@@ -15,7 +15,7 @@ const { hangar: H, launch: L, space: S, fight: F, hurt: U, hyper: Y, boss: B, ov
 export const time = clock([[0, 84], [14, 84], [20, 78], [L, 78], [L + SAME, 104], [X, 104], [X + SAME, 66], [G, 66], [G + 6, 78], [Z - 4, 76], [Z, 62], [Z + 20, 62]], 0.4);
 export const LENGTH = time(Z) + 3.2, GAP = [B - 1, B];
 /** How loud each place is, LUFS, before the last stage. `hurt` goes with the fight. */
-export const LOUD = { title: -29, hangar: -25, launch: -17.5, space: -23, fight: -16.5, hurt: -25, hyper: -18, boss: -15.5, blow: -16, over: -26.5, again: -25 };
+export const LOUD = { title: -29, hangar: -25, launch: -17.5, space: -27, fight: -16.5, hurt: -25, hyper: -18, boss: -15.5, blow: -16, over: -26.5, again: -25 };
 
 const along = (line) => (b) => { const i = line.findIndex(([x]) => x > b); if (!i) return line[0][1]; if (i < 0) return line.at(-1)[1]; const [x0, y0] = line[i - 1], [x1, y1] = line[i]; return y0 + (y1 - y0) * (b - x0) / (x1 - x0); };
 const note = (b, midi, long, v, w = v, more) => ({ at: time(b), to: time(b + long), midi, v, w, ...more });
@@ -43,7 +43,7 @@ add('title.cellos', 'cellos', { held: [[note(0, 50, 4, 0.1, 0.2), note(4, 46, 2,
 
 // 2 HANGAR: the piano's tune, cellos near it, and a machine's slow pulse that runs up into the launch.
 const LEFT = [[39, 46, 55], [38, 46, 55], [36, 43, 51], [32, 48, 51], [43, 51], [44, 51], [34, 46, 53], [36, 43, 51]];
-const piano = (from, bars, v, thin) => bars.flatMap((bar, n) => LEFT[bar].slice(0, thin ? 2 : 3).map((m, k) => note(from + n * 3 + (thin && k ? 1.5 : k), m + 2, 3 - (thin && k ? 1.5 : k) - 0.03, v * (k ? 0.72 : 1))));
+const piano = (from, bars, v, thin) => bars.flatMap((bar, n) => LEFT[bar].slice(0, thin ? 2 : 3).map((m, k) => note(from + n * 3 + (thin && k ? 1.5 : k), m + 2, 3 - (thin && k ? 1.5 : k) - 0.03, v * (k ? 0.95 : 1))));
 const right = (from, a, b, v, w = v) => ALONE.filter(([x]) => x >= a && x < b).map(([x, m, long]) => ({ ...note(from + x, m + 2, Math.max(long + 0.1, Math.ceil((x + 0.5) / 3) * 3 - x), (v + (w - v) * (x - a) / (b - a)) * (x % 3 ? 0.88 : 1)), at: time(from + x) + 0.012 }));
 const WARM = [[57, 48, 53], [55, 48, 52], [53, 50, 57], [53, 46, 58], [53, 45, 60], [53, 46, 62], [52, 48, 60], [50, 45, 57]];
 const warm = (from, bars, line) => [0, 1].map((k) => bars.map((bar, n) => { const b = from + n * 3; return note(b, WARM[bar][k], 3, along(line)(b), along(line)(b + 3)); }));
@@ -51,10 +51,10 @@ const warm = (from, bars, line) => [0, 1].map((k) => bars.map((bar, n) => { cons
 const machine = (from, to, apart, v, open, low) => { const all = []; for (let b = from; b < to - 1e-4; b += along(apart)(b)) all.push({ ...note(b, low, along(apart)(b) * 0.6, along(v)(b)), open: along(open)(b) }); return all; };
 add('hangar.tune', code(felt), right(H, 0, 24, 0.55, 0.62), 0, -17, 0, { tune: true });
 add('hangar.left', code(felt), [...piano(H, [0, 1, 2, 3, 4, 5, 6, 7], 0.4), note(H + 24, 38, 3, 0.4), note(H + 25, 45, 2, 0.3)], -10, -19, 45);
-add('hangar.cellos', 'cellos', { held: [...warm(H, [0, 1, 2, 3, 4, 5, 6, 7], [[H, 0.34], [H + 15, 0.46], [H + 24, 0.5]]), [note(H + 24, 50, 3, 0.5, 0.8)]] }, -10, -6, 62, { high: 3200 });
+add('hangar.cellos', 'cellos', { held: [...warm(H, [0, 1, 2, 3, 4, 5, 6, 7], [[H, 0.34], [H + 15, 0.46], [H + 24, 0.5]]), [note(H + 24, 50, 3, 0.5, 0.8)]] }, -12, -6, 62, { high: 3200 });
 add('hangar.violas', 'violas', { held: [[2, 3, 4, 5, 6, 7].map((n) => note(H + n * 3, WARM[n][2], 3, 0.25 + 0.04 * n, 0.29 + 0.04 * n)).concat([note(H + 24, 57, 3, 0.5, 0.85)])] }, -15, -5, 150);
-add('hangar.machine', 'pulse', [...machine(H + 3, L - 6, [[0, 1]], [[H + 3, 0.15], [H + 9, 0.6], [L, 0.6]], [[H, 220], [L - 6, 330]], 29), ...machine(L - 6, L - 3, [[0, 0.5]], [[L - 6, 0.6], [L, 0.7]], [[L - 6, 330], [L - 3, 450]], 29), ...machine(L - 3, L, [[0, 0.25]], [[L - 3, 0.5], [L, 0.95]], [[L - 3, 420], [L, 1300]], 26)], -11, -14, 30);
-add('hangar.swell', 'metal', [{ at: time(L) - 2.2, v: 0.6, kind: 'swell', long: 2.2 }], -10, -8, 200);
+add('hangar.machine', 'pulse', [...machine(H + 3, L - 6, [[0, 1]], [[H + 3, 0.15], [H + 9, 0.6], [L, 0.6]], [[H, 220], [L - 6, 330]], 29), ...machine(L - 6, L - 3, [[0, 0.5]], [[L - 6, 0.6], [L, 0.7]], [[L - 6, 330], [L - 3, 450]], 29), ...machine(L - 3, L, [[0, 0.25]], [[L - 3, 0.5], [L, 0.95]], [[L - 3, 420], [L, 1300]], 26)], -11, -14, 30, { level: [[L - 5, 0], [L - 2, 5], [L, 9]] });
+add('hangar.swell', 'metal', [{ at: time(L) - 2.2, v: 0.6, kind: 'swell', long: 2.2 }], -5, -8, 200);
 
 // 3, 5 and 6 THE CHASE, in sevens: `s` its place, from beat `from`, a tune from each bar of `tunes`, `big` how hard by the bar.
 const Q = 2 / 7, N = [26, [2, 5, 9]], GG = [31, [7, 11, 2]], CC = [24, [0, 4, 7]], FF = [29, [5, 9, 0]], BB = [34, [10, 2, 5]], CE = [28, [4, 7, 0]], ROUND = [N, GG, CC, FF, N, BB, CE, N];
@@ -78,7 +78,7 @@ function chase(s, from, bars, tunes, drumsTo, line, more = {}) {
   add(`${s}.shaker`, code(shaker), bars.slice(0, drumsTo).flatMap((_, bar) => (singing(bar) ? [...'X.o.X.o.X.ooX.'].flatMap((c, n) => (c === '.' ? [] : [{ at: time(t(bar, n / 2)), v: along(line)(bar) * (c === 'X' ? 1 : 0.5) }])) : [])), -17, -22, 2500);
 }
 // The launch: the machine's pulse is now the riff; its last three bars climb D E F, and the F stays for space.
-chase('launch', L, [N, N, ...ROUND, BB, CC, FF], [[2, CHASE_HOME.slice(0, 6).concat(CHASE.slice(6)), 0.85]], 11, [[0, 1], [1, 1], [2, 0.8], [9, 0.95], [10, 0.7], [12, 0.25]], { riff: { level: [[L + 20, 0], [L + 26, -22]] }, bows: { level: [[L + 20, 0], [L + 26, -10]] } });
+chase('launch', L, [N, N, ...ROUND, BB, CC, FF], [[2, CHASE_HOME.slice(0, 6).concat(CHASE.slice(6)), 0.85]], 11, [[0, 1], [1, 1], [2, 0.8], [9, 0.95], [10, 0.7], [12, 0.25]], { riff: { level: [[L, 2.5], [L + 3, 3], [L + 5, 0], [L + 20, 0], [L + 26, -22]] }, bows: { level: [[L + 20, 0], [L + 26, -10]] } });
 PARTS['launch.horns'].play.push([note(L + 20, 62, 2, 0.8, 0.75), note(L + 22, 64, 2, 0.75, 0.7), note(L + 24, 65, 10, 0.7, 0.2)]);
 add('launch.metal', 'metal', [{ at: time(L), v: 0.9, kind: 'gong' }, { at: time(L + 4), v: 0.8, kind: 'gong' }, { at: time(L + 20), v: 0.9, kind: 'gong' }], -13, -9, 200, { dry: 0.6 });
 add('launch.air', 'air', [{ at: time(L), v: 1, kind: 'drop', long: 1.9 }], -12, -12);
@@ -91,7 +91,7 @@ add('space.tick', 'tick', Array.from({ length: 29 }, (_, n) => S - 6 + n * 2).ma
 
 // 5 A FIGHT: under the last of space its riff runs already, shut; on the bar it opens. 6 HURT: the same riff shut again, a heart, a sinking voice.
 const FIGHT = [N, N, N, N, ...ROUND, ...ROUND, N, N, BB, BB, N, N, N, N];
-chase('fight', F - 4, FIGHT, [[4, CHASE, 0.8], [12, CHASE_HOME.slice(0, 16).concat([[49, 64, 7]]), 1]], 20, [[0, 0.6], [2, 1], [3, 1], [4, 0.78], [12, 0.9], [20, 1], [22, 0.8], [28, 0.7]], { first: 2, riff: { shut: [[F - 4, 160], [F - 0.3, 700], [F, 9000], [U - 0.5, 9000], [U + 1, 420], [Y, 260]], level: [[F - 4, -26], [F - 0.3, -10], [F, 0], [U, 0], [U + 1, -3], [Y - 4, -6], [Y, -24]] }, bows: { level: [[F - 4, -30], [F - 0.3, -12], [F, 0], [U, 0], [U + 2, -9], [Y, -30]], shut: [[F - 4, 1200], [F, 15000], [U, 15000], [U + 1, 1400]], stretch: true } });
+chase('fight', F - 4, FIGHT, [[4, CHASE, 0.8], [12, CHASE_HOME.slice(0, 16).concat([[49, 64, 7]]), 1]], 20, [[0, 0.6], [2, 1], [3, 1], [4, 0.78], [12, 0.9], [20, 1], [22, 0.8], [28, 0.7]], { first: 2, riff: { shut: [[F - 4, 300], [F - 0.3, 3000], [F, 9000], [U - 0.5, 9000], [U + 1, 420], [Y, 260]], level: [[F - 4, -12], [F - 0.3, -2], [F, 0], [U, 0], [U + 3, -12], [Y - 4, -13], [Y, -24]] }, bows: { level: [[F - 4, -10], [F - 0.3, -1], [F, 0], [U, 0], [U + 2, -9], [Y, -30]], shut: [[F - 4, 1200], [F, 15000], [U, 15000], [U + 1, 1400]], stretch: true } });
 add('fight.metal', 'metal', [{ at: time(F) - 2.1, v: 0.5, kind: 'swell', long: 2.1 }, { at: time(F), v: 0.9, kind: 'gong' }, { at: time(F + 4), v: 0.8, kind: 'gong' }, { at: time(F + 20), v: 1, kind: 'gong' }, { at: time(U), v: 0.9, kind: 'gong' }], -14, -9, 200, { dry: 0.6 });
 add('fight.blow', 'drums', [{ at: time(U), v: 1.1, kind: 'great' }], -8, -10);
 add('hurt.heart', 'drums', Array.from({ length: 9 }, (_, n) => U + n * 2).flatMap((b, n) => [{ at: time(b), v: 0.7 - 0.25 * (n > 7), kind: 'great' }, { at: time(b) + 0.3, v: n > 7 ? 0.25 : 0.5, kind: 'great' }]), 0, -14);
@@ -102,24 +102,28 @@ add('hurt.violins', 'violins', { trem: [[note(U, 74, 16, 0.5, 0.4)], [note(U, 69
 const LAD = [[34, [46, 53, 57, 62], [58, 62, 65, 69, 74]], [36, [48, 55, 60, 64], [60, 64, 67, 72, 76]], [38, [50, 53, 57, 60], [57, 62, 65, 69, 72]], [33, [48, 52, 55, 60], [57, 60, 64, 67, 72]], [33, [49, 52, 57, 64], [57, 61, 64, 69, 73]]], ORDER = [0, 0, 0, 1, 2, 3, 4], WALK = [0, 2, 4, 1, 3, 2, 0, 3, 4, 2, 1, 3, 2, 4, 1, 3];
 const drops = []; for (let b = 0, n = 0; b < 24 - 1e-4; n++) { const step = b < 7.9 ? Math.min(8 - b, 0.9 - 0.65 * b / 8) : 0.25; drops.push({ ...note(Y + b, LAD[ORDER[Math.floor(b / 4)]][2][WALK[n % 16]], 0.2, along([[0, 0.5], [6, 0.95], [24, 1]])(b) * (b < 8 || n % 3 ? 0.8 : 1)), open: along([[0, 0.05], [8, 0.35], [24, 0.8]])(b) }); if (step < 0.05) break; b += step; }
 const climb = [57, 61, 64, 67, 69, 73, 76, 79, 81, 85, 88, 88].map((m, n) => ({ ...note(Y + 24 + n / 4, m, 0.22, 0.85 + n * 0.02), open: 0.8 + n * 0.02 })), echo = 0.75 * 60 / 104, chords = ORDER.map((k, n) => [Y + n * 4, LAD[k], n < 6 ? 4 : 2.9]);
-add('hyper.lead', code(lead, { echo }), sung(SYNTHS.filter(([b]) => b < 16), Y + 8, -4, [[Y + 8, 0.7], [Y + 24, 1]]).concat([note(Y + 24, 73, 1, 1), note(Y + 25, 76, 1.9, 1)]), -1, -10, 180, { tune: true });
+add('hyper.lead', code(lead, { echo }), sung(SYNTHS.filter(([b]) => b < 16), Y + 8, -4, [[Y + 8, 0.5], [Y + 12, 0.75], [Y + 24, 1]]).concat([note(Y + 24, 73, 1, 1), note(Y + 25, 76, 1.9, 1)]), -1, -10, 180, { tune: true });
 add('hyper.arp', code(arp, { echo }), [...drops, ...climb], -8, -12, 170);
 add('hyper.pad', code(pad), chords.flatMap(([b, [, notes], long], n) => notes.map((m) => note(b, m, long, 0.62 + 0.03 * n))), -8, -7, 130);
 add('hyper.bass', code(bass), chords.slice(1).flatMap(([b, [root], long], n) => (n ? Array.from({ length: Math.round(long * 2) }, (_, k) => note(b + k / 2, root, 0.42, k % 2 ? 0.66 : 0.85)) : [note(b, root, 3.9, 0.75)])), -9, -60, 30);
-add('hyper.drums', code(softDrums), chords.slice(2).flatMap(([b], n) => [[0, 'kick', 1], [1.5, 'kick', 0.7], [2, 'snare', 0.9], [2.5, 'kick', 0.9]].map(([x, kind, v]) => ({ at: time(b + x), kind, v })).concat(Array.from({ length: n === 4 ? 6 : 8 }, (_, k) => ({ at: time(b + k / 2), kind: 'hat', v: k % 2 ? 0.8 : 1.3, side: 0.4 })))).sort((a, b) => a.at - b.at), -4, -9);
+add('hyper.drums', code(softDrums), chords.slice(2).flatMap(([b], n) => [[0, 'kick', 1], [1.5, 'kick', 0.7], [2, 'snare', 0.9], [2.5, 'kick', 0.9]].map(([x, kind, v]) => ({ at: time(b + x), kind, v: n ? v : v * 0.6 })).concat(Array.from({ length: n === 4 ? 6 : 8 }, (_, k) => ({ at: time(b + k / 2), kind: 'hat', v: k % 2 ? 0.8 : 1.3, side: 0.4 })))).sort((a, b) => a.at - b.at), -4, -9);
 add('hyper.air', 'air', [{ at: time(B - 1) - 4.2, v: 0.6, kind: 'riser', long: 4.2 }], -12, -12);
 
 // 8 THE BOSS: the battle's loops with everything, a round and a half. Its blow is the tear: all stops, one D stays.
+/** The recorded choir sings its low C and D 17 cents high and the notes round middle C 13 low: written so much the other way. */
+const tuned = (x) => (Array.isArray(x) ? x.map(tuned) : 'midi' in x ? { ...x, midi: x.midi + (x.midi < 51 ? -0.17 : x.midi > 52 && x.midi < 59 ? 0.13 : 0) } : 'at' in x ? x : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tuned(v)])));
 const full = battle.parts(), a0 = battle.time(0);
-for (const [name, [loud, far, low]] of Object.entries(battle.DESK)) if (/^(run|strings|low|brass|drums|full|tune)\./.test(name)) add(`boss.${name.replace('.', '-')}`, name.split('.')[1], lift(full[name], a0, battle.time(52), time(B)), loud, far, low, { tune: /^tune/.test(name), loud: loud + (/^tune/.test(name) ? 3 : 0), ducked: /^(run|low)|organ/.test(name) });
+for (const [name, [loud, far, low]] of Object.entries(battle.DESK)) if (/^(run|strings|low|brass|drums|full|tune)\./.test(name)) add(`boss.${name.replace('.', '-')}`, name.split('.')[1], lift(full[name], a0, battle.time(52), time(B)), loud, far, low, { tune: /^tune/.test(name), loud: loud + (/^tune/.test(name) ? 4.5 : 0), ducked: /^(run|low)|organ/.test(name) });
 for (const [name, loud] of [['drums', 0], ['metal', -6], ['air', -9]]) add(`boss.fill-${name}`, name, [...lift(full[`fill.${name}`], battle.time(30), battle.time(40), time(X - 10)), ...(name === 'metal' ? [{ at: time(B), v: 1, kind: 'gong' }] : [])], loud, -10, name === 'metal' ? 90 : 0);
 for (const [name, loud] of [['drums', 0], ['metal', -6], ['air', -8]]) add(`blow.${name}`, name, lift(full[`fill.${name}`], battle.time(56), 99, time(X)), loud, -8, name === 'metal' ? 90 : 0);
 
 // 9 RUN OVER: that D, and out of it the tune's first note, which is the same. 10 HANGAR: the tune goes on, and its machine with it.
-add('over.note', 'violins', { held: [[note(X - 2, 86, 2, 0.4, 0.6), note(X, 86, 4, 0.6, 0.45), note(O, 86, 14, 0.45, 0.3), note(O + 14, 86, 7, 0.3, 0.02)], [note(X - 2, 74, 2, 0.4, 0.6), note(X, 74, 4, 0.6, 0.4), note(O, 74, 2, 0.4, 0.02)]] }, -9, -3, 300, { dry: 0.4 });
+add('over.note', 'violins', { held: [[note(X - 2, 86, 2, 0.4, 0.6), note(X, 86, 4, 0.6, 0.45), note(O, 86, 14, 0.45, 0.35), note(O + 14, 86, 8, 0.35, 0.02)], [note(X - 2, 74, 2, 0.4, 0.6), note(X, 74, 4, 0.6, 0.4), note(O, 74, 2, 0.4, 0.02)]] }, -9, -3, 300, { dry: 0.4 });
 add('over.tune', code(felt), right(O, 0, 18, 0.46, 0.5), 0, -12, 0, { tune: true });
-add('over.left', code(felt), piano(O + 6, [2, 3, 4, 5], 0.3, true), -10, -13, 45);
+add('over.left', code(felt), [...piano(O + 6, [2, 3, 4], 0.3, true), ...piano(O + 15, [5], 0.34)], -8, -13, 45);
+add('over.cellos', 'cellos', { held: warm(O + 9, [3, 4, 5], [[O + 9, 0.06], [O + 18, 0.32]]) }, -10, -5, 62, { high: 3000 });
 add('again.tune', code(felt), [...right(O, 18, 24, 0.52, 0.56), ...right(Z - 9, 0, 6, 0.5, 0.42), note(Z - 3, 77, 6, 0.42), note(Z - 3, 65, 6, 0.36)], 0, -15, 0, { tune: true });
-add('again.left', code(felt), [...piano(G, [6, 7, 0, 1], 0.38), note(Z - 3, 29, 6, 0.38), note(Z - 2, 41, 5, 0.3), note(Z - 1, 48, 4, 0.28)], -10, -17, 45);
-add('again.cellos', 'cellos', { held: [...warm(G, [6, 7, 0, 1], [[G, 0.2], [G + 6, 0.45], [Z - 3, 0.42]]), [note(Z - 3, 53, 5, 0.42, 0.02)], [note(Z - 3, 48, 5, 0.42, 0.02)]] }, -10, -6, 62, { high: 3200 });
+add('again.left', code(felt), [...piano(G, [6, 7, 0, 1], 0.38), note(Z - 3, 29, 6, 0.38), note(Z - 2, 41, 5, 0.3), note(Z - 1, 48, 4, 0.28)], -11, -17, 45);
+add('again.cellos', 'cellos', { held: [...warm(G, [6, 7, 0, 1], [[G, 0.32], [G + 6, 0.45], [Z - 3, 0.42]]), [note(Z - 3, 53, 5, 0.42, 0.02)], [note(Z - 3, 48, 5, 0.42, 0.02)]] }, -12, -6, 62, { high: 3200 });
 add('again.machine', 'pulse', machine(G, Z - 1, [[0, 1]], [[G, 0.1], [G + 5, 0.6], [Z - 3, 0.55], [Z, 0.2]], [[G, 200], [Z, 320]], 29), -11, -14, 30);
+for (const [name, part] of Object.entries(PARTS)) if (part.player === 'choir') part.play = tuned(part.play);
