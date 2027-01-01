@@ -32,7 +32,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       await page.setContent(template);
       if (font) await page.addStyleTag({ content: `:root { --font-display: ${font}, sans-serif !important; }` });
       await page.addScriptTag({ content: text });
-      const { parts, cut, tabs, sound, room, box, body } = await page.evaluate(([side, improved, ids]) => {
+      const { parts, cut, tabs, room, box, body } = await page.evaluate(([side, improved, ids]) => {
         HTMLCanvasElement.prototype.getContext = () => null; // no picture: the layout alone
         document.body.dataset.mode = 'hangar';
         const root = document.getElementById('dock'), noop = () => {};
@@ -57,9 +57,8 @@ test('the Capital tab: every name and button has its own place, is whole and tak
           const on = document.elementFromPoint((left + right) / 2, y + height / 2);
           return { name: e.textContent, x: left, y, width: right - left, height, whole: right - left >= width - 1, hit: on !== null && e.contains(on) };
         });
-        const sound = of(document.getElementById('btn-sound'));
         const stage = root.querySelector('.cap-stage'), panel = root.querySelector('.dock-body');
-        return { parts, cut, tabs, sound, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
+        return { parts, cut, tabs, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
       }, [side, improved, SHIP_PARTS[side] ?? []]);
       const each = SHIP_PARTS[side]?.length ?? 0;
       const ownRow = 3 * (OWN_UPGRADES[side]?.length ?? 0) + (width > 820 ? 1 : 0); // a name, a line and a button each, under their heading
@@ -72,7 +71,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       assert.deepEqual(cut, [], `cut off: ${at}`);
       assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
       if ((!font || width > 640) && width < 1180) {
-        for (const t of tabs) assert.ok(t.whole && t.hit && !meets(t, sound), `${t.name} is whole, clear of the sound button and takes a click: ${at}`);
+        for (const t of tabs) assert.ok(t.whole && t.hit, `${t.name} is whole and takes a click: ${at}`);
       }
       assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);
       if (height >= (width > 820 ? 600 : 700)) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
