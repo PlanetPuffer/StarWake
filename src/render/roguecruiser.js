@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { DYING } from '../gen/cruiserplan.js';
 import { BREAKS, ENGINES, FINS, GUNS, LENGTH, PART, PRONGS, UNIT, finFrame, footOf, frame, standing } from '../gen/roguecruiserplan.js';
-import { HEATS, PAINTS, PALETTE, rogueCruiser } from '../gen/shipkit/roguecruiser.js';
+import { HEATS, PAINTS, PALETTE, drawing } from '../gen/shipkit/roguecruiser.js';
 import { PARTS, SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { WOUNDS } from '../gen/shipkit/spots.js';
@@ -105,7 +105,7 @@ export function* rogueCruiserSteps(back) {
   if (shapes.of === now.of) return;
   for (const fine of [true, false]) {
     const k = createKit({ fine });
-    rogueCruiser(k, back ?? undefined);
+    yield* drawing(k, back ?? undefined);
     yield;
     const geometry = yield* k.finishSteps();
     now[fine] = { geometry, parts: k.parts, engines: k.engines, flames: flamesOf(k.engines, { fine }) };

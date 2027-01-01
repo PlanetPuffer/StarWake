@@ -46,6 +46,17 @@ test('its plates tell the weapon they are against', () => {
   assert.ok(!bare.glass);
 });
 
+test('its mirrors face out of the hull', () => {
+  for (const is of [true, false]) {
+    const all = stood({ act: 0 }, { of: drawn(is, { escapes: 1, plated: 'energy' }) }).filter((t) => t.slot === 'glass');
+    assert.ok(all.length >= 14, `${all.length}`);
+    for (const { p: [a, b, c] } of all) {
+      const way = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), at = a.clone().add(b).add(c).setZ(0).normalize();
+      assert.ok(way.dot(at) > 0.3, `${way.dot(at)}`);
+    }
+  }
+});
+
 test('a cage round each engine, that goes with it, and none on a new one', () => {
   const back = drawn(true, { escapes: 1, plated: 'energy' }), tris = stood({ act: 1 }, { of: back });
   const wide = (all, { name, at: [x, y], r }) => Math.max(...all.filter((t) => t.part === name).flatMap((t) => t.p.map((c) => Math.hypot(c.x - x, c.y - y)))) / r;
