@@ -1,6 +1,6 @@
 // Renders each instrument to a stem, in the hall but without its tail. Dear: some minutes, two instruments at a time.
 //   node docs/mockups/musicscale/render.mjs <folder> [instrument,instrument] [--notes <folder of recorded notes>] [--score loops.mjs]
-// <folder>/<instrument>.f32: near left, near right and what goes to the tail, one after the other. Then mix.mjs.
+// A score may bring `players` of its own. <folder>/<instrument>.f32: near left, near right and what goes to the tail, one after the other. Then mix.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
@@ -23,8 +23,8 @@ if (isMainThread) {
   for (let i = 0; i < 2; i++) next();
   process.on('exit', () => console.log('in all', ((Date.now() - begun) / 1000).toFixed(0), 's'));
 } else {
-  const { name, out, notes, score } = workerData, { LENGTH, parts } = await import(`./${score}`), length = LENGTH * RATE, player = name.split('.').at(-1);
-  const band = { ...await import('./blown.mjs'), ...await import('./bowed.mjs'), ...await import('./struck.mjs'), ...await import('./wind.mjs'), ...await import('./plucked.mjs'), ...(notes ? (await import('./recorded.mjs')).recorded(notes) : {}) };
+  const { name, out, notes, score } = workerData, { LENGTH, parts, players } = await import(`./${score}`), length = LENGTH * RATE, player = name.split('.').at(-1);
+  const band = { ...await import('./blown.mjs'), ...await import('./bowed.mjs'), ...await import('./struck.mjs'), ...await import('./wind.mjs'), ...await import('./plucked.mjs'), ...(notes ? (await import('./recorded.mjs')).recorded(notes) : {}), ...players };
   const { seated } = await import('./hall.mjs');
   const { near, far } = seated(band[player](parts()[name], length), length, { dry: DRY[player], seed: name.length });
   for (const part of [...near, far]) for (let i = 0; i < length; i += 997) if (!Number.isFinite(part[i])) throw new Error(`${name} is broken at ${i / RATE} s`);
