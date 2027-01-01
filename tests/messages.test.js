@@ -105,7 +105,7 @@ const HOMES = [
 
 /** The events the table says drop: the screen says them another way. */
 const SILENT = [
-  { type: 'boundary', inside: true }, { type: 'landing' }, { type: 'bayRefused' }, { type: 'ability', on: true, id: 'arcburst' },
+  { type: 'boundary', inside: true }, { type: 'boundary', inside: false, again: true }, { type: 'landing' }, { type: 'bayRefused' }, { type: 'ability', on: true, id: 'arcburst' },
   { type: 'cloak', on: true }, { type: 'burst', kind: 'nova' }, { type: 'leechLatch', you: true }, { type: 'riderLatch', you: true },
   { type: 'battleOver', won: true }, { type: 'targetDown', left: 0 }, { type: 'vehicleEscaped', left: 0 }, { type: 'domeBack', guarding: false },
   { type: 'domeDown', guarding: false }, { type: 'fighterDocked', first: false }, { type: 'launch', forced: false }, { type: 'shot' },
@@ -573,9 +573,9 @@ test('a shielded dome\'s note outlives the pickups that follow it', () => {
   assert.deepEqual(board.kit.map((l) => l.key), ['shielded', 'credits']);
 });
 
-test('TURN BACK and a rival arriving are read out whatever else is said then', () => {
+test('the edge of the sector and a rival arriving are read out whatever else is said then', () => {
   const rival = { type: 'pilotArrive', ship: 'gunship', tier: 'veteran', callsign: 'PYRE', rival: true, side: 'hegemony' };
-  for (const [ev, said] of [[{ type: 'boundary', inside: false }, /TURN BACK/], [rival, /PYRE ★ ARRIVES/]]) {
+  for (const [ev, said] of [[{ type: 'boundary', inside: false }, /Edge of the sector/i], [rival, /PYRE ★ ARRIVES/]]) {
     const board = createBoard();
     board.show(messageFor({ type: 'wingDown', callsign: 'KITE' }, {}));
     board.show(messageFor(ev, {}));

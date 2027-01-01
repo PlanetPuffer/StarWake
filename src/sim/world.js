@@ -264,6 +264,7 @@ import { GUARD_TOUGH, HELP as GUARD_HELP, createGuardHelp } from './guardhelp.js
 import { ROCKETS, stepDrive } from './groundcrew.js';
 import { rocketOf } from './rocketsalvo.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
+import { createSoftEdge } from './softedge.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState, mayFire } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
@@ -553,6 +554,7 @@ export const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
 const BOUNDARY_TURN_RATE = 2.5;
+const EDGE_TOLD = 20; // crossing the edge again within this of the last time it was told goes untold
 const HOME_CLEAR = 120; // past the edge, the way home passes at least this far outside a body's harm (see homeward)
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
@@ -2132,7 +2134,8 @@ export function createSim({
   };
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
   if (sector?.voyage) voyage = sim.voyage = createVoyage(sim, { story: sector.voyage, satellites: asteroids.filter((a) => a.satellite), rng: createRng(seed).fork('recording'), emit });
-  const player = sim.player;
+  const player = sim.player, edge = createSoftEdge(player.flight.position);
+  let edgeTold = -Infinity;
   const aid = createAid(sim, { emit, callout, voices });
   orders = createOrders(sim, {
     mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
@@ -11193,10 +11196,10 @@ export function createSim({
     if (press > 0) burn(player, press, _w.set(0, -1, 0), true);
   }
 
-  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
-  function outsideArena(p, margin = 0, ceiling = true) {
+  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and its ceiling on a surface. */
+  function outsideArena(p, margin = 0) {
     if (!terrain) return p.length() > plan.arena - margin;
-    return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || (ceiling && p.y > terrain.ceiling - margin);
+    return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || p.y > terrain.ceiling - margin;
   }
 
   /**
@@ -11221,13 +11224,26 @@ export function createSim({
     return out;
   }
 
+  /** An enemy, a wingman or a boss past the arena's edge is turned for home. Yours never is: see holdAtEdge. */
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || (endsOnSurface && !climbsAway())); // a surface leg is left by its ceiling, but the one that ends its sector
-    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js), and so does one that goes round great pieces past the edge (wreckcourse.js).
-    if (outside && ship !== player && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
-    if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
-    ship.outside = outside;
+    ship.outside = !starFight?.endless && outsideArena(f.position);
+    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The Gate, whose face is not the way it goes, comes home by its own (gateflight.js), and so does one that goes round great pieces past the edge (wreckcourse.js).
+    if (ship.outside && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+  }
+
+  /** You at the arena's edge: slowed on your way out, and nothing else (see softedge.js). */
+  function holdAtEdge() {
+    const f = player.flight, was = player.outside === true;
+    if (starFight?.endless) {
+      edge.leave(f.position);
+      player.outside = false;
+    } else if (terrain) player.outside = edge.square(f, SURFACE.half, stage !== 'surface' || (endsOnSurface && !climbsAway()) ? terrain.ceiling : Infinity); // a surface leg is left by its ceiling, but the one that ends its sector
+    else player.outside = edge.sphere(f, plan.arena);
+    if (player.outside === was) return;
+    const again = sim.time < edgeTold + EDGE_TOLD;
+    if (player.outside && !again) edgeTold = sim.time;
+    emit({ type: 'boundary', inside: !player.outside, again });
   }
 
   /**
@@ -11302,7 +11318,8 @@ export function createSim({
   /** You are in bay `bay` of `cap`'s mouth, at `speed` against it: the glide in, the sector's count of landings and what lets go of you. */
   function comeIn(cap, bay, speed) {
     player.landing = startGlide(cap, bay, player.flight, player.radius, speed);
-    player.outside = false; // pulled back from past the edge
+    player.outside = false;
+    edge.leave(player.flight.position);
     sim.landings++;
     cancelHolds();
     if (filling(player)) endAbility(); // nothing hangs, or falls, aboard
@@ -12644,7 +12661,8 @@ export function createSim({
         for (const a of asteroids) a.alive = false;
         bodies.length = 0;
         moves(player.flight.position.clone().negate()); // the road lies in the sector's middle, far from its edge
-        player.outside = foe.outside = false; // (nor is anybody still turned for home from past it)
+        player.outside = foe.outside = false; // (nor is anybody still held, or turned for home, from past it)
+        edge.leave(player.flight.position);
       },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's
@@ -14150,26 +14168,27 @@ export function createSim({
 
     if (player.alive && player.landing) stepLanding(dt);
     else if (player.alive) {
-      // The player steers by aim direction; past the boundary the autopilot is pointed home.
+      // The player steers by aim direction; the arena's edge only slows its way out (see holdAtEdge).
       const f = player.flight;
       const rider = riderOnYou();
       if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
-      const climbing = sim.dive?.turning === true, turned = climbing || player.outside;
+      const climbing = sim.dive?.turning === true;
       if (climbing) { // up out of a gas giant's depths, by itself; no siege lock holds it there
         controls = { ...controls, throttle: 1, brake: false };
         if (running(player.ability, 'siegelock')) endAbility();
       }
-      const aimDir = climbing ? upward(f, _home) : player.outside ? homeward(f.position, _home) : controls.aimDir;
-      const aimUp = turned ? upOf(f.quaternion, _homeUp) : controls.aimUp;
+      const aimDir = climbing ? upward(f, _home) : controls.aimDir;
+      const aimUp = climbing ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
+      edge.free(f);
       const fly = terrain ? stepAtmosphere : stepFlight, road = starFight?.jump; // (road: inside the jump, it carries you)
       road?.before();
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, dragged(player, playerParams), dt);
       road?.carries(_prevPos, brake, dt);
       pull(player, dt);
-      keepInside(player, dt);
       if (held) pinAnchor();
+      holdAtEdge();
       boardBay();
     }
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);

@@ -817,11 +817,10 @@ function attackLeft(fight) {
  * the height over the ground (or water) below. On a
  * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
- * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
+ * never to climb, its ceiling warning that there is no way higher, and once cleared GATE OPEN.
  */
 export function phaseLabel(sim, status, raid, next = null, job = next && nextJob(next)) {
   if (launchWarning(sim)) return launchWarning(sim);
-  if (sim.player?.outside && sim.player.alive) return 'TURN BACK';
   if (sim.snare && sim.phase === 'wave') return `CLAWS ${3 - sim.snare.whole}/3`;
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
@@ -878,7 +877,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       if (sim.groundFight) return sim.groundFight.goal ?? attackLeft(sim.groundFight);
       const alt = `ALT ${Math.round(y - (sim.terrain.cloud ?? sim.terrain.surfaceAt(x, z)))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
-        if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
+        if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · NO WAY HIGHER';
       } else if (sim.stage === 'surface') {
         if (!o || o.done) return `CLIMB TO ORBIT · ${alt}`;
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';

@@ -789,8 +789,8 @@ export function messageFor(ev, sim) {
     case 'starwakeCommunion': return ev.what === 'opens' && !ev.before ? { news: news('plain', 'STRANGE SIGHTS · PAUSE TO SHOW LESS OF THEM') } : null;
     case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { death: true, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
-    case 'boundary': // read out every time you cross
-      return ev.inside ? null : { news: news('bad', 'TURN BACK · LEAVING THE SECTOR', { quiet: true }), say: 'TURN BACK. Leaving the sector' };
+    case 'boundary': // once in a while, not at each crossing
+      return ev.inside || ev.again ? null : { news: news('plain', 'EDGE OF THE SECTOR · NO WAY FARTHER', { quiet: true }), say: 'Edge of the sector. No way farther' };
     case 'waveStart': return sim.duel || sim.snare ? null : waveStarted(ev);
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)

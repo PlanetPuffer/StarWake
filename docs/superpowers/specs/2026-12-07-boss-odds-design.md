@@ -300,7 +300,7 @@ PR 2 (`planet-flow`). Rulings are the builder's.
   turn takes you down. Facing it outright dives in before the arrival is read; facing away, as the orbit leg does,
   puts it behind you. No `descent` event (the arrival says it).
 - `sim.endsOnSurface`: a boss-less planet sector, on every leg. On its surface the ceiling is a boundary for the player
-  as the square's edge is (`keepInside`: the `boundary` event, the autopilot home), never a way out. Its last ground
+  as the square's edge is (`holdAtEdge`: the `boundary` event, the outward speed taken), never a way out. Its last ground
   target down (after the SURFACE_BONUS), or a surface planned with none, clears it (`clearSurface`): `payClear(0,
   null)`, the supply drop (`deliver(supplyKind(), 'boss')`), `openGate()`. Its `sectorClear` carries `surface`, the
   surface bonus paid (0 with no targets), as its line replaces the targets' on the HUD: `GROUND TARGETS DOWN · SECTOR
