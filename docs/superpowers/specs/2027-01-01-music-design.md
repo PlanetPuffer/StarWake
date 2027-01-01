@@ -55,7 +55,7 @@ How calm space plays, as built:
 
 - Recorded music comes in after 6 s without a fight; a shorter breather between two waves stays the band's.
 - The sector's pack is fetched, and once it is here the next sector's, while this one is flown: at a jump nothing has to be waited for. Kept are the packs of the last sector, this one and the next.
-  With music at 0, or the sound off, nothing is fetched.
+  With music at 0, or the sound off, nothing is fetched, but for what was being fetched when it was turned off and the one pack after it.
 - A pack still on its way is waited for 4 s in silence, or under what plays already. After that this stretch of calm flight is the band's. So is every stretch with a pack missing or broken.
 - **Without the folder `music/` the band plays calm space,** as it plays everything else. If the first answers of all are "not there" (404), nothing more is asked for; one pack alone that is not there is not
   asked for again. The browser writes a line in its console for each such answer. A page opened from a file asks for nothing.
@@ -149,7 +149,7 @@ the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | 
 
 ## 5. Taking turns
 
-**Calm (Built; Owner: all four, alternating).** The bag is the run's: shuffled from its seed, new with each run.
+**Calm (Built; Owner: all four, alternating).** The bag is the page's, shuffled from the seed of the first scene shown, and goes on over runs and the hangar, whose scene draws a card too.
 
 1. The game keeps a **bag** of five cards: the Bloom's tune twice, the synth theme's, the title's and the piano's once each. So the Bloom's is the commonest.
 2. Entering a sector draws the next card. A planet, a fight or a pause in that sector does not draw.
@@ -158,6 +158,8 @@ the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | 
 
 **Inside a calm piece (Built, in place of rounds of ten bars).** The owner loved one flight of 102 s, so the piece is that flight itself, cut where it breathes. Every part is played from its start to
 its own end and may ring over the next; a part that comes again starts beside its own last bars. What differs from the flight, so that it can go on for any length:
+
+(Bars are the Bloom's piece's; the others have their own, in their packs.)
 
 | Part | In the flight | In the game |
 |---|---|---|
@@ -177,7 +179,7 @@ all three. 48 would do; 64 costs 0.4 MB a piece more (1.3 MB, against a limit of
 Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
 
 **What is remembered (Proposed).** In the browser's store, one record: both bags, the last card of each, and a count of draws. It lasts over runs and reloads; if it cannot be read, new bags are filled.
-Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music.
+Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music. As built, the phrases inside a piece come in one fixed order of turns, the same at each start of the page.
 
 ## 6. The joins
 

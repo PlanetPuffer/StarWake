@@ -10,7 +10,7 @@ export const under = (notes, line, more) => notes.map(([b, midi, long]) => ({ at
 export const held = (midi, line, more) => under(line.slice(1).map(([b], n) => [line[n][0], midi, b - line[n][0]]), line, more);
 /** A line whose first note comes out of nothing over `rise` seconds. */
 export const creep = (rise, [first, ...rest]) => [{ ...first, rise }, ...rest];
-/** `table[instrument][midi]`: what is out of tune as recorded or played, in half steps, by what the stems measured (tuned.py). */
+/** `table[instrument][midi]`: what is out of tune as recorded or played, in half steps, by what the stems measured. */
 export const trimmer = (table) => (name, line) => line.map((x) => ({ ...x, midi: x.midi + (table[name]?.[x.midi] ?? 0) }));
 
 /** Hands for `chords`, each `[bar, low note, four voices]`, the last one only the end. A line of the organ's sounds by its number (its tuning,

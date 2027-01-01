@@ -20,12 +20,15 @@ const fought = (state, phase) => state !== null && (state.scene !== 'sector' || 
 
 /** Whether `state` is calm flight's, where the music has time for what is near. */
 const calmly = (state) => state?.scene === 'sector' && (state.stage === SECTOR.calm || state.stage === SECTOR.gate);
+const shipWithin = ({ flight, radius }, at, within) => flight.position.distanceTo(at) - radius <= within;
 /** Whether you are `within` so far of something great: a planet, the dead ship or a capital. On a planet's ground nothing is. */
 function byGreat({ plan, terrain, deadShip, capitals, player }, within) {
   if (terrain) return false;
-  const { x, y, z } = player.flight.position, by = (a, b, c, radius) => Math.hypot(a - x, b - y, c - z) - radius <= within;
-  const ship = ({ flight: { position: p }, radius }) => by(p.x, p.y, p.z, radius);
-  return plan.planets.some(({ pos, radius }) => by(...pos, radius)) || (deadShip !== null && ship(deadShip)) || capitals.some((c) => c.alive && ship(c));
+  const at = player.flight.position;
+  for (const { pos, radius } of plan.planets) if (Math.hypot(pos[0] - at.x, pos[1] - at.y, pos[2] - at.z) - radius <= within) return true;
+  if (deadShip !== null && shipWithin(deadShip, at, within)) return true;
+  for (const ship of capitals) if (ship.alive && shipWithin(ship, at, within)) return true;
+  return false;
 }
 
 /** The stage of the sector's own band wave `i` of `n` plays, from 0. */

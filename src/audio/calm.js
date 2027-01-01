@@ -34,9 +34,9 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     /** From `t` on, through `way`: `[time, loudness]`, each after the last. */
     const go = (t, way) => {
       const from = value(t);
-      points = [[t, from], ...way];
-      g.cancelScheduledValues(t);
-      g.setValueAtTime(from, t);
+      points = [...points.filter(([when]) => when < t), [t, from], ...way];
+      g.cancelScheduledValues(t); // a ramp on its way at `t` goes whole with it, so what of it lies before `t` is laid again
+      g.linearRampToValueAtTime(from, t);
       for (const [when, loud] of way) g.linearRampToValueAtTime(loud, when);
     };
     return { node, value, go };
@@ -74,11 +74,15 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
   /** Layer `name` of `piece` from bar `b`, `at` loud. */
   function take(piece, name, b, at = 1) {
     const layer = piece.pack.layers[name], to = lane(piece[name]?.node ?? piece.all.node, at);
-    const one = { name, layer, start: b, to, next: 0, sound: null, sources: new Set() };
+    const one = { name, layer, start: b, out: b + layer.bars, to, next: 0, sound: null, sources: new Set() };
     piece.takes.push(one);
     return one;
   }
-  const fall = (one, b) => one.to.go(timeOf(b), [[timeOf(b + FALL), 0]]);
+  /** `one` falls from bar `b`; what of it would start after the fall is not unpacked. */
+  const fall = (one, b) => {
+    one.to.go(timeOf(b), [[timeOf(b + FALL), 0]]);
+    one.out = b + FALL;
+  };
   const beats = (way, b) => way.map(([beat, loud]) => [timeOf(b) + beat * bar / 4, loud]);
 
   function begin(piece, b) {
@@ -96,7 +100,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     if (swell !== null && b >= swell.start) {
       if (!near && b < swell.start + hornOf(piece.pack)) { // left early
         fall(swell, b);
-        for (const x of piece.takes) if (x.name === 'horn') x.start = b;
+        for (const x of piece.takes) if (x.name === 'horn') [x.start, x.out] = [b, b + x.layer.bars];
         piece.tick.go(timeOf(b), [[timeOf(b + 3), 1]]);
         piece.bedNext = b + FALL;
         piece.swell = null;
@@ -135,7 +139,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     for (const one of piece.takes) {
       for (;;) {
         const b = one.start + one.next * long;
-        if (one.next >= one.layer.pieces.length || clock < timeOf(b - AHEAD)) break;
+        if (one.next >= one.layer.pieces.length || b >= one.out || clock < timeOf(b - AHEAD)) break;
         one.sound ??= soundOf(piece.pack, one.name, one.next);
         if (one.sound.buffer === null && !one.sound.failed) break;
         const last = one.next === one.layer.pieces.length - 1, end = timeOf(last ? one.start + one.layer.bars : b + long);
@@ -158,7 +162,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       }
     }
     piece.takes = piece.takes.filter((x) => {
-      const over = clock > timeOf(x.start + x.layer.bars) + 1;
+      const over = clock > timeOf(x.out) + 1;
       if (over) x.to.node.disconnect();
       return !over;
     });

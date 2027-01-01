@@ -160,6 +160,50 @@ test('through a fight the sector\'s piece stays unpacked, and comes back after i
   assert.ok(sounds.some(([, t]) => t > 50));
 });
 
+/** A gain's loudness with its automation, by the Web Audio rules; `jumps()`, where it steps. */
+function automated() {
+  let events = []; // `[when, loudness, whether a ramp ends there]`
+  const at = (t) => {
+    const n = events.findLastIndex(([when]) => when <= t), before = events[n], after = events[n + 1];
+    if (!before) return null;
+    return after?.[2] ? before[1] + (after[1] - before[1]) * (t - before[0]) / (after[0] - before[0]) : before[1];
+  };
+  return {
+    value: 1,
+    cancelScheduledValues(t) { events = events.filter(([when]) => when < t); },
+    setValueAtTime(v, t) { events.push([t, v, false]); },
+    linearRampToValueAtTime(v, t) { events.push([t, v, true]); },
+    jumps: () => events.slice(1).filter(([when, v]) => Math.abs(v - at(when - 1e-6)) > 1e-2).map(([when]) => when),
+  };
+}
+
+test('no loudness ever steps, wherever in a rise or a fall a new way begins', async () => {
+  for (const leftAt of [3, 7, 11, 15.5, 30]) {
+    const gains = [], node = () => { const gain = automated(); gains.push(gain); return { gain, connect() {}, disconnect() {} }; };
+    const calm = createCalm({ createGain: node, createBufferSource: () => ({ ...node(), start() {}, stop() {} }) }, {}, createRng(5), async () => ({}));
+    calm.near(true); // from the piece's start, while its tick still rises
+    calm.play(PACKS[0]);
+    for (let t = 0; t < 60 * PACKS[0].bar; t += 0.1) {
+      if (t >= leftAt * PACKS[0].bar) calm.near(false);
+      calm.run(t);
+      await null;
+    }
+    assert.deepEqual(gains.flatMap((g) => g.jumps()), [], `left at bar ${leftAt}`);
+  }
+});
+
+test('a swell left early is not unpacked to its end, for nobody would hear it', async () => {
+  const { layers: { swell }, bar } = PACKS[0], unpacked = new Set();
+  const { calm, to } = await player(async (bytes) => { unpacked.add(bytes); return {}; });
+  calm.near(true);
+  calm.play(PACKS[0]);
+  await to(7 * bar);
+  calm.near(false);
+  await to(50 * bar);
+  const had = swell.pieces.filter((p) => unpacked.has(p)).length;
+  assert.ok(had > 0 && had < swell.pieces.length - 2, `${had} of ${swell.pieces.length}`);
+});
+
 test('a sound that is over is let go, not held until its layer ends', async () => {
   const ended = [], sources = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
   const calm = createCalm({ createGain: node, createBufferSource: () => { const s = { ...node(), start() {}, stop() { ended.push(s); } }; sources.push(s); return s; } }, {}, createRng(5), async () => ({}));

@@ -70,7 +70,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let example = null, heardOf = null, forgetExample = NOOP; // its sound, once an example is asked for; what of it is heard now, 'music' or buses
   let yours = []; // the recipes your ship's guns play, asked for before the rest
   let music = null, scene = QUIET, hurt = false, near = false; // this sector's music, where it stands, your hull and whether something great is near: for a sound built mid-sector
-  let draw = null, coming = null; // the calm pieces' turns, from this run's bag; the next sector's piece, drawn ahead so that its pack is there at the jump
+  let draw = null, coming = null; // the calm pieces' turns, from one bag for as long as the page is open; the next sector's piece, drawn ahead so that its pack is there at the jump
   /** This sector's piece is sent for, and the next one's, if there is music to be heard. */
   const fetchPack = () => { if (music && gainsOf(audio.volume).music > 0) packs.fetch(); };
   /** A sound built as the game now stands, or null where there is none to be had. `from`: the packs its calm music may play; none, the band plays it. */
