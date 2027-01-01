@@ -5,8 +5,10 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { COMES, GONE, HULL, LEAVES, SHEATH, SPARES, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
-import { FLIGHT } from '../src/sim/roguecruiserflight.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ROGUE_BOUNTY } from '../src/sim/sides.js';
+import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
+import { POINTS } from '../src/sim/world.js';
 import { DYING } from '../src/gen/cruiserplan.js';
 import { squadronSim } from './handskit.js';
 import { madeBy } from './madekit.js';
@@ -65,7 +67,7 @@ test('what a shot meets is what is drawn: its boxes and its parts go with the sk
   assert.ok(hullGap(ship, fin) > 20, 'the fin is off');
 });
 
-test('its parts are ships of their own, each its plan\'s share of the hull; a shot at one meets it before the hull behind it', () => {
+test('its parts are ships of their own, each its plan\'s share of the hull, and half as much again what it fights with; a shot at one meets it before the hull behind it', () => {
   const sim = sector(), c = called(sim);
   let act = 0;
   run(sim, 30, () => { act = Math.max(act, c.fly.act); });
@@ -73,8 +75,8 @@ test('its parts are ships of their own, each its plan\'s share of the hull; a sh
   assert.equal(c.parts.length, PARTS.filter((p) => p.off).length);
   assert.ok(Math.abs(c.dmg.hullMax - HULL * sim.difficulty.hull) < 1e-6);
   for (const part of c.parts) {
-    const { share, name } = part.plate;
-    assert.ok(Math.abs(part.dmg.hullMax - share * c.dmg.hullMax) < 1e-6, name);
+    const { share, name, kind } = part.plate;
+    assert.ok(Math.abs(part.dmg.hullMax - (kind === 'fin' || kind === 'engine' ? 1 : ARMED) * share * c.dmg.hullMax) < 1e-6, name);
     const local = part.flight.position.clone().sub(c.flight.position).applyQuaternion(c.flight.quaternion.clone().invert()).divideScalar(UNIT), at = V(), turn = new Quaternion();
     standing(part.plate, c.fly.act, c.fly.lean, at, turn);
     assert.ok(local.distanceTo(at) < 0.02, `${name} is ${local.distanceTo(at)} from where it is drawn`);
@@ -131,12 +133,30 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   assert.ok(!sim.solidHulls.includes(c));
 });
 
-test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it unpaid', () => {
-  const sim = sector(), c = called(sim), score = sim.score;
+test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it and pay as if shot off, 600 in all, and their bounty once', () => {
+  const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty;
   for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90);
   assert.equal(c.alive, false);
   assert.ok(c.parts.every((p) => !p.alive));
-  assert.equal(sim.score, score);
+  assert.equal(c.parts.reduce((n, p) => n + POINTS[p.role], 0), 600);
+  assert.ok(sim.score - score >= 600, `${sim.score - score}`); // (more by the combo)
+  assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
+  run(sim, 2);
+  assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
+});
+
+test('gone, it pays only for what was shot off it, and no bounty', () => {
+  const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty, part = c.parts[0];
+  part.dmg.hull = 1;
+  shoot(sim, part, part.flight.position.clone(), outOf(c, part), 60, 60);
+  assert.equal(part.alive, false);
+  const paid = sim.score - score;
+  assert.ok(paid >= POINTS[part.role]);
+  c.dmg.hull = 0.1 * c.dmg.hullMax;
+  run(sim, 90, () => sim.player.flight.position.set(0, 0, 0));
+  assert.equal(sim.waveCruiser, null, 'gone');
+  assert.equal(sim.score - score, paid);
+  assert.equal(sim.bounty, bounty);
 });
 
 test('it goes for you, a squadmate, or whoever hurts it most; and one that sits out is come for all the same', () => {
@@ -197,7 +217,7 @@ test('a knock against it costs what a knock against any cruiser does, and it sho
 /** `c`'s hull down to `share` of itself, as shots would have it. */
 const wear = (sim, c, share) => { while (c.alive && c.dmg.hull > share * c.dmg.hullMax) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 20, 90); };
 
-test('at LEAVES of its hull it shuts and is off for good, slower than a run, and is gone once it is far from everyone and out of your sight', () => {
+test('at LEAVES of its hull it shuts and is off for good, no faster than a run, and is gone once it is far from everyone and out of your sight', () => {
   const sim = sector({ seed: 3 }), c = called(sim), told = [], heard = (events) => { for (const e of events) if (e.type === 'sheath' || e.type === 'cruiserDown') told.push(e.what ?? e.type); };
   while (c.fly.state !== 'glide') run(sim, 1);
   wear(sim, c, LEAVES + 0.05);
@@ -215,7 +235,7 @@ test('at LEAVES of its hull it shuts and is off for good, slower than a run, and
     if (t > 6) top = Math.max(top, c.flight.velocity.length());
     far = c.flight.position.distanceTo(sim.player.flight.position);
   }, { aimDir: aim });
-  assert.ok(top < FLIGHT.tired + 5 && c.fly.act === 0, `${top}`);
+  assert.ok(top < FLIGHT.run + 5 && c.fly.act === 0, `${top}`);
   assert.ok(far > GONE.off && sim.waveCruiser === c, `${far}`);
   aim.negate();
   const away = aim.clone();
@@ -223,6 +243,34 @@ test('at LEAVES of its hull it shuts and is off for good, slower than a run, and
   assert.ok(unseen >= GONE.unseen, `${unseen}`);
   assert.ok(told.includes('gone') && !told.includes('cruiserDown'));
   assert.ok(!c.alive && sim.waveCruiser === null && !sim.cruisers.includes(c) && c.parts.every((p) => !p.alive));
+});
+
+test('as it leaves its plates take off most of a shot while it is fresh, and nothing once it is worn; before it leaves, nothing', () => {
+  const takes = (fire) => {
+    const sim = sector({ seed: 3 }), c = called(sim);
+    while (c.fly.state !== 'glide') run(sim, 1);
+    tire(c.fly, fire);
+    const before = c.struckHull(1);
+    wear(sim, c, LEAVES);
+    run(sim, 6);
+    assert.ok(c.fly.leaving && c.fly.act === 0);
+    return [before, c.struckHull(1)];
+  };
+  const [open, fresh] = takes(20), [, worn] = takes(FLIGHT.wears[1] + 1);
+  assert.equal(open, 1);
+  assert.ok(Math.abs(fresh - PLATES[0] * worn) < 1e-9 && worn > 0.5, `${fresh}, ${worn}`);
+});
+
+test('it wears only under fire: kept away from for 300 s it is as fresh as at first, and one shot wears it for no longer than its while', () => {
+  const sim = sector({ seed: 3 }), c = called(sim);
+  run(sim, 300);
+  assert.ok(c.fly.time > 299 && c.fly.fought === 0 && c.fly.worn === 0, `${c.fly.fought}`);
+  shoot(sim, c, c.flight.position, outOf(c, c.parts[0]), 5, 200);
+  run(sim, UNDER_FIRE * 3);
+  assert.ok(Math.abs(c.fly.fought - UNDER_FIRE) < 0.1, `${c.fly.fought}`);
+  noteHarm(c, 9999, 1, sim.time); // a wingman's
+  run(sim, UNDER_FIRE / 2);
+  assert.ok(c.fly.fought > UNDER_FIRE * 1.4, `${c.fly.fought}`);
 });
 
 test('with two of its engines off it cannot leave, whichever comes first: it opens again and fights to the end', () => {
@@ -278,4 +326,23 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
   const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); states.add(c.fly.state); });
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)
+});
+
+test('a part of it shot off may drop as a navy cruiser\'s does, and pays no bounty of its own', () => {
+  let drops = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = sector({ seed }), c = called(sim), bounty = sim.bounty, heard = [];
+    sim.player.flight.position.set(0, 0, 0);
+    for (const p of c.parts) {
+      p.dmg.hull = 1;
+      shoot(sim, p, p.flight.position.clone(), outOf(c, p), 60, 60);
+      if (p.alive) continue;
+      assert.equal(p.place.paid, true);
+      heard.push(p);
+    }
+    assert.ok(heard.length > 3, `${heard.length} shot off`);
+    assert.equal(sim.bounty, bounty);
+    drops += sim.pickups.filter((x) => x.alive).length;
+  }
+  assert.ok(drops > 0, 'none dropped anything');
 });

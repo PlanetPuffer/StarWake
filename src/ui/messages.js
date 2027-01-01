@@ -1001,7 +1001,7 @@ export function messageFor(ev, sim) {
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
     case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
     case 'sheath': // the rogues' cruiser
-      if (ev.what === 'comes') return { news: news('bad', 'A ROGUE CRUISER IS HERE · SHOOT OFF ITS FINS AND GUNS') };
+      if (ev.what === 'comes') return { news: news('bad', ev.found ? 'ROGUE CRUISER LYING DARK · IT IS WAKING' : 'A ROGUE CRUISER IS HERE · SHOOT OFF ITS FINS AND GUNS') };
       return ev.what === 'leaves' ? { news: news('bad', 'THE ROGUE CRUISER IS HURT · IT IS LEAVING') } : null;
     case 'cruiserDown': if (ev.design === 'sheath') return { news: news('good', 'THE ROGUE CRUISER IS BREAKING UP', { ends: true }) };
       if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
