@@ -59,7 +59,8 @@ async function flown(t, { fights = false, answer = (file) => (fights || file !==
   const product = (way, at) => way.reduce((v, n) => v * valueAt(n.gain, at), 1);
   const recorded = () => [...paths].filter(([n]) => n.buffer?.piece).map(([n, way]) => ({ way, began: n.began, ends: Math.min(n.ends ?? Infinity, n.began + PIECE.duration - n.offset) }));
   const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => n.buffer?.piece === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(1) : way.filter((n) => built.has(n)), at)));
-  return { audio, ctx, asked, timer, to: noted, product, recorded, calm: (at) => loud('calm', at), fight: (at) => loud('fight', at), band: (at) => loud(undefined, at) };
+  const chords = () => [...paths.keys()].filter((n) => n.buffer === HOLD).map((n) => n.began); // when a fight's last chord was struck
+  return { audio, ctx, asked, timer, to: noted, product, recorded, chords, calm: (at) => loud('calm', at), fight: (at) => loud('fight', at), band: (at) => loud(undefined, at) };
 }
 
 test('calm flight is the recorded piece; a fight is the band, and after it the piece comes back', async (t) => {
@@ -226,7 +227,7 @@ test('an ordinary fight is the recorded one, its breathers too, and its chord le
   audio.setScene(CALMLY);
   audio.setHeat(1);
   await to(49);
-  assert.ok(fight(48.9) > 0 && calm(48.9) === 0, 'a breather, and the fight was over');
+  assert.ok(fight(48.9) > 0 && calm(48.9) === 0 && !game.chords().length, 'a breather, and the fight was over');
   audio.setScene({ scene: 'sector', stage: 3 });
   audio.setHeat(2);
   await to(60);
@@ -246,6 +247,7 @@ test('a fight with no last wave, left behind: after 6 s its chord, and the calm 
   await to(50);
   assert.equal(calm(49.9), 0);
   await to(75);
+  assert.ok(game.chords().length === 1 && game.chords()[0] > 45 + 6 && game.chords()[0] < 45 + 6 + BAR + 1, `its chord at ${game.chords()}`);
   assert.ok(calm(74) > 0.1 && fight(74) === 0);
   joined(game, 20, 75, { heap: 4 * BAR });
 });

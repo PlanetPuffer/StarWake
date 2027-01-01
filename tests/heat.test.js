@@ -63,6 +63,9 @@ test('it rises two thirds of the way in 1.5 s and falls in 12', () => {
 test('no level flutters, whatever shakes at its edge', () => {
   const rng = createRng(7), { levels } = fight(120, (t, now) => { Object.assign(now, { near: 4 + Math.round(rng.next() * 2), firing: rng.next() < 0.5, missiles: Math.sin(t * 2) > 0.2 ? 1 : 0, hits: 2 }); });
   assert.ok(steps(levels.slice(10 * HZ)) <= 4, `${steps(levels.slice(10 * HZ))} steps in 110 s`);
+  const edge = fight(120, (t, now) => { Object.assign(now, { near: 3, missiles: t % 4 < 0.3 ? 2 : 0 }); }), from = 30 * HZ, over = edge.numbers.slice(from).map((n) => n >= 0.25);
+  assert.ok(steps(over) > 20, 'it does not shake at the edge');
+  assert.equal(steps(edge.levels.slice(from)), 0);
 });
 
 test('the sim is the same to the last bit with the music looking on and without', () => {
