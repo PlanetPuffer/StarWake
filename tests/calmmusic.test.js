@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
+import { createPacks } from '../src/audio/packs.js';
 import { CALM, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -59,4 +60,32 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('horn'), [swell + 16]);
   await to(30.5 * pack.bar);
   assert.deepEqual(at('bed'), [swell + 18]);
+});
+
+test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
+  const [piece] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
+  let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
+  const packs = createPacks((file) => { asked.push(file); return answer(); });
+  assert.equal(packs.of(piece), null);
+  assert.equal(asked.length, 0, 'fetched before it was wanted');
+  packs.want(piece);
+  packs.want(piece);
+  assert.ok(packs.coming(piece) && packs.of(piece) === null, 'heard of before it has come');
+  await settled();
+  assert.ok(packs.of(piece).layers.swell && !packs.coming(piece));
+  packs.again();
+  packs.want(piece);
+  assert.deepEqual(asked, [piece.file]);
+  packs.drop(piece);
+  for (const bad of [async () => ({ ok: false }), async () => { throw new TypeError('no line'); }, async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece).slice(0, 5000) })]) {
+    const before = asked.length;
+    packs.want(piece);
+    assert.equal(asked.length, before, 'a second try in the same sector');
+    packs.again();
+    answer = bad;
+    packs.want(piece);
+    assert.equal(asked.length, before + 1);
+    await settled();
+    assert.ok(packs.of(piece) === null && !packs.coming(piece));
+  }
 });
