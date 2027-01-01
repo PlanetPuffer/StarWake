@@ -3,14 +3,17 @@
 // away, how long it stood, and by the stage it was in what it did to you. And --held: the ship alone in empty space, held in each of its stages, whole, for so
 // long: harm a minute, attacks a minute, the share that land, the most one did, by attack. For a change to its hull, its rests, its attacks or their choice.
 //   node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] (how it comes) [--seeds 48] [--from 1] [--whole] (every wave, not from the one it comes in on)
-//     [--dodge] (they pull up or down out of what is laid on them, as a person does; without, they never dodge) [--wing 0] [--aim all|hull|engines|guns] (what of it they shoot) [--without 0] (only those with it) [--rival hegemony] (that navy's cruiser instead, in its own space, not the Compact's: they fly for it; without: broken up as it comes) [--rows] (a line a fight)
-//   node tests/tools/roguecruiserfight.mjs --held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good] [--sectors 7,9,12] [--seeds 8] [--seconds 150] [--dodge] [--by]
+//     [--dodge] (they pull up or down out of what is laid on them, as a person does; without, they never dodge) [--wing 0] [--aim all|hull|engines|guns] (what of it they shoot; `engines`: those till two are off and it cannot leave, then all) [--without 0] (only those with it) [--rival hegemony] (that navy's cruiser instead, in its own space, not the Compact's: they fly for it; without: broken up as it comes) [--rows] (a line a fight)
+//     [--back 0,1:explosive,3:explosive] (its meetings: how often it has got away and what it is plated against, `:none` for nothing; the same sectors for each) [--guns pulse,rail,beamcarbine] [--second seeker|penetrator|none]
+//   node tests/tools/roguecruiserfight.mjs --held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good] [--sectors 7,9,12] [--seeds 8] [--seconds 150] [--dodge] [--by] [--back 0] [--guns pulse]
 import { Vector3 } from 'three';
 import { forwardOf, rightOf, upOf } from '../../src/sim/flight.js';
 import { shipHit } from '../../src/sim/boss.js';
+import { ITEMS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { createRun, sectorOptions } from '../../src/sim/run.js';
-import { STAGES } from '../../src/sim/roguecruiserguns.js';
+import { FRESH, mergeSheath } from '../../src/sim/roguecruiserback.js';
+import { STAGES, stageOf } from '../../src/sim/roguecruiserguns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
 import { DT, controls, openSpace } from '../simkit.js';
@@ -22,7 +25,7 @@ await holdSlot();
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(','), flag = (name) => args.includes(`--${name}`);
-const SEEDS = +opt('seeds', flag('held') ? 8 : 48), FROM = +opt('from', 1), WING = +opt('wing', 0), AIM = opt('aim', 'all'), DODGE = flag('dodge'), RIVAL = opt('rival', null);
+const SEEDS = +opt('seeds', flag('held') ? 8 : 48), FROM = +opt('from', 1), WING = +opt('wing', 0), AIM = opt('aim', 'all'), DODGE = flag('dodge'), RIVAL = opt('rival', null), SECOND = opt('second', 'seeker');
 const CAP = 600, LANDS = 3; // sim seconds a fight is given; and so long after an attack is over what it threw may still land
 /** The hands of tests/tools/crescentfight.mjs, and how they dodge (--dodge): so long after a thing is laid on them (seconds), this share of the time. */
 const PILOTS = {
@@ -39,7 +42,12 @@ function round(sim, side, over) {
   const q = sim.player.flight.quaternion;
   return forwardOf(q, new Vector3()).addScaledVector(rightOf(q, _right), side).addScaledVector(upOf(q, _up), over).normalize();
 }
-const stageOf = (c) => STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax);
+/** A meeting of --back, `<times away>[:<kind>]`. */
+function memoryOf(said) {
+  const [times, kind] = said.split(':'), back = mergeSheath({ escapes: times, plated: kind });
+  if (String(back.escapes) !== times || (kind && kind !== 'none' && back.plated !== kind)) throw new Error(`--back ${said}: 0 to 3, and :energy, :kinetic, :explosive, :acid or :none`);
+  return back;
+}
 
 /** `pilot` with its eyes open: it does not fly into it, it shoots its hull as well as its parts (`AIM`), and with DODGE pulls out of what is laid on it. */
 function awake(pilot, who, seed) {
@@ -49,8 +57,9 @@ function awake(pilot, who, seed) {
     const c = sim.waveCruiser, f = sim.player.flight;
     if (!c?.alive || !c.arms) return pilot(sim);
     hull ??= { alive: true, role: 'gunboat', flight: c.flight, radius: 20, dmg: c.dmg };
-    const parts = AIM === 'all' ? () => true : (e) => e.mount?.host !== c || e.role === (AIM === 'engines' ? 'sheathengine' : AIM === 'guns' ? 'sheathgun' : '');
-    const does = pilot(Object.create(sim, { enemies: { value: [...sim.enemies.filter(parts), ...(AIM === 'all' || AIM === 'hull' ? [hull] : [])] } }));
+    const aim = AIM === 'engines' && c.parts.filter((e) => e.role === 'sheathengine' && e.alive).length < 2 ? 'all' : AIM;
+    const parts = aim === 'all' ? () => true : (e) => e.mount?.host !== c || e.role === (aim === 'engines' ? 'sheathengine' : aim === 'guns' ? 'sheathgun' : '');
+    const does = pilot(Object.create(sim, { enemies: { value: [...sim.enemies.filter(parts), ...(aim === 'all' || aim === 'hull' ? [hull] : [])] } }));
     away -= DT; pull -= DT;
     _ahead.copy(f.position).addScaledVector(f.velocity, 1.6);
     if (away <= 0 && shipHit(c, f.position, _ahead, 45, 1) !== null) {
@@ -110,15 +119,17 @@ const said = (s) => (s.time ? `${(s.harm * 60 / s.time).toFixed(0)} a min, ${(s.
 const kinds = (s) => Object.entries(s.kinds ?? {}).sort((a, b) => b[1].harm - a[1].harm).map(([k, v]) => `${k} ${v.n ? `${v.n}x ${pc(v.hit, v.n)}% ${(v.harm / v.n).toFixed(0)} most ${pc(v.most ?? 0, 1)}%` : `Σ${v.harm.toFixed(0)}`}`).join('; ');
 
 const shipAt = (number, level, seed) => squadronSim({ side: 'compact', number, wing: 0, level, seed }).ship;
-const loaded = (level) => { const item = (id) => ({ id, level }); return mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }); };
+/** A scripted hand with `gun`: it leads by what that fires. */
+const handOf = (who, gun, seed) => awake(shooter(who, seed, { hunts: true, bolt: ITEMS[gun].speed ?? TUNING_DEFAULTS.boltSpeed }), who, seed);
+const loaded = (level, gun) => { const item = (id) => ({ id, level }); return mergeLoadout({ primary: item(gun), secondaries: SECOND === 'none' ? [] : [item(SECOND)], shield: item('standard'), modules: [] }); };
 
 /** It alone, held in stage `k` with nothing of it broken, round `who` for `seconds`. */
-function held(k, who, number, seed, seconds) {
+function held(k, who, number, seed, seconds, back, gun) {
   const p = PILOTS[who] ?? PILOTS.average;
-  const sim = openSpace(createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS }, loadout: loaded(p.level), ship: shipAt(number, p.level, seed), raiders: 'rogue' }));
+  const sim = openSpace(createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS }, loadout: loaded(p.level, gun), ship: shipAt(number, p.level, seed), raiders: 'rogue' }));
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
-  const c = sim.callRogueCruiser(number), fly = FLIERS[who] ? (s) => controls(s, FLIERS[who](s)) : awake(shooter(p, seed, { hunts: true }), p, seed), w = watch(), d = sim.player.dmg;
+  const c = sim.callRogueCruiser(number, { back }), fly = FLIERS[who] ? (s) => controls(s, FLIERS[who](s)) : handOf(p, gun, seed), w = watch(), d = sim.player.dmg;
   const share = [0.9, 0.55, 0.28][k];
   for (let t = 0; t < seconds + 30; t += DT) {
     c.dmg.hull = share * c.dmg.hullMax;
@@ -138,17 +149,18 @@ function breakUp(sim, c) {
   const ahead = forwardOf(c.flight.quaternion, new Vector3()), pos = c.flight.position;
   sim.projectiles.spawn({ pos: pos.clone().addScaledVector(ahead, 200), vel: ahead.clone().multiplyScalar(-400).add(c.flight.velocity), damage: 1e7, owner: 'player', life: 2, radius: 0.6 });
 }
-/** The sector of `seed`, with it or (`spared`) as it would be without; null where it does not come by `way`. */
-function sectorOf(number, hands, seed, way, spared) {
+/** The sector of `seed`, with it as `back` has it or (`spared`) as it would be without; null where a fresh one does not come by `way`. */
+function sectorOf(number, hands, seed, way, spared, back, gun) {
   const { level } = PILOTS[hands], run = {
     ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], WING ? matesAt('compact', 'regular', WING, seed) : []), sector: number, boss: null, planet: false, twist: null, capital: null, battle: null,
     territory: RIVAL ? { kind: 'rival', sides: [RIVAL] } : { kind: 'border', sides: ['hegemony', 'bloom'] }, mix: WING ? { kind: 'squadron', role: 'attack', wing: WING } : { kind: 'solo' }, ...((spared || RIVAL) && { cruiserMet: true }),
-  };
-  const sim = createSim({ ...sectorOptions(run), ship: shipAt(number, level, seed), tuning: { ...TUNING_DEFAULTS }, loadout: loaded(level) });
-  return spared || RIVAL || sim.rogueCruiserDue === way ? sim : null;
+  }, made = (sheath) => createSim({ ...sectorOptions({ ...run, sheath }), ship: shipAt(number, level, seed), tuning: { ...TUNING_DEFAULTS }, loadout: loaded(level, gun) });
+  if (spared || RIVAL) return made(FRESH);
+  const sim = made(FRESH);
+  return sim.rogueCruiserDue !== way ? null : back.escapes ? made(back) : sim;
 }
-function flown(sim, hands, seed, spared = false) {
-  const who = PILOTS[hands], fly = awake(shooter(who, seed, { hunts: true }), who, seed), p = sim.player, w = watch(), r = { came: null, down: null, gone: null, left: null };
+function flown(sim, hands, seed, gun, spared = false) {
+  const who = PILOTS[hands], fly = handOf(who, gun, seed), p = sim.player, w = watch(), r = { came: null, down: null, gone: null, left: null, its: 0, others: 0, kinds: {}, hull: null };
   let from = flag('whole') ? 0 : null;
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     if (from === null) { if (sim.phase === 'wave' && sim.waveIndex >= Math.floor(sim.waveTotal / 2)) from = sim.time; else sim.skipWave(); }
@@ -156,6 +168,11 @@ function flown(sim, hands, seed, spared = false) {
     sim.hurtYou.by = -1;
     sim.step(DT, fly(sim));
     w.each(sim, before);
+    const c = sim.waveCruiser;
+    if (c?.rogue && r.came !== null && r.down === null && r.gone === null) {
+      [r.hull, r.kinds] = [c.dmg.hull / c.dmg.hullMax, c.hurtBy.player];
+      r[sim.hurtYou.by === c.id || c.parts.some((e) => e.id === sim.hurtYou.by) ? 'its' : 'others'] += Math.max(0, before - p.dmg.hull - p.dmg.shield);
+    }
     if (RIVAL && sim.waveCruiser?.alive) { r.came ??= sim.time; if (spared) breakUp(sim, sim.waveCruiser); }
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'sheath' && ev.what === 'comes') r.came = sim.time;
@@ -165,30 +182,38 @@ function flown(sim, hands, seed, spared = false) {
     }
   }
   w.done();
-  return { ...r, by: w.by, won: sim.cleared && p.alive, died: !p.alive, time: sim.time - (from ?? 0), hurt: 1 - (p.alive ? p.dmg.hull / p.dmg.hullMax : 0) };
+  r.end = r.down !== null ? 'destroyed' : r.gone !== null ? 'escaped' : !p.alive ? 'lost' : 'neither';
+  return { ...r, by: w.by, for: (r.down ?? r.gone ?? sim.time) - r.came, won: sim.cleared && p.alive, died: !p.alive, time: sim.time - (from ?? 0), hurt: 1 - (p.alive ? p.dmg.hull / p.dmg.hullMax : 0) };
 }
 
+const MEETINGS = list('back', '0'), ARMS = list('guns', 'pulse'), label = (said, gun) => `${MEETINGS.length > 1 || said !== '0' ? `back ${said} ` : ''}${ARMS.length > 1 || gun !== 'pulse' || SECOND !== 'seeker' ? `${gun}+${SECOND} ` : ''}`;
 if (flag('held')) {
-  for (const number of list('sectors', '7,9,12').map(Number)) for (const who of list('pilots', 'straight,circles,weaves,weak,average,good')) for (const k of list('stages', '1,2,3')) {
+  for (const number of list('sectors', '7,9,12').map(Number)) for (const who of list('pilots', 'straight,circles,weaves,weak,average,good')) for (const k of list('stages', '1,2,3')) for (const met of MEETINGS) for (const gun of ARMS) {
     const all = {};
-    for (let i = 0; i < SEEDS; i++) add(all, held(k - 1, who, number, FROM + i, +opt('seconds', 150)));
-    console.log(`s${number} ${who.padEnd(8)} stage ${k}: ${said(all)}${flag('by') ? `\n     ${kinds(all)}` : ''}`);
+    for (let i = 0; i < SEEDS; i++) add(all, held(k - 1, who, number, FROM + i, +opt('seconds', 150), memoryOf(met), gun));
+    console.log(`s${number} ${who.padEnd(8)} ${label(met, gun)}stage ${k}: ${said(all)}${flag('by') ? `\n     ${kinds(all)}` : ''}`);
   }
 } else {
-  for (const number of list('sectors', '7,9,12').map(Number)) for (const way of RIVAL ? [RIVAL] : list('ways', 'raid,edge')) for (const hands of list('hands', 'weak,average,good')) {
+  for (const number of list('sectors', '7,9,12').map(Number)) for (const way of RIVAL ? [RIVAL] : list('ways', 'raid,edge')) for (const hands of list('hands', 'weak,average,good')) for (const meeting of MEETINGS) for (const gun of ARMS) {
     const runs = [], bare = [];
     for (let seed = FROM; runs.length < SEEDS; seed++) {
-      const sim = sectorOf(number, hands, seed, way, false);
+      const sim = sectorOf(number, hands, seed, way, false, memoryOf(meeting), gun);
       if (!sim) continue;
-      const r = flown(sim, hands, seed);
+      const r = flown(sim, hands, seed, gun);
       runs.push(r);
-      if (opt('without', '1') !== '0') bare.push(flown(sectorOf(number, hands, seed, way, true), hands, seed, true));
+      if (opt('without', '1') !== '0') bare.push(flown(sectorOf(number, hands, seed, way, true, FRESH, gun), hands, seed, gun, true));
       if (flag('rows')) console.log(`  ${seed}: ${JSON.stringify({ ...r, by: undefined })}${bare.length ? ` | ${JSON.stringify({ ...bare.at(-1), by: undefined })}` : ''}`);
     }
     const tell = (rs) => `won ${pc(rs.filter((r) => r.won).length, rs.length)}% died ${pc(rs.filter((r) => r.died).length, rs.length)}% time ${mid(rs.filter((r) => r.won).map((r) => r.time)).toFixed(0)} s`;
     const met = runs.filter((r) => r.came !== null), down = met.filter((r) => r.down !== null), all = {};
     for (const r of runs) add(all, r.by);
-    console.log(`s${number} ${way} ${hands.padEnd(8)}${tell(runs)}${bare.length ? ` | without: ${tell(bare)}` : ''} | it: met ${met.length}/${runs.length}, destroyed ${pc(down.length, met.length)}% after ${mid(down.map((r) => r.down - r.came)).toFixed(0)} s, ran ${pc(met.filter((r) => r.left !== null).length, met.length)}%, away ${pc(met.filter((r) => r.gone !== null).length, met.length)}%`);
+    console.log(`s${number} ${way} ${hands.padEnd(8)}${label(meeting, gun)}${tell(runs)}${bare.length ? ` | without: ${tell(bare)}` : ''} | it: met ${met.length}/${runs.length}, destroyed ${pc(down.length, met.length)}% after ${mid(down.map((r) => r.down - r.came)).toFixed(0)} s, ran ${pc(met.filter((r) => r.left !== null).length, met.length)}%, away ${pc(met.filter((r) => r.gone !== null).length, met.length)}%`);
+    if (!RIVAL && met.length) {
+      const share = (rs) => `${rs.length} ${pc(rs.length, met.length)}%`, sum = (f) => met.reduce((n, r) => n + f(r), 0), dealt = {};
+      for (const r of met) add(dealt, r.kinds);
+      console.log(`     first of these, of ${met.length}: ${['destroyed', 'escaped', 'lost', 'neither'].map((end) => { const rs = met.filter((r) => r.end === end); return `${end} ${share(rs)}${rs.length ? ` at ${mid(rs.map((r) => r.for)).toFixed(0)} s${end === 'destroyed' ? '' : `, its hull at ${pc(mid(rs.map((r) => r.hull)), 1)}%`}` : ''}`; }).join(' | ')}`
+        + ` | harm to you while it stood: ${pc(sum((r) => r.its), sum((r) => r.its + r.others))}% its own | yours to it: ${Object.entries(dealt).sort((a, b) => b[1] - a[1]).map(([kind, n]) => `${kind} ${pc(n, Object.values(dealt).reduce((a, b) => a + b))}%`).join(', ')}`);
+    }
     for (const k of [0, 1, 2]) console.log(`     stage ${k + 1}: ${((all[k].time ?? 0) / runs.length).toFixed(0)} s a fight, ${said(all[k])}${flag('by') ? `\n        ${kinds(all[k])}` : ''}`);
   }
 }

@@ -81,7 +81,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 | Hull left | What it does | From the end of one to the next warning |
 |---|---|---|
-| All to 70% | one attack at a time | 5 s |
+| All to 70% | one attack at a time (only a fresh one: section 8) | 5 s |
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
@@ -170,15 +170,20 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 - **The 15% it runs below** is of the hull it has at that meeting. *(Ruling)*
 - **When it comes back:**
   - plates are bolted on against the weapon that hurt it most: a quarter less from that one;
-  - cages stand round its engines;
-  - it skips the opening stage;
-  - at 150% it makes combined attacks only.
+  - cages stand round its engines: they stand 1.4 times as much *(Ruling)*;
+  - it skips the opening stage, every time: it begins in its second;
+  - at 150% it makes combined attacks only, from the start: it is in its last stage all through, rests and all *(Ruling)*.
+- **The plates are against a kind of weapon** (energy, kinetic, explosive, acid), on its hull and its parts alike. *(Ruling)* The kind that did it the most harm at its last meeting: yours, or your squadmates' if you did it none. If none of you did, the old plates stay.
+- **A caged engine still costs less to shoot off than it takes off the hull** (1.4 against the one and a half an engine takes of a hit). *(Ruling)*
+- **When an escape counts:** *(Ruling)* once the sector it got away in is cleared with you alive. Lost, left or died in, all is as it was. Destroyed, it is forgotten at once, however the sector ends, and does not come again in that run.
+- **It is kept** in the save as `sheath` (`escapes`, 0 to 3, and `plated`). A save from before it, or a spoiled one, reads as never met. Starting over keeps it: it was not bought.
+- **Back, it never lies asleep on the edge:** it comes with the raid. *(Ruling)*
 - **How you know:** a stripe on its fin for each escape, its scars, a line in the comms, a bounty that grows.
 - **Not:** it does not learn which way you dodge.
 
 ## 9. Pay and sounds
 
-- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once.
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once: 240 for a fresh one, and half as much again for each escape, so 360, 480 and 600. Its parts pay the same at every meeting.
 - **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
 
 ## 10. What holds it fair
@@ -210,7 +215,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
-6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
+6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8). Its stripes, scars, plates and cages are drawn on a branch of their own. It measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner
@@ -287,7 +292,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **A run has met it** only once it is there.
 - **The sector is not clear** while it is alive and has not got away.
 - **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
-- **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
+- **Not built:** its page, its last sounds, its film.
 
 **Its strength, measured** (`tests/tools/roguecruiserfight.mjs`, 48 seeds a row, the hand dodging; "met" of the 48; destroyed is of those met; won is the sector, with a cruiser and with none). The last nine rows are a navy's cruiser in the same tool.
 

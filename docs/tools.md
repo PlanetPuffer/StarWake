@@ -93,10 +93,10 @@ whole. Each tool's own header says more.
   [--seed 3] [--from 20] [--to 40]`: how the rogues' cruiser flies round calm pilots, chasers, one sitting on its stern and one ramming, with fins and engines
   lost: longest run, charge and opening, shortest glide, share of the time gliding, nearest its hull came and the flights it touched in; or one flight every
   half second. For a change to its flying or its weapons; the limits: `tests/roguecruiserflight.test.js`.
-- `node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] [--seeds 48] [--dodge] [--aim all|hull|engines|guns] [--wing 0] [--without 0] [--whole] [--by]`,
-  or `--held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good]`: how strong the rogues' cruiser is: the sectors it comes to beside the same without it
-  (won, died, destroyed, away), and by stage what it does to you: harm and attacks a minute, the share that land, the most one did, by attack (`--by`). For a change
-  to its hull, its rests, its attacks or their choice. Many seeds: `npm run remote -- roguecruiserfight`.
+- `node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] [--seeds 48] [--dodge] [--aim all|hull|engines|guns] [--wing 0] [--without 0] [--whole] [--by]
+  [--back 0,1:energy,3:energy] [--guns pulse,rail] [--second seeker|penetrator|none]`, or `--held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good]`: how strong the rogues' cruiser is: the sectors it comes to beside the same without it
+  (won, died, destroyed, escaped, lost, neither, and when), by how often it has got away and what it is plated against (`--back`), by your weapons, and by stage what it does to you: harm and attacks a minute, the share that land, the most one did, by attack (`--by`). For a change
+  to its hull, its rests, its attacks, their choice or what it comes back with. Many seeds: `npm run remote -- roguecruiserfight`.
 - `node tests/tools/cruiserruns.mjs [--runs 500] [--sectors 12] [--sides compact,hegemony,bloom,none]`: how many runs in a hundred have met
   the rogues' cruiser by that sector, by who flies, where first, and how it came. 1,200 runs take about a minute. For a change to `SHEATH_*`,
   the raids' odds or what makes a sector an ordinary one.
