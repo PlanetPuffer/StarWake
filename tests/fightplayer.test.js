@@ -10,7 +10,7 @@ import { createOffline } from './offlineaudio.js';
 
 const made = madeSounds(), BAR = made.fight.bar, PHASES = Array.from({ length: 16 }, (_, i) => i / 16);
 const SILENT = 0.00316; // -50 dB
-const CLICK = 0.012;    // above every tone: a cut of the softest layer is over it
+const CLICK = 0.012;    // above every tone; a cut of the softest layer, whole, is over it
 const play = (seconds, script, more = {}) => playScene({ ...made, rate: RATE, seconds, script, ...more });
 /** When bar `b` of the scene's clock is: the calm piece starts at once. */
 const at = (b) => 0.13 + b * BAR;
@@ -210,9 +210,37 @@ test('whatever is asked for inside whatever join, it ends in the right place wit
       const names = s.ctx.playing().filter((p) => p.loud > SILENT).map((p) => p.name.split(':').slice(0, 2).join(':'));
       assert.equal(new Set(names).size, names.length, `${what}: ${names}`);
       assert.ok(names.every((n) => n.startsWith('fight')), what);
+      assert.deepEqual(s.fight.laid().filter(([, out]) => out === Infinity).map(([name]) => name).sort(), Object.keys(want).sort(), `${what}: what goes on`);
     }
     whole(s, what, Infinity); // pauses and calls-off fall faster; what they may not do is cut
   }
+});
+
+test('one long frame before a bar moves neither the fight\'s first bar nor a step its fill has begun for', async () => {
+  const script = (t, g) => { g.pack = t >= at(6.5); g.level = t < at(8.5) ? 0 : 4; }, smooth = levelled(await play(at(20), script)).slice(1);
+  for (const b of [8, 11, 16]) for (const before of [0.14, 0.2, 0.25, 0.3, 0.4, 0.6]) for (const long of [0.15, 0.3]) {
+    let done = false;
+    const from = b * BAR - before + 0.1, s = await play(at(20), script, { step: (t) => { if (done || t < from) return 0.025; done = true; return long; } }), what = `${long} s, ${before} s before bar ${b}`;
+    assert.deepEqual(levelled(s).slice(1), smooth, what);
+    whole(s, what);
+  }
+  for (const before of [0.15, 0.25, 0.35]) { // with no warning, as the fill plays
+    let done = false;
+    const from = 7 * BAR - before + 0.1, s = await play(at(13), (t, g) => { [g.pack, g.level] = [t >= at(6.1), 1]; }, { step: (t) => { if (done || t < from) return 0.025; done = true; return 0.25; } });
+    assert.equal(s.fight.land(), 7);
+    whole(s, `no warning, ${before} s before`);
+  }
+});
+
+test('however short the fight, the calm piece comes a bar after its chord, whole; and none of a fight\'s sounds are kept once it is no more asked for', async () => {
+  for (let long = 0; long < 8; long++) {
+    const s = await play(at(26), (t, g) => { g.pack = t >= at(6.5) && t < at(22); g.over = t >= at(8.5 + long); }), end = 9 + long, calm = s.ctx.starts.find((x) => x.name === 'calm:bed:0' && s.bars.at(x.t) > end - 0.5);
+    near(s.bars.at(calm.t) * BAR, (end + 1) * BAR, 0.0101, `over in bar ${8 + long}`);
+    assert.equal(s.fight.count(made.fight), 0);
+    whole(s, `over in bar ${8 + long}`);
+  }
+  const off = await play(at(9), (t, g) => { g.pack = t >= at(6.5) && t < at(6.6); }, { wait: (bytes) => (made.sounds(bytes).name.startsWith('fight') ? 1 : 0) });
+  assert.equal(off.fight.count(made.fight), 0, 'asked for and called off before it was unpacked');
 });
 
 test('the bars of the calm piece and the fight are one clock\'s, and slow frames move nothing off it', async () => {

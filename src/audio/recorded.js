@@ -93,7 +93,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
       const { buffer, failed } = one.sound;
       if (live && !buffer && one.edge && (failed || clock > begin - NIGH)) {
         const t = Math.max(clock + SEAM, begin - NIGH);
-        one.edge.go(t, [[t + LATE, 0]]);
+        if (t < begin) one.edge.go(t, [[Math.min(t + LATE, begin + spare - SEAM), 0]]); // no longer than it sounds
         one.edge = null;
       }
       if (!buffer && !failed) return;

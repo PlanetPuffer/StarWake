@@ -59,9 +59,9 @@ try {
   console.log(`levels from bar: ${heard.levels.filter((x) => x.level !== null).map(({ t, level }) => `${level} at ${Math.ceil(bars.at(t))} (${bars.timeOf(Math.ceil(bars.at(t))).toFixed(1)} s)`).join(', ')}`);
   console.log(`largest fall in half a second: ${fall.dB.toFixed(1)} dB at ${fall.at} s; stopped while heard: ${heard.ctx.cuts.filter((c) => c.loud > 0.00316).length}; started late: ${heard.ctx.starts.filter((s) => s.late).length}`);
   console.log(`at most ${heard.most.layers} layers heard at once, ${heard.most.sounds} sounds of the fight kept, ${(most / 1e6).toFixed(1)} MB were all at 24 kHz`);
-  const steady = await playScene({ ...scene, seconds: inBar(54), script: (t, game) => { game.pack = true; game.level = Math.max(0, Math.min(4, Math.floor((t - inBar(2)) / fight.bar / 10))); } });
+  const steady = await playScene({ ...scene, seconds: inBar(100), script: (t, game) => { game.pack = true; game.level = Math.max(0, Math.min(4, Math.floor((t - inBar(2)) / fight.bar / 18))); } });
   const at = (level) => steady.bars.at(steady.levels.find((x) => x.level === level).t);
-  console.log(`LUFS by level, at that gain: ${[0, 1, 2, 3, 4].map((level) => { const b = Math.ceil(at(level)) + (level === 4 ? 4 : 1); return (lufs(steady, steady.bars.timeOf(b), steady.bars.timeOf(b + (level === 3 ? 4 : 8))) + gain).toFixed(1); }).join(', ')}`);
+  console.log(`LUFS by level, at that gain: ${[0, 1, 2, 3, 4].map((level) => { const b = Math.ceil(at(level)) + 1; return (lufs(steady, steady.bars.timeOf(b), steady.bars.timeOf(b + 16)) + gain).toFixed(1); }).join(', ')}`);
 } finally {
   rmSync(work, { recursive: true });
 }

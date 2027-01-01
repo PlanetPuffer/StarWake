@@ -139,7 +139,10 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
     },
     /** Lays out and starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
-      if (bars.origin !== null && !now && !leaving.length && !wanted) return;
+      if (bars.origin !== null && !now && !leaving.length && !wanted) {
+        planned = -Infinity; // the bars that go by now are nobody's
+        return;
+      }
       const coming = wanted && wanted !== now?.pack && firstOf(wanted).every((s) => s.buffer);
       if (coming && bars.origin === null) bars.start(clock + SOON, wanted.bar);
       if (bars.origin === null) return;

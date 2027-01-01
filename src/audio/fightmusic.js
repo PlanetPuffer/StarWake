@@ -8,6 +8,7 @@ import { SEAM, SOON, createRecorded, wayOf } from './recorded.js';
 const NOTICE = 0.14;  // s from now to the earliest sound: one played once draws breath 0.1 before its bar
 const LEAST = 0.13;   // s before a bar at which what starts there can still be settled,
 const NEAR = 0.25;    // and how long before it that is done, or as much earlier as frames are far apart
+const SURE = 1;       // what is known by then, a fight's first bar and a step its fill runs to, is laid this long before, so that no hitch of a frame is heard in it
 const RISE = 0.035;   // s a layer comes in over, whole on the bar
 const FALL = 2;       // bars it goes over,
 const SHAPE = [[0.25, 0.888], [0.5, 0.595], [0.75, 0.237], [0.9, 0.062], [1, 0]]; // slowly at first: what is left of it by that share of the time
@@ -31,6 +32,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   const told = { pack: null, level: 0, hurt: false, paused: false, over: false };
   let now = null;           // the fight playing
   let cold = true;          // nothing was playing that it could follow
+  let asked = null;         // the pack asked for last
   let ranAt = -Infinity, holdsTill = -Infinity;
   const leaving = [];       // fights falling, until they are out: `{ fight, end }`
   const timeOf = (b) => bars.timeOf(b);
@@ -211,7 +213,11 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     const [{ fight }] = leaving.splice(i, 1);
     for (const one of fight.takes) for (const s of one.sources) s.stop();
     fight.all.node.disconnect();
-    if (!now) letGo((pack) => pack === told.pack || leaving.some((x) => x.fight.pack === pack));
+    if (!now) tidy();
+  }
+  /** With no fight playing, only the sounds of one asked for and of those still falling stay. */
+  function tidy() {
+    letGo((pack) => pack === told.pack || leaving.some((x) => x.fight.pack === pack));
   }
 
   /** What is aside in `fight` for a wound or a pause goes there from `t`, in `secs`, and what is not comes back. */
@@ -226,7 +232,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   }
   /** You are hurt, or no longer, from the next beat. */
   function setHurt(fight, clock) {
-    const b = Math.ceil(bars.at(clock + NOTICE) * 4) / 4, t = timeOf(b), n = told.hurt ? 1 : FALL;
+    const b = Math.max(fight.land, Math.ceil(bars.at(clock + NOTICE) * 4) / 4), t = timeOf(b), n = told.hurt ? 1 : FALL;
     fight.hurt = told.hurt;
     fight.dark.go(t, [[timeOf(b + n), told.hurt ? 0 : OPEN]]);
     setAside(fight, t, n * bars.bar);
@@ -273,12 +279,16 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       if (slept) cold = true;
       else if (!wanted && !now) cold = false;
       if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : DROPPED);
+      if (told.pack !== asked) {
+        asked = told.pack;
+        if (!now) tidy();
+      }
       if (!now && wanted) begin(clock);
       if (now) {
         if (now.level >= 0 && now.hurt !== told.hurt) setHurt(now, clock);
         setPaused(now, clock);
-        const b = Math.floor(bars.at(clock)) + 1, left = timeOf(b) - clock;
-        if (b > now.decided && left >= LEAST && (left <= NEAR || left - 1.5 * frame < LEAST)) settle(now, b);
+        const b = Math.floor(bars.at(clock)) + 1, left = timeOf(b) - clock, soon = now.level < 0 || now.next?.bar === b ? SURE : NEAR;
+        if (b > now.decided && left >= LEAST && (left <= soon || left - 1.5 * frame < LEAST)) settle(now, b);
       }
       if (now) feed(now.takes, now.pack, clock);
       for (let i = leaving.length - 1; i >= 0; i--) {

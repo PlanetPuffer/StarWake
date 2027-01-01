@@ -284,7 +284,7 @@ It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of t
 - The steps are 1, 2 and 3 on a bar each; 3 and 4 have a fill under them. Level 4 waits as a whole, its loudnesses too, for the tune's phrase (every 8 bars from the fight's first), so it comes at most 8 bars after level 3.
 - With a fight's music off or asleep, "one layer a bar" is one level a bar, from the bed and the pulse.
 - After a fight's last chord the calm piece comes one bar later, at whatever bar that is: the clock is one, its phrases start anew.
-- A change is settled a quarter second before its bar, from what is asked then. A fight called off without an end is out in 1.5 s, a new one under an old one's end pushes it out in a bar.
+- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, a new one under an old one's end pushes it out in a bar.
 - A leaving layer goes down in loudness only, not darker as it goes: neither the approved recording nor the calm pieces do it. Hurt at level 4, nine layers play at once, one over section 11's eight.
 
 ## 8. Bosses
