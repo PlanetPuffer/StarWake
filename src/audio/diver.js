@@ -32,7 +32,7 @@ export const DIVER_SOUNDS = Object.freeze({
     k.burst(t, 1.1, 0.34, 'lowpass', 1700, 260, out, { a: 0.04 });
     k.burst(t + 0.35, 2.5, 0.14, 'bandpass', 3400, 1500, out, { q: 0.5, a: 0.4 }); } },
   /** Its lids thrown up off its vents, both rows, and the heat under them let out. */
-  diverOpens: { bus: 'blasts', takes: 0, dur: 1.9, duck: 'warn', hold: 0.6, play(k, t, out) {
+  diverOpens: { bus: 'blasts', takes: 0, dur: 1.9, duck: 'blow', hold: 0.6, play(k, t, out) {
     for (let i = 0; i < 4; i++) k.clang(168 + 22 * i, t + 0.09 * i, 0.5, 0.11, out);
     k.burst(t + 0.1, 0.8, 0.14, 'bandpass', 260, 700, out, { q: 5, a: 0.4 });
     k.tone('triangle', 98, 147, t + 0.4, 1.5, 0.13, out, { a: 0.4 });
@@ -93,7 +93,7 @@ export const DIVER_SOUNDS = Object.freeze({
     for (let i = 0; i < 5; i++) k.burst(t + 0.16 + 0.11 * i, 0.07, 0.15, 'bandpass', 2500 - 260 * i, 1000, out, { q: 1.3 });
     k.clang(196, t + 0.04, 0.7, 0.12, out); } },
   /** It is sunk: its back breaks, the two halves groan as they stand up, and the sea takes them with the last of their air. */
-  diverSinks: { bus: 'blasts', takes: 0, dur: 7.2, duck: 'warn', hold: 1.5, play(k, t, out) {
+  diverSinks: { bus: 'blasts', takes: 0, dur: 7.2, duck: 'blow', hold: 1.5, play(k, t, out) {
     k.tone('thump', 88, 22, t, 1.3, 0.65, out, { slide: 0.35 });
     k.burst(t, 1.6, 0.4, 'lowpass', 1500, 120, out);
     k.burst(t + 0.85, 0.14, 0.4, 'bandpass', 2300, 700, out, { q: 0.8 });

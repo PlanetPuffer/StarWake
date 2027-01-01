@@ -96,6 +96,13 @@ test('what plays of one that is gone ends with it, and nothing else does', () =>
   assert.deepEqual([theirs, other, nobody].map((s) => s.to.length), [0, 1, 1]);
 });
 
+test('no hit or blast turns its own bus down as far as a warning does', () => {
+  for (const [name, { bus, duck }] of Object.entries(SOUNDS)) if (['hits', 'blasts'].includes(bus)) {
+    const kinds = typeof duck === 'function' ? [0, 1, 20, 60, true].map((x) => duck(x)?.kind) : [duck];
+    assert.ok(!kinds.some((kind) => ['warn', 'bared'].includes(kind)), `${name} turns itself down`);
+  }
+});
+
 test('each kind of moment turns down what gives way to it, and that comes back', () => {
   for (const [kind, { after, ...turn }] of Object.entries(DUCKS)) {
     const { mix } = mixed();
@@ -244,7 +251,8 @@ test("where a sound comes from follows the camera's right, and it does not leap 
   assert.equal(heard(new Vector3(0, 0, 500)).near, 1);
   assert.equal(heard(new Vector3(0, 0, -500)).near, 0);
   assert.equal(heard(new Vector3(0, 0, -500), { least: 0.3 }).near, 0.3);
-  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true, of: null });
+  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true, of: null, what: null });
+  assert.deepEqual([heard(new Vector3(), { what: 'missile' }).what, heard(new Vector3()).what], ['missile', null], 'the next sound took its kind');
 });
 
 test("the same gun is on your bus when it is yours, and on everyone's when it is not", () => {

@@ -6,7 +6,7 @@
 //                                    [--film] [--gain 6]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
-// and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
+// and the sounds asked for. It fails if one is silent for a second, its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
 //
 // The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
@@ -178,6 +178,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
   const { off } = __sound;
   if (!off) throw new Error('M built no sound');
+  await __sound.baked();
   for (const [name, fn] of Object.entries(sw.audio)) if (typeof fn === 'function' && !name.startsWith('set')) sw.audio[name] = (...a) => { asked[name] = (asked[name] ?? 0) + 1; return fn(...a); };
   if (opens || captions) words(opens);
   // The hand: it turns after the nearest enemy, leads it, holds the trigger on it, and breaks off when it is close.
@@ -423,6 +424,9 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   const show = FIGHTS[scene], seconds = show.seconds ?? Number(opt.seconds), browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
   try {
     const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+    const faults = new Set();
+    tab.on('pageerror', (e) => faults.add(e.message));
+    tab.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) faults.add(m.text()); }); // (the web fonts are refused)
     await toDock(tab);
     await launch(tab);
     await setScene(tab, show.set);
@@ -442,9 +446,9 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
     if (reel) rmSync(picture);
     const heard = spawnSync('ffmpeg', ['-i', to, '-af', 'silencedetect=n=-60dB:d=0.2,volumedetect,ebur128=framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_duration: (\S+)/g)].map((m) => Number(m[1])));
-    const wrong = peak >= -0.1 || gap >= 1;
+    const wrong = peak >= -0.1 || gap >= 1 || faults.size > 0;
     if (wrong) bad++;
-    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}`);
+    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}${[...faults].map((x) => `\n  page error: ${x}`).join('')}`);
   } finally {
     await browser.close();
   }

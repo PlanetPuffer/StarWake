@@ -38,3 +38,12 @@ export function motor(r, s, up) {
   const roar = times(filter(noise(s, r), 'low', 1700, 0.6), boil(s, r, 70, 0.4)), low = times(filter(filter(noise(s, r), 'low', 190, 1.4), 'high', 45), boil(s, r, 24, 0.4));
   return shape(even(drive(mix(s, [even(roar), 0.75], [even(low), 1], [even(torn), 0.7]), 3.2, 0.25)), (t) => min(1, 0.15 + t / up));
 }
+/** What is thrown off: struck scraps, many at first and then few. */
+export function debris(r, seconds, n, { f = [350, 2600], from = 0.05, t60 = 0.16 } = {}) {
+  const x = blank(seconds);
+  for (let i = 0; i < n; i++) {
+    const at = from + (seconds - from - 0.1) * r() ** 2.1, size = r.in(...f);
+    put(x, even(ring(0.2, strike(r.in(0.0004, 0.002), r, 0.8), plate(r, size, { top: 9000, t60: t60 * r.in(0.5, 1.3), most: 14 }))), r.in(0.25, 1) * (1 - 0.6 * at / seconds), at);
+  }
+  return even(x);
+}
