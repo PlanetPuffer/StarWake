@@ -332,7 +332,7 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 | 10, Hegemony | 10 / 22 | 6.8 / 7.4 | 228 / 169 | 8.4% / 12.6% / 0.7% | 102, 130 | 37, 99, 99 |
 
 **What stands out** (no figure was changed for it)
-- **Flying for the Hegemony in sector 10 gets harder:** 10 won of 48 against 22, none won only with them and 12 only without, and a third more harm to you. To settle before the switch goes on.
+- **Flying for the Hegemony in sector 10 gets harder:** 10 won of 48 against 22, and a third more harm to you. The cause is below ("Why sector 10 is harder for the Hegemony"). To settle before the switch goes on.
 - **The rival's die fast,** its Hegemony ones in 16 to 38 s, its first Compact one in 37: you, your squad and your own destroyer all go for them (six battles in sector 10 looked at by who did the harm). Yours have no pilot and squad on them, and a Compact one outlives some 94 in 100 battles. Build 5 raises both hulls anyway.
 - **They hardly touch the capitals:** 46 to 113 of harm to parts a battle. The great missile seldom arrives: the cruisers burn most of them down.
 
@@ -354,6 +354,21 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **With the Compact's drones shot at too** (each hand goes for the nearest) an average hand needs some 48 s, and a weak one often does not finish in four minutes. No hull meets the aims both ways; section 2 asks for the first.
 - **Gun by gun** (average hand, 16 seeds, seconds, Hegemony / Compact): pulse 32 / 30, beam carbine 31 / 28, arc caster 70 / 63, scatter gun 15 / 21, needlegun 26 / 33, rail 34 / 39, ricochet 40 / 48, mass driver 39 / 49, acid sprayer 23 / 21. The arc caster alone is far slower.
 - **Explosives alone**, no gun: there is no explosive gun, and a second weapon waits for its charges. A good hand needs 52 s (mines) to 148 s (flak) against the Hegemony's, 94 to 170 against the Compact's, and never does it with the swarm; an average one does it with mines only.
+
+**Why sector 10 is harder for the Hegemony** (48 seeds, an average hand, the new hulls; `destroyerwar.mjs --only ours` and `--only theirs`; no balance figure was changed)
+
+| Destroyers | Won of 48 | Margin | Harm to you a minute | of it the rival capital and its guns | of it destroyers and drones |
+|---|---|---|---|---|---|
+| none | 22 | -0.03 | 169 | 102 | 0 |
+| yours only (2 Hegemony) | 15 | -0.08 | 240 | 160 | 0 |
+| the rival's only (3 Compact) | 10 | -0.14 | 258 | 162 | 36 |
+| both | 9 | -0.15 | 268 | 184 | 27 |
+
+- **It is balance, not a fault:** the rival's three Compact ones alone cost 12 of the 13 battles lost. Their own fire is the smaller part: two thirds of the added harm is the rival capital's and its guns'.
+- **The likely way, not proven: they keep you beside that capital:** while one lives you are within 1000 of it 97% of the time; while none does, 59 to 79%.
+- **Your own two do not make up for it:** they stand in for the escort and for 7 of the reserve, and do some 4% of the harm to fleet ships. Alone they win 15, which 48 seeds do not tell apart from 22 for sure.
+- **The field's limit was a fault, but not the cause:** the Compact's drones raised it though they take no room. Mended; these battles come out the same to the last figure, for the field never fills (97% at most).
+- **To choose from,** none tried: two for the Compact in sector 10 instead of three; theirs further out from their capital; your escort kept beside your own.
 
 ## 11. Doubts about the drawing
 
