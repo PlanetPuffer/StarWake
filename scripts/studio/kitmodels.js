@@ -42,6 +42,7 @@ import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { DIVERS } from '../../src/gen/divers/index.js';
+import { DESTROYERS } from '../../src/gen/shipkit/destroyers.js';
 import { FORTS } from '../../src/gen/forts/index.js';
 import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
@@ -296,6 +297,7 @@ const ALL = [
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
   ...Object.entries(FORTS).map(([side, warship]) => ({ name: `sky fortress ${side}`, warship })),
+  ...Object.entries(DESTROYERS).map(([side, warship]) => ({ name: `destroyer ${side}`, warship, allow: (side === 'compact' ? ['rack-r', 'rack-l'] : ['missile', 'charge']).map((p) => ({ kind: 'loose', part: p, why: 'it has just been let go and is on its way' })) })),
   ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
