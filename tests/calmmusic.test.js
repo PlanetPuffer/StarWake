@@ -21,11 +21,11 @@ test('each calm pack is there and whole, and its pieces cover its layers\' bars'
   }
 });
 
-test('no piece twice running, and the one with two cards the commonest', () => {
-  const four = ['a', 'b', 'c', 'd'].map((name, i) => ({ name, cards: i ? 1 : 2 })), draw = createTurns(four, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
+test('all four calm pieces come, none twice running, and the Bloom\'s the commonest', () => {
+  const draw = createTurns(CALM, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
   assert.ok(had.every((x, i) => x !== had[i - 1]));
-  assert.equal(had.filter((x) => x === 'a').length, 2000);
-  assert.equal(createTurns(CALM, createRng(1))(), CALM[0]);
+  const times = Object.fromEntries(['bloom-calm', 'synth-calm', 'piano-calm', 'title-calm'].map((name) => [name, had.filter((x) => x === name).length]));
+  assert.deepEqual(times, { 'bloom-calm': 2000, 'synth-calm': 1000, 'piano-calm': 1000, 'title-calm': 1000 });
 });
 
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
@@ -60,6 +60,53 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('horn'), [swell + 16]);
   await to(30.5 * pack.bar);
   assert.deepEqual(at('bed'), [swell + 18]);
+});
+
+/** A player in bar `at` of a piece when something great is near: what is laid out then, the time each source started at, and the bar's seconds. */
+async function nearAt(at, pack) {
+  const { calm, pack: bloom, starts, to } = await player(), { bar } = pack ?? bloom;
+  calm.play(pack ?? bloom);
+  await to((at - 1.5) * bar);
+  const before = starts.length;
+  calm.near(true);
+  await to((at - 0.5) * bar);
+  return { calm, to, bar, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
+}
+
+test('a swell opens over a bed\'s last bars, whenever it comes', async () => {
+  for (const [at, swell] of [[3, 5], [12, 12]]) {
+    const { laid, to, bar, late } = await nearAt(at), beds = laid.filter(([n]) => n === 'bed').map(([, b]) => b);
+    assert.deepEqual(laid.find(([n]) => n === 'swell'), ['swell', swell]);
+    assert.deepEqual(beds, [0, swell - 11], `near in bar ${at}`);
+    await to((swell + 1.5) * bar);
+    assert.ok(late().includes(at), `the bed's end is heard from bar ${at}: ${late()}`);
+  }
+  const { laid } = await nearAt(11);
+  assert.deepEqual(laid.filter(([n]) => n === 'bed'), [['bed', 0]], 'the bed under it is its own, where it should be');
+});
+
+test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening', async () => {
+  for (const piece of CALM) {
+    const pack = readPack(bytesOf(piece)), { bed, swell, horn } = pack.layers;
+    for (let at = 1; at <= bed.every; at++) {
+      const { laid } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
+      if (at >= 7 && at < 11) assert.equal(s, undefined, `${piece.name}: near in bar ${at}, it waits for the bed's end`);
+      else {
+        assert.equal(s, at < 7 ? at + 2 : at, `${piece.name}: near in bar ${at}`);
+        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, `${piece.name}: near in bar ${at}`);
+        assert.deepEqual(had('horn'), [s + horn.from - swell.from]);
+      }
+    }
+  }
+});
+
+test('a piece whose tick lies in its bed plays, its horn and its next bed where its own swell has them', async () => {
+  const pack = readPack(bytesOf(CALM.find(({ name }) => name === 'synth-calm')));
+  assert.ok(!pack.layers.tick);
+  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from;
+  assert.deepEqual(laid.filter(([n]) => n === 'swell' || n === 'horn'), [['swell', 11], ['horn', 11 + from('horn') - from('swell')]]);
+  await to(26.5 * bar);
+  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', 11 + pack.layers.swell.bed]]);
 });
 
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {

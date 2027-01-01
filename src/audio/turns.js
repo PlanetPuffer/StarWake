@@ -3,6 +3,9 @@
 /** The calm pieces: each one's pack in `music/`, and how many of the bag's cards are its. */
 export const CALM = Object.freeze([
   { name: 'bloom-calm', file: 'bloom-calm.ab611b0f.pack', cards: 2 },
+  { name: 'synth-calm', file: 'synth-calm.a643ee4b.pack', cards: 1 },
+  { name: 'piano-calm', file: 'piano-calm.e02cb734.pack', cards: 1 },
+  { name: 'title-calm', file: 'title-calm.5b74a01d.pack', cards: 1 },
 ]);
 
 /** `draw()`, the next of `pieces`: a bag of their cards, shuffled by `rng` (core/rng.js) so that none comes twice running, while there is another. */

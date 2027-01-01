@@ -15,14 +15,14 @@ import { RATE, biquad, convolve, db } from './dsp.mjs';
 import { LU, glued, integrated, loudness, write } from './last.mjs';
 import { pack } from './pack.mjs';
 
-const DRY = { farHorn: 0.3, voices: 0.4, violins: 0.85, violas: 0.85 }, SPARE = 0.1, PIECE = 4, BAR_S = 30 / 13;
+const DRY = { farHorn: 0.3, voices: 0.4, violins: 0.85, violas: 0.85, metal: 0.6 }, SPARE = 0.1, PIECE = 4, BAR_S = 30 / 13;
 
 if (!isMainThread) {
-  const { score, part, notes, file } = workerData, { LENGTH, DESK, parts } = await import(score), length = LENGTH * RATE;
+  const { score, part, notes, file } = workerData, { LENGTH, DESK, NEAR = {}, WAS = {}, parts } = await import(score), length = LENGTH * RATE;
   const { seated } = await import('./hall.mjs');
-  const band = { ...await import('./blown.mjs'), ...await import('./struck.mjs'), ...await import('./pipes.mjs') }, { used, ...section } = (await import('./recorded.mjs')).recorded(notes);
+  const band = { ...await import('./blown.mjs'), ...await import('./struck.mjs'), ...await import('./pipes.mjs'), ...await import('./synth.mjs'), ...await import('./plucked.mjs') }, { used, ...section } = (await import('./recorded.mjs')).recorded(notes);
   Object.assign(band, section);
-  const { near, far } = seated(band[part.split('.').at(-1)](parts()[part], length), length, { dry: DRY[part.split('.').at(-1)], seed: part.length });
+  const { near, far } = seated(band[part.split('.').at(-1)](parts()[part], length), length, { dry: NEAR[part] ?? DRY[part.split('.').at(-1)], seed: (WAS[part] ?? part).length });
   writeFileSync(file, Buffer.concat([...near, far].map((b) => Buffer.from(b.buffer, b.byteOffset, b.byteLength))));
   writeFileSync(`${file}.json`, JSON.stringify(Object.keys(used)));
   parentPort.postMessage('done');
@@ -71,7 +71,7 @@ if (!isMainThread) {
 
     const spare = Math.round(SPARE * RATE), sounds = [], list = { bar: BAR_S, spare: SPARE, piece: PIECE, layers: {} };
     for (const [layer, ears] of Object.entries(layers)) {
-      const { from, bars, every = 0, rate = 24000 } = LAYERS[layer], n = ears[0].length, pieces = [];
+      const { from, bars, every = 0, rate = 24000, bed } = LAYERS[layer], n = ears[0].length, pieces = [];
       for (let bar = 0; bar < bars; bar += PIECE) {
         const a = Math.round(bar * BAR_S * RATE) - spare, z = Math.min(n, Math.round((bar + PIECE) * BAR_S * RATE)) + spare;
         write(join(work, 'piece.wav'), ears.map((x) => Float32Array.from({ length: z - a }, (_, i) => x[a + i] ?? 0)));
@@ -79,7 +79,7 @@ if (!isMainThread) {
         const sound = execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(work, 'piece.wav'), '-map_metadata', '-1', '-ar', String(rate), '-c:a', 'libopus', '-b:a', `${values.rate}k`, '-fflags', '+bitexact', '-flags:a', '+bitexact', '-f', 'ogg', 'pipe:1'], { maxBuffer: 1 << 26 });
         pieces.push(sounds.push(sound) - 1);
       }
-      list.layers[layer] = { from, bars, every, rate, pieces };
+      list.layers[layer] = { from, bars, every, rate, bed, pieces };
     }
     const bytes = pack(list, sounds), hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8), home = fileURLToPath(new URL('../../music/', import.meta.url)), file = `${name}.${hash}.pack`;
     mkdirSync(home, { recursive: true });

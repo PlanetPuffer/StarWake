@@ -1,18 +1,51 @@
 {
- "library": { "name": "VSCO 2 Community Edition", "by": "Versilian Studios", "address": "https://github.com/sgossner/VSCO-2-CE", "licence": "CC0 1.0" },
+ "library": {
+  "name": "VSCO 2 Community Edition",
+  "by": "Versilian Studios",
+  "address": "https://github.com/sgossner/VSCO-2-CE",
+  "licence": "CC0 1.0"
+ },
  "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
  "notes": {
   "Brass_FHorn_sus_MOHorn_sus_C3_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
    "sha256": "53d730723e78dce38aa8dd1c68801b4056a01885d8047453115e715db160b4bd"
   },
+  "Brass_FHorn_sus_MOHorn_sus_D4_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+   "sha256": "f3a9bcf457c299b0fe8bc157bb576c0471ed69e4ba4c3c3431a5155c97dd8597"
+  },
   "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
    "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
   },
+  "Brass_TenorTrombone_sus_tenortbn_sus_F3_v1_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v1_1.wav",
+   "sha256": "c649f427225de8eded2d917f683cce2e18c031d0ea0a4f18b09e81a58d1aedc9"
+  },
+  "Percussion_gongHit_f": {
+   "from": "Percussion/gongHit_f.wav",
+   "sha256": "fdbaded23383b12757a727c13ca3ddaffe8cfc6d1508bd805d48d0681eec4857"
+  },
+  "Percussion_gongHit_mf": {
+   "from": "Percussion/gongHit_mf.wav",
+   "sha256": "693a00b3dad025c6cdb61754676730adade651ab040f36161cb0228b65b28f77"
+  },
+  "Percussion_susCymb1-cresc-Long_v1": {
+   "from": "Percussion/susCymb1-cresc-Long_v1.wav",
+   "sha256": "452c92eeb299b4173fe0684b2afdbf36ea2251b6ec2fe7f1b3f0f0c448642af5"
+  },
   "Strings_CelloSection_susvib_susvib_A2_v3_1": {
    "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
    "sha256": "ba2c7323517545876964decb3d8816a782e689bd02c9ae7303ea39bf35fe2efc"
+  },
+  "Strings_CelloSection_susvib_susvib_B3_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+   "sha256": "0de31dbe3ef235059f144ffb0a3c942580a025dd707f677921aacc98d1a6d0e9"
+  },
+  "Strings_CelloSection_susvib_susvib_C1_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+   "sha256": "beec49b3d74cebc566a40b2cc19baea7d5788bb9ce68bb9a81ad487b1f011ba8"
   },
   "Strings_CelloSection_susvib_susvib_D2_v3_1": {
    "from": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
@@ -29,6 +62,10 @@
   "Strings_ViolaSection_susvib_ViolaEns_susvib_B2_v2_1": {
    "from": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
    "sha256": "b894c0aed9952825d1bdf9609e25137e84292ee97e6d4dd005bbabab2422a0b5"
+  },
+  "Strings_ViolaSection_susvib_ViolaEns_susvib_C4_v2_1": {
+   "from": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+   "sha256": "4a5aabf9b59dc5f1ef0d0fb645a219113916bc38a911ebe753efd3e71dc02ce8"
   },
   "Strings_ViolinSection_susVib_VlnEns_susVib_A3_v2": {
    "from": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
