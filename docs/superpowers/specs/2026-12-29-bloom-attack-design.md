@@ -720,8 +720,10 @@ off than from others (its plan's `ground`, 13.5), since that is longer than its 
 - A sky guard waits for what will be gone by itself (`passing`, `src/sim/packway.js`: it drives or walks). What stands it goes round as it does a building: straight back, a turn, straight on to its
   lane, or by two corners 14 to 26 to a side, and a turn in, each leg with room by the walls and by every body that stands (`wayRound`, `src/sim/skyguard.js`). With no such way, looked through twice, it
   plants itself where it is and shoots from there; each time it lifts it looks again. (Not on a digger's way under: there it goes on looking.)
-- A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room (`aside`, `src/sim/bulwark.js`).
-  With no such place it walks straight on.
+- A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room, as has the ring abreast of the
+  vehicle and, looked at every 3 units, the way from where it stands (`aside`, `src/sim/bulwark.js`): as far off what is built as its lane keeps (7), off the wall, and out of every vehicle. With no such place
+  it stands short of the vehicle, settles, and its volleys go for that till it is gone or has driven off (`halts`). One that lasts over 20 s, or that none of its missiles gets at, it leaves alone: it goes at the
+  gun it was on its way to, else at the wall or the tower, from where it stands, and its pack goes on without it.
 - A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
 
 Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of a tenth run by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,

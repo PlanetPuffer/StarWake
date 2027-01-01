@@ -38,10 +38,11 @@ export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 const DRIVES = new Set(['rocketcarrier', 'repairrig']); // it does not run after what can drive off
 const SETTLES = 3, TRAILS = 6.5; // units: so near the place it is for it only sidles, and that waits for it once it is so far behind
 const LEADS = 4, WIDE = 4, SAME = 1e-6; // units: so far ahead on its way to a gun it looks for room; and so much room it leaves beside what drives for the base, which brakes as far short of it
+const LOOKS = 3, HOLDS = 20; // units: so far apart are the places on its way round a vehicle it looks for room at; s: so long at most it stands before one it cannot get round
 const WALL_HALF = 5, TURNS = 0.9, EASES = 1.6; // units: half the wall's thickness; how fast it turns (radians a second) and gathers way
 const STILL = 0.5, FACES = 0.15, CLEARS = 0.6, PARTS = 24; // units a second, radians: it settles once it goes no faster, and faces it so nearly; units: so wide of what stands in its way a missile keeps; and in how many parts its way is looked over
 const SPREAD = Object.freeze([-0.8, 0.6, -0.3, 1]); // of a third of how large its aim is, at most 3 units: how far to a side of its middle each comes down
-const UP = new Vector3(0, 1, 0), _p = new Vector3(), _q = new Vector3(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _s = { x: 0, z: 0 }, wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const UP = new Vector3(0, 1, 0), _p = new Vector3(), _q = new Vector3(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _s = { x: 0, z: 0, bars: null }, wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** What goes through of a hit on bulwark `ship` that flew `vel`, or came from `from` (toward who fired); `past`: its plates are nothing to it, a missile or what bursts. */
 export function plateShare(ship, vel, from, past = false) {
@@ -132,10 +133,20 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
 
   /** How far off the middle of the vehicle's body `o` it keeps. */
   const ringOf = (o) => Math.SQRT2 * o.half + BULWARK.half + WIDE;
-  /** Whether there is room for it beside the vehicle's body `o`, `by` off that across its way. */
-  function besides(o, by, nx, nz) {
-    const x = o.x + by * nx, z = o.z + by * nz;
-    return openAt(x, z, BULWARK.half, garage) && offWall(x, z) >= WALL_HALF + BULWARK.half;
+  /** Whether there is room for it at (x, z): as far off what is built as its lane is, and off the wall. */
+  const room = (x, z) => openAt(x, z, undefined, garage) && offWall(x, z) >= WALL_HALF + BULWARK.half;
+  /** Whether there is at (x, z), and from `p`, where it stands, all the way there, out of the vehicles. */
+  function opens(p, x, z) {
+    const n = Math.max(1, Math.ceil(hypot2(x - p.x, z - p.z) / LOOKS));
+    for (let i = n; i > 0; i--) {
+      const a = p.x + ((x - p.x) * i) / n, b = p.z + ((z - p.z) * i) / n;
+      if (!room(a, b)) return false;
+      for (let k = 0; k < cars.length; k++) {
+        const o = cars[k].body, off = hypot2(a - o.x, b - o.z);
+        if (off < o.half + BULWARK.half + 1 && off < hypot2(p.x - o.x, p.z - o.z)) return false; // (out of one that has come too near it may go)
+      }
+    }
+    return true;
   }
   /** How far off (x, z), across its way, the ring round the vehicle's body `o` begins on `side`, or ends on the other; NaN: that is not abreast of it. */
   function ringAt(o, x, z, nx, nz, side) {
@@ -147,15 +158,21 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     for (let i = 0; i < cars.length; i++) if (by > ringAt(cars[i].body, x, z, nx, nz, -1) + SAME && by < ringAt(cars[i].body, x, z, nx, nz, 1) - SAME) return false;
     return true;
   }
-  /** The place (x, z) on its way, which goes across (nx, nz) there, into `_s`: where vehicles of the base's are on that, on the ring round one of them, out of every other's, the nearest to where it is itself with room for it. (With no such place it goes straight on: who drives makes way, if he can.) */
+  /** The place (x, z) on its way, which goes across (nx, nz) there, into `_s`: where vehicles of the base's are on that, on the ring round one of them, out of every other's, the nearest to where it is itself with room for it there, on the way there and abreast of that one.
+   * With no such place, once it is near: where it is itself, and `bars`, the vehicle before it. */
   function aside(b, x, z, nx, nz) {
     const p = b.ship.flight.position, own = (p.x - x) * nx + (p.z - z) * nz;
-    let to = 0, least = Infinity;
-    if (!clears(x, z, 0, nx, nz)) for (let i = 0; i < cars.length; i++) for (let side = 1; side > -2; side -= 2) {
-      const o = cars[i].body, by = ringAt(o, x, z, nx, nz, side), off = Math.abs(by - own);
-      if (off < least && clears(x, z, by, nx, nz) && besides(o, side * ringOf(o), nx, nz)) [to, least] = [by, off];
+    _s.x = x; _s.z = z; _s.bars = null;
+    if (clears(x, z, 0, nx, nz)) return _s;
+    let least = Infinity, near = TRAILS + LEADS;
+    for (let i = 0; i < cars.length; i++) for (let side = 1; side > -2; side -= 2) {
+      const o = cars[i].body, by = ringAt(o, x, z, nx, nz, side), off = Math.abs(by - own), wide = side * ringOf(o);
+      if (off < least && clears(x, z, by, nx, nz) && room(o.x + wide * nx, o.z + wide * nz) && opens(p, x + by * nx, z + by * nz)) [_s.x, _s.z, least] = [x + by * nx, z + by * nz, off];
     }
-    _s.x = x + to * nx; _s.z = z + to * nz;
+    if (least === Infinity) for (let i = 0; i < cars.length; i++) {
+      const o = cars[i].body, off = cars[i].ship === b.bars ? -Infinity : hypot2(p.x - o.x, p.z - o.z) - ringOf(o); // (the one it stands before already, while that is in its way)
+      if (off < near && hypot2(x - o.x, z - o.z) < ringOf(o)) [_s.x, _s.z, _s.bars, near] = [p.x, p.z, cars[i].ship, off];
+    }
     return _s;
   }
   const turns = (b, x, z, dt) => { const { x: px, z: pz } = b.ship.flight.position, by = wrap(Math.atan2(px - x, pz - z) - b.yaw); b.yaw += Math.sign(by) * Math.min(Math.abs(by), TURNS * dt); return Math.abs(by); };
@@ -222,6 +239,16 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     }
     if (b.sends === 0 && b.next <= 0) b.opens = false;
   }
+  /** With vehicle `e` before it and no way round that (null: there is none), it stands, and its missiles go for it; whether it does: not for longer than HOLDS, nor where none of them gets there. */
+  function halts(b, e, dt) {
+    if (b.bars !== e) [b.bars, b.held] = [e, 0];
+    if (!e || (b.held += dt) > HOLDS) return false;
+    const { x, z } = e.flight.position, { position: p } = b.ship.flight, far = hypot2(x - p.x, z - p.z), on = reaches(b, e, far, VOLLEY.off) ? e : null;
+    if (!on && far <= VOLLEY.off) { b.held = Infinity; return false; }
+    goes(b, x, z, dt, far);
+    works(b, on, dt);
+    return true;
+  }
   /** Its missiles in the air, each on its way to where its aim is, or stood. */
   function darting(b, dt) {
     let n = 0;
@@ -251,12 +278,15 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     const wall = whole(pack);
     b.off = Boolean(b.gun);
     if (b.gun) {
-      const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, on = b.gun.alive && reaches(b, b.gun, hypot2(x - p.x, z - p.z), VOLLEY.off + half) ? b.gun : null;
-      const far = hypot2(x - p.x, z - p.z), left = on ? 0 : Math.max(0, far - VOLLEY.least - half);
+      const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, far = hypot2(x - p.x, z - p.z);
+      let on = b.gun.alive && reaches(b, b.gun, far, VOLLEY.off + half) ? b.gun : null, left = on ? 0 : Math.max(0, far - VOLLEY.least - half);
       if (left > LEADS) { // (round what is on its way there)
         const dx = (x - p.x) / far, dz = (z - p.z) / far, at = aside(b, p.x + dx * LEADS, p.z + dz * LEADS, -dz, dx);
-        goes(b, at.x, at.z, dt);
-      } else goes(b, x, z, dt, far - left); // (in reach of it, it stands and turns to it)
+        if (halts(b, at.bars, dt)) return;
+        if (at.bars) [on, left] = [b.gun.alive && reaches(b, b.gun, far, Infinity) ? b.gun : null, 0]; // (from where it is, then)
+        else goes(b, at.x, at.z, dt);
+      }
+      if (left <= LEADS) goes(b, x, z, dt, far - left); // (in reach of it, it stands and turns to it)
       works(b, on, dt);
       if (left === 0 && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
         b.passed.add(b.gun);
@@ -267,11 +297,13 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     }
     const { lane } = pack, end = endOf(pack);
     const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > haltsAt(pack) - 1); // (at the wall it goes on by itself)
-    if (b.settles === 0) b.far = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
-    const at = along(lane, b.far, b.i), { x, z } = aside(b, at.x, at.z, at.nx, at.nz);
-    b.i = at.i;
+    const next = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
+    const at = along(lane, next, b.i), { x, z, bars } = aside(b, at.x, at.z, at.nx, at.nz);
+    if (halts(b, bars, dt)) return;
+    b.off = Boolean(bars); // (for good before a vehicle: its pack goes on without it, and it goes at what it would from the end of its way)
+    if (!bars && b.settles === 0) [b.far, b.i] = [next, at.i];
     b.short = goes(b, x, z, dt);
-    const on = b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2) ? wall ?? towerOf() : null;
+    const on = bars || (b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2)) ? wall ?? towerOf() : null;
     if (on && b.aim !== on) b.up = clearOf(b, on) || VOLLEY.up.at(-1);
     if (on && b.settles === 0 && b.ship.stun <= 0) { const { x: ax, z: az } = middleOf(on, heartOf(b, on), p, _a); turns(b, ax, az, dt); }
     works(b, on, dt);
@@ -344,7 +376,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
 
   return {
     /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true, ...SIZE }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, passed: new Set(), short: 0, aim: null, sees: null, looked: 0, up: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true, ...SIZE }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, passed: new Set(), short: 0, aim: null, sees: null, looked: 0, up: 0, bars: null, held: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf, standOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);
