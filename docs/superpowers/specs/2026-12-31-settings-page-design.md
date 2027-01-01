@@ -19,6 +19,9 @@ button in the corner.
 - **Graphics:** quality, frame rate, strange sights.
 - **Controls:** the key bindings, moved from the pause screen.
 
+One card for the three tabs. From a window 720 tall every row is in view; shorter, the rows scroll and the edge that
+hides more fades.
+
 Sound groups: Music; Your weapons and abilities; Enemy and friendly weapons (also the ground battle's held sounds);
 Hits and explosions; Ships and engines (also engine, wind and burner); Warnings and messages; Menus and pickups.
 
