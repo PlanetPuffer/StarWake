@@ -90,7 +90,7 @@ const over = (hull, [x0, x1], [near, far]) => draped(hull, 0, (u, v) => [[mix(x0
 // ---------- shell ----------
 /**
  * Plates grown over `S(u, v, up)`: `n` of them lapped along v, each to a broad pointed lip that stands over the next, acid light under them that shows in the seams only, a plum leaf under those in `plum`; at their root the first of them and the light run into the hull.
- * `t` thick, `lift` how far a lip stands off, `base` how far off the sheet they start, `lit` how far the light runs out past their sides.
+ * `t` thick, `lift` how far a lip stands off, `base` how far off the sheet they start, `lit` how far the light runs out past their sides. `grown`: plum lies under every plate instead of the light, which is only a line along each lip but the last.
  */
 function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, plum = [1], salt = 1, nu = 3, nv = 1, grown = false } = {}) {
   const facing = (P) => add(P(0.5, 0.5, 1), P(0.5, 0.5, 0), -1);
@@ -104,9 +104,9 @@ function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, pl
     s.plate((u, w) => P(across(u), w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
     if (plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, across(u)), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: s.fine ? 3 : 2, nv: 1, out: facing(P), paint: PLUM }); // (far off too: it stands out past the lip)
     if (!grown) continue;
-    // Under a grown one lies plum, cut as the plate is, so that no facet of it comes through (higher far off, where the plate's own middle is lower: it reaches as far); the light is a line along its lip.
+    // Under a grown one lies plum, cut as the plate is, so that no facet of it comes through (higher far off, where the plate's own middle is lower: it reaches as far); the light is a line along its lip, above the plum, thinner far off where no bevel narrows it.
     s.plate((u, w) => P(mix(-0.04, 1.04, across(u)), mix(0, last ? 0.97 : 1.3, w), -(s.fine ? 1.1 : 0.45) * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: PLUM });
-    if (!last) { const line = min(0.06, 0.7 * t / Math.hypot(...add(P(point, 1), P(point, 0), -1))); s.plate((u, w) => P(mix(0.03, 0.97, across(u)), mix(0.97, 1 + line, w), -0.6 * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: LIGHT }); }
+    if (!last) { const line = (s.fine ? 1 : 0.65) * min(0.06, 0.7 * t / Math.hypot(...add(P(point, 1), P(point, 0), -1))); s.plate((u, w) => P(mix(0.03, 0.97, across(u)), mix(0.97, 1 + line, w), -(s.fine ? 0.6 : 0.2) * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: LIGHT }); }
   }
 }
 
@@ -170,7 +170,7 @@ const lining = (s, mid, r, [z0, z1], inner, z) => s.plate((u, v) => {
 /** A dark cord for what is within, `a` to `b`: five-sided, the most a horn has far off, so it reaches as far there (a wing's can show in the outline). */
 const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [[w0, h0], [w1, h1]], { side, n: 5, rows: 1, tip: null, paint: DARK });
 
-/** A wing: a thick blade of lapped plates over and under a dark core, light along its two edges, from `root` out to `tip` ([x, y, z] of its middle), `chord` ([root, middle, tip]) long and `high` thick, blunt at its end. */
+/** A wing: a thick blade of lapped plates over and under a dark core, light in their seams, from `root` out to `tip` ([x, y, z] of its middle), `chord` ([root, middle, tip]) long and `high` thick, blunt at its end. */
 function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   const mid = (v) => { const p = mix(root, tip, v); return [p[0], p[1] + bow * sin(v * Math.PI), p[2]]; }, long = (v) => mix(mix(chord[0], chord[1], min(1, v * 2)), chord[2], max(0, v * 2 - 1));
   const S = (sign) => (u, v, up) => { const w = min(1, max(0, v)), m = mid(v), x = 2 * u - 1; return [m[0], m[1] + sign * (high * (1 - 0.55 * w) * max(0, 1 - x * x) ** 0.6 + up + 0.1 * high), m[2] + x * long(w) / 2]; };
@@ -180,7 +180,7 @@ function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   yield;
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6, grown: true });
 }
-/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `nv` the steps along a plate (a nose, round along its length, needs two), `last` its width there, a share of the shell's. */
+/** A nose or a back: shell over and under a dark core, light in the seams between its plates, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `nv` the steps along a plate (a nose, round along its length, needs two), `last` its width there, a share of the shell's. */
 function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, end = 0.96, last = 0.86, bore = 0, nv = 1 }) {
   cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * last));
   laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum: [], salt: 7, nu: 4, nv, grown: true });

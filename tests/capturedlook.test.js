@@ -173,3 +173,23 @@ test('a part grown again is shell, its light in the seams only: every role, side
   assert.ok(looked > 300, `${looked} looked at`);
   assert.ok(!over.length, `${over.length} of ${looked}:\n${over.join('\n')}`);
 });
+
+// (A wing: a nose has its lit bore and a back its drive, which would hide a seam gone dark.)
+test('the light along the seams of a grown wing is there far off as well as near', () => {
+  const dark = [];
+  let looked = 0;
+  for (const m of captured) {
+    const { captured: lost, ...spec } = m.show;
+    if (lost !== 'wing') continue;
+    const there = lostOf(spec, lost), [near, far] = [true, false].map((fine) => {
+      const [g, whole] = [lost, 'none'].map((part) => { const k = createKit({ fine }); drawCaptured(k, spec, part, middleOf(spec.role)); return k.finish({ shade: false }); });
+      const p = whole.attributes.position.array, old = new Set(Array.from({ length: p.length / 9 }, (_, i) => faceOf(p, 9 * i)));
+      const seen = ['above', 'below', 'right'].map((name) => lit(g, there, old, Object.fromEntries(SIGHTS)[name]));
+      return seen.reduce((n, { all, share }) => n + all * (share || 0), 0) / seen.reduce((n, { all }) => n + all, 0);
+    });
+    looked++;
+    if (far < 0.6 * near) dark.push(`${m.name}: ${(100 * near).toFixed(1)} in 100 near, ${(100 * far).toFixed(1)} far`);
+  }
+  assert.ok(looked >= 3, `${looked} wings`);
+  assert.ok(!dark.length, `${dark.length} of ${looked}:\n${dark.join('\n')}`);
+});
