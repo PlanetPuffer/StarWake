@@ -290,16 +290,19 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
   const calm = createCalm(ctx, mix.bus('recorded'), createRng(0).fork('music:phrases'));
   let music = null, asked = null; // whose music it is, and where it stands
   let stretch = null;             // what plays this stretch of calm flight, 'pack' or 'band'; null, not settled yet
-  let since = null, fought = -Infinity; // from when its pack has been waited for; when the last fight was heard
+  let since = null, rested = Infinity; // from when its pack has been waited for; the seconds flown since the last fight was heard
+  let paused = false, taken = 0;       // whether the game stands still; when this was last settled
   /** Who plays what is asked for: the calm pieces in calm flight, the band all else, each once the other is out of the way. */
   function take(clock) {
     const quiet = asked?.scene === 'sector' && (asked.stage === SECTOR.calm || asked.stage === SECTOR.gate);
+    if (!paused) rested += clock - taken;
+    taken = clock;
     if (!quiet) {
-      if (asked) fought = clock;
+      if (asked) rested = 0;
       stretch = since = null;
     } else if (stretch === null) {
       const piece = packs && music?.piece, pack = piece && packs.of(piece);
-      if (pack && asked.stage === SECTOR.calm && clock - fought < REST) return band.set(asked); // only a breath between two waves
+      if (pack && asked.stage === SECTOR.calm && rested < REST) return band.set(asked); // only a breath between two waves
       since ??= clock;
       if (pack) stretch = 'pack';
       else if (!piece || !packs.coming(piece) || clock - since >= PACK_WAIT) stretch = 'band';
@@ -605,7 +608,10 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
       mix.fade(ctx.currentTime, over);
     },
     /** The game is paused, or is not: its music dark and quiet. */
-    dim(on) { mix.dim(on, ctx.currentTime); },
+    dim(on) {
+      paused = on;
+      mix.dim(on, ctx.currentTime);
+    },
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
       if (falling) mix.rise(ctx.currentTime);

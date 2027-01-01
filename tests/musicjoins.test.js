@@ -111,6 +111,21 @@ test("called away for a fight: a swell ends its phrase over two bars of the figh
   }
 });
 
+test('the game paused between two waves is no rest: the band goes on, and the piece waits out what was left of it', async (t) => {
+  const { audio, to, calm, band } = await flown(t);
+  audio.setScene(WAVE);
+  await to(20);
+  audio.setScene(CALMLY);
+  await to(23);
+  audio.pause();
+  await to(53);
+  audio.resume();
+  await to(55.5);
+  assert.ok(calm(55.4) === 0 && [20, 30, 40, 50, 55].some((at) => band(at) > 0), `calm ${calm(55.4)}`);
+  await to(75);
+  assert.ok(calm(74.9) > 0.1, 'rested, and no piece came');
+});
+
 test('what music is heard can be asked: a piece by its name, the band, and both while one gives way to the other', async (t) => {
   const { audio, to } = await flown(t), heard = new Set();
   const until = async (end) => { for (let at = end - 20; at < end; at += 0.5) { await to(at + 0.5); heard.add(audio.music()); } };
