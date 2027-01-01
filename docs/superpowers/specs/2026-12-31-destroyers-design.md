@@ -503,10 +503,10 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
 
-**The curve bands do not all hold with it on** (`npm run bands`), and need a ruling. With destroyers taken out of the plans and the same seeds, the two files with the most failures (`curve`, `curvesquad-hegemony-capital`) pass whole, 383 of 383.
+**The curve bands do not all hold with it on** (`npm run bands`: 115 of 1,688 fail), and need a ruling. With destroyers taken out of the plans and the same seeds, the three files they are in (`curve`, `curvesquad-hegemony`, `curvesquad-hegemony-capital`) pass whole, 808 of 808.
 
 - **Borders with the Bloom:** "sector 8: a wall", 8 to 16% up from sector 7 where 8% is the limit. The factors are one figure a navy, set in that navy's own space. In a border with the Bloom the ships it replaces are lighter, so there the same figure makes a boss-less sector 15 to 16% dearer at 8 and 7% at 7; in the Hegemony's own space it is 2 to 3%.
-- **Flying for the Hegemony in a squadron sector with the bastion:** "a boss-less sector's waves less work than its boss sector's", at 12 and 14. Why was not found.
+- **Flying for the Hegemony in a squadron sector of 3 or 4 places, with the bastion or without (78 of the 115):** "a boss-less sector's waves less work than its boss sector's", at 10, 12 and 14. Why was not found.
 - **No single pair of figures mends both:** one asks for less and the other for more. What would: the model taking a destroyer for the very ships it replaced, wave by wave. That is the same rule (never cheaper than what it replaces) held in every kind of sector, but it makes the bands say the same with destroyers as without.
 
 **The base bands with it on:** 12 of the 13 files hold. `basebandsspace` fails 2 of its 9:
