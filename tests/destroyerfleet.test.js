@@ -88,7 +88,8 @@ function alone(side, mine, { spare = [] } = {}) {
 
 for (const side of ['hegemony', 'compact']) test(`one in three of the ${side}'s great attacks is for a part of the enemy capital; its small guns never harm one`, () => {
   const s = alone(side, false), { ship, foe, sim } = s, you = sim.player, went = [];
-  let shots = 0, other = 0;
+  const before = ship.attacks.shots;
+  let shots = before, other = 0;
   for (const cap of sim.capitals) cap.guns.scale = 0; // (the capitals' own fire aside)
   s.step(150, () => {
     you.dmg.hull = you.dmg.hullMax;
@@ -96,7 +97,7 @@ for (const side of ['hegemony', 'compact']) test(`one in three of the ${side}'s 
     if (ship.attacks.shots > shots) { shots = ship.attacks.shots; went.push(Boolean(ship.attacks.part)); }
   });
   assert.ok(went.length >= 4, `it attacks: ${went.length}`);
-  went.forEach((part, i) => assert.equal(part, i % 3 === 2, `attack ${i + 1} of ${went.length}`));
+  went.forEach((part, i) => assert.equal(part, (before + i) % 3 === 2, `attack ${i + 1} of ${went.length}`));
   assert.equal(other, 0);
 });
 for (const side of ['hegemony', 'compact']) test(`the ${side}'s attack on a part it sees plainly harms it, and no other`, () => {
@@ -205,7 +206,12 @@ test('the field holds as many other ships with the destroyers as without, their 
   const without = filled(of(undefined)), drones = (sim) => sim.enemies.filter((e) => e.alive && e.role === 'deckdrone').length;
   assert.equal(filled(of(true)), without);
   const sim = of(true);
-  for (let t = 0; t < 120 && drones(sim) < 6; t++) fly(sim, 1);
+  for (let t = 0; t < 120 && drones(sim) < 6; t++) { // (you stay by the rival's: a rack opens for who comes near)
+    const ship = sim.enemies.find((e) => e.role === 'destroyercompact' && e.alive);
+    if (ship) sim.player.flight.position.copy(ship.flight.position).add(new Vector3(0, 0, 250));
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    fly(sim, 1);
+  }
   assert.ok(drones(sim) >= 6, 'six drones are out');
   assert.equal(filled(sim), without);
 });

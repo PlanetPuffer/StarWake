@@ -4,6 +4,7 @@
 // its bays down launch fewer of its fighters and bombers. Bombers of both sides fly bombing runs at the other's parts,
 // which only they and you can break. The numbers, a fleet ship's fitting and the guns' scale; what the fleets are and
 // what each ship goes for is fleetjobs.js; the world flies it (see world.js openBattle). Pure: it draws nothing.
+import { Vector3 } from 'three';
 import { BAY, CAPITALS, ENGINE, silenced, works } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
 import { DESTROYERS } from './destroyer.js';
@@ -32,12 +33,27 @@ export const BATTLE_ESCORT_OUT = 400;
 export const BATTLE_ESCORT_SPREAD = 160;
 
 /**
- * The navies' destroyers (the destroyers' design, §3): so many seconds into the battle each of a side's jumps in, as the
- * escort does, the first in the gunboat's and the frigate's place, each later one in that of DESTROYER_WEIGHT of its
+ * The navies' destroyers (the destroyers' design, §3): so many seconds into the battle each of a side's jumps in at its
+ * station (see stationOf), the first in the gunboat's and the frigate's place, each later one in that of DESTROYER_WEIGHT of its
  * reserve (see fleetjobs.js makeRoom).
  */
 export const DESTROYERS_AT = Object.freeze([0, 45, 120]);
 export const DESTROYER_WEIGHT = 7;
+/**
+ * A destroyer leads out ahead of its fleet: its station is `off` its capital's middle (its turrets reach 500, and who fights a
+ * destroyer does it from some 300 off; its leash is 200), `toward` of the way to the foe's, the rest over or under that way, the third `aside` along it.
+ */
+export const STATION = Object.freeze({ off: 850, toward: 1 / 3, aside: 300 });
+const _toward = new Vector3(), _up = new Vector3();
+/** The station of destroyer `i` of capital `cap` against `foe`, into `out`. */
+export function stationOf(cap, foe, i, out) {
+  const { position, quaternion } = cap.flight, apart = _toward.copy(foe.flight.position).sub(position).length(), on = apart * STATION.toward;
+  _toward.divideScalar(apart || 1);
+  _up.set(0, i % 2 ? -1 : 1, 0).applyQuaternion(quaternion);
+  _up.addScaledVector(_toward, -_up.dot(_toward)).normalize();
+  out.copy(position).addScaledVector(_toward, on).addScaledVector(_up, Math.sqrt(Math.max(0, STATION.off ** 2 - on * on)));
+  return i < 2 ? out : out.addScaledVector(_toward.cross(_up), STATION.aside);
+}
 /** How many destroyers a side has in sector `s`: the rival's 2, your own (`yours`) 1, one more each from sector 9; the Bloom none. */
 export const destroyersOf = (side, s, yours) => (DESTROYERS[side] ? (yours ? 1 : 2) + (s >= 9 ? 1 : 0) : 0);
 

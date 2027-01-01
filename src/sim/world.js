@@ -115,7 +115,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, plateAt, throughPlate } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, plateAt, throughPlate, REACH } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW } from './destroyercompact.js';
@@ -549,6 +549,8 @@ const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HAULER_BLAST = 60;   // the rogues' hauler goes up no bigger than this, long as it is
+const ROOM_TO_JUMP = 180;   // between a destroyer that jumps in and any ship, middle to middle; with no room it tries so far about, and on
+const ABOUT = Object.freeze([-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => new Vector3(x, y, z)))).filter((v) => v.lengthSq() > 0).map((v) => v.normalize()));
 const OWN_NAVY = 0.5;       // of what a destroyer of your own side does to others, to you in its way
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
@@ -8925,7 +8927,7 @@ const at = new Vector3(), turn = new Quaternion();
     battle.ships.set(e.id, e);
     e.berth = s;
     e.task = createTask(s.kind, home, foe);
-    e.post = postOf(battle.war, home, s.kind);
+    e.post = postOf(battle.war, home, s.kind, s.place);
     e.ai.quarry = null;
     if (e.role === 'dart') e.ai.flank = s.flank; // the flank it flies on the ship it screens (see ai.js escort)
     if (HEAVY.has(s.kind)) e.bomber = foe;
@@ -8937,7 +8939,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** `fleet`'s escort (see battle.js BATTLE_ESCORT) jumps in off its capital's flank toward `foe`, spread along it. */
   function escortFor(fleet, foe) {
     const cap = fleet.cap, pos = cap.flight.position;
-    if (destroyersFor(fleet) > 0) return bringDestroyer(fleet, foe);
+    if (destroyersFor(fleet) > 0) return bringDestroyer(fleet, 0);
     const toward = foe.flight.position.clone().sub(pos).normalize(), along = forwardOf(cap.flight.quaternion, new Vector3());
     const roles = BATTLE_ESCORT.flatMap((g) => Array.from({ length: g.count }, () => g.role));
     roles.forEach((role, i) => {
@@ -8954,16 +8956,23 @@ const at = new Vector3(), turn = new Quaternion();
   /** How many of its navy's destroyers fly with `fleet` (see battle.js destroyersOf): none unless the sector says so. */
   const destroyersFor = (fleet) => (sector.battle?.destroyers ? destroyersOf(fleet.cap.side, sim.sector ?? 1, fleet === battle.ours) : 0);
 
-  /** One of them jumps in off its capital's flank toward `foe`. */
-  function bringDestroyer(fleet, foe) {
-    const cap = fleet.cap, role = `destroyer${cap.side}`, pos = cap.flight.position;
-    const at = foe.flight.position.clone().sub(pos).setLength(BATTLE_ESCORT_OUT).add(pos);
-    const e = sim.spawnEnemy(role, at, lookRotation(at, foe.flight.position, new Quaternion()), destroyerRng.int(0, 0xffffffff), { side: cap.side });
+  /** The `place`th of them jumps in at its station (see battle.js stationOf), or the nearest clear spot about it, its nose to the middle ground. */
+  function bringDestroyer(fleet, place) {
+    const cap = fleet.cap, role = `destroyer${cap.side}`, at = clearAbout(postOf(battle.war, cap, 'destroyer', place).position);
+    const e = sim.spawnEnemy(role, at, lookRotation(at, battle.war.middle.position, new Quaternion()), destroyerRng.int(0, 0xffffffff), { side: cap.side });
     if (!e) return;
     e.carrier = cap.id;
     e.elite = false;
-    fleet.fit(e, { role, kind: 'destroyer', job: 'escort', lead: true, elite: false, look: e.look });
+    fleet.fit(e, { role, kind: 'destroyer', place, job: 'escort', lead: true, elite: false, look: e.look });
     warpIn(e);
+  }
+
+  /** `spot`, or one of those about it, the nearest first, with room for a destroyer: no rock, body, hull or ship there, and inside the arena. */
+  function clearAbout(spot) {
+    const at = new Vector3(), ships = [player, ...sim.wing, ...sim.enemies].filter((e) => e.alive && !e.mount);
+    const free = () => isClearSpawn(at, REACH) && sim.solidHulls.every((h) => hullGap(h, at) > REACH + 20) && ships.every((e) => e.flight.position.distanceTo(at) > ROOM_TO_JUMP);
+    for (let off = 0; off <= 4 * ROOM_TO_JUMP; off += ROOM_TO_JUMP) for (const way of ABOUT) if (at.copy(spot).addScaledVector(way, off) && free()) return at;
+    return at.copy(spot);
   }
 
   /** Those of `fleet` after the first come each at its time, in place of ships of its reserve (a Compact one's drones take no room: see freeEnemies). */
@@ -8974,10 +8983,10 @@ const at = new Vector3(), turn = new Quaternion();
   const destroyerDue = (fleet) => (sim.time >= fleet.destroyers[0] ? 1 : 0);
 
   /** The next of them, once due, when the field has room: it is kept for it, as for an extra wave. */
-  function bringLater(fleet, foe) {
+  function bringLater(fleet) {
     if (!destroyerDue(fleet) || fieldRoomLeft() < 0) return;
+    bringDestroyer(fleet, destroyersFor(fleet) - fleet.destroyers.length);
     fleet.destroyers.shift();
-    bringDestroyer(fleet, foe);
   }
 
   /**
@@ -9041,8 +9050,8 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
     if (fight && !battle.over) {
-      bringLater(battle.ours, b);
-      bringLater(battle.theirs, a);
+      bringLater(battle.ours);
+      bringLater(battle.theirs);
       callWave(battle.ours, b);
       callWave(battle.theirs, a);
     } else for (const fleet of [battle.ours, battle.theirs]) { fleet.due = null; fleet.destroyers.length = 0; } // decided: no room is kept for a wave, or a destroyer, that has not come

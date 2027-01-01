@@ -11,6 +11,7 @@ import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
 import { harmShare } from './bossquarry.js';
 import { vitalPart } from './cruiser.js';
 import { atCapital } from './destroyer.js';
+import { DESTROYERS_AT, stationOf } from './battle.js';
 import { arriving } from './hyperspace.js';
 import { FACING_AWAY, facing } from './targeting.js';
 
@@ -197,16 +198,33 @@ export function partFor(kind, cap, from, open) {
 
 /**
  * The battle's war, for stepTasks: `fleets`, its two (each `{ cap, ships, foes }`: its ships out and whom they may
- * fight), the `middle` between their capitals and each one's guards' `post`, both as a flight a ship may fly at.
+ * fight), the `middle` between their capitals, each one's guards' `post` and its destroyers' `stations`, all as a flight a ship may fly at.
  */
 export function createWar(ours, theirs) {
   const spot = () => ({ position: new Vector3(), velocity: new Vector3() });
-  for (const f of [ours, theirs]) Object.assign(f, { ships: [], foes: [], post: spot() });
-  return { fleets: [ours, theirs], middle: spot() };
+  for (const f of [ours, theirs]) Object.assign(f, { ships: [], foes: [], post: spot(), stations: DESTROYERS_AT.map(spot) });
+  const war = { fleets: [ours, theirs], middle: spot() };
+  setPosts(war);
+  return war;
 }
 
-/** Where a fleet ship of `kind` from capital `home` waits with nobody to fight. */
-export const postOf = (war, home, kind) => (kind === 'guard' ? war.fleets.find((f) => f.cap === home).post : war.middle);
+/** Sets where those with nobody to fight wait, and the destroyers' stations, by where the capitals are. */
+function setPosts(war) {
+  const [a, b] = war.fleets, from = a.cap.flight.position, to = b.cap.flight.position;
+  war.middle.position.copy(from).add(to).multiplyScalar(0.5);
+  a.post.position.copy(to).sub(from).normalize().multiplyScalar(GUARD_POST).add(from);
+  b.post.position.copy(from).sub(to).normalize().multiplyScalar(GUARD_POST).add(to);
+  for (let i = 0; i < DESTROYERS_AT.length; i++) {
+    stationOf(a.cap, b.cap, i, a.stations[i].position);
+    stationOf(b.cap, a.cap, i, b.stations[i].position);
+  }
+}
+
+/** Where a fleet ship of `kind` from capital `home` waits with nobody to fight; a destroyer, the `place`th of its side, where it always fights. */
+export function postOf(war, home, kind, place = 0) {
+  const fleet = war.fleets.find((f) => f.cap === home);
+  return kind === 'guard' ? fleet.post : kind === 'destroyer' ? fleet.stations[place] : war.middle;
+}
 
 export { onDuty };
 
@@ -244,10 +262,7 @@ function nearestOf(ship, list, match) {
  * darts the ship they fly with. With nobody there each waits at its post (see postOf).
  */
 export function stepTasks(war, now, you, open, sees) {
-  const [a, b] = war.fleets, from = a.cap.flight.position, to = b.cap.flight.position;
-  war.middle.position.copy(from).add(to).multiplyScalar(0.5);
-  a.post.position.copy(to).sub(from).normalize().multiplyScalar(GUARD_POST).add(from);
-  b.post.position.copy(from).sub(to).normalize().multiplyScalar(GUARD_POST).add(to);
+  setPosts(war);
   for (const fleet of war.fleets) for (const e of fleet.ships) {
     if (e.alive && !e.dock && !arriving(e)) e.ai.quarry = goal(e, war, fleet, now, you, open, sees);
   }
