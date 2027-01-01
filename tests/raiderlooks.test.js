@@ -11,15 +11,16 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planLander, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
-import { capture, lossesFor } from '../src/gen/fusion.js';
+import { CAPTURED_PALETTE, capture, lossesFor } from '../src/gen/fusion.js';
 import { lossesOf } from '../src/gen/shipkit/captured.js';
 import { BLOOM_PAINT, DROPSHIP_PAINTS, oldGuardPalette, pickPalette, wornPalette } from '../src/gen/palettes.js';
 import { CARRIED, RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { barrel, createPivots } from '../src/sim/pivots.js';
-import { ROGUE_RINGS } from '../src/sim/sides.js';
+import { ROGUE_RINGS, ownSide } from '../src/sim/sides.js';
+import { wakeAs } from '../src/sim/wake.js';
 import { createActors } from '../src/render/actors.js';
-import { buildShipMesh } from '../src/render/ships.js';
+import { buildShipMesh, strobeColor } from '../src/render/ships.js';
 import { cutMesh } from '../src/render/wreckage.js';
 import { STROBE_EVERY, STROBE_ON } from '../src/render/tells.js';
 import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
@@ -406,6 +407,30 @@ test('a captured rogue wears the bounty rings it has and no more, near and far: 
     raiderLook(taken.plan, taken.palette, 'dart').dress({ hull: { material: { userData: { u: { uFill: {}, uShare: {} } } } }, moves: { hide: (name) => hidden.push(name) } });
     assert.deepEqual(hidden, ['bounty1', 'bounty2', 'bounty3'].slice(rings));
   }
+});
+
+test('every ship that can wake as the Bloom’s is captured, not left as it was: each role and each side that builds it, in every layout', () => {
+  let woken = 0;
+  for (const role of Object.keys(ROLE_STATS)) for (const side of RAIDER_SIDES) {
+    if (ownSide(role) !== null && ownSide(role) !== side) continue;
+    const as = wakeAs({ role, side });
+    if (!as) continue;
+    woken++;
+    for (let look = 1; look <= 12; look++) {
+      const { plan, palette } = capture(planSideShip(createRng(look), as.role, as.host, { bounty: 0, radius: null }), paletteOf(look, as.host, as.role), look);
+      assert.ok(plan.captured, `${side} ${role}, look ${look}`);
+      assert.equal(palette.body, CAPTURED_PALETTE.body, `${side} ${role}`);
+      assert.equal(specOf(plan).captured, plan.captured, `${side} ${role} is drawn so`);
+    }
+  }
+  assert.ok(woken >= 42, `${woken} woken`);
+});
+
+test('a captured elite keeps its wingtip strobes, in the Bloom’s own light', () => {
+  const plan = { captured: 'nose' };
+  assert.equal(strobeColor({ plan, fusion: 'compact' }), CAPTURED_PALETTE.fire);
+  assert.equal(strobeColor({ plan, fusion: 'compact', wing: true }), CAPTURED_PALETTE.fire); // a called raider of yours, lost to it
+  assert.equal(strobeColor({ plan: {}, fusion: 'compact' }), 0xffffff);
 });
 
 test('only what draws it is new: every raider’s plan is a kit ship’s, and a creature, a carrier or a ground target is not', () => {

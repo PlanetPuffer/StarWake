@@ -27,6 +27,9 @@ export const LOSSES = Object.freeze({
   scavenger: each(['nose'], ['nose', 'back'], ['nose']),
   buzzsaw: each(['back'], WHOLE, WHOLE),
   'buzzsaw other': each(['back'], ['back'], WHOLE),
+  aegis: { compact: ['wing', 'back'] },
+  tether: { hegemony: ['back'] },
+  reaver: { rogue: ['wing', 'back'] },
 });
 /** What `role`'s ship by `side` may have lost, in its other layout if `alt`; null for one that cannot be captured. */
 export const lossesFor = (role, side, alt = false) => LOSSES[alt ? `${role} other` : role]?.[side] ?? null;
