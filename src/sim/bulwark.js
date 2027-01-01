@@ -37,7 +37,7 @@ export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 
 const DRIVES = new Set(['rocketcarrier', 'repairrig']); // it does not run after what can drive off
 const SETTLES = 3, TRAILS = 6.5; // units: so near the place it is for it only sidles, and that waits for it once it is so far behind
-const LEADS = 4, WIDE = 4; // units: so far ahead on its way to a gun it looks for room; and so much room it leaves beside what drives for the base, which brakes as far short of it
+const LEADS = 4, WIDE = 4, SAME = 1e-6; // units: so far ahead on its way to a gun it looks for room; and so much room it leaves beside what drives for the base, which brakes as far short of it
 const WALL_HALF = 5, TURNS = 0.9, EASES = 1.6; // units: half the wall's thickness; how fast it turns (radians a second) and gathers way
 const STILL = 0.5, FACES = 0.15, CLEARS = 0.6, PARTS = 24; // units a second, radians: it settles once it goes no faster, and faces it so nearly; units: so wide of what stands in its way a missile keeps; and in how many parts its way is looked over
 const SPREAD = Object.freeze([-0.8, 0.6, -0.3, 1]); // of a third of how large its aim is, at most 3 units: how far to a side of its middle each comes down
@@ -130,17 +130,32 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     }
   }
 
-  /** The place (x, z) on its way, which goes across (nx, nz) there, into `_s`: where one that drives for the base is on that, on a ring round it, by the side it is on itself, or by the other if there is no room for it on that. (With room by neither it goes straight on: that one makes way, if it can.) */
+  /** How far off the middle of the vehicle's body `o` it keeps. */
+  const ringOf = (o) => Math.SQRT2 * o.half + BULWARK.half + WIDE;
+  /** Whether there is room for it beside the vehicle's body `o`, `by` off that across its way. */
+  function besides(o, by, nx, nz) {
+    const x = o.x + by * nx, z = o.z + by * nz;
+    return openAt(x, z, BULWARK.half, garage) && offWall(x, z) >= WALL_HALF + BULWARK.half;
+  }
+  /** How far off (x, z), across its way, the ring round the vehicle's body `o` begins on `side`, or ends on the other; NaN: that is not abreast of it. */
+  function ringAt(o, x, z, nx, nz, side) {
+    const ring = ringOf(o), on = (x - o.x) * nz - (z - o.z) * nx;
+    return side * Math.sqrt(ring * ring - on * on) - (x - o.x) * nx - (z - o.z) * nz;
+  }
+  /** Whether the place `by` off (x, z) across its way is within no such ring. */
+  function clears(x, z, by, nx, nz) {
+    for (let i = 0; i < cars.length; i++) if (by > ringAt(cars[i].body, x, z, nx, nz, -1) + SAME && by < ringAt(cars[i].body, x, z, nx, nz, 1) - SAME) return false;
+    return true;
+  }
+  /** The place (x, z) on its way, which goes across (nx, nz) there, into `_s`: where vehicles of the base's are on that, on the ring round one of them, out of every other's, the nearest to where it is itself with room for it. (With no such place it goes straight on: who drives makes way, if he can.) */
   function aside(b, x, z, nx, nz) {
-    const p = b.ship.flight.position;
-    for (let i = 0; i < cars.length; i++) {
-      const o = cars[i].body, ring = Math.SQRT2 * o.half + BULWARK.half + WIDE, on = (x - o.x) * nz - (z - o.z) * nx, by = (x - o.x) * nx + (z - o.z) * nz, wide = Math.sqrt(Math.max(0, ring * ring - on * on));
-      if (Math.abs(by) >= wide) continue;
-      const near = (p.x - o.x) * nx + (p.z - o.z) * nz < 0 ? -1 : 1, room = (side) => openAt(o.x + side * ring * nx, o.z + side * ring * nz, BULWARK.half, garage) && offWall(o.x + side * ring * nx, o.z + side * ring * nz) >= WALL_HALF + BULWARK.half;
-      const side = room(near) ? near : room(-near) ? -near : 0;
-      if (side) { x += (side * wide - by) * nx; z += (side * wide - by) * nz; }
+    const p = b.ship.flight.position, own = (p.x - x) * nx + (p.z - z) * nz;
+    let to = 0, least = Infinity;
+    if (!clears(x, z, 0, nx, nz)) for (let i = 0; i < cars.length; i++) for (let side = 1; side > -2; side -= 2) {
+      const o = cars[i].body, by = ringAt(o, x, z, nx, nz, side), off = Math.abs(by - own);
+      if (off < least && clears(x, z, by, nx, nz) && besides(o, side * ringOf(o), nx, nz)) [to, least] = [by, off];
     }
-    _s.x = x; _s.z = z;
+    _s.x = x + to * nx; _s.z = z + to * nz;
     return _s;
   }
   const turns = (b, x, z, dt) => { const { x: px, z: pz } = b.ship.flight.position, by = wrap(Math.atan2(px - x, pz - z) - b.yaw); b.yaw += Math.sign(by) * Math.min(Math.abs(by), TURNS * dt); return Math.abs(by); };

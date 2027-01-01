@@ -287,6 +287,18 @@ test('it goes round what drives for the base where that has parked, on its lane 
   }
 });
 
+test('between two that have parked too near each other for it, it does not go: round both', () => {
+  for (const [role, other] of [['rocketcarrier', 'repairrig'], ['repairrig', 'rocketcarrier']]) for (const side of [-1, 1]) {
+    const sim = assault({ seed: 2, base: BASES.full }), b = first(sim), p = b.ship.flight.position, from = p.clone(), { points, went } = b.pack.lane, i = went.findIndex((w) => w > b.far + 22);
+    for (const o of sim.baseFight.packs.flatMap((k) => k.bells)) if (o !== b) o.ship.alive = false;
+    for (const { ship } of sim.baseFight.guns.guns) b.passed.add(ship);
+    const { x, z } = points[i], far = flat(p, points[i]), nx = (-(z - p.z) / far) * side, nz = ((x - p.x) / far) * side;
+    const cars = [parked(sim, role, x - 5 * nx, z - 5 * nz), parked(sim, other, x + 20 * nx, z + 20 * nz)], near = [Infinity, Infinity];
+    fly(sim, 25, () => { b.ship.dmg.hull = b.ship.dmg.hullMax; cars.forEach((car, k) => { near[k] = Math.min(near[k], bodyOff(b, car)); }); return flat(from, p) > far + 12; });
+    assert.ok(flat(from, p) > far + 12 && near.every((n, k) => n > footOf(cars[k])), `${role}, ${side}: ${near.map((n) => n.toFixed(1))} off them, ${flat(from, p).toFixed(1)} of ${(far + 12).toFixed(1)} on`);
+  }
+});
+
 test('what drives for the base goes round one that stands, well off its stern', () => {
   const sim = assault({ seed: 2, base: BASES.full }), b = first(sim), p = b.ship.flight.position;
   for (const o of sim.baseFight.packs.flatMap((k) => k.bells)) if (o !== b) o.ship.alive = false;
