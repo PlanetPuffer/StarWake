@@ -7,7 +7,13 @@ import { REACH } from './destroyer.js';
 const ROOM = REACH + 14; // what it keeps between its middle and the face of anything: it can turn on the spot there
 const SEES = 420;        // how far off it starts round what is in its way
 const AHEAD = Math.cos(Math.PI / 3); // one that cannot turn goes on only while its mark is this far ahead of it
-const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _off = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
+const TIGHT = REACH + 4; // what it makes do with where ROOM leaves it no way at all
+const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _off = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
+/** The ways it may try round what is in its way: spread evenly over every side. */
+const WAYS = Object.freeze(Array.from({ length: 128 }, (_, i) => {
+  const y = 1 - (2 * i + 1) / 128, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
+  return new Vector3(r * Math.cos(a), y, r * Math.sin(a));
+}));
 
 /** Its controls for this step, its `mark` a flight, holding off it as `hold` says ([nearest, farthest]). */
 export function flyDestroyer(ship, sim, helm, mark, hold) {
@@ -22,11 +28,12 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
     _friends.length = _near.length = 0;
     for (const e of sim.enemies) if (e !== ship && e.alive && e.plates) _friends.push((e.bulk ??= { pos: e.flight.position, velocity: e.flight.velocity, radius: e.radius }));
     sim.obstacleGrid.query(f.position, SEES, _near);
-    round(f, _near, far - middle);
-    round(f, sim.bodies, far - middle);
-    for (const o of _near) pace = Math.min(pace, short(f, o, params));
-    for (const o of sim.bodies) pace = Math.min(pace, short(f, o, params));
-    _way.addScaledVector(helm.avoidance(ship, sim, _push, _friends), 2).normalize();
+    for (const o of sim.bodies) _near.push(o);
+    const room = wayRound((ship.way ??= _to.clone()), f, far - middle);
+    for (const o of _near) pace = Math.min(pace, short(f, o, params, room));
+    // The push off what is about (its own kind, a capital's hull) bends that way, but never into what the way was chosen to miss.
+    _bent.copy(_way).addScaledVector(helm.avoidance(ship, sim, _push, _friends), 2).normalize();
+    if (clear(f, _bent, far - middle, room)) _way.copy(_bent);
   }
   helm.steerToward(f, _way, c);
   c.throttle = helm.throttleFor(f, params, pace);
@@ -34,28 +41,36 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
 }
 /** How far the face of `o` reaches: a big body's heat or ground, a rock's side. */
 const faceOf = (o) => o.harm ?? o.radius;
-/** Turns `_way` past the side of whichever of `list` it would meet first over the next `along` units. */
-function round(f, list, along) {
-  let first = null, soon = along;
-  for (const o of list) {
+/** Whether the way `dir` from `f` meets nothing of `_near` over the next `along` units, `room` kept from each face; from one already nearer than that it must not close. */
+function clear(f, dir, along, room) {
+  for (const o of _near) {
     if (o.alive === false) continue;
-    const keep = faceOf(o) + ROOM, d = _off.subVectors(o.pos, f.position).length(), on = _off.dot(_way);
-    if (d - keep > SEES || on <= 0 || on - keep > along || d * d - on * on >= keep * keep) continue;
-    if (d - keep < soon) { soon = d - keep; first = o; }
+    const keep = faceOf(o) + room, d = _off.subVectors(o.pos, f.position).length(), on = _off.dot(dir);
+    if (d - keep > SEES || on <= 0 || on - keep > along) continue;
+    if (d <= keep || d * d - on * on < keep * keep) return false;
   }
-  if (!first) return;
-  const keep = faceOf(first) + ROOM, d = _off.subVectors(first.pos, f.position).length(), on = _off.dot(_way);
-  _off.divideScalar(d || 1);
-  _way.addScaledVector(_off, -on / (d || 1)); // the side of it the way goes by
-  if (_way.lengthSq() < 1e-6) _way.set(0, 1, 0).applyQuaternion(f.quaternion).addScaledVector(_off, -_way.dot(_off));
-  _way.normalize();
-  const s = Math.min(1, keep / (d || 1)); // the edge of it seen from here; nearer than that, straight along it and a little out
-  _way.multiplyScalar(s).addScaledVector(_off, d > keep ? Math.sqrt(1 - s * s) : -0.3).normalize();
+  return true;
 }
-/** The most it may make now and still stop ROOM short of `o`, along its nose or as it drifts. */
-function short(f, o, params) {
+/**
+ * Sets `_way`: on to its mark if that way is clear, else the clear way nearest to it and to the `last` it took (so that it does not swither between two),
+ * round the side of what is there or back out of it. `last` is kept. Returns the room that way keeps.
+ */
+function wayRound(last, f, along) {
+  for (let room = ROOM; room >= TIGHT; room -= ROOM - TIGHT) {
+    if (clear(f, _to, along, room)) { last.copy(_way.copy(_to)); return room; }
+    let best = -Infinity;
+    for (const dir of WAYS) {
+      const score = dir.dot(_to) + dir.dot(last);
+      if (score > best && clear(f, dir, along, room)) { best = score; _way.copy(dir); }
+    }
+    if (best > -Infinity) { last.copy(_way); return room; }
+  }
+  return TIGHT; // shut in on every side: on towards its mark, as slowly as `short` lets it
+}
+/** The most it may make now and still stop `room` short of `o`, along its nose or as it drifts. */
+function short(f, o, params, room) {
   if (o.alive === false) return Infinity;
-  const keep = faceOf(o) + ROOM, d = _off.subVectors(o.pos, f.position).length(), gap = d - keep;
+  const keep = faceOf(o) + room, d = _off.subVectors(o.pos, f.position).length(), gap = d - keep;
   if (gap > SEES) return Infinity;
   const on = _off.dot(_nose), by = d * d - on * on;
   if (on <= 0 || by >= keep * keep) return Infinity; // it passes it

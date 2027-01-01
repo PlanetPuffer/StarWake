@@ -81,20 +81,23 @@ test('two that come together at you keep clear of each other', () => {
   fly(s, 60, () => { least = Math.min(least, other.flight.position.distanceTo(f.position)); });
   assert.ok(least > 50, `${least.toFixed(0)} between their middles`);
 });
-/** The least room between a rock of `radius` at `at` and its middle, and how far off you it ends, over `seconds` with you still. */
-function past(s, at, radius, seconds) {
+/** The least room between the rocks `rocks` (each `[at, radius]`) and its middle, and how far off you it ends, over `seconds` with you still. */
+function past(s, rocks, seconds) {
   for (const a of s.sim.asteroids) a.alive = false;
-  const rock = s.sim.asteroids[0];
-  rock.alive = true; rock.pos.set(...at); rock.radius = radius; rock.hp = rock.hpMax = 1e9; rock.velocity?.set(0, 0, 0);
   s.sim.obstacleGrid.clear();
-  s.sim.obstacleGrid.insert(rock, rock.pos, radius);
+  const placed = rocks.map(([at, radius], i) => {
+    const rock = s.sim.asteroids[i];
+    rock.alive = true; rock.pos.set(...at); rock.radius = radius; rock.hp = rock.hpMax = 1e9; rock.velocity?.set(0, 0, 0);
+    s.sim.obstacleGrid.insert(rock, rock.pos, radius);
+    return rock;
+  });
   let least = Infinity;
-  fly(s, seconds, () => { least = Math.min(least, s.ship.flight.position.distanceTo(rock.pos) - radius); });
+  fly(s, seconds, () => { for (const rock of placed) least = Math.min(least, s.ship.flight.position.distanceTo(rock.pos) - rock.radius); });
   return { least, off: s.ship.flight.position.distanceTo(s.at) };
 }
 test('a rock in its way it goes round, never nearer than its own length reaches, and still comes to where it holds', () => {
   for (const radius of [30, 60, 150]) {
-    const s = facing(1100), { least, off } = past(s, [s.at.x + 4, s.at.y, s.at.z - 700], radius, 75);
+    const s = facing(1100), { least, off } = past(s, [[[s.at.x + 4, s.at.y, s.at.z - 700], radius]], 75);
     assert.ok(least > REACH, `radius ${radius}: ${least.toFixed(0)} from its middle`);
     assert.ok(off <= 600, `radius ${radius}: ended ${off.toFixed(0)} off`);
   }
@@ -104,8 +107,20 @@ test('driven towards a rock while it turns, it stops short of it', () => {
   ship.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2); // (its nose to -x)
   ship.flight.velocity.set(-36, 0, 0);
   const at = ship.flight.position;
-  const { least } = past(s, [at.x - 190, at.y, at.z], 60, 30);
+  const { least } = past(s, [[[at.x - 190, at.y, at.z], 60]], 30);
   assert.ok(least > REACH, `${least.toFixed(0)} from its middle`);
+});
+test('boxed in ahead and to every side, closer than it likes to be, it turns out the way that is open and comes round to you', () => {
+  const s = facing(1100), { x, y, z } = s.ship.flight.position;
+  s.ship.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI); // (you lie to +z, and its nose on you)
+  const rocks = [[[x, y, z + 90], 20]]; // (you lie to +z)
+  for (const tilt of [40, 75]) for (let k = 0; k < 8; k++) {
+    const a = (tilt * Math.PI) / 180, b = (k * Math.PI) / 4;
+    rocks.push([[x + 90 * Math.sin(a) * Math.cos(b), y + 90 * Math.sin(a) * Math.sin(b), z + 90 * Math.cos(a)], 20]);
+  }
+  const { least, off } = past(s, rocks, 90);
+  assert.ok(least > REACH, `${least.toFixed(0)} from its middle`);
+  assert.ok(off <= 600, `ended ${off.toFixed(0)} off`);
 });
 test('dying it gives up its turn, hangs together a while, then breaks in two with a blast that hurts whatever is near', () => {
   const s = facing(450), { sim, ship } = s, other = sim.spawnEnemy('destroyerhegemony', new Vector3(0, 900, 0), new Quaternion(), { side: 'hegemony' });
@@ -133,4 +148,13 @@ test('its engines hold it against a body’s pull: beside one it comes in as it 
   };
   const drift = run(true).distanceTo(run(false));
   assert.ok(drift < 1, `${drift.toFixed(0)} off its way`);
+});
+test('a body that burns it keeps out of, by the heat and not the size, and still comes round to you', () => {
+  const s = facing(1600), sun = { pos: s.at.clone().add(new Vector3(6, 0, -800)), radius: 120, harm: 300, draws: false };
+  s.sim.bodies.push(sun);
+  let least = Infinity;
+  fly(s, 90, () => { least = Math.min(least, s.ship.flight.position.distanceTo(sun.pos) - sun.harm); });
+  const off = s.ship.flight.position.distanceTo(s.at);
+  assert.ok(least > REACH, `${least.toFixed(0)} from its heat`);
+  assert.ok(off <= 600, `ended ${off.toFixed(0)} off`);
 });
