@@ -8,3 +8,11 @@ export function pack(list, sounds) {
   size.writeUInt32LE(head.length);
   return Buffer.concat([size, head, ...sounds]);
 }
+
+const SEAM = 2880; // 60 ms
+/** `n` samples of `x` from `a` as a round that has no end: its last moment is crossed into what came before its first, so what rang on rings into it. */
+export function looped(x, a, n) {
+  const y = x.slice(a, a + n);
+  for (let i = 0; i < SEAM; i++) { const u = Math.PI / 2 * (i + 1) / SEAM; y[n - SEAM + i] = y[n - SEAM + i] * Math.cos(u) + x[a - SEAM + i] * Math.sin(u); }
+  return y;
+}
