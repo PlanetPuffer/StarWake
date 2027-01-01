@@ -45,8 +45,9 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
 
 - A **fusion** is a ship of a shared role with the Bloom layer:
   - **Side:** the Bloom.
-  - **Look:** the host side's hull (Compact, Hegemony or rogue build) with flesh grown over part of it and glowing
-    veins; the host is still recognisable. The Graft on the concept sheet is what a fused frigate looks like.
+  - **Look:** the host side's hull (Compact, Hegemony or rogue build) in the Bloom's bone, plum and acid light, laid
+    with shell, one part of it torn away and grown again; the host is still recognisable (`shipkit/captured.js`). Your
+    own ships and your wing have the Bloom's flesh and glowing veins grown over them.
   - **Fire:** its host's guns, dealing its host's kind (a fused Compact ship fires energy, a fused Hegemony ship
     kinetic or explosive by role, a fused rogue by role): the Bloom wakes a wreck's old guns. Only the true creatures
     and skimmers spit acid. *(The owner's decision, in PR 1: it replaced "its role's guns, dealing acid".)*
@@ -399,8 +400,8 @@ so Bloom space would have its raider roles. Numbers as above unless named here.
     a pack's mates, one look, jitter apart). *(My call, measured)* At
     0.35 a fused dart landed 3% of its plain twin's damage on a still pilot and a strafer 26%: toothless. At 0.06 a
     dart lands 82%, a buzzsaw 80%, the rest 93–100% (120 and 30 seeds).
-  - **Look:** its host's hull (`planSideShip` of the host) overgrown with three to five flesh lumps and veins on its
-    body, accent, patch and scrap parts (`overgrow`, its own `fork('overgrowth')`), with no paint bounty.
+  - **Look:** its host's hull (`planSideShip` of the host) captured (`fusion.js capture`): the Bloom's paint and shell,
+    and one part of it (`LOSSES`, drawn from its own `fork('captured')`) grown again, with no paint bounty.
   - **Where:** the Bloom's raider groups. A raider group that a border gives the Bloom (`BORDER_SHARE`, unchanged) is
     a skimmer shoal (its size drawn from `SKIMMER_SHOAL`), or at `fusionShare(s)` a fusion of a host drawn from the Compact, the Hegemony
     and the rogues (`FUSION_HOSTS`); an elite or a lead (its kit its host's) is always a fusion. In Bloom space the
