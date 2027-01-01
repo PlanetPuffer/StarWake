@@ -11,7 +11,7 @@ import { forwardOf, rightOf, upOf } from '../../src/sim/flight.js';
 import { shipHit } from '../../src/sim/boss.js';
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
-import { createRun, sectorOptions } from '../../src/sim/run.js';
+import { SHEATH_FROM, createRun, sectorOptions } from '../../src/sim/run.js';
 import { FRESH, mergeSheath } from '../../src/sim/roguecruiserback.js';
 import { STAGES, stageOf } from '../../src/sim/roguecruiserguns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
@@ -20,12 +20,14 @@ import { DT, controls, openSpace } from '../simkit.js';
 import { HANDS, matesAt, shooter, squadronSim } from '../handskit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
-await holdSlot();
-
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(','), flag = (name) => args.includes(`--${name}`);
 const SEEDS = +opt('seeds', flag('held') ? 8 : 48), FROM = +opt('from', 1), WING = +opt('wing', 0), AIM = opt('aim', 'all'), DODGE = flag('dodge'), RIVAL = opt('rival', null), SECOND = opt('second', 'seeker');
+// It comes to no sector below SHEATH_FROM, and the search for a seed it comes to would never end.
+const early = flag('held') || RIVAL ? [] : list('sectors', '7,9,12').filter((n) => +n < SHEATH_FROM);
+if (early.length) { console.error(`--sectors ${early.join(',')}: it comes only from sector ${SHEATH_FROM} on`); process.exit(2); }
+await holdSlot();
 const CAP = 600, LANDS = 3; // sim seconds a fight is given; and so long after an attack is over what it threw may still land
 /** The hands of tests/tools/crescentfight.mjs, and how they dodge (--dodge): so long after a thing is laid on them (seconds), this share of the time. */
 const PILOTS = {
