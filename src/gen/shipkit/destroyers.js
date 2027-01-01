@@ -268,7 +268,7 @@ const BERTHS = [0.3, 2.35, 4.4], RACK_Y = -0.15, rackAt = (z) => (z < 1 ? 5.2 : 
 const DRONE = DRONE_UNIT / UNIT; // a drone at the size it has in the game
 
 /** A drone of the Swarm's as it hangs in its cell, nose +x, its middle at the drawing's 0: only what can be seen of it there, its gun, its breech's front and its four engines' mouths (under 400 triangles of the whole one's 1,100). */
-function racked(k) {
+export function racked(k) {
   const d = DRONE, { x, y, r } = DRONE_POD;
   if (!k.fine) return k.place([0, 0, 0], d, () => { box(k, [y * 1.8, y * 1.8, 0.9], [0, 0, 0], 'iron', { cut: 0 }); box(k, [1.5, 0.55, 0.55], [2.5, 0, 0], 'lamp', { cut: 0 }); }); // from afar its block and its lit gun
   k.turned(([a, b, c]) => [-c * d, b * d, a * d], () => {

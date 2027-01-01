@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DESTROYERS, MUZZLES } from '../src/gen/shipkit/destroyers.js';
+import { DESTROYERS, MUZZLES, racked } from '../src/gen/shipkit/destroyers.js';
 import { get } from '../src/render/kitbuild.js';
+import { WHEN } from '../src/gen/warships/fittings.js';
 import { NEAR, createDestroyers } from '../src/render/destroyerview.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
@@ -70,4 +71,40 @@ test('each shot has its own way out: a hatch for each of eight missiles, a cell 
   assert.equal(new Set(MUZZLES.compact.drones.map(String)).size, 6);
   const { boundingBox: box } = (() => { const { geometry } = drawn(DESTROYERS.hegemony); geometry.computeBoundingBox(); return geometry; })();
   assert.ok(MUZZLES.hegemony.gun[2] < box.min.z + 15 && MUZZLES.hegemony.charge[2] > 0, 'the gun fires at the bow, the charge drops astern');
+});
+
+test('a drone hung in its cell is at most 400 triangles', () => {
+  const alone = drawn({ ...DESTROYERS.compact, fittings: [], draw: racked });
+  assert.ok(triangles(alone) > 0 && triangles(alone) <= 400, `${triangles(alone)}`);
+});
+
+test('the navies wear their own colours', () => {
+  assert.equal(DESTROYERS.hegemony.look.paints.accent, 0xf07818);
+  assert.equal(DESTROYERS.compact.look.paints.accent, 0x2d7fd6);
+});
+
+/** The hull as it stands at rest (no wreckage) as a mesh, without the pieces of fitting `fired`: what leaves by a way out of it. */
+const standing = (side, fired) => {
+  const { geometry } = drawn(DESTROYERS[side]), { position, act } = geometry.attributes, index = geometry.index?.array, kept = [];
+  const skip = DESTROYERS[side].fittings.findIndex((f) => f.name === fired);
+  for (let i = 0; i < (index?.length ?? position.count); i += 3) {
+    const corners = [0, 1, 2].map((c) => (index ? index[i + c] : i + c));
+    if (act.getY(corners[0]) !== WHEN.gone && !(skip >= 0 && act.getX(corners[0]) === skip)) for (const v of corners) kept.push(position.getX(v), position.getY(v), position.getZ(v));
+  }
+  const hull = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
+  return new THREE.Mesh(hull, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+};
+
+test('every muzzle and hatch has a clear way out: nothing of the hull stands before it', () => {
+  const { hegemony: h, compact: c } = MUZZLES, AHEAD = [0, 0, -1], UP = [0, 1, 0], ASTERN = [0, 0, 1];
+  const ways = [
+    ['hegemony', h.gun, AHEAD, 'gun'], ['hegemony', h.missile, AHEAD, 'missile'], ['hegemony', h.charge, ASTERN, 'charge'],
+    ...c.hatches.map((p, i) => ['compact', p, UP, `hatch-${Math.floor(i / 2) + 1}`]), ['compact', c.great, UP, 'great'], ['compact', c.dish, AHEAD, 'dish'],
+    ...c.drones.map((p, i) => ['compact', p, [i < 3 ? 1 : -1, 0, 0], `rack-${i < 3 ? 'r' : 'l'}`]),
+  ];
+  assert.ok(new THREE.Raycaster(new V(), new V(...UP)).intersectObject(standing('compact', 'great')).length > 0, 'from inside the hull the way is not clear');
+  for (const [side, from, way, fired] of ways) {
+    const hit = new THREE.Raycaster(new V(...from), new V(...way)).intersectObject(standing(side, fired));
+    assert.equal(hit.length, 0, `${side} ${fired} at ${from.map(Math.round)}: hull ${hit[0]?.distance.toFixed(1)} ahead`);
+  }
 });
