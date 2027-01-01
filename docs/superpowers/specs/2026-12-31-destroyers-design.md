@@ -418,14 +418,29 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 - **Weight 7.** Whole groups leave till 7 are free, gunboats and frigates first, then the heaviest; what is freed past 7 comes back as darts. A wave with a lone elite is taken only where no other will do, and then it stands in the elite's place.
 - **A sector without one is the same to the last bit** (`simtrace.mjs` against the base: with the switch off, 32 of 32 fights the same; with it on, every one that differs has a destroyer in its first line that does).
 
-**Measured: the whole sector flown, sector 8, the average hand, the pulse gun, 100 sectors each that have one** (`destroyersectors.mjs`), with / without
+**Measured: the whole sector flown, the pulse gun, 100 sectors each that have one** (`destroyersectors.mjs`, at weight 7), with / without. The last column but one is its wave's harm with one over without, and the range it lies in.
 
-| Navy | Won | Harm a minute | Its wave, seconds | Its wave's harm | Not cleared in 15 minutes | It stood |
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its wave's harm | It stood |
 |---|---|---|---|---|---|---|
-| Hegemony | 47% / 43% | 248 / 215 | 101 / 136 (0.74, 0.62 to 0.87) | 382 / 432 (0.88, 0.45 to 1.52) | 8% / 9% | 47 s |
-| Compact | 10% / 5% | 297 / 301 | 145 / 172 (0.84, 0.70 to 0.99) | 513 / 670 (0.77, 0.62 to 0.94) | 22% / 24% | 63 s |
+| Hegemony, 5 | weak | 0% / 2% | 309 / 301 | 127 / 266 | 0.34 (0.25 to 0.46) | 101 s |
+| | average | 65% / 56% | 212 / 211 | 57 / 84 | 0.64 (0.48 to 0.83) | 34 s |
+| | good | 91% / 97% | 272 / 180 | 33 / 45 | 1.10 (0.60 to 1.67) | 11 s |
+| Hegemony, 8 | weak | 0% / 0% | 286 / 302 | 175 / 331 | 0.32 (0.24 to 0.39) | 134 s |
+| | average | 47% / 43% | 248 / 215 | 101 / 136 | 0.88 (0.45 to 1.52) | 47 s |
+| | good | 90% / 88% | 248 / 202 | 47 / 66 | 0.83 (0.55 to 1.34) | 13 s |
+| Hegemony, 12 | weak | 0% / 0% | 298 / 312 | 193 / 351 | 0.30 (0.22 to 0.38) | 159 s |
+| | average | 33% / 29% | 241 / 247 | 120 / 214 | 0.57 (0.34 to 0.91) | 59 s |
+| | good | 92% / 82% | 200 / 220 | 59 / 82 | 0.59 (0.49 to 0.73) | 17 s |
+| Compact, 5 | weak | 1% / 0% | 355 / 357 | 182 / 290 | 0.51 (0.40 to 0.64) | 188 s |
+| | average | 19% / 29% | 304 / 286 | 77 / 110 | 0.83 (0.50 to 1.38) | 45 s |
+| | good | 88% / 87% | 292 / 243 | 38 / 49 | 0.77 (0.57 to 1.03) | 13 s |
+| Compact, 8 | weak | 0% / 0% | 336 / 361 | 258 / 401 | 0.42 (0.32 to 0.53) | 204 s |
+| | average | 10% / 5% | 297 / 301 | 145 / 172 | 0.77 (0.62 to 0.94) | 63 s |
+| | good | 76% / 74% | 305 / 269 | 62 / 67 | 1.50 (0.98 to 2.02) | 22 s |
 
-Its wave is not harder, the Compact's is easier; for the Hegemony's the range is too wide to say. Sectors 5 and 12 and the weak and good hands are not measured yet.
+- **Its wave is shorter for every hand, and mostly does less harm.** Only a good hand may find it over the 10%: 1.10 against the Hegemony's at 5 and 1.50 against the Compact's at 8, both with a range too wide to say.
+- **These pilots are weaker than people:** the weak one wins next to none of these sectors, with or without.
+- The Compact's at sector 12: GitHub's run 53179318083 had not ended.
 
 **The curve bands fail: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
 
@@ -448,7 +463,7 @@ Its wave is not harder, the Compact's is easier; for the Hegemony's the range is
 
 - The bands: a ruling between more weight and a measured work in the model, then `npm run bands` and `squadmix` for each side again.
 - The guns: a ruling on the two thirds.
-- Sectors 5 and 12, weak and good hands (`destroyersectors.mjs`, 100 seeds).
+- The good hand against the Compact's at 8 over more seeds, and the Compact's at 12 (`destroyersectors.mjs`).
 - Switching on in fleet battles and attacks on a base, with the base bands listed under build 4, step 2.
 - The load of a step and a frame with one in a sector; planets' skies; the film, the codex pages and the sounds.
 
