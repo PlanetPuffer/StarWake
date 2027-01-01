@@ -224,7 +224,7 @@ const strays = (t) => (1 - Math.exp(-t * SPENDS)) / SPENDS;
 function lay(s, target) {
   let t = FLIGHT.lights;
   for (let i = 0; i < 6; i++) {
-    s.line.copy(target.pos).addScaledVector(target.vel, t).sub(s.from.copy(s.pos).addScaledVector(s.vel, strays(t)));
+    (target.leads ? target.leads(t, s.line) : s.line.copy(target.pos).addScaledVector(target.vel, t)).sub(s.from.copy(s.pos).addScaledVector(s.vel, strays(t)));
     if (s.line.length() - FLIGHT.meets > gone(s, t)) t += 0.5 ** (i + 1) * 4; else if (t > FLIGHT.lights) t -= 0.5 ** (i + 1) * 4;
     t = Math.max(t, FLIGHT.lights);
   }
