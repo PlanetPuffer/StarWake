@@ -11,6 +11,7 @@ import { createShelf } from '../src/audio/baked/shelf.js';
 import { ORDER, USERS } from '../src/audio/baked/users.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
+import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
@@ -83,7 +84,7 @@ test('a recipe that throws leaves the rest; no worker, a refused one or one that
 /** The game's sound in play, its baked pulse to be handed over by `bring()`; `shots()`: [plain sources, baked sources] since last asked. */
 function playing(guns = null) {
   const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), { workers, start, give } = hands();
-  const audio = createAudio(Ctx, { volume: { music: 1, effects: 1, off: false }, every: timer.every, later: timer.later, shelf: createShelf({ start, hands: 1 }) });
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf: createShelf({ start, hands: 1 }) });
   if (guns) audio.carry(guns);
   audio.resume();
   let seen = nodes.length;
@@ -158,7 +159,7 @@ test('tails: eight at most, one a burst for a rapid gun, half as loud under a wa
 test('nothing is baked that will not be heard: with effects off, or for a gun out of hearing', () => {
   const heard = (effects) => {
     const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined };
-    const audio = createAudio(Ctx, { volume: { music: 1, effects, off: false }, every: timer.every, later: timer.later, shelf });
+    const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects, off: false }), every: timer.every, later: timer.later, shelf });
     audio.carry(['beam']);
     audio.resume();
     return { audio, asked };
@@ -167,11 +168,31 @@ test('nothing is baked that will not be heard: with effects off, or for a gun ou
   off.audio.blaster(0);
   off.audio.massdriver(0);
   assert.deepEqual(off.asked, []);
-  off.audio.setVolume({ effects: 1 });
+  off.audio.setVolume(mergeVolume({ music: 1, effects: 1, off: false }));
   assert.ok(off.asked.includes('lance') && off.asked.includes('pulse'), 'turned up, yours and the rest are asked for');
   const { audio, asked } = heard(1), before = asked.length;
   audio.massdriver(0, { near: 0.01, side: 0, level: 1, theirs: true });
   assert.equal(asked.length, before);
+});
+
+test('a group at 0 silences the tails of its sounds, and one with every baked gun at 0 bakes nothing', () => {
+  for (const name of Object.keys(USERS)) assert.equal(Object.values(KINDS).filter((k) => k.buses.includes(SOUNDS[name].bus)).length, 1, name);
+  const { Ctx } = fakeContext(), ctx = new Ctx(), mix = createMix(ctx, ctx.destination);
+  const into = (g) => g.to[0].gain.events.at(-1).v; // the volume of the bus a tail leads into
+  const tail = mix.tail('guns', 0, 2, { near: 1 });
+  mix.hear({ yours: 1, guns: 0 }, 'play');
+  assert.equal(into(tail), 0, 'the tail already ringing');
+  assert.equal(mix.tail('guns', 0.1, 2, { near: 1 }), null);
+  assert.ok(mix.tail('yours', 0.1, 2, { near: 1 }));
+
+  const asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined }, timer = fakeTimer();
+  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0 };
+  const audio = createAudio(Ctx, { volume, every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  audio.blaster(0);
+  assert.deepEqual(asked, []);
+  audio.setVolume({ ...volume, guns: 1 });
+  assert.ok(asked.includes('pulse'));
 });
 
 test("allies' shots do not keep your own gun on the plain sound", () => {
@@ -198,3 +219,8 @@ const PICKED = {
   arcburst: ['2463ba52c4e2', '091d88500d77', '843f79c5ef3f'],
   emp: ['fbb8a4fb3ee4', '9713a06ab3c6'],
 };
+
+test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {
+  const voices = createVoices({}, {}, {}, () => 0.5);
+  assert.equal(voices.rate({ rate: 1.1, sink: 0.08 }), 1.1);
+});

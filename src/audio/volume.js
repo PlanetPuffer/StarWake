@@ -1,35 +1,63 @@
-// How loud the player has the sound: `{ music, effects, off }`, the two sliders of the pause screen (0 to 1) and whether
-// it is all off (M, or the button in the corner of the menus), which leaves the sliders to come back to.
+// How loud the player has the sound: `{ overall, music, yours, guns, hits, ships, warn, menus, off }`, the sliders of the
+// settings page's Sound tab (0 to 1) and whether it is all off (M, or the page's switch), which leaves the sliders to come
+// back to. With every slider full it is as loud as the mix is made (mix.js BUSES).
 
 /** Where it is saved. */
 export const VOLUME_KEY = 'volume';
-const FULL = Object.freeze({ music: 1, effects: 1 });
+
+/**
+ * The kinds of sound the player sets apart, in the page's order: the mix's buses each turns, and the sound (sounds.js:
+ * its name, then its arguments) that is played as an example of it. The music is its own example.
+ */
+export const KINDS = Object.freeze({
+  music: { label: 'Music', buses: ['music'] },
+  yours: { label: 'Your weapons and abilities', buses: ['yours'], example: ['blaster'] },
+  guns: { label: 'Enemy and friendly weapons', buses: ['guns'], example: ['foe', 'energy'] },
+  hits: { label: 'Hits and explosions', buses: ['hits', 'blasts'], example: ['explosion', 1] },
+  ships: { label: 'Ships and engines', buses: ['ships'], example: ['jumpIn'] },
+  warn: { label: 'Warnings and messages', buses: ['warn'], example: ['lockTone'], caution: 'These warn you of missiles.' },
+  menus: { label: 'Menus and pickups', buses: ['dock'], example: ['pickup', 'consumable'] },
+});
+
+const FADERS = ['overall', ...Object.keys(KINDS)];
+const levels = (at) => Object.fromEntries(FADERS.map((id) => [id, at(id)]));
+const FULL = Object.freeze(levels(() => 1));
 const share = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 
 /**
- * A saved volume made good. A save from before the sliders has only `muted` (false for on): on is both of them full, as
- * loud as it was; off, or nothing saved at all, is off, with both full to come back to.
+ * A saved volume made good. A save from the two sliders has `music` and `effects`: the effects' level is every kind's but
+ * the music's. A save from before any has only `muted` (false for on): on is everything full, as loud as it was; off, or
+ * nothing saved at all, is off, with everything full to come back to.
  */
 export function mergeVolume(saved, muted) {
   if (saved === null || typeof saved !== 'object') return { ...FULL, off: muted !== false };
-  return { music: share(saved.music), effects: share(saved.effects), off: saved.off !== false };
+  const levelOf = (id) => share(id === 'music' || id === 'overall' ? saved[id] : saved[id] ?? saved.effects);
+  return { ...levels(levelOf), off: saved.off !== false };
 }
 
 const LOUDNESS = 2; // a gain is the slider's square, so its low half is not all loud
-/** What the sliders stand at: nothing, while it is off. */
-export const shown = ({ music, effects, off }) => (off ? { music: 0, effects: 0 } : { music, effects });
-/** The gains `volume` asks for (see mix.js `hear`). */
-export const gainsOf = (volume) => {
-  const { music, effects } = shown(volume);
-  return { music: music ** LOUDNESS, effects: effects ** LOUDNESS };
-};
-/** Whether nothing at all is to be heard. */
-export const silent = (volume) => volume.off || volume.music + volume.effects === 0;
+/** The gain `volume` asks for on each of the mix's buses (see mix.js `hear`). */
+export function gainsOf(volume) {
+  const gains = {};
+  for (const [id, { buses }] of Object.entries(KINDS)) {
+    const gain = volume.off ? 0 : (volume.overall * volume[id]) ** LOUDNESS;
+    for (const bus of buses) gains[bus] = gain;
+  }
+  return gains;
+}
 
-/** Off, or back on as it was (both full, had both been turned down to nothing). */
+const allDown = (volume) => Object.keys(KINDS).every((id) => volume[id] === 0);
+/** Whether nothing at all is to be heard. */
+export const silent = (volume) => volume.off || volume.overall === 0 || allDown(volume);
+
+/** Off, or back on as it was (what had been turned down to nothing comes back full, were it why nothing was heard). */
 export function toggled(volume) {
   if (!silent(volume)) return { ...volume, off: true };
-  return volume.music + volume.effects === 0 ? { ...FULL, off: false } : { ...volume, off: false };
+  const back = { ...volume, off: false };
+  if (back.overall === 0) back.overall = 1;
+  return allDown(back) ? { ...FULL, overall: back.overall, off: false } : back;
 }
-/** Slider `which` moved to `to`: from off, it comes on alone. */
-export const moved = (volume, which, to) => ({ ...shown(volume), [which]: share(to), off: false });
+/** Slider `id` moved to `to`: it turns the sound on. */
+export const moved = (volume, id, to) => ({ ...volume, [id]: share(to), off: false });
+/** Every slider full again, the sound left on or off as it is. */
+export const normal = (volume) => ({ ...FULL, off: volume.off });

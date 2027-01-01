@@ -1,13 +1,14 @@
 // Every hint that names a key names the bound one (the key-rebinding design): the HUD's module, ability, secondary
-// and consumable keys, the controls list, the dock's and hangar's slot titles and the sound toggle.
+// and consumable keys, the controls list, the dock's and hangar's slot titles and the settings page's sound line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FakeElement } from './domkit.js';
+import { FakeElement, installDom } from './domkit.js';
 import { defaultBindings, rebind, setBindings } from '../src/input/bindings.js';
 import { gunTiles, moduleTiles } from '../src/ui/deckmodel.js';
 import { controlKeys } from '../src/ui/screens.js';
 import { SLOT_GROUPS } from '../src/ui/dockmodel.js';
-import { createSoundToggle } from '../src/ui/soundtoggle.js';
+import { createSettings } from '../src/ui/settings.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { createModule } from '../src/sim/modules.js';
 import { createAbility } from '../src/sim/abilities.js';
 
@@ -61,11 +62,21 @@ test("the dock's slot titles name the bound keys", () => {
   });
 });
 
-test('the sound toggle names the bound key', () => {
-  const button = new FakeElement('button');
-  const toggle = createSoundToggle(button, () => {});
+test("the settings page's sound line names the bound key", () => {
+  installDom();
+  const root = new FakeElement('div');
+  const part = (tag, attrs) => {
+    const e = root.appendChild(new FakeElement(tag));
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  };
+  part('div', { id: 'set-sliders' });
+  part('section', { id: 'controls' });
+  part('div', {}).className = 'set-body';
+  const key = part('kbd', { 'data-sound-key': '' });
+  const page = createSettings(root, {}, new EventTarget());
   withBound([['sound', 'KeyU']], () => {
-    toggle.set(true);
-    assert.equal(button.textContent, 'Sound off · U');
+    page.setVolume(mergeVolume(null, false));
+    assert.equal(key.textContent, 'U');
   });
 });
