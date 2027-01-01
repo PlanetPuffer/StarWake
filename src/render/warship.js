@@ -299,10 +299,13 @@ export function createWarship(design, { paints = {} } = {}) {
     },
     throwOff(name) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
-      const geometry = thrownOf(shape, name, i);
+      const { rides } = design.fittings[i], geometry = thrownOf(shape, name, i, rides);
+      // One thrown off with its moving part keeps that part as it stood: on the hull it is hidden.
+      const stood = rides && Object.fromEntries(['uAt', 'uTurn', 'uSlide', 'uSize'].map((key) => [key, { value: u[key].value.map((v) => v.clone()) }]));
+      if (rides) shape.parts.forEach((p, k) => { stood.uAt.value[k].w = p.on; });
       this.hurt(name);
       whole[i].w = whole[i].y = 0; // there, its lamps out
-      const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } }, look);
+      const material = materialOf({ ...u, ...stood, uDial: { value: whole }, uWound: { value: fours(SITES) } }, look);
       return { ...pieceOn(geometry, material, new THREE.Vector3(...design.fittings[i].at)), dispose() { this.object.removeFromParent(); material.dispose(); } };
     },
     breakUp() {

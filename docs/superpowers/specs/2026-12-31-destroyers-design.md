@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** a design, not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** build 1 of section 10 is built (the two models, drawn only: no run brings one yet; see "Built: build 1"). Builds 2 to 6 (their flight, fights, fleets, sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
