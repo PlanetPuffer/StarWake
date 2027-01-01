@@ -1,5 +1,5 @@
 // Mouse and keyboard, point-to-fly. With pointer lock, mouse movement turns the
-// aim frame (the camera follows it). Some pages refuse the lock, and then the
+// aim frame (the camera follows it), less what the hand did not do (handmoves.js). Some pages refuse the lock, and then the
 // cursor can't be held: however far the aim turns, the cursor would travel too
 // and walk off the game. So without the lock the cursor's offset from the
 // screen centre steers instead: hold it off-centre and the aim turns toward it,
@@ -12,6 +12,7 @@
 // consumable or secondary-pick press until it is let go. Throttle, roll, boost, brake and the triggers go on answering.
 import { Vector3 } from 'three';
 import { forwardOf, upOf } from '../sim/flight.js';
+import { createHandMoves } from './handmoves.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, SHIFT, keyOf, pressAction } from './bindings.js';
 
 export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
@@ -115,12 +116,14 @@ function takeSelection(input, player) {
  *   lockFailed   the last request was refused; cleared when a lock lands
  *   lockWorked   a lock has landed on this page before, so a refusal is passing (Chrome refuses for about a
  *                second after Esc), not the page being unable to lock
+ * `onOddMove(entry)` hears of the mouse movement that was not let through as it came (handmoves.js).
  */
-export function createInput(element, { tuning, aim }) {
+export function createInput(element, { tuning, aim, onOddMove, clock = () => performance.now() }) {
   const down = new Set();
   const chorded = new Set(); // the keys that have been down with Tab since they were pressed
   const lastCursor = { x: 0, y: 0 };
-  let skipMove = false; // some Chrome builds send one large jump on the first movement after locking
+  const hand = createHandMoves({ turn: (x, y) => aim.turn(x, y, tuning.mouseSensitivity, tuning.invertY), onOdd: onOddMove });
+  let pointer = null; // the last pointermove: the mousemove right after it is the same movement, without its pieces
   let active = false;
   const refused = () => {
     input.lockPending = false;
@@ -130,6 +133,7 @@ export function createInput(element, { tuning, aim }) {
     get active() { return active; },
     set active(v) {
       if (v && !active) input.steerArmed = false; // launch, resume or closing the panel leaves the cursor anywhere
+      if (v !== active) hand.clear(clock());
       active = v;
     },
     cursor: null,
@@ -145,6 +149,8 @@ export function createInput(element, { tuning, aim }) {
     lockPending: false,
     lockFailed: false,
     lockWorked: false,
+    /** A frame begins, at `now` on the page's clock: before its steps read the aim. */
+    frame: (now) => hand.frame(now),
     isDown: (code) => down.has(code),
     inChord: (code) => chorded.has(code),
     /**
@@ -232,12 +238,13 @@ export function createInput(element, { tuning, aim }) {
       wheelSpent = true;
     }
   }, { passive: true });
+  window.addEventListener('pointermove', (e) => { pointer = e; });
   window.addEventListener('mousemove', (e) => {
     lastCursor.x = e.clientX;
     lastCursor.y = e.clientY;
     input.cursor = lastCursor;
-    if (skipMove) skipMove = false;
-    else if (input.active && input.locked) aim.turn(e.movementX, e.movementY, tuning.mouseSensitivity, tuning.invertY);
+    if (input.active && input.locked) hand.move(e, pointer, clock());
+    pointer = null;
   });
   window.addEventListener('mouseout', (e) => {
     if (!e.relatedTarget) input.cursor = null; // left the page
@@ -256,10 +263,11 @@ export function createInput(element, { tuning, aim }) {
   document.addEventListener('pointerlockchange', () => {
     input.locked = document.pointerLockElement === element;
     input.lockPending = false;
+    hand.clear(clock());
     if (input.locked) {
       input.lockFailed = false;
       input.lockWorked = true;
-      skipMove = true;
+      hand.locked(clock());
     }
   });
   document.addEventListener('pointerlockerror', () => {

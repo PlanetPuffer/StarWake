@@ -26,9 +26,9 @@ const called = (sim) => { const c = sim.callRogueCruiser(11); assert.ok(c, 'it c
 /** `sim` on for so many seconds, `each(t, events)` after every step, flown by `extra` (what controls() takes). */
 const run = (sim, seconds, each = () => {}, extra = {}) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim, extra)); each(t, sim.drainEvents()); } };
 /** One of your shots into `ship` at `at`, from `off` out along `way`: what that costs its hull. */
-function shoot(sim, ship, at, way, damage, off) {
+function shoot(sim, ship, at, way, damage, off, owner = 'player') {
   const was = ship.dmg.hull, vel = way.clone().setLength(-400).add(ship.flight.velocity);
-  sim.projectiles.spawn({ pos: at.clone().addScaledVector(way, off / way.length()), vel, damage, owner: 'player', life: 1, radius: 0.6 });
+  sim.projectiles.spawn({ pos: at.clone().addScaledVector(way, off / way.length()), vel, damage, owner, life: 1, radius: 0.6 });
   for (let i = 0; i < off / 5 && ship.dmg.hull === was; i++) run(sim, DT / 2);
   return was - ship.dmg.hull;
 }
@@ -143,6 +143,15 @@ test('hull alone wins too: with nothing shot off it, it breaks up, and its parts
   assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
   run(sim, 2);
   assert.equal(sim.bounty - bounty, ROGUE_BOUNTY.sheath);
+});
+
+test('destroyed by you it counts as defeated, which unlocks its page; destroyed by a squadmate it does not, as a navy cruiser', () => {
+  for (const [by, count] of [['player', 1], ['wing', undefined]]) {
+    const sim = sector(), c = called(sim);
+    for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90, by);
+    assert.equal(c.alive, false, by);
+    assert.equal(sim.defeated.sheath, count, by);
+  }
 });
 
 test('gone, it pays only for what was shot off it, and no bounty', () => {

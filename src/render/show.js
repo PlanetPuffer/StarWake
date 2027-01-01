@@ -265,7 +265,7 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
     if (floats) root.add(floats.object);
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, fort, floats, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, fort, floats, outline: capital && outlineOf(capital.hull), stoodAct: capital?.stood?.act, centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -328,6 +328,10 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
     }
     if (capital) {
       pair.held.copy(capital.flight.position);
+      if (capital.stood && capital.stood.act !== stage.stoodAct) { // the rogues' cruiser: its hull slides open and shut
+        stage.outline = outlineOf(capital.hull);
+        stage.stoodAct = capital.stood.act;
+      }
       dist = fitPoints(stage.outline, capital.flight.quaternion, from, aspect, pair.held);
     } else dist = fitDistance(pair.radius, aspect);
     const settle = 1 - Math.exp(-FOLLOW * dt);
