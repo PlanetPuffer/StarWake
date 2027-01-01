@@ -48,7 +48,7 @@ async function flown(t, { answer = async (file) => ({ ok: true, arrayBuffer: asy
   audio.resume();
   const ctx = fake.clock(), built = new Set(fake.nodes);
   const to = async (end) => { for (; ctx.currentTime < end; ctx.currentTime += 0.025) { timer.fire(); await new Promise(setImmediate); } };
-  const chain = (node) => { const way = []; for (let n = node; n && n.kind !== 'comp' && !way.includes(n); n = n.to?.[0]) way.push(n); return way.filter((n) => n.gain); };
+  const chain = (node) => { const way = []; for (let n = node; n && n.kind !== 'comp' && !way.includes(n); n = n.to?.[0]) way.push(n); return way.filter((n) => n.kind === 'gain'); };
   const sources = fake.nodes, paths = new Map();
   let seen = sources.length; // what runs from the start is no music
   // A source's way out, noted as it starts: it is unplugged once it is over.

@@ -26,7 +26,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'music'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -145,6 +145,7 @@ const warnings = () => [
   run('Hits', 'Drops of acid on you', 'The rogues’ cruiser spits on you: heard ten times a second at the most', 6, 0.1, 'dropOnYou', true),
   twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
+  twice('Warnings', 'Your hull is low', 'Your hull falls under a quarter', 'lowHull'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A seismic charge goes silent', 'The lamps of a Hegemony destroyer’s charge go out: its ring is 0.35 s away', 'silence'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),

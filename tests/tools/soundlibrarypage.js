@@ -20,7 +20,7 @@ export function install(entries, music) {
     let now = null;
     const unpack = ctx.decodeAudioData.bind(ctx);
     ctx.decodeAudioData = (bytes) => { const piece = unpack(bytes); unpacking.push(piece); return piece; };
-    return { now: (withPacks) => (now ??= createNow(ctx, destination, undefined, withPacks ? packs : undefined)) };
+    return { now: (withPacks) => (now ??= createNow(ctx, destination, withPacks ? { packs } : {})) };
   });
   const sounds = [];
   globalThis.soundLibrary = {
