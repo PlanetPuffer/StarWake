@@ -40,6 +40,10 @@ const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpan
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
 // The tails of the baked sounds (baked/voice.js): so many at once, the oldest drawn back over `back` seconds, as a rapid gun's is at its next shot; under a warning at `hushed`.
 const TAILS = Object.freeze({ most: 8, back: 0.05, hushed: 0.5, by: ['warn', 'alarm'] });
+// A sound holds its place for its body; what rings on after (`rings`) does not, but is still a source and a gain in the browser:
+// so many a bus, at a launch every tenth of a second as many as are still ringing past their bodies, the rest let go over `back` s.
+export const RINGING = 6;
+const LET_RING = Object.freeze({ back: 0.06 });
 const SPENT = 0.1; // seconds after a sound's end that its last fade is surely out
 // The room's echo: its delays (seconds, none a multiple of another), what each pass round keeps, how dull it gets (Hz), and its level.
 const ROOM = { delays: [0.0313, 0.0437, 0.0531, 0.0671], fade: 0.8, dull: 7000, level: 0.29 };
@@ -105,7 +109,7 @@ export function createMix(ctx, destination) {
       send.gain.value = b.room;
       duck.connect(send).connect(room);
     }
-    buses[name] = { input, heard: b.level, out: duck, wall: null, dull: false, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
+    buses[name] = { input, heard: b.level, out: duck, wall: null, dull: false, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -123,14 +127,34 @@ export function createMix(ctx, destination) {
     }
     return place;
   };
-  /** Sounds on `bus` at `t`; those over are to be unplugged. */
-  const count = (bus, t) => {
+  /** Those of `sounds` still at their `till` by `t` kept, the others handed to `on`. */
+  const keep = (sounds, t, till, on) => {
     let n = 0;
-    for (const sound of bus.playing) {
-      if (sound.end > t) bus.playing[n++] = sound;
-      else over.push(sound);
+    for (const sound of sounds) {
+      if (sound[till] > t) sounds[n++] = sound;
+      else on(sound);
     }
-    return (bus.playing.length = n);
+    return (sounds.length = n);
+  };
+  const spent = (sound) => over.push({ end: sound.rings, out: sound.out });
+  /** What of `bus` rings on beyond `RINGING` let go: the quietest, by what is left of its ring, and of those alike the oldest. */
+  const hush = (bus, t) => {
+    const loudness = (s) => (s.loud * (s.rings - t)) / (s.rings - s.end);
+    while (bus.ringing.length > RINGING) {
+      let least = null;
+      for (const sound of bus.ringing) if (!sound.sure && (!least || loudness(sound) < loudness(least))) least = sound;
+      if (!least) return;
+      bus.ringing.splice(bus.ringing.indexOf(least), 1);
+      least.out.gain.setTargetAtTime(0, t, LET_RING.back / 3);
+      over.push({ end: t + LET_RING.back, out: least.out });
+    }
+  };
+  /** Sounds holding a place on `bus` at `t`; one past its body rings on without, and what is over is to be unplugged. */
+  const count = (bus, t) => {
+    keep(bus.ringing, t, 'rings', spent);
+    const n = keep(bus.playing, t, 'end', (sound) => (sound.rings > t ? bus.ringing.push(sound) : spent(sound)));
+    hush(bus, t);
+    return n;
   };
   /** Every sound that is over by `t` unplugged, or the audio thread goes on asking it for its silence till it is collected. */
   const sweep = (t) => {
@@ -142,12 +166,12 @@ export function createMix(ctx, destination) {
     let least = null;
     for (const sound of bus.playing) if (!sound.sure && !(sound.loud >= least?.loud)) least = sound;
     if (!least) return false;
-    end(bus, least, t);
+    end(bus.playing, least, t);
     return true;
   };
-  /** `sound` of `bus` faded out from `t`. */
-  const end = (bus, sound, t) => {
-    bus.playing.splice(bus.playing.indexOf(sound), 1);
+  /** `sound`, one of `sounds` (a bus's `playing` or `ringing`), faded out from `t`. */
+  const end = (sounds, sound, t) => {
+    sounds.splice(sounds.indexOf(sound), 1);
     sound.out.gain.setTargetAtTime(0, t, TURN);
     over.push({ end: t, out: sound.out });
   };
@@ -185,14 +209,14 @@ export function createMix(ctx, destination) {
       tails.push({ end: t + dur, out: g, gun, level: g.gain.value, hushed: t < quietTill });
       return g;
     },
-    /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
-    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false, of = null } = {}) {
+    /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), heard for `rings` in all, or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
+    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false, of = null, rings = dur } = {}) {
       const bus = buses[name];
       if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
       sweep(t);
       if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
       const g = ctx.createGain();
-      bus.playing.push({ end: t + dur, out: g, loud: near * level, sure, of });
+      bus.playing.push({ end: t + dur, rings: t + Math.max(dur, rings), out: g, loud: near * level, sure, of });
       const here = near >= 0.98 && Math.abs(side) < 0.05;
       g.gain.value = near * level * (here ? 1 : EVEN);
       g.connect(here ? bus.input : placeOf(bus, near, side));
@@ -216,7 +240,7 @@ export function createMix(ctx, destination) {
     /** What plays `of` one that is gone, by its id, ends at `t`. */
     cut(of, t) {
       for (const bus of Object.values(buses)) {
-        for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
+        for (const sounds of [bus.playing, bus.ringing]) for (const sound of sounds.filter((s) => s.of === of)) end(sounds, sound, t);
         if (!bus.downs.some((d) => d.of === of)) continue; // and what gave way to it comes back
         const at = Math.min(1, ...bus.downs.filter((d) => d.from < t && t <= d.until).map((d) => d.to));
         bus.downs = bus.downs.filter((d) => d.of !== of);
