@@ -368,3 +368,17 @@ test('with the baked sounds, which ring longer, as many are heard as with the pl
   const plain = heard(false), baked = heard(true);
   assert.ok(baked.launches >= plain.launches && baked.others >= plain.others, `${JSON.stringify(baked)} against ${JSON.stringify(plain)}`);
 });
+
+test("the tails a cut warning hushed come back with the buses, and another warning's stay hushed", () => {
+  const { mix, ctx } = mixed(), to = (tail) => tail.gain.events.at(-1)?.v ?? tail.gain.value;
+  const before = mix.tail('yours', 0, 5, {});
+  mix.duck('warn', 0, 4, 'boss');
+  const under = mix.tail('yours', 0, 5, {});
+  ctx.currentTime = 0.5;
+  mix.cut('boss', 0.5);
+  assert.deepEqual([to(before), to(under), to(mix.tail('yours', 0.5, 1, {}))], [1, 1, 1]);
+  mix.duck('alarm', 0.5, 4, 'trap');
+  mix.duck('warn', 0.5, 1, 'other');
+  mix.cut('other', 0.6);
+  assert.ok(to(before) < 1 && to(mix.tail('yours', 0.6, 1, {})) < 1);
+});

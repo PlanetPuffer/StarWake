@@ -203,10 +203,10 @@ export function createMix(ctx, destination) {
       const before = gun && tails.find((other) => other.gun === gun);
       if (before) drawBack(before, t);
       if (tails.length >= TAILS.most) drawBack(tails[0], t);
-      const g = ctx.createGain(), here = near >= 0.98 && Math.abs(side) < 0.05;
-      g.gain.value = level * (here ? 1 : EVEN) * (t < quietTill ? TAILS.hushed : 1);
+      const g = ctx.createGain(), here = near >= 0.98 && Math.abs(side) < 0.05, full = level * (here ? 1 : EVEN), hushed = t < quietTill;
+      g.gain.value = full * (hushed ? TAILS.hushed : 1);
       g.connect(here ? buses[name].input : placeOf(buses[name], near, side));
-      tails.push({ end: t + dur, out: g, gun, level: g.gain.value, hushed: t < quietTill });
+      tails.push({ end: t + dur, out: g, gun, level: full, hushed });
       return g;
     },
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), heard for `rings` in all, or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
@@ -245,6 +245,12 @@ export function createMix(ctx, destination) {
         const at = Math.min(1, ...bus.downs.filter((d) => d.from < t && t <= d.until).map((d) => d.to));
         bus.downs = bus.downs.filter((d) => d.of !== of);
         turn(bus, t, at);
+      }
+      quietTill = Math.max(0, ...Object.values(buses).flatMap((bus) => bus.downs).filter((d) => TAILS.by.includes(d.kind)).map((d) => d.until));
+      if (t < quietTill) return;
+      for (const tail of tails.filter((other) => other.hushed)) {
+        tail.out.gain.setTargetAtTime(tail.level, t, TURN);
+        tail.hushed = false;
       }
     },
     /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`, or till what is `of` that is cut. */
