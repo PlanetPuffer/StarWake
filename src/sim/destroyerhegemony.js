@@ -8,7 +8,10 @@ const ROOM = REACH + 14; // what it keeps between its middle and the face of any
 const SEES = 420;        // how far off it starts round what is in its way
 const AHEAD = Math.cos(Math.PI / 3); // one that cannot turn goes on only while its mark is this far ahead of it
 const TIGHT = REACH + 4; // what it makes do with where ROOM leaves it no way at all
-const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _off = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
+const _to = new Vector3(), _way = new Vector3(), _push = new Vector3(), _bent = new Vector3(), _nose = new Vector3(), _near = [], _friends = [];
+/** What is about it this step, in plain numbers (a number handed back from a call is made on the heap): five to each, the way to its middle, how far off that is and how far its face reaches. */
+const _seen = [];
+let _count = 0, _along = 0, _room = 0; // how far on, and how wide of a face, `clear` is asked to look
 /** The ways it may try round what is in its way: spread evenly over every side. */
 const WAYS = Object.freeze(Array.from({ length: 128 }, (_, i) => {
   const y = 1 - (2 * i + 1) / 128, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
@@ -28,12 +31,12 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
     _friends.length = _near.length = 0;
     for (const e of sim.enemies) if (e !== ship && e.alive && e.plates) _friends.push((e.bulk ??= { pos: e.flight.position, velocity: e.flight.velocity, radius: e.radius }));
     sim.obstacleGrid.query(f.position, SEES, _near);
-    for (const o of sim.bodies) _near.push(o);
-    const room = wayRound((ship.way ??= _to.clone()), f, far - middle);
-    for (const o of _near) pace = Math.min(pace, short(f, o, params, room));
+    look(f, sim.bodies, look(f, _near, 0));
+    const room = wayRound((ship.way ??= _to.clone()), far - middle);
+    pace = short(pace, params, room);
     // The push off what is about (its own kind, a capital's hull) bends that way, but never into what the way was chosen to miss.
     _bent.copy(_way).addScaledVector(helm.avoidance(ship, sim, _push, _friends), 2).normalize();
-    if (clear(f, _bent, far - middle, room)) _way.copy(_bent);
+    if (clear(_bent)) _way.copy(_bent);
   }
   helm.steerToward(f, _way, c);
   c.throttle = helm.throttleFor(f, params, pace);
@@ -41,12 +44,23 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
 }
 /** How far the face of `o` reaches: a big body's heat or ground, a rock's side. */
 const faceOf = (o) => o.harm ?? o.radius;
-/** Whether the way `dir` from `f` meets nothing of `_near` over the next `along` units, `room` kept from each face; from one already nearer than that it must not close. */
-function clear(f, dir, along, room) {
-  for (const o of _near) {
+/** Takes down what of `list` is near enough to matter, after the `n` already taken; returns how many there are now. */
+function look(f, list, n) {
+  const p = f.position;
+  for (const o of list) {
     if (o.alive === false) continue;
-    const keep = faceOf(o) + room, d = _off.subVectors(o.pos, f.position).length(), on = _off.dot(dir);
-    if (d - keep > SEES || on <= 0 || on - keep > along) continue;
+    const x = o.pos.x - p.x, y = o.pos.y - p.y, z = o.pos.z - p.z, d = Math.sqrt(x * x + y * y + z * z), face = faceOf(o);
+    if (d - face - ROOM > SEES) continue;
+    const i = n++ * 5;
+    _seen[i] = x; _seen[i + 1] = y; _seen[i + 2] = z; _seen[i + 3] = d; _seen[i + 4] = face;
+  }
+  return (_count = n);
+}
+/** Whether the way `dir` meets nothing it has seen over the next `_along` units, `_room` kept from each face; from one already nearer than that it must not close. */
+function clear(dir) {
+  for (let i = 0; i < _count * 5; i += 5) {
+    const keep = _seen[i + 4] + _room, d = _seen[i + 3], on = _seen[i] * dir.x + _seen[i + 1] * dir.y + _seen[i + 2] * dir.z;
+    if (on <= 0 || on - keep > _along) continue;
     if (d <= keep || d * d - on * on < keep * keep) return false;
   }
   return true;
@@ -55,24 +69,27 @@ function clear(f, dir, along, room) {
  * Sets `_way`: on to its mark if that way is clear, else the clear way nearest to it and to the `last` it took (so that it does not swither between two),
  * round the side of what is there or back out of it. `last` is kept. Returns the room that way keeps.
  */
-function wayRound(last, f, along) {
+function wayRound(last, along) {
+  _along = along;
   for (let room = ROOM; room >= TIGHT; room -= ROOM - TIGHT) {
-    if (clear(f, _to, along, room)) { last.copy(_way.copy(_to)); return room; }
+    _room = room;
+    if (clear(_to)) { last.copy(_way.copy(_to)); return room; }
     let best = -Infinity;
-    for (const dir of WAYS) {
-      const score = dir.dot(_to) + dir.dot(last);
-      if (score > best && clear(f, dir, along, room)) { best = score; _way.copy(dir); }
+    for (let i = 0; i < WAYS.length; i++) { // (by number: a frozen list walked by its iterator makes a result a step of it)
+      const dir = WAYS[i];
+      const score = dir.x * (_to.x + last.x) + dir.y * (_to.y + last.y) + dir.z * (_to.z + last.z);
+      if (score > best && clear(dir)) { best = score; _way.copy(dir); }
     }
     if (best > -Infinity) { last.copy(_way); return room; }
   }
   return TIGHT; // shut in on every side: on towards its mark, as slowly as `short` lets it
 }
-/** The most it may make now and still stop `room` short of `o`, along its nose or as it drifts. */
-function short(f, o, params, room) {
-  if (o.alive === false) return Infinity;
-  const keep = faceOf(o) + room, d = _off.subVectors(o.pos, f.position).length(), gap = d - keep;
-  if (gap > SEES) return Infinity;
-  const on = _off.dot(_nose), by = d * d - on * on;
-  if (on <= 0 || by >= keep * keep) return Infinity; // it passes it
-  return gap <= 0 ? (on < 0.25 * d ? params.maxSpeed * 0.3 : 0) : Math.sqrt(params.accel * 0.5 * Math.max(0, on - Math.sqrt(keep * keep - by)));
+/** The most of `pace` it may make now and still stop `room` short of all it has seen, along its nose or as it drifts. */
+function short(pace, params, room) {
+  for (let i = 0; i < _count * 5; i += 5) {
+    const keep = _seen[i + 4] + room, d = _seen[i + 3], gap = d - keep, on = _seen[i] * _nose.x + _seen[i + 1] * _nose.y + _seen[i + 2] * _nose.z, by = d * d - on * on;
+    if (on <= 0 || by >= keep * keep) continue; // it passes it
+    pace = Math.min(pace, gap <= 0 ? (on < 0.25 * d ? params.maxSpeed * 0.3 : 0) : Math.sqrt(params.accel * 0.5 * Math.max(0, on - Math.sqrt(keep * keep - by))));
+  }
+  return pace;
 }
