@@ -10,6 +10,8 @@ export const CALM = Object.freeze([
 
 /** The fight's. */
 export const FIGHT = Object.freeze({ name: 'orchestra-fight', file: 'orchestra-fight.dc4cd5cc.pack' });
+/** How loud each kind is played: 2 dB down and 2 up, so that a hot fight, where blasts and warnings take their share of the speaker, is louder than calm flight (tests/fightloud.test.js). */
+export const LOUD = Object.freeze({ calm: 0.8, fight: 1.26 });
 
 /** `draw()`, the next of `pieces`: a bag of their cards, shuffled by `rng` (core/rng.js) so that none comes twice running, while there is another. */
 export function createTurns(pieces, rng) {

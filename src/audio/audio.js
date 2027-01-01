@@ -29,7 +29,7 @@ import { createBars } from './recorded.js';
 import { SECTOR, calmly, ordinary, partOf } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
-import { CALM, FIGHT, createTurns } from './turns.js';
+import { CALM, FIGHT, LOUD, createTurns } from './turns.js';
 import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
 import { createWaiting } from './waiting.js';
 import { createRng } from '../core/rng.js';
@@ -300,7 +300,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
   });
 
   const band = createBand(kit, mix.bus('music'));
-  const bars = createBars(), fight = createFight(ctx, mix.bus('recorded'), bars), calm = createCalm(ctx, mix.bus('recorded'), createRng(0).fork('music:phrases'), undefined, bars);
+  const recorded = (level) => { const g = ctx.createGain(); g.gain.value = level; g.connect(mix.bus('recorded')); return g; };
+  const bars = createBars(), fight = createFight(ctx, recorded(LOUD.fight), bars), calm = createCalm(ctx, recorded(LOUD.calm), createRng(0).fork('music:phrases'), undefined, bars);
   let music = null, asked = null; // whose music it is, and where it stands
   let stretch = null;             // what plays this stretch of calm flight, 'pack' or 'band'; null, not settled yet
   let battle = null, won = false; // and this ordinary fight, with its breathers, until it is over; and whether it is won

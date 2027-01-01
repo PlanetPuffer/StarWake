@@ -7,7 +7,7 @@ import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { MESSAGES } from '../src/audio/baked/messages.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
-import { cutOf, DIP, DUCKS, TURNS } from '../src/audio/mix.js';
+import { BUSES, cutOf, DIP, DUCKS, MUSIC_DIP, TURNS } from '../src/audio/mix.js';
 import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
@@ -71,7 +71,7 @@ function turned(warned, n, bus, tail) {
   return at;
 }
 /** `x` less what the warnings `warned` cut of it (mix.js `cutOf`): the browser's bandpass, its figures new every 128 samples. */
-function dipped(x, warned) {
+function dipped(x, warned, down = TURNS) {
   const y = new Float32Array(x.length), wide = ({ duck }) => duck.q ?? DIP.q, stands = standing(warned.filter(({ duck }) => duck.dip), x.length, (a, b) => wide(a) - wide(b) || b.duck.dip - a.duck.dip || b.from - a.from);
   for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, c = 0, k = 0, norm = 1, less = 0, back = 0.25; i < x.length; i++) {
     const one = stands[i], { take, Q } = one && i % 128 === 0 ? cutOf(one.duck.dip, wide(one)) : {};
@@ -80,7 +80,7 @@ function dipped(x, warned) {
       norm = 1 + bend; k = bend / norm; c = (2 * cos(w)) / norm;
       back = one.duck.after;
     }
-    less += ((one ? cutOf(one.duck.dip).take : 0) - less) / (RATE * (one ? TURNS : back));
+    less += ((one ? cutOf(one.duck.dip).take : 0) - less) / (RATE * (one ? down : back));
     const band = k * (x[i] - x2) + c * y1 - ((2 - norm) / norm) * y2;
     y[i] = x[i] - less * band;
     x2 = x1; x1 = x[i]; y2 = y1; y1 = band;
@@ -89,9 +89,9 @@ function dipped(x, warned) {
 }
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
- * those of later builds as loud as the plain one they stand for.
+ * those of later builds as loud as the plain one they stand for. `music`: recorded music as it comes to its bus, played under it all.
  */
-export function fight(list, seconds) {
+export function fight(list, seconds, music = null) {
   const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], r = dice(5);
   for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
@@ -115,6 +115,10 @@ export function fight(list, seconds) {
     const share = turned(warned, x.length, bus, tail), y = x.map((v, i) => v * share[i]);
     put(rest, DIP.buses.includes(bus) ? dipped(y, warned) : y);
   }
+  if (music) {
+    const share = turned(warned, rest.length, 'recorded', 1), kept = MUSIC_DIP.beside.reduce((y, by) => dipped(y, warned.map((one) => ({ ...one, f: one.f * by, duck: { ...one.duck, ...(one.duck.dip && { dip: MUSIC_DIP.dip, q: MUSIC_DIP.q, after: MUSIC_DIP.after }) } })), MUSIC_DIP.down), music.subarray(0, rest.length).map((v, i) => v * share[i] * BUSES.recorded.level));
+    put(rest, kept);
+  }
   return [[warns, warns], [rest, rest]];
 }
 
@@ -128,10 +132,11 @@ export const THICK = {
   'a dogfight': [...ON_YOU, ...every(0.3, 0, 9, 'hullHeavy', { near: 0.55 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.55 })],
   'a fleet battle': [...ON_YOU, ...every(0.33, 0.1, 9, 'hullLight', { near: 0.3 }), ...every(1, 0.2, 9, 'shield', { near: 0.6 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.45 }), ...every(1.5, 0.4, 9, 'missileHit', { near: 0.3 }), [1.2, 'bigBlast', { near: 0.6 }]],
 };
-/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` where it is clearest, dB. */
-export function clearOf(warning, where) {
+/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` (none, over nothing else), and recorded `music` under that, where it is clearest, dB. */
+export function clearOf(warning, where, music) {
   const until = Math.max(...warning.map(([at]) => at)) + 0.1;
-  return over(...fight([...warning, ...THICK[where]], 9), 2, Math.max(until, 2.34)).by;
+  const end = Math.max(until, 2.34);
+  return over(...fight([...warning, ...(THICK[where] ?? [])], 9, music).map(([ear]) => { const x = ear.subarray(0, (end + 0.1) * RATE); return [x, x]; }), 2, end).by;
 }
 /** The warnings as they come in a fight, by what they are. */
 export const WARNINGS = {
