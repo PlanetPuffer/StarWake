@@ -13,8 +13,8 @@ const NAVIES = ['hegemony', 'compact'];
 /** The guns of each kind of damage, the best of them counts for it. Explosives have no gun (the seeker and its like wait for their charges). */
 const KINDS = { energy: ['pulse', 'beamcarbine'], kinetic: ['needlegun', 'scatter'], acid: ['acidsprayer'] };
 /**
- * The aim is two thirds (the spec's build 5) and is MISSED: the best kind's time over the slowest's is 0.48 for the Hegemony's (the scatter gun, 15 s: all its pellets in a hull that size) and
- * 0.65 for the Compact's (the acid sprayer, 22 s, to the pulse gun's 33), 24 fights each. A guard against worse, not the aim: to be raised to 2 / 3 when guns or hulls are settled.
+ * The best kind's time over the slowest's is 0.48 for the Hegemony's (the scatter gun, 15 s: all its pellets in a hull that size, from close by) and 0.65 for the Compact's (the acid sprayer, 22 s,
+ * to the pulse gun's 33), 24 fights each: under the two thirds the spec's build 5 aimed at, and accepted. A guard against worse.
  */
 const NO_WORSE = { hegemony: 0.45, compact: 0.62 };
 for (const navy of NAVIES) test(`${navy}: every kind of gun breaks it within 40 s, and the kinds stand no further apart than they did`, () => {

@@ -13,6 +13,7 @@ import { createSim } from '../src/sim/world.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
+const TAKES = WAVE_WEIGHT.destroyercompact; // (the other navy's the same)
 const SEEDS = 2000, IN = { hegemony: { kind: 'rival', sides: ['hegemony'] }, compact: { kind: 'rival', sides: ['compact'] } };
 const BOTH = { kind: 'border', sides: ['hegemony', 'compact'] }, BLOOM_EDGE = { kind: 'border', sides: ['compact', 'bloom'] };
 /** Sector `s`'s waves from `seed` as the game plans them, with (`destroyers`) or without. */
@@ -43,7 +44,7 @@ test('it takes one wave before the last, its own weight of it, and nothing else 
   let seen = 0, led = 0, small = 0;
   for (const [you, territory] of WHO) for (const s of [5, 8, 12]) for (const twist of [null, 'bounty', 'elite']) for (let seed = 1; seed <= 150; seed++) {
     const was = plan(seed, s, { territory, you, twist, destroyers: null }), now = plan(seed, s, { territory, you, twist });
-    const spared = was.slice(0, -1).some((g) => !g.some((x) => x.lead || x.ace || x.elite || x.side === 'rogue') && weigh(g) >= 9 && g.some((x) => x.side !== you && ['hegemony', 'compact'].includes(x.side)));
+    const spared = was.slice(0, -1).some((g) => !g.some((x) => x.lead || x.ace || x.elite || x.side === 'rogue') && weigh(g) >= TAKES + 2 && g.some((x) => x.side !== you && ['hegemony', 'compact'].includes(x.side)));
     assert.equal(now.length, was.length);
     now.forEach((groups, w) => {
       const where = `seed ${seed}, sector ${s}, ${you} in ${territory.sides}, wave ${w}`, mine = groups.filter((g) => isDestroyer(g.role));
@@ -58,7 +59,7 @@ test('it takes one wave before the last, its own weight of it, and nothing else 
       assert.ok(!groups.some((g) => g.lead), `${where}: no lone elite beside it`);
       if (was[w].some((g) => g.lead)) { led++; assert.ok(!spared || now.filter((g) => has(g)).length > 1, `${where}: an elite's place only with no other wave for the first`); }
       const ships = was[w].filter((g) => (g.role === 'gunboat' || g.role === 'frigate') && !g.lead);
-      if (!was[w].some((g) => g.lead) && ships.length && weigh(ships) <= 7) { small++; assert.ok(!groups.some((g) => g.role === 'gunboat' || g.role === 'frigate'), `${where}: gunboats and frigates go first`); }
+      if (!was[w].some((g) => g.lead) && ships.length && weigh(ships) <= TAKES) { small++; assert.ok(!groups.some((g) => g.role === 'gunboat' || g.role === 'frigate'), `${where}: gunboats and frigates go first`); }
     });
   }
   assert.ok(seen > 1000 && led > 50 && small > 50, `${seen} seen, ${led} in an elite's place, ${small} with small ships`);

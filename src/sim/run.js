@@ -673,7 +673,7 @@ const ESCORTS = new Set(['pulsedrone']);
  * shut, 10 to 12; the first two weigh a little more, or an unaligned pilot's kill time goes over its band. A navy's destroyer's
  * is what leaves the wave it comes in (see destroyerwaves.js).
  */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11, destroyerhegemony: 10, destroyercompact: 10 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11, destroyerhegemony: 8, destroyercompact: 8 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();

@@ -317,8 +317,8 @@ whole. Each tool's own header says more.
   and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
   said there (see that file).
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
-- `node tests/tools/destroyerduel.mjs [--navies hegemony,compact] [--hands weak,average,good] [--guns pulse] [--seconds seeker] [--seeds 24] [--sector 8] [--drones 1] [--hull 1.5] [--shield 1]`:
-  how long a destroyer lasts alone against one pilot, and what is shot off it first, for a change to its hull, shield or parts (see that file)
+- `node tests/tools/destroyerduel.mjs [--navies hegemony,compact] [--hands weak,average,good] [--guns pulse] [--seconds seeker] [--seeds 24] [--sector 8] [--drones 1] [--hull 1.5] [--shield 1] [--hunts 1] [--work 1]`:
+  how long a destroyer lasts alone against one pilot, and what is shot off it first, for a change to its hull, shield or parts (see that file); `--work 1`: its work in the curve's model (`DESTROYER_WORK`), measured beside ships the model is right about
 - `node tests/tools/destroyersectors.mjs [--navies hegemony,compact] [--sectors 5,8,12] [--hands weak,average,good] [--seeds 100] [--from 1] [--guns pulse] [--idle]`:
   the ordinary sectors a destroyer comes to, flown with it and without: won, harm a minute, and the time and harm of the wave it is in, for a change to its weight, odds, hull or attacks
 - `node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1] [--only ours|theirs] [--weights 4,11]`: fleet battles with destroyers
