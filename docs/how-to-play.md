@@ -31,7 +31,8 @@ and only to slowing down.
 
 ## Settings
 
-**Settings**, on the title and the pause screen, has three tabs. **Sound**: the on/off switch, a slider for the whole
+**Settings** (on the title and the pause screen, and a small button in the corner of the hangar and the other screens
+between runs, aboard a capital and in the warp) has three tabs. **Sound**: the on/off switch, a slider for the whole
 game and one for each kind of sound, each with a button that plays an example, and **Back to normal**. The warnings
 slider is the one that tells you of missiles. **Graphics**: quality (Low for a computer that stutters or runs hot),
 frame rate (60, or the display's own: smoother on a fast screen, and a good deal hotter) and strange sights (Less

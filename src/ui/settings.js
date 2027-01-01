@@ -1,4 +1,5 @@
-// The settings page, opened from the title and the pause screen: Sound, Graphics and Controls, a tab each. The markup
+// The settings page, opened from the title, the pause screen and the corner button (settingsbutton.js): Sound,
+// Graphics and Controls, a tab each. The markup
 // is in the page template; this makes a row for each slider, shows what the settings now are and says what was asked
 // for. Nothing is kept here: a press is handed to main.js, which sets it back through `setVolume` and the rest.
 // Tab and the arrows reach everything: Up and Down go from control to control, Left and Right too but on a slider,
