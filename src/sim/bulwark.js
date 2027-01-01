@@ -297,13 +297,13 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     if (b.gun) {
       const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, far = hypot2(x - p.x, z - p.z);
       let on = b.gun.alive && reaches(b, b.gun, far, VOLLEY.off + half) ? b.gun : null, left = on ? 0 : Math.max(0, far - VOLLEY.least - half);
-      const dx = (x - p.x) / far, dz = (z - p.z) / far, at = left > LEADS ? aside(b, p.x + dx * LEADS, p.z + dz * LEADS, -dz, dx) : null; // (round what is on its way there)
+      const dx = (x - p.x) / far, dz = (z - p.z) / far, at = left > LEADS ? aside(b, p.x + dx * LEADS, p.z + dz * LEADS, -dz, dx) : null, ends = left === 0 || Boolean(at?.bars); // (round what is on its way there; `ends`: it gets no nearer)
       b.off = true;
       if (halts(b, at?.bars, -far, dt)) return;
       if (left > 0 && stays(b)) [on, left] = [b.gun.alive && reaches(b, b.gun, far, Infinity) ? b.gun : null, 0]; // (from where it is, then)
       if (left > LEADS) goes(b, at.x, at.z, dt); else goes(b, x, z, dt, far - left); // (in reach of it, it stands and turns to it)
       works(b, on, dt);
-      if (left === 0 && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
+      if (ends && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
         b.passed.add(b.gun);
         b.gun = null;
         backOn(pack, b);

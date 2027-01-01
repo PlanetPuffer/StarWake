@@ -400,7 +400,7 @@ for (const [how, does] of [['goes there', 'it walks on'], ['goes by', 'it waits 
       return b.far > went[spot] + 20 || car.dmg.hull < car.dmg.hullMax;
     });
     const what = `${how}: ${near.toFixed(1)} off it, stood ${stood.toFixed(1)} s`;
-    assert.ok(aims === 0 && !left, `${what}: at it ${aims} steps, its pack left ${left}, held up ${held} s`);
+    assert.ok(aims === 0 && !left && (how !== 'goes there' || held === 0), `${what}: at it ${aims} steps, its pack left ${left}, held up ${held} s`);
     if (how === 'comes to stand') assert.ok(near > 0 && car.dmg.hull < car.dmg.hullMax, `${what}: then it fires at it`);
     else assert.ok(b.far > went[spot] + 20, `${what}: it gets on`);
     if (how === 'goes there') assert.ok(stood < 2, what);
@@ -550,6 +550,19 @@ test('on its way to a gun as well: one it has no way round holds it there, and t
     assert.ok(row.includes(aims[0]) && near > 0, `it halts before them, ${near.toFixed(1)} off`);
     if (sheltered) assert.ok(b.passed.has(gun), 'it gives that one up'); else assert.ok(aims.at(-1) === gun, `then at the gun: ${aims.map((e) => e.role ?? e.stand?.kind)}, gun ${gun.role}, given up ${b.passed.has(gun)}`);
   }
+});
+
+test('held up for good before one gun, it does not give up another that it has a way to', () => {
+  const sim = assault({ seed: 2, base: BASES.full }), b = first(sim), p = b.ship.flight.position, whole = () => { b.ship.dmg.hull = b.ship.dmg.hullMax; for (const { ship } of sim.baseFight.guns.guns) if (!ship.ai.drive) ship.dmg.hull = ship.dmg.hullMax = 1e6; };
+  for (const o of sim.baseFight.packs.flatMap((k) => k.bells)) if (o !== b) o.ship.alive = false;
+  for (const e of sim.enemies) if (e.friendly && e.ai?.drive) e.alive = false;
+  fly(sim, 60, () => { whole(); return b.gun && flat(b.gun.flight.position, p) > VOLLEY.off + 25; });
+  const { gun } = b, from = flat(gun.flight.position, p);
+  sim.standing.push({ alive: true, radius: gun.radius + 8, flight: gun.flight, dmg: gun.dmg, stand: { kind: 'shell' } }); // (nothing it sends gets there)
+  b.held = { gun: {}, on: -50, s: 21, free: 0, over: true };
+  fly(sim, 6, whole);
+  assert.ok(b.gun === gun && !b.passed.has(gun), 'it is still on its way to that');
+  assert.ok(flat(gun.flight.position, p) < from - 2, `and walks there: ${from.toFixed(1)}, then ${flat(gun.flight.position, p).toFixed(1)}`);
 });
 
 test('wherever one has parked on its lane, it is never in that nor in a building, and gets on or fires', () => {

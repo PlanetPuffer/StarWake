@@ -724,8 +724,8 @@ off than from others (its plan's `ground`, 13.5), since that is longer than its 
   vehicle and, looked at every 3 units, the way from where it stands (`aside`, `src/sim/bulwark.js`): as far off what is built as its lane keeps (7), off the wall, and out of every vehicle. With no such place
   it leaves out where vehicles are only going to, and walks on: they give way. With no way round either it
   is held up, and stands: before one that drives (`passing`) it only waits; one that stands there it settles before, and its volleys go for that (`halts`). It is held up for 20 s at most, in all, whatever the
-  vehicles do meanwhile (one record, `held`, for its lane and its way to a gun; it ends only once it has got on by 10 units), and no longer at once where none of its missiles gets at what stands there. Then it
-  goes on with its marks from where it stands: the gun it was on its way to (one it cannot hit from there it gives up), else the wall or the tower; and its pack goes on without it. Till then its pack waits
+  vehicles do meanwhile (one record, `held`, for its lane and its way to a gun; it ends only once it has got on by 10 units), and that is over at once where none of its missiles gets at what stands there. Then it
+  goes on with its marks from where it stands: the gun it was on its way to (one it cannot hit from there it gives up, while it has no way to it), else the wall or the tower; and its pack goes on without it. Till then its pack waits
   behind it. Once its way has been free by then for 3 s on end it walks on (chosen over staying there for good, since a vehicle may be gone a second later; the 3 s keep it from going to and fro
   between the two), and it leads its pack again once it has got on by those 10 units.
 - A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
