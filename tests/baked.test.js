@@ -8,9 +8,11 @@ import { bake } from '../src/audio/baked/bake.js';
 import { loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { ORDER, USERS, soundOf } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, soundOf, userOf } from '../src/audio/baked/users.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
+import { ATTACKS } from '../src/sim/fortattacks.js';
+import { KEEP } from '../src/sim/walkerkeep.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -25,6 +27,15 @@ for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked,
   }
   for (const x of takes) assert.ok(Math.abs(loudest([x], 0.1) + 16) < 0.5, `${loudest([x], 0.1)} LUFS`);
   takes.forEach((x, i) => { assert.deepEqual(x, again.takes[i]); for (const y of takes.slice(i + 1)) assert.notDeepEqual(x, y); });
+});
+
+test("a flak ring's ticks are as long as the game gives you, the Keep's and the Storm Fort's", () => {
+  for (const [{ warn }, recipe] of [[KEEP.flak, 'findsKeep'], [ATTACKS.flak, 'findsFort']]) {
+    assert.equal(FINDS[recipe], warn);
+    assert.equal(USERS[userOf('walkerFinds', warn)].recipe, recipe);
+    const [x] = bake(recipe).takes, last = x.findLastIndex((v) => Math.abs(v) > 0.05) / 48000;
+    assert.ok(last > warn * 0.93 && last <= warn, `its last tick ends at ${last.toFixed(2)} s`);
+  }
 });
 
 test('every user has a recipe, a sound of the game and a level, and every recipe a user', () => {

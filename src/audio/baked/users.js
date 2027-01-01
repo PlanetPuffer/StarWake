@@ -13,11 +13,13 @@ const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, r
 export const LOCKS = Object.freeze([
   { f: 380, parts: [5, 3], at: 1800 }, { f: 520, parts: [3, 2], at: 1560 }, { f: 660, parts: [3, 2], at: 1980 }, { f: 800, parts: [3, 2], at: 2400 },
 ]);
+/** The ticks of a flak ring closing where you are going, by how long the Keep's and the Storm Fort's give you, seconds (sim: `warn`). */
+export const FINDS = Object.freeze({ findsKeep: 1.3, findsFort: 1 });
 /** Which of them a lock that far on (0 to 1) is nearest to. */
 export const lockOf = (progress) => Math.round(Math.max(0, Math.min(1, progress)) * (LOCKS.length - 1));
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -76,6 +78,16 @@ export const USERS = Object.freeze({
   'hail.compact': use('hailCompact'),
   'hail.hegemony': use('hailHegemony'),
   swarmOrders: use('objective'),
+  recording: use('recording'),
+  siren: use('siren'),
+  townSiren: use('townSiren'),
+  'horn.ours': use('hornOurs'),
+  'horn.theirs': use('hornTheirs'),
+  'walkerFinds.keep': use('findsKeep'),
+  'walkerFinds.fort': use('findsFort'),
+  wardenLamps: use('wardenLamps'),
+  lockTone: use('lockTone'),
+  paint: use('paint'),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -83,6 +95,8 @@ const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' ||
 const KINDS = {
   lockWarn: (progress) => `lockWarn.${lockOf(progress)}`,
   hail: (side) => (side === 'hegemony' ? 'hail.hegemony' : 'hail.compact'),
+  horn: (yours) => (yours ? 'horn.ours' : 'horn.theirs'),
+  walkerFinds: (seconds) => (seconds < (FINDS.findsKeep + FINDS.findsFort) / 2 ? 'walkerFinds.fort' : 'walkerFinds.keep'),
   hit: struck,
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),

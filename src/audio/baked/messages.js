@@ -2,7 +2,7 @@
 // has to be learnt again. Nothing of them is left out for a warning's sake (`gives`), as they are what the rest gives way to.
 import { blank, boil, dies, drive, even, falls, filter, mix, noise, plate, put, RATE, ring, shape, strike, sub, times } from './dsp.js';
 import { puff } from './layers.js';
-import { LOCKS } from './users.js';
+import { FINDS, LOCKS } from './users.js';
 
 const { max, min, PI, sin } = Math;
 /** A note of `parts`, [times the note, loudness], from `f` (a number or a function of seconds); two of each a hair apart, so that it lives. */
@@ -30,6 +30,12 @@ const speaker = (x, hard = 1.8) => even(filter(filter(filter(drive(even(x), hard
 function channel(r, seconds, voice, end, hiss = 0.16) {
   const air = shape(times(even(filter(noise(seconds, r), 'band', 1700, 0.5)), boil(seconds, r, 34, 0.35)), held(0.012, end, 0.006)), key = (f) => even(filter(seat(r, 0.05, f, { t60: 0.03, weight: 0.2 }), 'low', 4200));
   return mix(seconds, [air, hiss], [speaker(voice), 1], [key(760), 0.4], [key(560), 0.3, end], [puff(r, 0.05, 'band', 1500, 0.6, 0.035, 0), 0.3, end + 0.004]);
+}
+
+/** A great horn blown over a field: its note and a fifth on that, the lips buzzing, brighter as the breath comes. */
+function blown(r, seconds, f) {
+  const swell = held(0.09, seconds, seconds * 0.35), tone = note(seconds, f, REED, 0.007), fifth = note(seconds, f * 1.5, REED.slice(0, 4), 0.007);
+  return mix(seconds, [shape(filter(drive(mix(seconds, [tone, 1], [fifth, 0.4]), 1.6, 0.1), 'low', (t) => f * (4 + 8 * swell(t)), 0.7), swell), 1], [shape(even(filter(noise(seconds, r), 'band', f * 3, 1.2)), swell), 0.08]);
 }
 
 const late = (seconds, x, at) => put(blank(seconds), x, 1, at);
@@ -62,4 +68,33 @@ export const MESSAGES = {
     const one = (long, sag) => shape(speaker(note(long, (t) => 311 * (1 - sag * t), horn(6), 0.002), 1), held(0.006, long, 0.03)), steel = () => even(ring(0.16, strike(0.0015, r, 0.6), plate(r, 210, { top: 2600, t60: 0.14, most: 16 })));
     return mix(0.7, ...[0, 0.2, 0.4].flatMap((at, i) => [[one(i < 2 ? 0.11 : 0.27, i < 2 ? 0 : 0.5), 1, at], [steel(), 0.35, at]]));
   } },
+  recording: { takes: 1, room: 'cabin', gives: 0, wet: -17, low: 0.01, air: 0.1, tail: 0.2, make(r) { // the same soft low note, swelling and dying, on an old channel
+    const s = 1.2, swell = (t) => min(1, t / 0.25) ** 2 * min(1, max(0, (1.1 - t) / 0.75));
+    return channel(r, s, shape(note(s, (t) => 294 * (1 + 0.003 * sin(2 * PI * 5 * t)), GLASS, 0.005), swell), 1.1, 0.13);
+  } },
+  siren: { takes: 1, room: 'open', gives: 0, wet: -14, low: 0.01, air: 0.5, tail: 0.5, make() { // the same two climbs, an octave and a little each, off a hard horn
+    const climb = shape(speaker(note(0.47, (t) => 420 * (880 / 420) ** min(1, t / 0.45), horn(3, 0.6, 0.25), 0.004), 1.4), held(0.02, 0.47, 0.05));
+    return mix(1.05, [climb, 1], [climb, 1, 0.55]);
+  } },
+  townSiren: { takes: 1, room: 'open', gives: 0, wet: -12, low: 0.02, air: 0.25, tail: 0.9, make(r) { // the same two rotors, one behind the other: each winds up an octave, is let go and runs down, the air chopped at its note
+    const rotor = (f) => shape(mix(4.25, [note(4.25, (t) => f * (t < 1.95 ? 1 + 1.05 * min(1, t / 1.5) ** 0.7 : 1.02 + 1.03 * (1 - min(1, (t - 1.95) / 2.1)) ** 1.4), REED, 0.004), 1],
+      [even(filter(noise(4.25, r), 'band', f * 5, 1.5)), 0.12]), held(0.5, 4.25, 1.2));
+    return mix(4.62, [rotor(176), 1], [rotor(220), 0.76, 0.35]);
+  } },
+  hornOurs: { takes: 1, room: 'open', gives: 0, wet: -11, low: 0.02, air: 0.25, tail: 0.9, make(r) { // the same two notes up, a fifth, the second held
+    return mix(1.9, [blown(r, 0.6, 294), 0.9], [blown(r, 1.4, 440), 1, 0.5]);
+  } },
+  hornTheirs: { takes: 1, room: 'open', gives: 0, wet: -11, low: 0.25, air: 0.08, tail: 0.9, make: (r) => blown(r, 2.3, 98) }, // the same one low note
+  ...Object.fromEntries(Object.entries(FINDS).map(([name, seconds]) => [name, { takes: 1, room: 'cabin', gives: 0, wet: -20, low: 0.01, air: 0.8, tail: 0.08, make() { // the same seven ticks, closer and closer, each a step higher
+    const tick = (f) => shape(speaker(note(0.04, f, horn(2), 0.002), 1.2), held(0.0015, 0.038, 0.014));
+    return mix(seconds, ...Array.from({ length: 7 }, (_, i) => [tick(880 + 70 * i), 1, seconds * (1 - (1 - i / 7) ** 1.7)]));
+  } }])),
+  wardenLamps: { takes: 1, room: 'open', gives: 0, wet: -15, low: 0.03, air: 0.35, tail: 0.4, make(r) { // the same: a lamp struck on, two notes a fifth apart swelling with the charge, and the tick it goes by
+    const s = 0.54, one = (f) => shape(note(0.5, (t) => f * (1 + 0.24 * t), REED, 0.005), held(0.3, 0.5, 0.06));
+    return mix(s, [seat(r, 0.14, 620, { t60: 0.09, weight: 0.3 }), 0.7], [one(220), 0.7, 0.03], [one(330), 0.7, 0.03], [shape(note(0.07, 1320, GLASS), held(0.0015, 0.07, 0.03)), 0.7, 0.41]);
+  } },
+  lockTone: { takes: 1, room: 'cabin', gives: 0, wet: -19, low: 0.001, air: 0.97, tail: 0.1, make: () => // the same clear fifth, 1760 and 2637 Hz, struck and let ring
+    even(shape(mix(0.3, [note(0.3, 1760, GLASS, 0.0015), 1], [note(0.3, 2637, [[1, 1]], 0.0015), 0.44]), (t) => dies(0.5, 0.002)(t) * held(0.002, 0.3, 0.06)(t))) },
+  paint: { takes: 1, room: 'cabin', gives: 0, wet: -21, low: 0.001, air: 0.95, tail: 0.05, rapid: true, make: () => // the same short chirp up
+    shape(speaker(note(0.062, (t) => 1300 + 6700 * t, [[1, 1], [2, 0.2], [3, 0.1]], 0.002), 1.1), held(0.002, 0.062, 0.02)) },
 };

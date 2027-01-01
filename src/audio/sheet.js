@@ -506,6 +506,16 @@ export const BAKED_SHEET = Object.freeze({
   'hail.compact': 0.151,
   'hail.hegemony': 0.154,
   swarmOrders: 0.115,
+  recording: 0.179,
+  siren: 0.0411,
+  townSiren: 0.212,
+  'horn.ours': 0.194,
+  'horn.theirs': 0.234,
+  'walkerFinds.keep': 0.038,
+  'walkerFinds.fort': 0.0411,
+  wardenLamps: 0.256,
+  lockTone: 0.22,
+  paint: 0.0463,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {
