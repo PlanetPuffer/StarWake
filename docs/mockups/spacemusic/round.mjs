@@ -1,5 +1,5 @@
 // A calm piece whole: what rings past the round's end is laid over its start, so that it meets itself; then a round and a third.
-//   node round.mjs <space2 or space3> <folder with bed, tick, tune and swell.wav>   writes <folder>/<piece>.wav, and says how loud and how even it is
+//   node round.mjs <space2, 3 or 4> <folder with bed, tick, tune and swell.wav>   writes <folder>/<piece>.wav, and says how loud and how even it is
 import { readFileSync } from 'node:fs';
 import { RATE } from '../musicscale/dsp.mjs';
 import { LU, finish, loudness, write } from '../musicscale/last.mjs';

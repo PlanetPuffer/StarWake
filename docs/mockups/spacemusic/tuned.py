@@ -1,4 +1,4 @@
-"""Is a calm piece in tune: tuned.py <space2 or space3> <folder of stems>. Every held note in its own stem, cents from where it should be by its first four overtones."""
+"""Is a calm piece in tune: tuned.py <space2, 3 or 4> <folder of stems>. Every held note in its own stem, cents from where it should be by its first four overtones."""
 import json, subprocess, sys
 import numpy as np
 R, N = 48000, 1 << 20
