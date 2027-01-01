@@ -4734,8 +4734,8 @@ export function createSim({
    * break it free, as a leech is shaken off). The hold ends (`why`) when the Tether is stunned (`'stun'`), an arm
    * falls (`'arm'`), the ship it holds is gone (`'gone'`), breaks free (`'strain'`), is out of reach (`'far'`) or can
    * no longer be held (`'lost'`, see holdBar), or its `hold` runs out (`'time'`); else that ship is reeled toward its
-   * hold point before the Tether's nose (see abilities.js reelIn). A Tether destroyed lets go as it dies (`'down'`, see
-   * destroy).
+   * hold point before the Tether's nose (see abilities.js reelIn). A Tether that leaves the field lets go as it does (`'down'`, see
+   * letsGo).
    */
   function stepTethers(dt) {
     for (const e of sim.enemies) {
@@ -5097,6 +5097,7 @@ export function createSim({
   /** Rival ship `e` jumps out of the fight, unscored. */
   function jumpOut(e) {
     e.alive = false;
+    letsGo(e);
     settled(e.pilot.id);
     emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
@@ -5605,6 +5606,14 @@ export function createSim({
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 
+  /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
+  function letsGo(ship) {
+    if (ship.attacks) dropAttacks(ship);
+    ship.turns?.end(ship.id, sim.time);
+    if (ship.ai?.held) tractorLetGo(ship, 'down');
+    if (ship.role === 'rider' && ship.latch) release(ship);
+  }
+
   /** Enemy `e` jumps away for good, what is mounted on it too, unpaid for. */
   function flee(e) {
     for (const part of e.parts ?? []) {
@@ -5613,6 +5622,7 @@ export function createSim({
       emit({ type: 'despawn', id: part.id });
     }
     e.alive = false;
+    letsGo(e);
     emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
   }
@@ -6295,10 +6305,7 @@ export function createSim({
       mini().down(ship, by);
       return;
     }
-    if (ship.attacks) dropAttacks(ship);
-    ship.turns?.end(ship.id, sim.time); // another destroyer may attack
-    if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
-    if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
+    letsGo(ship);
     if (sim.ship.rack) rack.died(ship);
     const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);

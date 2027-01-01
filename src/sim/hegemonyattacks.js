@@ -88,14 +88,14 @@ export function stepAttacks(ship, mark, dt, io, able = true) {
   }
 }
 
-/** What a dead `ship` has left behind over `dt`, a line that burns or a charge; whether there is still any. */
+/** What a `ship` gone has left behind over `dt`, a line that burns or a charge; whether there is still any. */
 export function stepLeft(ship, dt, io) {
   const { lane, charge } = ship.attacks;
   stepEmbers(lane, dt, io);
   return !stepCharge(charge, dt, io) || lane.phase !== null;
 }
 
-/** Called as `ship` dies: a lane not fired yet is gone, and a missile still in its cradle. Its line, once lit, burns out, and its charge goes off (`stepLeft`). */
+/** Called as `ship` leaves the field, dead or away: a lane not fired yet is gone, and a missile still in its cradle. Its line, once lit, burns out, and its charge goes off (`stepLeft`). */
 export function dropAttacks(ship) {
   const { lane, cradle } = ship.attacks;
   if (lane.phase === 'follow' || lane.phase === 'hold') lane.phase = null;

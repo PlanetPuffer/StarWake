@@ -14,6 +14,7 @@ import { BEACON_MIX, WOUND_MIX } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { chapterDue, launchVoyage, voyageAfter } from '../src/sim/voyage.js';
 import { createSim } from '../src/sim/world.js';
+import { TURN_GAP } from '../src/sim/destroyer.js';
 import { MEND_AFTER } from '../src/sim/mending.js';
 import { HULL_ROOM, MEND_REACH, START_OFF, planWound, woundClosed } from '../src/sim/wound.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
@@ -222,4 +223,17 @@ test('flown alone, the Reaver says what the drones do; with a named mate mended,
     said.push(...typed(sim.drainEvents(), 'callout'));
   }
   assert.ok(said.some((l) => l.text === "They're not attacking us. One of them just welded my wing."), said.map((l) => l.text).join('; '));
+});
+test('a destroyer that jumps away in the middle of its attack takes its lane with it and leaves its side\'s turn', () => {
+  const sim = woundSim(), hull = sim.station;
+  fly(sim, (s) => s.mission.done, { clear: true });
+  const gone = sim.spawnEnemy('destroyerhegemony', hull.flight.position.clone().setX(500), undefined, 1, { side: 'hegemony' }), { lane } = gone.attacks;
+  assert.ok(gone.turns.take(gone.id, sim.time));
+  gone.attacks.now = 'railgun';
+  lane.phase = 'hold'; lane.t = 0.9;
+  gone.attacker = true;
+  const saw = fly(sim, () => !gone.alive, { seconds: 1, clear: false });
+  assert.equal(typed(saw, 'fleetOut').length, 1);
+  assert.equal(lane.phase, null);
+  assert.ok(gone.turns.take(-1, sim.time + TURN_GAP), 'another of its side may attack');
 });
