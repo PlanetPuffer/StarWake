@@ -212,3 +212,28 @@ Each its own PR; the game is whole after each. All have these gates: the tests a
 1. **How loud beside the music and today?** Proposed: as loud as now, only heavier. The film of build 1 has the same fight 2 dB louder at its end to choose from.
 2. **Your guns a little quieter while a missile is coming?** Proposed: yes, to 0.7, only while the warning sounds.
 3. **Abilities and modules (nova, flares, cloak and so on): heavier too?** Proposed: not in these four; ask again once the guns are in and they can be heard side by side.
+
+## 10. Electric sounds: never scratchy
+
+The owner, 31 December 2026: "The arc guns, arc burst, emp all sound too scratchy and bad to hear. / As loud as today." Of three ways heard, they picked **CLEAN ZAP** for
+the arc gun and the arc burst and **THUNDER** for the EMP.
+
+**The ruling for later builds: small electric sounds go the way of CLEAN ZAP (notes alone: a fast glide down into a coil's hum, edges rounded, no noise), great ones the way
+of THUNDER (a round crack with its top taken off, softer ones behind it, a deep roll and a low chord). Never splinters of noise, and no hiss that stays.**
+
+Why the old ones scratched (dry takes, equally loud; the liked guns are pulse, cannon and rail):
+
+| | liked guns, the worst of them | arc, arc burst, EMP then |
+|---|---|---|
+| over 3 kHz once 30 ms have gone | -16.9 dB | -9.7, -8.8, -8.5 |
+| like noise (1 is hiss) | 0.37 | 0.46, 0.43, 0.45 |
+| roughness, 30 to 150 a second | 4.9 | 11.1, 9.7, 8.8 |
+| sudden jumps a sound | 0 | 4.7, 10.7, 15.3 |
+
+Splinters of noise at 2.6 to 7 kHz thrown at random (the jumps and the roughness), a hiss that never fell, and one recipe played 3 and 5 to 7 times in a row for the burst
+and the EMP. Clipping was not it.
+
+**What else scratches the same way**, through `crackle` (`src/audio/weapons.js`, the same splinters), found by reading, not measured or changed:
+- `src/audio/storm.js`: ten sounds, among them `zapped`; the 26 splinters in 0.9 s are the worst.
+- `src/audio/rogueguns.js`: the Storm Fort's lightning in a hull, and four others.
+- `src/audio/groundwar.js`, an arc gun's horns filling: no splinters, but a sawtooth up to 1.5 kHz and hiss up to 5.2 kHz.

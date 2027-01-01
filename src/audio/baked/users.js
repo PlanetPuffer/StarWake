@@ -27,8 +27,8 @@ export const USERS = Object.freeze({
   beam: use('lance', 1, 0.08),
   beamsurge: use('lance', 0.85),
   arc: use('arc', 1, 0.08),
-  arcburst: use('arc', 0.72, 0, { n: [3, 3], gap: 0.13, fall: 0.85 }),
-  emp: use('arc', 0.8, 0.08, { n: [5, 7], gap: 0.2, fall: 0.82 }),
+  arcburst: use('arcburst'),
+  emp: use('emp', 1, 0.3), // its stronger one longer, and so lower
   acidspit: use('wet', 0.85),
   tendril: use('wet', 1.1),
 });
