@@ -12,6 +12,8 @@ import { mergeVolume } from '../src/audio/volume.js';
 
 installDom();
 const { createScreens, sideCards } = await import('../src/ui/screens.js');
+const { createSettingsButton } = await import('../src/ui/settingsbutton.js');
+const { leavesSettings } = await import('../src/ui/settings.js');
 
 /** The page template's `#screen` element, as FakeElements: its tags, ids, classes, data and hidden, and its text. */
 function screenMarkup() {
@@ -336,4 +338,51 @@ test('the pause screen says when ending the run would lose the battle, or your b
   assert.equal(sub(), 'Leave now and the tower falls\nSector seed 4248');
   screens.showPause(4248);
   assert.match(sub(), /Loadout changes apply/);
+});
+
+test('the corner button says when the sound is off, and names the key, on screen and to a screen reader', () => {
+  const button = new FakeElement('button'), pressed = [];
+  const corner = createSettingsButton(button, (b) => pressed.push(b));
+  corner.set(true);
+  assert.equal(button.textContent, 'Settings\u00b7 sound off (M)');
+  assert.equal(button.attrs['aria-label'], 'Settings, sound off (M)');
+  assert.ok(button.classList.contains('off'));
+  corner.set(false);
+  assert.equal(button.textContent, 'Settings');
+  assert.equal(button.attrs['aria-label'], 'Settings');
+  assert.ok(!button.classList.contains('off'));
+  button.click();
+  assert.deepEqual(pressed, [button]);
+});
+
+test('the settings page opens over a covered screen or the run-over screen, and Back gives it back as it was', () => {
+  const closed = [];
+  const root = screenMarkup(), opener = new FakeElement('button');
+  const screens = createScreens(root, { onSettingsClose: () => closed.push('closed') });
+  const settings = root.querySelector('#settings'), summary = root.querySelector('#summary');
+  screens.hide(); // the hangar is over it
+  screens.openSettings(opener);
+  assert.deepEqual([root.hidden, settings.hidden, screens.inSettings], [false, false, true]);
+  root.querySelector('.set-back').click();
+  assert.deepEqual([root.hidden, settings.hidden, screens.inSettings, closed.length], [true, true, false, 1]);
+  assert.equal(document.activeElement, opener);
+
+  screens.showSummary(mergeSummary({}), { still: true });
+  root.scrollTop = 40;
+  screens.openSettings(opener);
+  assert.equal(summary.hidden, true);
+  root.scrollTop = 0;
+  assert.equal(screens.back(), true);
+  assert.deepEqual([root.hidden, summary.hidden, settings.hidden, root.scrollTop], [false, false, true, 40]);
+  assert.equal(root.querySelector('#screen-title').textContent, 'RUN OVER');
+  assert.equal(screens.back(), false);
+});
+
+test('inside the settings page only Escape leaves, or a pause key the page has no use of its own for', () => {
+  assert.ok(leavesSettings('Escape', 'pause'));
+  assert.ok(leavesSettings('KeyP', 'pause'));
+  for (const code of ['Enter', 'NumpadEnter', 'Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+    assert.ok(!leavesSettings(code, 'pause'), code);
+  }
+  assert.ok(!leavesSettings('KeyM', 'sound'));
 });

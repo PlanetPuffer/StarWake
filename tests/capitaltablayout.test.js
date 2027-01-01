@@ -20,19 +20,19 @@ const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 &
 
 test('the Capital tab: every name and button has its own place, is whole and takes a click, and the ship has room', { skip: !chrome && 'no Chrome here' }, async (t) => {
   const { outputFiles: [{ text }] } = await build({
-    stdin: { contents: "export { createDock } from './src/ui/dock.js'; export { mergeLoadouts, startingProgress } from './src/sim/progress.js'; export { TUNING_DEFAULTS } from './src/sim/tuning.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
+    stdin: { contents: "export { createDock } from './src/ui/dock.js'; export { mergeLoadouts, startingProgress } from './src/sim/progress.js'; export { TUNING_DEFAULTS } from './src/sim/tuning.js'; export { createSettingsButton } from './src/ui/settingsbutton.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
     bundle: true, format: 'iife', globalName: 'Dock', write: false,
   });
   await onPage(t.name, async (page) => {
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
-    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [390, 844, wide], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
+    for (const [width, height, font] of [[1000, 640], [1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [390, 844, wide], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], ['bloom', true], [null]]) {
       const at = `${side ?? 'no side'}${improved ? ', improved,' : ''} at ${width}x${height}${font ? ' in a wide font' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);
       if (font) await page.addStyleTag({ content: `:root { --font-display: ${font}, sans-serif !important; }` });
       await page.addScriptTag({ content: text });
-      const { parts, cut, tabs, room, box, body } = await page.evaluate(([side, improved, ids]) => {
+      const { parts, cut, tabs, corner, room, box, body } = await page.evaluate(([side, improved, ids]) => {
         HTMLCanvasElement.prototype.getContext = () => null; // no picture: the layout alone
         document.body.dataset.mode = 'hangar';
         const root = document.getElementById('dock'), noop = () => {};
@@ -57,8 +57,10 @@ test('the Capital tab: every name and button has its own place, is whole and tak
           const on = document.elementFromPoint((left + right) / 2, y + height / 2);
           return { name: e.textContent, x: left, y, width: right - left, height, whole: right - left >= width - 1, hit: on !== null && e.contains(on) };
         });
+        Dock.createSettingsButton(document.getElementById('btn-corner'), noop).set(true); // sound off: its widest
+        const corner = of(document.getElementById('btn-corner'));
         const stage = root.querySelector('.cap-stage'), panel = root.querySelector('.dock-body');
-        return { parts, cut, tabs, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
+        return { parts, cut, tabs, corner, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
       }, [side, improved, SHIP_PARTS[side] ?? []]);
       const each = SHIP_PARTS[side]?.length ?? 0;
       const ownRow = 3 * (OWN_UPGRADES[side]?.length ?? 0) + (width > 820 ? 1 : 0); // a name, a line and a button each, under their heading
@@ -71,7 +73,10 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       assert.deepEqual(cut, [], `cut off: ${at}`);
       assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
       if ((!font || width > 640) && width < 1180) {
-        for (const t of tabs) assert.ok(t.whole && t.hit, `${t.name} is whole and takes a click: ${at}`);
+        for (const t of tabs) assert.ok(t.whole && t.hit && !meets(t, corner), `${t.name} is whole, clear of the Settings button and takes a click: ${at}`);
+      }
+      if (width >= 1000) {
+        assert.ok(corner.x >= box.x && corner.x + corner.width <= box.x + box.width && corner.y >= box.y, `the Settings button is inside the frame, not across its corner: ${at}`);
       }
       assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);
       if (height >= (width > 820 ? 600 : 700)) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);

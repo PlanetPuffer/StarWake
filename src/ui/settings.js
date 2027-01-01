@@ -2,10 +2,16 @@
 // is in the page template; this makes a row for each slider, shows what the settings now are and says what was asked
 // for. Nothing is kept here: a press is handed to main.js, which sets it back through `setVolume` and the rest.
 // Tab and the arrows reach everything: Up and Down go from control to control, Left and Right too but on a slider,
-// which they move, and on the tabs, which they turn. Escape (main.js, the screen's `back`) leaves the page.
+// which they move, and on the tabs, which they turn. Escape (main.js, `leavesSettings`) leaves the page.
 import { KINDS, silent } from '../audio/volume.js';
 import { keyText } from '../input/bindings.js';
 import { createControls } from './controls.js';
+
+/** The keys the page's own buttons, sliders and tabs take. */
+const PAGE_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+/** Whether the key `code`, doing `action`, leaves the page: Escape, or a pause key the page has no use of its own for. */
+export const leavesSettings = (code, action) => code === 'Escape' || (action === 'pause' && !PAGE_KEYS.has(code));
 
 function el(tag, cls, parent, text) {
   const e = document.createElement(tag);

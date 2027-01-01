@@ -122,6 +122,8 @@ import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
+import { createSettingsButton } from './ui/settingsbutton.js';
+import { leavesSettings } from './ui/settings.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
@@ -1744,7 +1746,7 @@ function openTuning() {
 
 /** The window has the focus (`on`) or not: what moves on a screen that waits for you stands still while you are elsewhere. */
 function setWatched(on) {
-  if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
+  if (mode === 'route' || mode === 'jump') loop.setPaused(!on || screens.inSettings);
   if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
   dock.setWatched(on && mode !== 'cityview');
   city.setWatched(on);
@@ -1769,7 +1771,10 @@ function setVolume(next) {
   storage.set(VOLUME_KEY, next);
   showVolume();
 }
-const showVolume = () => screens.setVolume(audio.volume);
+function showVolume() {
+  screens.setVolume(audio.volume);
+  settingsButton.set(silent(audio.volume));
+}
 const toggleSound = () => setVolume(toggled(audio.volume));
 
 function spawnAhead(role) {
@@ -2351,8 +2356,19 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onBindings(bindings) {
     storage.set('bindings', bindings);
-    showVolume(); // its switch names the sound key
+    showVolume(); // its switch and the corner button name the sound key
   },
+  onSettingsClose() {
+    if (heldIn === mode) loop.setPaused(false); // unless the game has since gone on to another screen
+    heldIn = null;
+  },
+});
+let heldIn = null; // the mode the loop was stopped in for the settings page
+// The corner button's page holds whatever runs behind it (aboard, the warp): nothing moves on while it is open.
+const settingsButton = createSettingsButton(document.getElementById('btn-corner'), (button) => {
+  heldIn = loop.paused ? null : mode;
+  loop.setPaused(true);
+  screens.openSettings(button);
 });
 
 /**
@@ -2524,6 +2540,11 @@ window.addEventListener('keydown', (e) => {
   const debug = typing ? null : debugCommand(e, mode, tab);
   const action = debug || tab ? null : pressAction(e); // a debug key is no action, whatever is bound to it
   const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
+  if (screens.inSettings) { // the page is its own screen: nothing behind it hears a key but the sound's
+    if (leavesSettings(e.code, action)) screens.back();
+    else if (action === 'sound') toggleSound();
+    return;
+  }
   if (mode === 'cityview') {
     if (action === 'sound') toggleSound();
     else city.keydown(e);
@@ -2543,7 +2564,6 @@ window.addEventListener('keydown', (e) => {
     }
     return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
-  if (pausing && screens.back()) return; // off the settings page, to the title or the pause screen it was opened from
   if (pausing) {
     if (mode === 'tuning') {
       panel.close();
@@ -2552,7 +2572,7 @@ window.addEventListener('keydown', (e) => {
     } else pause();
     return;
   }
-  if (typing || (screens.inSettings && action !== 'sound')) return; // behind the settings page, only the sound key acts
+  if (typing) return;
   if (mode === 'aboard' && !debug && bay.key(e)) return; // the panel's number keys: the flight's are asleep
   const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 5
   if (card >= 0) {

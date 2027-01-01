@@ -140,6 +140,12 @@ test('the top and the left of the HUD are inside the window and clear of one ano
         });
       }
     }
+    const both = await page.evaluate(() => ['playing', 'paused', 'tuning', 'aboard', 'jump', 'route', 'title', 'summary'].filter((mode) => {
+      document.body.dataset.mode = mode;
+      return document.querySelector('.points').getClientRects().length > 0 && document.querySelector('#btn-corner').getClientRects().length > 0;
+    }));
+    await page.evaluate(() => { document.body.dataset.mode = 'playing'; });
+    await t.test('the score gives its corner to the Settings button wherever that shows', () => assert.deepEqual(both, []));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const moving = await page.evaluate(() => {
       globalThis.say('battle');

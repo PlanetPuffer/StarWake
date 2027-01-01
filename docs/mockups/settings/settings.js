@@ -69,7 +69,6 @@ document.body.innerHTML = frame + page;
 const root = document.getElementById('controls');
 if (root) {
   createControls(root, { onChange: () => {}, onClose: () => {} }).open();
-  root.querySelector('.controls-done').remove(); // the page's own Back closes it
   root.insertAdjacentHTML('afterbegin', '<p class="mouse"><b>Mouse</b> aims · <b>Left click</b> fires · <b>Right click</b> secondary weapon</p>');
   document.activeElement?.blur();
 }

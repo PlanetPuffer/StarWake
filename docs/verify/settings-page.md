@@ -5,3 +5,4 @@
 - [ ] Graphics: Low, Display and Less take effect at once and are still set after a reload.
 - [ ] Controls: rebind a key, then Reset to defaults.
 - [ ] Keyboard only: Tab and the arrows reach everything; Left and Right turn the tabs and move a slider; M flips the Sound switch.
+- [ ] The corner Settings button (hangar, its tabs, run-over screen, base map, aboard a capital, the warp): it opens the page, Back or Esc returns to the same tab, scroll and selection; aboard and in the warp nothing moves while it is open.

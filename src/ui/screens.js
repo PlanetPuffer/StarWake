@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = Object.freeze({ battle: 'Ending the run now loses this battle', tower: 'Leave now and the tower falls' });
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange, onBindings }) {
+export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange, onBindings, onSettingsClose }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -66,7 +66,8 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
   const summary = root.querySelector('#summary');
   const sides = root.querySelector('#sides');
   const settingsButton = root.querySelector('#btn-settings');
-  let from = null; // the face the settings page was opened over: what Back goes to
+  let from = null; // what the settings page was opened over: what Back goes to
+  let shown = 'title'; // the face the screen has
   let onTitle = true, seed = null, pauseSub = PAUSE_SUB;
   const pauseFace = () => face('pause', 'PAUSED', seed === null ? pauseSub : `${pauseSub}\nSector seed ${seed}`);
   const endRun = root.querySelector('#btn-endrun'), loadout = root.querySelector('#btn-loadout');
@@ -85,11 +86,7 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
-  settingsButton.addEventListener('click', () => {
-    from = { name: onTitle ? 'title' : 'pause', heading: title.textContent, sub: sub.textContent };
-    face('settings', from.heading, from.sub);
-    settings.open();
-  });
+  settingsButton.addEventListener('click', () => openSettings(settingsButton));
   sides.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-side]');
     if (b) onChooseSide(b.dataset.side);
@@ -97,21 +94,36 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
   const runOver = createRunOver(summary, { onContinue, onCapital, onBase });
   const inner = root.querySelector('.screen-inner');
 
-  /** From the settings page back to the screen it was opened from; false when it was not open. */
+  /** The settings page over the screen as it is, or over whatever covers it; `opener` takes the focus on the way back. */
+  function openSettings(opener) {
+    if (settings.isOpen) return;
+    from = { name: shown, heading: title.textContent, sub: sub.textContent, hidden: root.hidden, scroll: root.scrollTop, opener };
+    face('settings', from.heading, from.sub);
+    settings.open();
+  }
+
+  /** From the settings page back to where it was opened from; false when it was not open. */
   function back() {
     if (!settings.isOpen) return false;
     face(from.name, from.heading, from.sub);
-    settingsButton.focus();
+    root.hidden = from.hidden;
+    root.scrollTop = from.scroll;
+    from.opener.focus();
     return true;
   }
 
   /** Lay the screen out as one of its faces. */
   function face(name, heading, subText) {
+    const closing = settings.isOpen && name !== 'settings';
+    shown = name;
     onTitle = name === 'title';
     title.textContent = heading;
     sub.textContent = subText;
     keys.hidden = name !== 'title' && name !== 'summary';
-    if (name !== 'settings') settings.close();
+    if (closing) {
+      settings.close();
+      onSettingsClose?.();
+    }
     sides.hidden = name !== 'sides';
     action.hidden = name !== 'title';
     buttons.hidden = name !== 'title' && name !== 'pause';
@@ -126,6 +138,7 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
 
   return {
     back,
+    openSettings,
     setVolume: settings.setVolume,
     setQuality: settings.setQuality,
     /** The frame rate setting (see platform/loop.js frameRateOf). */
