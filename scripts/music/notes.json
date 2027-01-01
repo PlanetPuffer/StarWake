@@ -1,5 +1,10 @@
 {
- "library": { "name": "VSCO 2 Community Edition", "by": "Versilian Studios", "address": "https://github.com/sgossner/VSCO-2-CE", "licence": "CC0 1.0" },
+ "library": {
+  "name": "VSCO 2 Community Edition",
+  "by": "Versilian Studios",
+  "address": "https://github.com/sgossner/VSCO-2-CE",
+  "licence": "CC0 1.0"
+ },
  "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
  "notes": {
   "Brass_FHorn_sus_MOHorn_sus_C3_v1_1": {
@@ -9,6 +14,18 @@
   "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
    "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
+  },
+  "Percussion_gongHit_f": {
+   "from": "Percussion/gongHit_f.wav",
+   "sha256": "fdbaded23383b12757a727c13ca3ddaffe8cfc6d1508bd805d48d0681eec4857"
+  },
+  "Percussion_gongHit_mf": {
+   "from": "Percussion/gongHit_mf.wav",
+   "sha256": "693a00b3dad025c6cdb61754676730adade651ab040f36161cb0228b65b28f77"
+  },
+  "Percussion_susCymb1-cresc-Long_v1": {
+   "from": "Percussion/susCymb1-cresc-Long_v1.wav",
+   "sha256": "452c92eeb299b4173fe0684b2afdbf36ea2251b6ec2fe7f1b3f0f0c448642af5"
   },
   "Strings_CelloSection_susvib_susvib_A2_v3_1": {
    "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
