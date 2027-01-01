@@ -17,7 +17,11 @@ export function attach(ship, host, rng) {
 export const ridersOn = (ships, host, role = null) => ships.filter((e) => e.alive && e.latch?.host === host && (!role || e.role === role));
 
 /** The hosts the live latched ships of `ships` ride, only those of `role` if one is given. */
-export const hostsOf = (ships, role = null) => new Set(ships.filter((e) => e.alive && e.latch && (!role || e.role === role)).map((e) => e.latch.host));
+export function hostsOf(ships, role = null) {
+  const hosts = new Set();
+  for (const e of ships) if (e.latch && e.alive && (!role || e.role === role)) hosts.add(e.latch.host);
+  return hosts;
+}
 
 /** A latched `ship` rides its spot on its host: placed there, turned and moving as its host. */
 export function pinLatched(ship) {

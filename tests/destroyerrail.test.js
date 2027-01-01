@@ -249,7 +249,7 @@ test('one of your own side begins no shot down a lane you are in, or will be, an
 test('a step of it allocates next to nothing, warning or burning', () => {
   const s = facing(), { ship, me, lane } = s;
   s.until('follow');
-  const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody, against: () => true };
+  const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody, foes: () => [me] };
   for (const phase of ['follow', 'hold', 'wait', 'burn']) {
     const step = () => { lane.phase = phase; lane.t = 0.4; stepAttacks(ship, me.flight, DT, io, true); };
     const made = madeBy(step);
