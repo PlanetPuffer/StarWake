@@ -2,7 +2,7 @@
 // acid, a few hard shell plates laid along it with light in their seams, and one part of it, its right wing, its nose or its back, gone and grown again as the
 // Bloom's own flyers are. All of it is fitted to the hull as it is drawn (`survey`), so every role of every builder has it. One material a hull, as any raider.
 import { createKit } from './kit.js';
-import { drawRaider } from './raiders.js';
+import { raiderSteps } from './raiders.js';
 import { BONE, DARK, IVORY, LIGHT, PLUM, hash, mix, shellwork } from './shellparts.js';
 
 const { sin, cos, min, max, abs } = Math, DEG = Math.PI / 180;
@@ -19,7 +19,7 @@ const hulls = new Map();
 function* survey(spec) {
   const id = `${spec.role} ${spec.side} ${spec.alt ?? false}`;
   if (hulls.has(id)) return hulls.get(id);
-  const k = createKit(), made = drawRaider(k, spec);
+  const k = createKit(), made = yield* raiderSteps(k, spec);
   yield;
   const g = yield* k.finishSteps({ shade: false }), p = g.attributes.position.array, part = g.attributes.part.array, held = [...(made.mounts ?? [])], lo = [0, 0, 0], hi = [0, 0, 0];
   let n = 0;
@@ -123,7 +123,7 @@ const tally = (list) => { const n = new Map(); for (const a of list) n.set(a, (n
  */
 function* cut(k, gone, draw) {
   const first = createKit({ fine: k.fine });
-  draw(first);
+  yield* draw(first);
   yield;
   const g = yield* first.finishSteps({ flat: true }), p = g.attributes.position.array, part = list(p.length / 9, (i) => g.attributes.part.array[3 * i]), all = [...part.keys()];
   const at = (i, c) => (p[9 * i + c] + p[9 * i + 3 + c] + p[9 * i + 6 + c]) / 3, lost = all.map((i) => gone(at(i, 0), at(i, 1), at(i, 2)));
@@ -140,7 +140,7 @@ function* cut(k, gone, draw) {
   left.forEach((i, j) => { drop[i] = most.get(of[i]) !== bits[j]; });
   yield;
   let n = 0;
-  k.without(() => drop[n++], () => draw(k));
+  yield* k.without(() => drop[n++], () => draw(k));
   const engines = k.engines.splice(0);
   k.engines.push(...engines.filter((e) => (e[5] >= 0 ? !off(e[5]) : !gone(...e))));
 }
@@ -222,8 +222,8 @@ const GROW = {
 export function* capturedSteps(k, spec, lost, middle) {
   const h = yield* survey(spec), gone = LOST[lost]?.(h) ?? (() => false), t = 0.026 * middle, s = shellwork(k, { size: 0.1 * middle }), L = h.hi[2] - h.lo[2], small = h.count < SMALL;
   let made;
-  const old = (on) => on.repainted({ ...OLD, ...boned(spec) }, () => { made = drawRaider(on, spec); });
-  if (LOST[lost]) yield* cut(k, gone, old); else old(k);
+  const old = function* (on) { yield* on.repainted({ ...OLD, ...boned(spec) }, function* () { made = yield* raiderSteps(on, spec); }); };
+  if (LOST[lost]) yield* cut(k, gone, old); else yield* old(k);
   yield;
   const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? BACK + 0.04 : 0.12) * L;
   laps(s, round(h, [0, 0], [28, 152], [from, to], 0.02 * middle), { n: small ? 2 : 3, t, plum: [1] });
