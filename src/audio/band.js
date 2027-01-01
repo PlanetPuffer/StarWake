@@ -202,7 +202,7 @@ export function createBand(kit, out, score = SCORE) {
     /** The sector's music (music.js planMusic), from its first bar at `t`; whatever was playing fades. */
     start(seed, environment, t) {
       plan = planMusic(seed, environment);
-      if (next === undefined) next = state;
+      if (state && next === undefined) next = state;
       fresh ||= state !== null;
       state = last = fill = null;
       step = 0;

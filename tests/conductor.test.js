@@ -2,6 +2,7 @@
 // reads where a fight would take minutes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createConductor } from '../src/audio/conductor.js';
 import { DUEL, INCURSION, LAST, SECTOR } from '../src/audio/score.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
@@ -22,14 +23,14 @@ import { DT, arena, controls } from './simkit.js';
 /** A conductor and what it tells the game's sound: `look(sim, ...events)` is one frame of it and all it said in it, `at(sim)` one more and the scene it last asked for. */
 function follow() {
   let said = [], scene = null;
-  const audio = Object.fromEntries(['setScene', 'setHurt', 'drumFill', 'endMusic'].map((name) => [name, (...a) => { said.push([name, ...a]); if (name === 'setScene') [scene] = a; }]));
+  const audio = Object.fromEntries(['setScene', 'setHurt', 'setNear', 'drumFill', 'endMusic'].map((name) => [name, (...a) => { said.push([name, ...a]); if (name === 'setScene') [scene] = a; }]));
   const conduct = createConductor(audio), look = (sim, ...events) => { said = []; conduct(events, sim); return said; };
   return { look, at: (sim) => { look(sim); return scene; } };
 }
 const only = (said, name) => said.filter(([what]) => what === name);
 const sector = (more) => ({
-  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], capitals: [], hurtYou: { by: -1 }, mission: null, territory: null,
-  ship: { side: 'compact' }, player: { alive: true, dmg: { hull: 100, hullMax: 100 } }, ...more });
+  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], capitals: [], hurtYou: { by: -1 }, mission: null, territory: null, terrain: null, plan: { planets: [] }, deadShip: null,
+  ship: { side: 'compact' }, player: { alive: true, dmg: { hull: 100, hullMax: 100 }, flight: { position: new Vector3() } }, ...more });
 const cap = (side, hp) => ({ side, battle: true, hullBar: { hp, max: 100 } });
 const war = (ours, theirs, more) => sector({ phase: 'battle', capitals: [cap('compact', ours), cap('hegemony', theirs)], ...more });
 const calm = { scene: 'sector', stage: SECTOR.calm };
@@ -40,6 +41,21 @@ test("a sector's own band follows its waves, and is calm between them", () => {
   assert.equal(stage({ waveTotal: 1 }), SECTOR.last);
   for (const phase of ['arrive', 'breather', 'boss', 'surface', 'warped', 'free']) assert.equal(stage({ phase }), SECTOR.calm, phase);
   assert.equal(stage({ phase: 'gate' }), SECTOR.gate);
+});
+
+test('something great near in calm flight is told once, and a flight along its edge does not flicker', () => {
+  const at = (x) => ({ flight: { position: new Vector3(x, 0, 0) }, radius: 200, alive: true });
+  const great = { planet: (x) => ({ plan: { planets: [{ pos: [x, 0, 0], radius: 200 }] } }), 'dead ship': (x) => ({ deadShip: at(x) }), capital: (x) => ({ capitals: [at(x)] }) };
+  for (const [what, of] of Object.entries(great)) {
+    const { look } = follow(), told = (more) => only(look(sector({ phase: 'breather', ...more })), 'setNear').map(([, on]) => on);
+    assert.deepEqual(told(of(1000)), [], what);
+    assert.deepEqual(told(of(890)), [true], what);
+    for (let i = 0; i < 40; i++) assert.deepEqual(told(of(900 + 60 * Math.sin(i))), [], what);
+    assert.deepEqual(told(of(1150)), [false], what);
+    for (let i = 0; i < 40; i++) assert.deepEqual(told(of(1000 + 60 * Math.sin(i))), [], what);
+    assert.deepEqual([of(890), { ...of(890), phase: 'wave' }, { ...of(890), phase: 'gate' }, { ...of(890), terrain: {} }].map((more) => told(more)[0]), [true, false, true, false], `${what}: calm flight's only`);
+  }
+  assert.deepEqual(only(follow().look(sector({ phase: 'breather', capitals: [{ ...at(300), alive: false }] })), 'setNear'), []);
 });
 
 test("an objective's attacks are its waves, and it is calm while none of them is there", () => {

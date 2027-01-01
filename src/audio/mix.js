@@ -40,6 +40,8 @@ const SIDE = 0.8;                            // the most a sound sits to one sid
 // shot was nearly half of what a fleet battle cost the audio thread.
 const SIDES = 5, DEPTHS = 4;
 const BEHIND = 520, OPEN = 20000; // Hz: what comes through a wall (muffle), and all of it
+const DIM = Object.freeze({ shut: 900, level: 0.355, down: 0.1, up: 0.33 }); // the music while the game is paused: 9 dB down and dark in 0.4 s, back in one
+const TRIM = 0.62; // takes back what the compressor adds of its own
 const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
 // The tails of the baked sounds (baked/voice.js): so many at once, the oldest drawn back over `back` seconds, as a rapid gun's is at its next shot; under a warning at `hushed`.
@@ -96,7 +98,7 @@ export function createMix(ctx, destination) {
   Object.assign(limit.ratio, { value: 10 });
   Object.assign(limit.attack, { value: 0.002 });
   Object.assign(limit.release, { value: 0.14 });
-  trim.gain.value = 0.62; // takes back what the compressor adds of its own
+  trim.gain.value = TRIM;
   top.curve = ceiling();
   sum.connect(clear).connect(limit).connect(trim).connect(top).connect(destination);
   const room = createRoom(ctx, sum);
@@ -200,10 +202,31 @@ export function createMix(ctx, destination) {
   };
   /** Whether a sound on bus `name` this near is heard at all. */
   const hears = (name, near = 1) => near >= 0.02 && gains[name] !== 0;
+  /** `bus` put behind a wall, or, not `on`, out from behind it: `shut`, what comes through it in Hz, at `level`, and how soon, `down` and `up`. The wall stands from the first time it is asked for. */
+  function behind(bus, on, t, { shut, level, down, up }) {
+    if (bus.dull === on) return;
+    bus.dull = on;
+    if (!bus.wall) {
+      bus.wall = ctx.createBiquadFilter();
+      bus.wall.type = 'lowpass';
+      bus.wall.Q.value = -3;
+      bus.wall.frequency.value = OPEN;
+      for (const input of bus.inputs.values()) {
+        input.disconnect();
+        input.connect(bus.wall);
+      }
+      bus.through = ctx.createGain();
+      bus.wall.connect(bus.through).connect(bus.out);
+    }
+    bus.wall.frequency.setTargetAtTime(on ? shut : OPEN, t, on ? down : up);
+    if (level !== 1) bus.through.gain.setTargetAtTime(on ? level : 1, t, on ? down : up);
+  }
   return {
     hears,
-    /** Everything out to the speaker down to nothing from `t`, for a mix about to be closed. */
-    fade(t) { trim.gain.setTargetAtTime(0, t, TURN); },
+    /** Everything out to the speaker down to nothing from `t`, for a mix about to be closed or to sleep; `over`, the fade's time constant. */
+    fade(t, over = TURN) { trim.gain.setTargetAtTime(0, t, over); },
+    /** And up again. */
+    rise(t) { trim.gain.setTargetAtTime(TRIM, t, TURN); },
     /** Where the tail of a sound on bus `name` plays, or null out of hearing. It takes no place on its bus. A `gun`'s has one for its whole burst. */
     tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null }) {
       if (!hears(name, near)) return null;
@@ -231,24 +254,10 @@ export function createMix(ctx, destination) {
       g.connect(here ? bus.input : placeOf(bus, near, side));
       return g;
     },
-    /** What is on bus `name` is heard as from behind a wall, or, not `on`, plainly again. The wall stands from the first time it is asked for. Asked every frame. */
-    muffle(name, on, t) {
-      const bus = buses[name];
-      if (bus.dull === on) return;
-      bus.dull = on;
-      if (!bus.wall) {
-        bus.wall = ctx.createBiquadFilter();
-        bus.wall.type = 'lowpass';
-        bus.wall.Q.value = -3;
-        bus.wall.frequency.value = OPEN;
-        for (const input of bus.inputs.values()) {
-          input.disconnect();
-          input.connect(bus.wall);
-        }
-        bus.wall.connect(bus.out);
-      }
-      bus.wall.frequency.setTargetAtTime(on ? BEHIND : OPEN, t, on ? 0.8 : 0.05);
-    },
+    /** What is on bus `name` is heard as from behind a wall, or, not `on`, plainly again. Asked every frame. */
+    muffle(name, on, t) { behind(buses[name], on, t, { shut: BEHIND, level: 1, down: 0.8, up: 0.05 }); },
+    /** All the music goes on dark and quiet, the game paused, or, not `on`, as it was. */
+    dim(on, t) { for (const name of KINDS.music.buses) behind(buses[name], on, t, DIM); },
     /** What plays `of` one that is gone, by its id, ends at `t`. */
     cut(of, t) {
       for (const bus of Object.values(buses)) {
@@ -287,12 +296,12 @@ export function createMix(ctx, destination) {
     },
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
-     * alone, or in an `ending` the music's and the dock's; for an example on the settings page the `music`'s alone, or a
+     * alone, or in an `ending` or a `pause` the music's and the dock's; for an example on the settings page the `music`'s alone, or a
      * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
      */
     hear(volume, what, atOnce = false) {
       gains = volume;
-      const whole = what === 'play' || what === 'ending', music = whole || what === 'music', open = { music, recorded: music, dock: whole || what === 'dock' };
+      const whole = ['play', 'ending', 'pause'].includes(what), music = whole || what === 'music', open = { music, recorded: music, dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
         const heard = Array.isArray(what) ? what.includes(name) : open[name] ?? what === 'play'; // a list: an example's buses
         for (const [follows, input] of bus.inputs) {

@@ -7,6 +7,7 @@ import { BOSS_SCENES, DUEL, INCURSION, LAST, SECTOR } from './score.js';
 const CLASH = 60;               // s into a fleet battle that its lines have met (the fleet war design, §3)
 const AHEAD = 0.2, LEVEL = 0.1; // of a hull bar: the capitals this far apart, one is winning; back within this, neither is
 const HURT = 0.25;              // your hull at this share or less is heard
+const NEAR = 700, GONE = 900;   // from the skin of something great: this near the calm music swells for it, and past this it is behind you
 const PAIR = 2;                 // a duel's side down to this many has its last pair
 const DECIDED = Object.freeze({ won: true, lost: false }); // a duel that has an ending; drawn, or left by the way out, it is nobody's
 /** The phases the sector's own band plays a fight in: a wave, an objective's attacks, and a planet's ground, which keeps its calm. */
@@ -16,6 +17,16 @@ const share = (cap) => Math.max(0, cap.hullBar.hp / cap.hullBar.max);
 const nearlyGone = ({ hull, hullMax, flesh = 0, fleshMax = 0 }) => hull + flesh <= HURT * (hullMax + fleshMax);
 /** Whether `state`, in `phase`, is a fight's, not the calm between them or the open gate. */
 const fought = (state, phase) => state !== null && (state.scene !== 'sector' || FIGHTS.includes(phase));
+
+/** Whether `state` is calm flight's, where the music has time for what is near. */
+const calmly = (state) => state?.scene === 'sector' && (state.stage === SECTOR.calm || state.stage === SECTOR.gate);
+/** Whether you are `within` so far of something great: a planet, the dead ship or a capital. On a planet's ground nothing is. */
+function byGreat({ plan, terrain, deadShip, capitals, player }, within) {
+  if (terrain) return false;
+  const { x, y, z } = player.flight.position, by = (a, b, c, radius) => Math.hypot(a - x, b - y, c - z) - radius <= within;
+  const ship = ({ flight: { position: p }, radius }) => by(p.x, p.y, p.z, radius);
+  return plan.planets.some(({ pos, radius }) => by(...pos, radius)) || (deadShip !== null && ship(deadShip)) || capitals.some((c) => c.alive && ship(c));
+}
 
 /** The stage of the sector's own band wave `i` of `n` plays, from 0. */
 const waveStage = (i, n) => (i >= n - 1 ? SECTOR.last : i < n / 3 ? SECTOR.first : SECTOR.middle);
@@ -38,7 +49,7 @@ export function createConductor(audio) {
     raided: null,                // the capital raided
     sides: new Map(),            // whose every ship seen was, by id: one may be gone as what it dealt lands
   });
-  let of = null, m = fresh(), hurt = false; // `of`: the sim followed
+  let of = null, m = fresh(), hurt = false, near = false; // `of`: the sim followed
 
   /** The battle between `ours` and `theirs`: its act, and who is winning. */
   function battle(sim, ours, theirs) {
@@ -120,5 +131,7 @@ export function createConductor(audio) {
     if (m.state !== was) audio.setScene(m.state);
     const low = fought(m.state, m.phase) && nearlyGone(sim.player.dmg);
     if (low !== hurt) audio.setHurt(hurt = low);
+    const by = calmly(m.state) && byGreat(sim, near ? GONE : NEAR);
+    if (by !== near) audio.setNear(near = by);
   };
 }

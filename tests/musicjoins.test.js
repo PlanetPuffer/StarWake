@@ -1,0 +1,124 @@
+// The music's joins in the game's own sound (src/audio/audio.js): who plays when, and that nothing heard is ever cut short.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createAudio } from '../src/audio/audio.js';
+import { readPack } from '../src/audio/pack.js';
+import { createPacks } from '../src/audio/packs.js';
+import { CALM } from '../src/audio/turns.js';
+import { mergeVolume } from '../src/audio/volume.js';
+import { fakeContext, fakeTimer } from './audiokit.js';
+
+const { buffer, byteOffset, length } = readFileSync(new URL(`../music/${CALM[0].file}`, import.meta.url)), BYTES = buffer.slice(byteOffset, byteOffset + length), { bar: BAR } = readPack(BYTES);
+const CALMLY = { scene: 'sector', stage: 0 }, WAVE = { scene: 'sector', stage: 1 }, GATE = { scene: 'sector', stage: 4 }, ON = mergeVolume({ off: false });
+const PIECE = { duration: 4 * BAR + 0.2, piece: true };
+
+/** What `param` is at `t`, a time gone by: worked out once, for the gains a whole music goes through are asked for by each of its sounds. */
+const known = new WeakMap();
+function valueAt(param, t) {
+  if (!known.has(param)) known.set(param, new Map());
+  const at = known.get(param);
+  if (!at.has(t)) at.set(t, replayed(param, t));
+  return at.get(t);
+}
+/** The same, by the events it was given. */
+function replayed({ value, events }, t) {
+  let v = value, from = 0, pull = null; // `pull`: the target it is drawn to
+  const now = (at) => (pull ? pull.v + (v - pull.v) * Math.exp(-(at - from) / pull.over) : v);
+  for (const e of events) {
+    if (e.kind !== 'target' && /Ramp/.test(e.kind)) {
+      if (e.at > t) return now(from) + (e.v - now(from)) * Math.max(0, t - from) / (e.at - from);
+      [v, from, pull] = [e.v, e.at, null];
+    } else if (e.at > t) break;
+    else [v, from, pull] = e.kind === 'set' ? [e.v, e.at, null] : [now(e.at), e.at, e];
+  }
+  return now(t);
+}
+
+/** The game's sound on a made-up clock, its pack as `answer` gives it: `to(t)` runs it there. `calm(t)` and `band(t)`: how loud each music stands, of its own full. */
+async function flown(t, { answer = async () => ({ ok: true, arrayBuffer: async () => BYTES }), unpack = async () => PIECE } = {}) {
+  const was = globalThis.OfflineAudioContext;
+  globalThis.OfflineAudioContext = class { decodeAudioData() { return unpack(); } };
+  t.after(() => { globalThis.OfflineAudioContext = was; });
+  const fake = fakeContext(), timer = fakeTimer(), asked = [];
+  const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks((file) => { asked.push(file); return answer(file); }) });
+  audio.setMusic(7, 'belt');
+  audio.setScene(CALMLY);
+  audio.resume();
+  const ctx = fake.clock(), built = new Set(fake.nodes);
+  const to = async (end) => { for (; ctx.currentTime < end; ctx.currentTime += 0.025) { timer.fire(); await new Promise(setImmediate); } };
+  const chain = (node) => { const way = []; for (let n = node; n && n.kind !== 'comp' && !way.includes(n); n = n.to?.[0]) way.push(n); return way.filter((n) => n.gain); };
+  const sources = fake.nodes, paths = new Map();
+  let seen = sources.length; // what runs from the start is no music
+  // A source's way out, noted as it starts: it is unplugged once it is over.
+  const noted = async (end) => { while (ctx.currentTime < end) { await to(ctx.currentTime + 0.025); for (; seen < sources.length; seen++) if (sources[seen].began !== undefined) paths.set(sources[seen], chain(sources[seen])); } };
+  const product = (way, at) => way.reduce((v, n) => v * valueAt(n.gain, at), 1);
+  const recorded = () => [...paths].filter(([n]) => n.buffer?.piece).map(([n, way]) => ({ way, began: n.began, ends: Math.min(n.ends ?? Infinity, n.began + PIECE.duration - n.offset) }));
+  const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => Boolean(n.buffer?.piece) === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(2) : way.filter((n) => built.has(n)), at)));
+  return { audio, ctx, asked, timer, to: noted, product, recorded, calm: (at) => loud(true, at), band: (at) => loud(false, at) };
+}
+
+test('calm flight is the recorded piece; a fight is the band, and after it the piece comes back', async (t) => {
+  const { audio, to, recorded, calm, band, asked, product } = await flown(t);
+  await to(30);
+  assert.deepEqual(asked, [CALM[0].file]);
+  assert.ok(calm(29) > 0.1 && band(29) === 0, `calm ${calm(29)}, band ${band(29)}`);
+  audio.setScene(WAVE);
+  await to(50);
+  assert.ok(band(45) > 0 && calm(45) === 0, `calm ${calm(45)}, band ${band(45)}`);
+  audio.setScene(CALMLY); // a breather between two waves: the band's
+  await to(54);
+  assert.equal(calm(53.9), 0);
+  audio.setScene(WAVE);
+  await to(60);
+  audio.endMusic(true, null);
+  audio.setScene(GATE);
+  await to(90);
+  assert.ok(calm(89) > 0.1 && band(89) === 0, `calm ${calm(89)}, band ${band(89)}`);
+  audio.endMusic(false, 'bloom'); // lost in calm flight: there is still an ending
+  audio.setScene(null);
+  await to(94);
+  assert.ok(band(93) > 0 && calm(93) === 0, `calm ${calm(93)}, band ${band(93)}`);
+  await to(105);
+
+  for (const { way, began, ends } of recorded()) {
+    if (ends > 105) continue;
+    const peak = Math.max(...Array.from({ length: 100 }, (_, i) => product(way, began + (ends - began) * i / 100)));
+    assert.ok(product(way, ends) <= 0.01 * peak + 1e-9, `a sound begun at ${began.toFixed(2)} is cut at ${ends.toFixed(2)}, ${(product(way, ends) / peak).toFixed(3)} of its peak`);
+  }
+  const at = Array.from({ length: 260 }, (_, i) => i * 0.4), most = [calm, band].map((f) => Math.max(...at.map(f)));
+  let both = 0, longest = 0;
+  for (const x of at) longest = Math.max(longest, both = calm(x) > 0.25 * most[0] && band(x) > 0.25 * most[1] ? both + 0.4 : 0);
+  assert.ok(longest <= 2 * BAR, `both musics stood over -12 dB for ${longest.toFixed(1)} s`);
+});
+
+for (const [what, how] of [['missing', { answer: async () => ({ ok: false }) }], ['one that cannot be unpacked', { unpack: async () => { throw new Error('no'); } }]]) {
+  test(`the pack ${what}: the band's calm music, at once and without a word`, async (t) => {
+    const { to, band, calm } = await flown(t, how);
+    await to(3);
+    assert.ok(band(2.9) > 0 && calm(2.9) === 0);
+  });
+}
+
+test('a pack that does not come is waited for 4 s, and then left for this stretch', async (t) => {
+  const { to, band } = await flown(t, { answer: () => new Promise(() => {}) });
+  await to(7);
+  assert.equal(band(3.8), 0);
+  assert.ok(band(6.9) > 0);
+});
+
+test('a new sector draws again, and is fetched only with sound on', async (t) => {
+  const { audio, asked, to, calm } = await flown(t);
+  await to(20);
+  audio.setMusic(8, 'belt');
+  await to(24);
+  assert.deepEqual(asked, [CALM[0].file], 'kept, not fetched twice');
+  assert.ok(calm(23) > 0.1, 'the same piece plays on');
+  const off = [], { every, later } = fakeTimer(), silent = createAudio(fakeContext().Ctx, { every, later, packs: createPacks((f) => { off.push(f); return new Promise(() => {}); }) });
+  silent.setMusic(1, 'belt');
+  silent.resume();
+  silent.setVolume({ ...ON, music: 0 });
+  assert.deepEqual(off, []);
+  silent.setVolume(ON);
+  assert.equal(off.length, 1);
+});
