@@ -182,7 +182,7 @@ export function* capturedSteps(k, spec, lost, middle) {
   }
   if (GROW[lost]) yield* GROW[lost](k, s, t, h);
   for (const [gx, gy, gz] of made.guns) if (gone(gx, gy, gz + 0.05 * L)) { // a gun that stood on what is lost has a barrel of the Bloom's, its lit mouth where its shots leave
-    cord(s, [gx, gy, gz + 0.14 * L], [gx, gy, gz + 0.01 * L], [2.6 * t, 2.6 * t], [2 * t, 2 * t]);
+    cord(s, [gx, gy, gz + 0.14 * L], [gx, gy, gz + 0.01 * L], [2.6 * t, 2.6 * t], [1.4 * t, 1.4 * t]);
     s.core([gx, gy, gz + 0.012 * L], [1.3 * t, 1.3 * t, 0.012 * L], { nu: 6, nv: 3 });
   }
   return made;

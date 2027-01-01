@@ -25,7 +25,7 @@ export const LOSSES = Object.freeze({
   warden: each(['nose']),
   pulsedrone: each(['back'], ['back'], WHOLE),
   scavenger: each(['nose'], ['nose', 'back'], ['nose']),
-  buzzsaw: each(['back'], WHOLE),
+  buzzsaw: each(['back'], WHOLE, WHOLE),
   'buzzsaw other': each(['back'], ['back'], WHOLE),
 });
 /** What `role`'s ship by `side` may have lost, in its other layout if `alt`; null for one that cannot be captured. */
