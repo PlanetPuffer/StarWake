@@ -193,7 +193,7 @@ all three. 48 would do; 64 costs 0.4 MB a piece more (1.3 MB, against a limit of
 **Fights (Built: `createFightTurns` in `src/audio/turns.js`).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts, and the
 one for the fight after it at once. All three packs are fetched, one after another from the first calm flight on, the first fight's first, and stay as packed bytes (3.6 MB together); only what is unpacked is kept small. Enemies back within eight bars of the last are the same fight: same style. So they are after a breather, a pause and a hurt hull. In another
 sector they are another fight. Bosses, fleets, sieges and the base do not draw. A pack that is late, broken or missing gives this fight to the third style and keeps its turn for the next; the last
-one's style plays again only if nothing else is there. With no style there the band plays. The bag lasts as long as the page is open, from run to run, and is not kept over a reload, like the calm one's.
+one's style plays again only if nothing else is there. With no style there the band plays, and the next wave has a style as soon as one is there and the band has rested, six seconds after the last enemies. The bag lasts as long as the page is open, from run to run, and is not kept over a reload, like the calm one's.
 
 **What is remembered (Proposed).** In the browser's store, one record: both bags, the last card of each, and a count of draws. It lasts over runs and reloads; if it cannot be read, new bags are filled.
 Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music. As built, the phrases inside a piece come in one fixed order of turns, begun again whenever the sound is built anew (a new page, or the sound off and on).
@@ -467,7 +467,6 @@ Semver: minor. Builds 3, 4 and 5 can run side by side after 2; 6 before 7 and 8.
 - The sizes of packs are reckoned from length; only the two pieces of 9.4 s were made and weighed. The memory of a fight (33 MB) is reckoned with half its layers at 48 kHz.
 - Only Chrome was tried. Safari and Firefox must be tried with these Opus files in build 1; if one cannot unpack them the packs change form, not the design.
 - The live room's cost (6% of a core) was measured with one plain 4 s room on a busy computer.
-- The synths as a fight have never been cut into layers.
 
 ## 16. For the owner
 

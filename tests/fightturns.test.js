@@ -17,7 +17,7 @@ async function page(seed, answer = there) {
   packs.turn(CALM[0], CALM[1]);
   packs.fetch();
   await settled();
-  const fight = async (apart = LATER) => { const style = turns.begin(apart) ? turns.now() : null; await settled(); return style; };
+  const fight = async (apart = LATER) => { turns.met(); turns.fly(apart); const style = turns.begin() ? turns.now() : null; await settled(); return style; };
   return { asked, packs, turns, fight };
 }
 
@@ -102,5 +102,5 @@ test('a style that cannot be unpacked gives the fight to the next', async () => 
   assert.ok(third && third !== first && third !== second);
   packs.drop(third);
   assert.equal(await fight(0), null);
-  assert.equal(turns.begin(LATER), false);
+  assert.equal(turns.begin(), false);
 });

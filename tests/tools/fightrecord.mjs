@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
 import { calmPack, fightPack, halves, largestFall, playScene } from '../fightscene.js';
 
 const RATE = 48000, SECONDS = 90, FADE = 4, PEAK = -2;

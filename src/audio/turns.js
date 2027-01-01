@@ -33,14 +33,17 @@ export function createTurns(pieces, rng) {
 /** The ordinary fights' turns, for as long as the page is open: one has its style from its first wave to its end, the next card's, and never the last one's, while another's pack (packs.js) is there. */
 export function createFightTurns(packs, rng) {
   const draw = createTurns(FIGHTS, rng);
-  let now = null, next = draw(), open = false; // the style of this fight, or of the last; the next card's, never the same; whether a fight may still go on in `now`
+  let now = null, next = draw(), open = false, apart = 0; // the style of this fight, or of the last; the next card's, never the same; whether a fight may still go on in `now`; the seconds flown since there were an ordinary fight's enemies
   const others = () => FIGHTS.filter((piece) => piece !== next && piece !== now), isThere = (piece) => piece !== null && packs.of(piece) !== null;
   packs.fights([next, ...others()]);
   return {
     now: () => now,
     next: () => next,
-    /** A fight starts, `apart` seconds after the last enemies: whether there is a style for it. One that goes on has its own; another the next card's, which waits for its pack while a third style stands in, or the last one's, if nothing else is there. */
-    begin(apart) {
+    /** `seconds` flown, and, `met`, an ordinary fight's enemies there: kept here, as a sound may be turned off and built again meanwhile. */
+    fly(seconds) { apart += seconds; },
+    met() { apart = 0; },
+    /** A fight starts: whether there is a style for it. One that goes on has its own; another the next card's, which waits for its pack while a third style stands in, or the last one's, if nothing else is there. */
+    begin() {
       if (open && isThere(now) && apart < SAME * packs.of(now).bar) return true;
       const style = [next, ...others(), now].find(isThere);
       if (!style) return false;

@@ -42,12 +42,13 @@ function replayed({ value, events }, t) {
 
 /** The game's sound on a made-up clock, its packs as `answer` gives them, the fight's only with `fights`: `to(t)` runs it there. `calm(t)`, `fight(t)` and `band(t)`: how loud each music stands, of its own full. */
 const there = async (file) => ({ ok: true, arrayBuffer: async () => bytesOf(file) });
-async function flown(t, { fights = false, answer = (file) => (fights || !isFight(file) ? there(file) : { ok: false, status: 404 }), unpack = async (bytes) => ({ undefined: PIECE, hold: HOLD }[LOUD_SIZES.get(bytes.byteLength)] ?? LOUD) } = {}) {
+async function flown(t, { fights = false, early = false, answer = (file) => (fights || !isFight(file) ? there(file) : { ok: false, status: 404 }), unpack = async (bytes) => ({ undefined: PIECE, hold: HOLD }[LOUD_SIZES.get(bytes.byteLength)] ?? LOUD) } = {}) {
   const was = globalThis.OfflineAudioContext;
   globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return unpack(bytes); } };
   t.after(() => { globalThis.OfflineAudioContext = was; });
   const fake = fakeContext(), timer = fakeTimer(), asked = [];
   const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks((file) => { asked.push(file); return answer(file); }) });
+  if (early) audio.resume(); // the sound is there before any music is
   audio.setMusic(7, 'belt');
   audio.setScene(CALMLY);
   audio.resume();
@@ -62,7 +63,13 @@ async function flown(t, { fights = false, answer = (file) => (fights || !isFight
   const recorded = () => [...paths].filter(([n]) => n.buffer?.piece).map(([n, way]) => ({ way, began: n.began, ends: Math.min(n.ends ?? Infinity, n.began + PIECE.duration - n.offset) }));
   const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => n.buffer?.piece === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(1) : way.filter((n) => built.has(n)), at)));
   const chords = () => [...paths.keys()].filter((n) => n.buffer === HOLD).map((n) => n.began); // when a fight's last chord was struck
-  return { audio, ctx, asked, timer, to: noted, product, recorded, chords, calm: (at) => loud('calm', at), fight: (at) => loud('fight', at), band: (at) => loud(undefined, at) };
+  /** The sound turned off and on, and `seconds` of the new one, whose clock begins at 0. */
+  const soundAgain = async (seconds) => {
+    audio.setVolume(mergeVolume({ off: true }));
+    audio.setVolume(ON);
+    for (const now = fake.clock(); now.currentTime < seconds; now.currentTime += 0.025) { timer.fire(); await new Promise(setImmediate); }
+  };
+  return { audio, ctx, soundAgain, asked, timer, to: noted, product, recorded, chords, calm: (at) => loud('calm', at), fight: (at) => loud('fight', at), band: (at) => loud(undefined, at) };
 }
 
 test('calm flight is the recorded piece; a fight is the band, and after it the piece comes back', async (t) => {
@@ -364,8 +371,41 @@ test('fights take turns: one goes on in its style through a breather and a pause
     audio.setScene(CALMLY);
     styles.push(style);
   }
-  const bag = createFightTurns({ fights() {}, of: () => ({ bar: BAR }) }, createRng(7).fork('music:fights')), cards = styles.map(() => { bag.begin(Infinity); return bag.now().name; });
+  const bag = createFightTurns({ fights() {}, of: () => ({ bar: BAR }) }, createRng(7).fork('music:fights')), cards = styles.map(() => { bag.fly(Infinity); bag.begin(); return bag.now().name; });
   assert.deepEqual(styles, cards, 'the boss or the base drew a card');
+});
+
+test('a sound turned on before there is any music has the recorded fights too', async (t) => {
+  const { audio, to } = await flown(t, { fights: true, early: true });
+  await to(20);
+  audio.setScene(WAVE);
+  await to(30);
+  assert.match(audio.music(), /-fight$/);
+});
+
+test('the sound turned off and on: a fight that was going on keeps its style', async (t) => {
+  const { audio, to, soundAgain } = await flown(t, { fights: true });
+  await to(20);
+  audio.setScene(WAVE);
+  await to(30);
+  const style = audio.music();
+  assert.match(style, /-fight$/);
+  await soundAgain(8);
+  assert.equal(audio.music(), style);
+});
+
+test('the sound turned off and on in a long calm: the next fight has another style all the same', async (t) => {
+  const { audio, to, soundAgain } = await flown(t, { fights: true });
+  await to(20);
+  audio.setScene(WAVE);
+  await to(30);
+  const style = audio.music();
+  audio.setScene(CALMLY);
+  await to(60);
+  audio.setScene(WAVE);
+  await soundAgain(8);
+  assert.match(audio.music(), /-fight$/);
+  assert.notEqual(audio.music(), style);
 });
 
 test('an attack on your base keeps the band: its waves play no recorded fight, and its last breath no chord of one', async (t) => {
