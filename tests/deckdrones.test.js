@@ -1,8 +1,6 @@
 // The drones of the Compact's destroyer (docs/superpowers/specs/2026-12-31-destroyers-design.md, §5, C5): out of the racks, in their places, their fire, the racks filling.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
 import { DRONES, createRacks, risen, stepRacks } from '../src/sim/deckdrones.js';
 import { BOXES, dishStands } from '../src/sim/destroyer.js';
@@ -15,6 +13,7 @@ import { Object3D } from 'three';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { starterBrood } from '../src/sim/brood.js';
 import { sixOut } from './deckdronekit.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const _at = new Vector3(), _turn = new Quaternion();
@@ -273,22 +272,20 @@ test('the light at its muzzle is full as it leaves its cell, fades all along its
   view.dispose();
 });
 
-/** What one drone may leave a go: the numbers three hands back (three of 16 bytes), and for all of them less than one new Vector3 (96) more. */
-const NUMBERS = 54;
-/** What a step or a frame leaves on the heap, measured by deckdronebytes.js in a process of its own. */
-function bytes(what) {
-  const run = ['--expose-gc', '--no-concurrent-recompilation', fileURLToPath(new URL('deckdronebytes.js', import.meta.url)), what];
-  return JSON.parse(execFileSync(process.execPath, run, { encoding: 'utf8', timeout: 100000 }));
-}
-
 test('a step of the racks with all six out, flying, aiming and firing, makes nothing new', () => {
-  const { each, out, there, shots } = bytes('step');
-  assert.deepEqual([out, there, shots > 100], [6, 6, true], 'they fired');
-  assert.ok(each < 6 * NUMBERS, `${each} bytes a step`);
+  const { ship, io, out } = sixOut(), made = madeBy(() => stepRacks(ship, DT, io));
+  assert.deepEqual([out.length, out.filter((e) => e.deck.there).length, io.shots > 100], [6, 6, true], 'they fired');
+  assert.ok(made < 0.5, `${made} made a step`);
 });
 
 test('a frame of their picture, three hung, three out and one adrift, makes nothing new', () => {
-  const { each, drawn } = bytes('frame');
-  assert.equal(drawn, 7);
-  assert.ok(each < 7 * NUMBERS, `${each} bytes a frame`);
+  const { ship, io, out } = sixOut(), view = createDestroyers(new Object3D(), new Vector3(1, 0, 0)), eye = new Vector3(0, 0, 200);
+  ship.attacks.racks.list[1].full = true;
+  view.stand(ship);
+  const poses = out.slice(0, 4).map((e) => view.drone(e));
+  view.droneEnds(poses[3], false);
+  stepRacks(ship, DT, io);
+  const made = madeBy(() => view.drones.update(1e-6, eye));
+  assert.equal(view.drones.drawn, 7);
+  assert.ok(made < 0.5, `${made} made a frame`);
 });

@@ -1180,7 +1180,7 @@ function pause() {
   bay.close();
   if (dock.isOpen) dock.close();
   setMode('paused');
-  stopPlaying();
+  stopPlaying(audio.pause);
   if (takeoff && !visit) screens.showPause(null);
   else screens.showPause(behind().seed, losing());
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
@@ -1558,7 +1558,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it

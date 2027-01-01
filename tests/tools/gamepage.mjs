@@ -1518,6 +1518,7 @@ export async function openPage(browser, file, o) {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === 'localhost' && url.pathname === '/') return route.fulfill({ body: page, contentType: 'text/html' });
+    if (url.hostname === 'localhost' && url.pathname.startsWith('/music/')) return route.fulfill({ path: join(root, url.pathname) }); // the recorded music
     const lib = join(root, 'node_modules', 'three', url.pathname.replace('/npm/three@0.170.0/', ''));
     return url.hostname === 'cdn.jsdelivr.net' && existsSync(lib) ? route.fulfill({ path: lib, contentType: 'text/javascript' }) : route.abort();
   });

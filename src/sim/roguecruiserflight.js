@@ -103,7 +103,7 @@ export function createFlight({ seed = 1, rng = createRng(seed).fork('rogue cruis
     fins: [0, 1, 2].map((i) => ({ on: !gone.includes(i), lit: 0, fire: 0, want: 0 })), twist: 0, lean: 0, stand: 0, // `want`: how hard a fin is asked to push; `stand`: the roll it wants
     engine: open ? 0.2 : 1, engines: 3, pace: 1, // how hard they burn; how many it has; how much of its top speed this run has
     slides: slides.map((s) => [...s]), slide: { x: 0, y: 0, until: 0 }, burning: false, gives: false, faces: false, // `gives`: it turns out of the way; `faces`: its nose is where it wants it
-    goal: new Vector3(), coming: comes, leaving: false, fought: 0, worn: 0, off: false, charges: false, charging: false, hurt: false, // `off`: it has turned to go; `charges`: its next run is a charge; `charging`: this one is
+    goal: new Vector3(), coming: comes, leaving: false, fought: 0, worn: 0, off: false, charges: false, charging: false, fires: false, hurt: false, // `off`: it has turned to go; `fires`: an attack of its own needs it open, so nothing but a charge shuts it; `charges`: its next run is a charge; `charging`: this one is
     from: new Vector3(), line: new Vector3(), way: new Vector3(), bears: false, // a charge's line, `from` where which way: laid as it launches from where its target is then and how that goes, and never moved after: its beams run along it. `way`: its own, that too till it `bears` off them
     went: new Vector3(), // `went`: its target's way, smoothed: a slide is told against that
     push: new Vector3(), // what the fins gave it this step, in the world (u/s²)
@@ -224,7 +224,7 @@ const strays = (t) => (1 - Math.exp(-t * SPENDS)) / SPENDS;
 function lay(s, target) {
   let t = FLIGHT.lights;
   for (let i = 0; i < 6; i++) {
-    s.line.copy(target.pos).addScaledVector(target.vel, t).sub(s.from.copy(s.pos).addScaledVector(s.vel, strays(t)));
+    (target.leads ? target.leads(t, s.line) : s.line.copy(target.pos).addScaledVector(target.vel, t)).sub(s.from.copy(s.pos).addScaledVector(s.vel, strays(t)));
     if (s.line.length() - FLIGHT.meets > gone(s, t)) t += 0.5 ** (i + 1) * 4; else if (t > FLIGHT.lights) t -= 0.5 ** (i + 1) * 4;
     t = Math.max(t, FLIGHT.lights);
   }
@@ -281,7 +281,7 @@ export function stepFlight(s, target, dt, around = NOTHING) {
   if (s.leaving && !s.off && s.state !== 'glide' && s.state !== 'opens') { s.off = true; s.charging = false; aim(s, target, around); }
   if (s.state === 'glide') {
     const charges = s.charges && away < F.far; // (farther off it could not come to them in time)
-    if (s.leaving || charges || (s.since > F.least && away > (s.since > s.owes ? F.far : F.out)) || (s.since > Math.max(F.least, s.owes) && (crowded || off > 1.2)) || s.since > s.stay) { s.owes = Math.max(0, s.owes - s.since); turnTo(s, 'shuts'); s.off = s.leaving; s.charging = charges && !s.leaving; if (charges) s.charges = false; aim(s, target, around); }
+    if (charges || (!s.fires && (s.leaving || (s.since > F.least && away > (s.since > s.owes ? F.far : F.out)) || (s.since > Math.max(F.least, s.owes) && (crowded || off > 1.2)) || s.since > s.stay))) { s.owes = Math.max(0, s.owes - s.since); turnTo(s, 'shuts'); s.off = s.leaving; s.charging = charges && !s.leaving; if (charges) s.charges = false; aim(s, target, around); }
   } else if (s.state === 'shuts') {
     s.act = Math.max(0, s.act - dt / F.shuts);
     if (s.since > F.shuts + F.beat && (s.faces || s.since > F.shuts + F.beat + 0.5)) { // (once it looks where it will go)
