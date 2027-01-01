@@ -1,5 +1,5 @@
-// The game's sound. Calm flight has recorded music (calm.js), fetched once it is wanted (packs.js); all else is synthesized with
-// Web Audio: the rest of the music, and the calm music till a pack is there (written in score.js, played by band.js), the held
+// The game's sound. Calm flight and ordinary fights have recorded music (calm.js, fightmusic.js), fetched once it is wanted
+// (packs.js); all else is synthesized with Web Audio: the rest of the music, and theirs till a pack is there (written in score.js, played by band.js), the held
 // sounds (the engine, the wind, a burner's fire, a solar flare round you, the lance's charge, the beam carbine, the warp tunnel) and every sound
 // made once and let go (sounds.js), played through the mix (mix.js).
 //
@@ -228,7 +228,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
           later(() => gone.close(), SLEEP_AFTER);
         } else gone?.close();
         sound = null;
-        awake = false;
+        awake = null;
         endExample();
         return;
       }

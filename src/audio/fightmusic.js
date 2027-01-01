@@ -1,7 +1,7 @@
 // The player of a fight's recorded music (docs/superpowers/specs/2027-01-01-music-design.md, sections 6 and 7): a pack (pack.js) whose layers are named, loudness and all, by five
 // levels in its head. It is told how hot the fight is and lays that on the clock of bars it shares with the calm pieces (recorded.js, calm.js). What comes, comes whole on a bar; what goes,
 // falls and is never stopped while it is heard. Up a level a bar, down one every two; into the upper two with a run on the drums, and into the top one, where the tune is, only as its phrase
-// starts. A change is settled just before its bar, from what is asked for then, so a change of mind before it leaves nothing behind.
+// starts, to play one whole at least. A change is settled just before its bar, from what is asked for then, so a change of mind before it leaves nothing behind.
 import { unpackSound } from './pack.js';
 import { SEAM, SOON, createRecorded, wayOf } from './recorded.js';
 
@@ -102,7 +102,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   }
 
   const pieceAt = ({ pack, land }, name, b) => Math.floor(Math.max(0, b - land) % pack.layers[name].every / pack.piece);
-  /** The first bar after `b` that the tune may come in on: its phrase is as long as the bed. */
+  /** The first bar after `b` that the tune may come in on: a phrase of the fight's, counted from the bar it landed on. */
   const phraseAfter = ({ land }, b) => land + (Math.floor((b - land) / PHRASE) + 1) * PHRASE;
   const isReady = ({ buffer, failed }) => buffer || failed;
   /** Whether what `level` has more than the fight has now is there to come in on bar `b`. */
@@ -147,7 +147,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     const { pack, level } = fight, top = pack.levels.length - 1, to = level + Math.sign(Math.min(told.level, top) - level);
     if (to === level) return;
     if (to < level) {
-      if (b - fight.stepped >= FALL) setLevel(fight, b, to);
+      if (b - fight.stepped >= (level === top ? PHRASE : FALL)) setLevel(fight, b, to);
       return;
     }
     if (to < STRUCK) {

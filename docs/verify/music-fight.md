@@ -5,4 +5,4 @@
 - [ ] Let your hull fall to a quarter: the music goes dark and a heart beats. Repair to over a third: it opens again. Are the warnings as clear as before?
 - [ ] Meet a boss in the middle of a fight: his drums take over at once, and the fight's music goes out under them.
 - [ ] Die in a fight, jump out of one, and leave one from the pause: nothing stops dead and nothing plays on.
-- [ ] The hottest level (the tune) needs missiles on you, many enemies firing and heavy hits at once: do you hear it often enough?
+- [ ] From sector 3 the hottest level (the tune) comes in a fight's hardest wave, for 10 seconds at least, and the music falls back between two waves. Is it often enough, and does it stay special? Sector 1 should not reach it.

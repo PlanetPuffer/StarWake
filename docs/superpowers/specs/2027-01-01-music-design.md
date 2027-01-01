@@ -254,16 +254,27 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 | Part | Full at | Weight |
 |---|---|---|
-| Missiles locked on or flying at you | 2 | 0.30 |
-| Enemies near (within 900) and firing in the last 2 s | 6 | 0.25 |
-| Hull and shield lost in the last 4 s | a quarter of both | 0.20 |
-| You shooting: share of the last 4 s | all of it | 0.15 |
-| Your shots that hit, last 4 s | 12 | 0.10 |
+| Missiles locked on or flying at you | 1 | 0.45 |
+| Enemies near (within 900) and firing in the last 2 s; friends are none | 3 | 0.35 |
+| Hull and shield lost in the last 4 s | a quarter of both | 0.35 |
+| You shooting: share of the last 4 s (your turrets too, not your drones) | 0.8 of it | 0.20 |
+| Your shots that hit, last 4 s | 9 | 0.15 |
 
-Each part counts from 0 to 1. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35; a boss (still to build) never under 0.5. "Locked on" is an enemy's lock on you, and one in the air counts too. Over once no fight is on for 6 s, longer than the breather between two waves.
-Flown by the tests' good pilot, sectors 1 to 9 stay at levels 1 and 2 most of the time; 3 comes in the hottest waves of sector 6, and 4 in one fight of eight.
+Each part counts from 0 to 1, and together they can pass 1, which is the most there is: no fight need have all of them at once. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35; a boss (still to build) never under 0.5. "Locked on" is an enemy's lock on you, and one in the air counts too. Over once no fight is on for 6 s, longer than the breather between two waves.
 
-**What it lets in (Built)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least. Level 1 is any fight that has begun and is not left till it is over:
+**Measured** (`node tests/tools/fightheat.mjs`; the average hand, seeds 1 to 4, every other one with three squadmates; breathers in it; share of the fight each level plays, mean of the four, and in brackets the least and most of level 4). Before, the parts were full at 2 missiles, 6 enemies, a quarter, all of the time and 12 hits, and weighed 0.30, 0.25, 0.20, 0.15 and 0.10.
+
+| Sector | Before: 1, 2, 3, 4 (%) | After: 1, 2, 3, 4 (%) | How full each part is now on average (%): missiles, firing, lost, shooting, hits |
+|---|---|---|---|
+| 1 | 42, 51, 0, 0 (0 to 0) | 16, 60, 16, 0 (0 to 0) | 1, 19, 7, 64, 24 |
+| 3 | 24, 67, 7, 0 (0 to 0) | 7, 33, 44, 14 (0 to 20) | 18, 13, 16, 58, 28 |
+| 6 | 29, 62, 8, 0 (0 to 0) | 8, 40, 38, 12 (5 to 19) | 10, 16, 16, 54, 37 |
+| 9 | 32, 54, 13, 0 (0 to 0) | 10, 41, 29, 18 (4 to 29) | 18, 14, 19, 45, 33 |
+| 12 | 32, 57, 10, 0 (0 to 0) | 8, 42, 36, 13 (4 to 27) | 16, 15, 16, 50, 33 |
+
+With six more flights by the good hand in sectors 3 to 12, all 24 reach level 3 and 22 reach level 4: all 18 from sector 6 on, where it is never over 29 % of a fight, and 4 of 6 in sector 3. Sector 1 never does; its hottest wave reaches 3. In 29 of 33 breathers (4 s each) the number falls by a tenth or more.
+
+**What it lets in (Built)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least, level 4 after four: a whole phrase of the tune. Level 1 is any fight that has begun and is not left till it is over:
 
 | Level | From | Layers of an ordinary fight |
 |---|---|---|

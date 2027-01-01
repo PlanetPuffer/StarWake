@@ -72,9 +72,9 @@ test('with none: the end of a fill from the next beat, and the bed and the run o
 /** A fight at `level` from bar 8 on. */
 const fightAt = (level, more) => (t, g, bars) => { g.pack = t >= at(6.5); g.level = t >= at(8.2) ? level : 0; more?.(t, g, bars); };
 
-test('up a level a bar, a fill running into the upper two, the top one with its tune as a phrase starts; down one every two bars', async () => {
+test('up a level a bar, a fill running into the upper two, the top one with its tune as a phrase starts, for a phrase at least; down one every two bars', async () => {
   const s = await play(at(34), (t, g) => { g.pack = t >= at(6.5); g.level = t < at(8.5) ? 0 : t < at(18.3) ? 4 : 0; });
-  assert.deepEqual(levelled(s), [[6, -1], [8, 0], [9, 1], [10, 2], [11, 3], [16, 4], [19, 3], [21, 2], [23, 1], [25, 0]].map(([b, l], i) => [i ? b : 7, l]));
+  assert.deepEqual(levelled(s), [[6, -1], [8, 0], [9, 1], [10, 2], [11, 3], [16, 4], [20, 3], [22, 2], [24, 1], [26, 0]].map(([b, l], i) => [i ? b : 7, l]));
   for (const [name, b] of [['run', 9], ['strings', 10], ['drums', 11], ['brass', 11], ['tune', 16]]) near((onset(s, `fight:${name}`, b - 0.9) - b) * BAR, 0, 0.0201, name);
   for (const [name, b] of [['fill', 10], ['big', 14]]) near((onset(s, `fight:${name}`, b - 0.9) - b) * BAR, 0, 0.0101, name);
   for (const [b, level] of [[13.5, 3], [18.5, 4], [30, 0]]) atLevel(s, b, made.fight.levels[level], `bar ${b}`);

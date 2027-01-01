@@ -348,6 +348,8 @@ whole. Each tool's own header says more.
   A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds the score and the seams.
 - `node tests/tools/fightrecord.mjs <out.m4a>`: 80 s of a calm piece into a recorded fight and out again, as the game's own players lay it off line (`src/audio/fightmusic.js`), to listen to,
   with the largest fall in half a second and how loud each level is (`tests/fightplayer.test.js` holds the same with made sounds).
+- `node tests/tools/fightheat.mjs [--sectors 1,3,6,9,12] [--seeds 1,2] [--hand average|good] [--json <file>]`: how hot ordinary fights run for their music (`src/audio/heat.js`): flights by a scripted hand, how full
+  each part of the number is, and the share of the fight each level is asked for and played. Ten flights in some 5 s. Run it for any change to the number, its weights or its levels.
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

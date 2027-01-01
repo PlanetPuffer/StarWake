@@ -1,11 +1,11 @@
 // How hot an ordinary fight is, for its music (the music design, §7): a number from what the sim shows each frame, and the level 0 to 4 it asks for. It reads the sim and never writes to it.
 
 const PAST = 4, SLOTS = 40;      // s looked back on, in so many parts
-const FULL = { missiles: 2, firing: 6, lost: 0.25, hits: 12 }; // where each part of it counts whole
-const WEIGHT = { missiles: 0.3, firing: 0.25, lost: 0.2, shooting: 0.15, hits: 0.1 };
+export const FULL = { missiles: 1, firing: 3, lost: 0.25, shooting: 0.8, hits: 9 }; // where each part of it counts whole
+const WEIGHT = { missiles: 0.45, firing: 0.35, lost: 0.35, shooting: 0.2, hits: 0.15 }; // more than 1 together, so no fight need have them all; 1 is the most there is
 const NEAR = 900;                // units: an enemy this far off is near
 const FIRED = 2;                 // s an enemy's shot says it is firing
-const HELD = 0.3;                // s from one of your shots to the next that your fire goes on
+const HELD = 0.3;                // s from one of your shots to the next that your fire goes on; your ship's own turrets count, its drones do not
 const RISES = 1.5 / Math.log(3), FALLS = 12 / Math.log(3); // time constants, s: two thirds of the way in 1.5 s, and in 12
 const LEAST_LAST = 0.35;         // the last wave never goes under this
 const FROM = [0, 0.02, 0.25, 0.5, 0.75], BACK = 0.1; // where each level begins; it is left only so far under. Above nothing at all is level 1, which is not left
@@ -18,13 +18,15 @@ const whole = (x) => Math.min(1, x);
 export function createHeat() {
   const lost = new Float32Array(SLOTS), shooting = new Float32Array(SLOTS), hits = new Float32Array(SLOTS);
   const firedAt = new Map(); // by an enemy's id, when it last fired
-  const homing = [];
-  let slot = 0, before = null, left = 0, shotAt = -Infinity, calm = Infinity, number = 0, level = 0;
+  const homing = [], seen = { missiles: 0, firing: 0, lost: 0, shooting: 0, hits: 0 }; // each part of it as it stands
+  let slot = 0, before = null, left = 0, shotAt = -Infinity, calm = Infinity, rested = false, number = 0, level = 0;
 
   const sum = (a) => { let all = 0; for (let i = 0; i < SLOTS; i++) all += a[i]; return all; };
   const wholeness = ({ shield, shieldMax, hull, hullMax, flesh = 0, fleshMax = 0 }) => (shield + hull + flesh) / (shieldMax + hullMax + fleshMax);
   function reset() {
-    for (const a of [lost, shooting, hits]) a.fill(0);
+    lost.fill(0);
+    shooting.fill(0);
+    hits.fill(0);
     firedAt.clear();
     shotAt = -Infinity;
     number = level = 0;
@@ -41,9 +43,15 @@ export function createHeat() {
     const at = player.flight.position;
     let firing = 0, missiles = ordnance.homingOn(player, homing).length;
     for (const e of lockingPlayer) if (e.alive) missiles++;
-    for (const e of enemies) if (e.alive && time - (firedAt.get(e.id) ?? -Infinity) <= FIRED && e.flight.position.distanceTo(at) <= NEAR) firing++;
-    return WEIGHT.missiles * whole(missiles / FULL.missiles) + WEIGHT.firing * whole(firing / FULL.firing) + WEIGHT.lost * whole(sum(lost) / FULL.lost)
-      + WEIGHT.shooting * whole(sum(shooting) / PAST) + WEIGHT.hits * whole(sum(hits) / FULL.hits);
+    for (const e of enemies) if (e.alive && !e.friendly && time - (firedAt.get(e.id) ?? -Infinity) <= FIRED && e.flight.position.distanceTo(at) <= NEAR) firing++;
+    seen.missiles = missiles;
+    seen.firing = firing;
+    seen.lost = sum(lost);
+    seen.shooting = sum(shooting) / PAST;
+    seen.hits = sum(hits);
+    let all = 0;
+    for (const part in WEIGHT) all += WEIGHT[part] * whole(seen[part] / FULL[part]);
+    return whole(all);
   }
 
   return {
@@ -52,7 +60,8 @@ export function createHeat() {
       if (before === null) left = wholeness(player.dmg);
       before = time;
       calm = fighting ? 0 : calm + dt;
-      if (calm >= REST) reset();
+      if (calm >= REST && !rested) reset();
+      rested = calm >= REST;
       const k = turn(time), is = wholeness(player.dmg);
       for (const ev of events) {
         if (ev.type === 'shot') {
@@ -74,5 +83,6 @@ export function createHeat() {
     },
     /** For the tests and the tools. */
     number: () => number,
+    seen,
   };
 }
