@@ -722,9 +722,12 @@ off than from others (its plan's `ground`, 13.5), since that is longer than its 
   plants itself where it is and shoots from there; each time it lifts it looks again. (Not on a digger's way under: there it goes on looking.)
 - A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room, as has the ring abreast of the
   vehicle and, looked at every 3 units, the way from where it stands (`aside`, `src/sim/bulwark.js`): as far off what is built as its lane keeps (7), off the wall, and out of every vehicle. With no such place
-  it leaves out where vehicles are only going to, and walks on: they give way. Before one that is on its way itself but drives (`passing`) it waits till that is past, its pack with it. Before one that stands
-  there it stops short, settles, and its volleys go for that till it is gone or has driven off (`halts`). One that lasts over 20 s, or that none of its missiles gets at, it leaves alone: it goes at the
-  gun it was on its way to, else at the wall or the tower, from where it stands, and its pack goes on without it.
+  it leaves out where vehicles are only going to, and walks on: they give way. With no way round either it
+  is held up, and stands: before one that drives (`passing`) it only waits; one that stands there it settles before, and its volleys go for that (`halts`). It is held up for 20 s at most, in all, whatever the
+  vehicles do meanwhile (one record, `held`, for its lane and its way to a gun; it ends only once it has got on by 10 units), and no longer at once where none of its missiles gets at what stands there. Then it
+  goes on with its marks from where it stands: the gun it was on its way to (one it cannot hit from there it gives up), else the wall or the tower; and its pack goes on without it. Till then its pack waits
+  behind it. Once its way has been free by then for 3 s on end it walks on (chosen over staying there for good, since a vehicle may be gone a second later; the 3 s keep it from going to and fro
+  between the two), and it leads its pack again once it has got on by those 10 units.
 - A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
 
 Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of a tenth run by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,
