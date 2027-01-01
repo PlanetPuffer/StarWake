@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
-import { BREACH, SALVO, harmOf, shareOut } from '../src/sim/destroyercompact.js';
+import { BREACH, SALVO, TURNBACK, harmOf, shareOut } from '../src/sim/destroyercompact.js';
 import { TURN_GAP } from '../src/sim/destroyer.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
 import { incomingMissiles, missileWarning } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
@@ -301,4 +302,101 @@ test('a step with its eight in the air allocates no more than with eight of any 
     return each;
   }, usual = bytes(plain), here = bytes(its);
   assert.ok(here < usual + 20, `${here} bytes a step, ${usual} with the others`);
+});
+
+/** A missile of yours let go `near` off the ship straight ahead of it, at it; `from`: who sends it. */
+function yours(s, near = off(s) - 8, { from = s.me, ...more } = {}) {
+  const pos = s.ship.flight.position.clone().addScaledVector(AHEAD, near);
+  return s.sim.ordnance.spawn({ kind: 'missile', pos, vel: new Vector3(0, 0, 145), speed: 145, turnRate: 2, life: 8, damage: 40, target: s.ship, targetId: s.ship.id, owner: from === s.me ? 'player' : 'wing', source: from.id, side: from.side, ...more });
+}
+/** One `off` ahead that has nothing else to send. */
+function dished(off = 480, options) {
+  const s = under(ahead(off), options);
+  s.ship.attacks.rest = Infinity;
+  return s;
+}
+const turnedOf = (s) => s.air().filter((o) => o.turned);
+const SEEN = (e) => e.type === 'destroyerDish', TURNED = (e) => e.type === 'missileTurned';
+test('a missile of yours within 500 is turned: the dish 1.2 s at it, then it comes at you, warned of', () => {
+  const s = dished();
+  yours(s);
+  s.step(DT);
+  assert.equal(s.events.filter(SEEN).length, 1);
+  assert.equal(s.events.find(SEEN).lasts, 1.2);
+  assert.ok(Math.abs(s.until(() => turnedOf(s).length, 2) - 1.2) < 0.05);
+  const [o] = turnedOf(s);
+  assert.equal(s.sim.ordnance.activeCount, 1, 'it is the same one');
+  assert.ok(o.target === s.me && o.owner === 'enemy' && o.breachFactor === 0);
+  assert.ok(Math.abs(o.damage - TURNBACK.most * s.sim.difficulty.damage) < 1e-9);
+  assert.match(missileWarning(incomingMissiles(s.sim)), /^MISSILE/);
+  assert.equal(messageFor(s.events.find(TURNED))?.news?.text, 'IT TURNED OUR MISSILE');
+  s.until(() => s.lost > 0, 7);
+  s.ship.attacks.turnback.wait = 0;
+  yours(s);
+  s.step(1.5);
+  assert.deepEqual(s.events.filter(TURNED).map((e) => e.first), [true, false], 'said once a fight');
+});
+test('one of two sent still hits, and the next is turned 20 s after the last', () => {
+  const s = dished();
+  yours(s); yours(s, 440);
+  s.step(5);
+  assert.equal(s.events.filter((e) => e.type === 'ordnanceHit' && e.targetId === s.ship.id).length, 1);
+  s.events.length = 0;
+  const at = [];
+  for (let i = 0; i < 24; i++) { const o = yours(s), { serial } = o; s.step(1, () => { if (s.events.splice(0).some(SEEN)) at.push(s.sim.time); }); if (o.serial === serial) s.sim.ordnance.kill(o); }
+  assert.equal(at.length, 1);
+});
+test('one sent from within 170 is there first', () => {
+  const s = dished(168);
+  yours(s);
+  s.step(2);
+  assert.equal(s.events.filter(SEEN).length, 1);
+  assert.equal(s.events.filter(TURNED).length, 0);
+});
+test("whoever's it is, the one who sent it has 1.2 s of warning: near or far, on your way in or across", () => {
+  for (const far of [185, 220, 300, 480]) for (const vel of [[0, 0, 0], [0, 0, 60], [0, 0, 110], [60, 0, 0], [0, 60, 30]]) {
+    const s = dished(far);
+    s.vel.set(...vel);
+    yours(s);
+    s.step(1.25);
+    if (!turnedOf(s).length) continue;
+    let warned = 0;
+    const was = s.lost;
+    s.step(7, () => { if (s.lost === was && turnedOf(s).length) warned += DT; });
+    assert.ok(s.lost === was || warned >= 1.2, `${far} ${vel}: ${warned}`);
+  }
+});
+test("no capital's, cruiser's or base's is turned, nor the Bloom's, nor what is unguided; a squadmate's is", () => {
+  const s = dished(), { m, hold } = mate(s, [0, 60, -400]);
+  const tries = (o) => { s.events.length = 0; s.step(0.5, () => { hold(); m.fireCooldown = 9; }); s.sim.ordnance.kill(o); return s.events.filter(SEEN).length; };
+  s.sim.ordnance.forEachActive((o) => s.sim.ordnance.kill(o));
+  const body = { id: 99999, side: 'hegemony' };
+  assert.equal(tries(yours(s, 450, { from: body })), 0);
+  assert.equal(tries(yours(s, 450, { turnRate: 0 })), 0);
+  const grown = s.sim.spawnEnemy('strafer', s.home.clone().add(new Vector3(0, -80, -400)), new Quaternion(), { side: 'bloom' });
+  grown.fireCooldown = 99; grown.side = 'bloom';
+  assert.equal(tries(yours(s, 450, { from: grown, owner: 'enemy' })), 0);
+  assert.equal(tries(yours(s, 450, { from: m, owner: 'wing' })), 1);
+});
+test('its dish shot off at any moment of it, nothing is turned; off after, the turned one steers a second more', () => {
+  for (const when of [DT, 0.6, 0.9]) {
+    const s = dished();
+    yours(s);
+    s.step(when);
+    assert.equal(s.ship.attacks.turnback.phase, 'lights');
+    assert.deepEqual(s.shoot([0, 10, -13], [0, 1, 0], s.ship.dmg.hullMax * 0.3).length, 1);
+    s.step(3);
+    assert.equal(s.events.filter(TURNED).length, 0);
+  }
+});
+test('it begins none within 1.5 s of a missile first coming at you, and its turned one holds up no salvo', () => {
+  const s = dished();
+  s.sim.ordnance.spawn({ kind: 'missile', pos: s.at.clone().add(new Vector3(0, 400, 0)), vel: new Vector3(0, -95, 0), turnRate: 1, life: 8, damage: 1, target: s.me, targetId: s.me.id, owner: 'enemy', source: 77777, side: 'compact' });
+  yours(s, 470, { speed: 50, vel: new Vector3(0, 0, 50) });
+  s.step(1.4);
+  assert.equal(s.events.filter(SEEN).length, 0);
+  s.step(0.2);
+  assert.equal(s.events.filter(SEEN).length, 1);
+  s.until(() => turnedOf(s).length, 2);
+  assert.equal(s.sim.ordnance.comesFrom(s.ship.id), false);
 });

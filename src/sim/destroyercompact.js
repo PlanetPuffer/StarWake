@@ -21,11 +21,16 @@ export const SALVO = Object.freeze({
  * `life`; `skin`: what a shot, or several, must do to bring it down; `damage`, past the shield; `blind`: s it still turns with no dish.
  */
 export const BREACH = Object.freeze({ range: 1600, warns: 1.6, speed: 85, turnRate: 1, skin: 18, life: 19, damage: 18, blind: 1, up: 60, hatch: Object.freeze([0, 13.9, 7.25]) });
+/**
+ * Yours turned back, `every` s at most, its dish standing: a hostile small ship's missile within `range`, the dish turns to it for `warns` s and it comes about, first for a place `wide` off,
+ * out to the side, so that whoever sent it is warned for `warns` s at the least, and flies on at him as an ENEMY_MISSILE: its own harm, `most` at the most. Never begun within `clear` s of another's first coming at you.
+ */
+export const TURNBACK = Object.freeze({ every: 20, range: 500, warns: 1.2, clear: 1.5, most: 27, wide: 90 });
 const EIGHT = SALVO.hatches.length, OVER = 1e-9;
 const _from = new Vector3(), _via = new Vector3(), _vel = new Vector3(), _back = new Vector3(), marks = [], shares = [];
 
-/** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone. */
-export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 } });
+/** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone; and its dish's turning: `phase` null or 'lights' (`t` seconds left) at the `missile` of that `serial`, `wait` seconds to the next. */
+export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 } });
 /** Whether its dish still stands. */
 export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
 
@@ -94,10 +99,31 @@ function launchGreat(ship, io) {
   return io.pierces(ship, dishStands(ship) ? Infinity : BREACH.blind, _from, _vel, _via.copy(_from).addScaledVector(_vel, BREACH.up / BREACH.speed));
 }
 
+const quits = (own) => { own.phase = own.missile = null; };
+/** Its dish's turning of others' missiles over `dt`, beside its attacks; `able` false while it can begin none. One gone before its time is up is a try spent. */
+export function stepTurnback(ship, dt, io, able) {
+  const own = ship.attacks.turnback;
+  own.wait = Math.max(0, own.wait - dt);
+  if (!dishStands(ship)) { quits(own); return; }
+  if (own.phase === null) {
+    const o = able && own.wait === 0 ? io.turnable(ship, TURNBACK.range, TURNBACK.clear) : null;
+    if (!o) return;
+    own.phase = 'lights'; own.t = TURNBACK.warns; own.missile = o; own.serial = o.serial;
+    io.aims(ship, o, TURNBACK.warns);
+    return;
+  }
+  const stays = own.missile.active && own.missile.serial === own.serial;
+  own.t -= dt;
+  if (stays && own.t > OVER) return;
+  if (stays) io.turns(ship, own.missile);
+  quits(own);
+  own.wait = TURNBACK.every;
+}
+
 /** `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none: see destroyer.js stepTurn. */
 export const stepAttacks = (ship, mark, dt, io, able) => stepTurn(ship, ATTACKS, mark, dt, io, able);
 /** What it was at ends, as it is gone. */
-export function dropAttacks({ attacks }) { attacks.now = attacks.salvo.phase = attacks.breach.phase = null; }
+export function dropAttacks({ attacks }) { attacks.now = attacks.salvo.phase = attacks.breach.phase = null; quits(attacks.turnback); }
 
 /** Its controls for this step, its `mark` a flight: nearer in once its dish is gone. */
 export const flyCompact = (ship, sim, helm, mark) => flyDestroyer(ship, sim, helm, mark, dishStands(ship) ? DESTROYERS.compact.hold : DESTROYERS.compact.blind);

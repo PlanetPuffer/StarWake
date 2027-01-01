@@ -16,9 +16,9 @@ const { EMBERS } = await import('../src/render/burningline.js');
 const { inOneGo } = await import('../src/core/steps.js');
 
 const EYE = new THREE.Vector3();
-function drawn() {
+function drawn(side = 'hegemony') {
   const sim = openSpace(arena()), root = new THREE.Group(), all = createDestroyers(root, new THREE.Vector3(0, 0, -1)), actors = inOneGo(buildActors(sim, root, null, null, all));
-  const ship = sim.spawnEnemy('destroyerhegemony', new THREE.Vector3(0, 0, -450).add(sim.player.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side: 'hegemony' });
+  const ship = sim.spawnEnemy(`destroyer${side}`, new THREE.Vector3(0, 0, -450).add(sim.player.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side });
   const frame = () => { sim.step(DT, controls(sim)); sim.player.dmg.hull = sim.player.dmg.hullMax; const events = actors.sync(DT, 1, sim.time); all.update(DT, sim.time, 'high', EYE); return events; };
   frame();
   const shoot = (at, out, damage) => {
@@ -92,4 +92,23 @@ test('one that waits has its ring, drum and lamps wait with it, to be made ready
   assert.equal(held(), 3);
   view.remove(ship);
   assert.equal(held(), 0);
+});
+
+test("the Compact's dish stands up, lights and turns to the missile it is about to turn back, wherever that is, and folds again after", () => {
+  const { sim, all, ship, frame } = drawn('compact'), { dish } = all.ships[0].fittings;
+  assert.deepEqual([dish.open, dish.heat], [0, 0], 'folded and dark till then');
+  const away = (o) => { const q = o.pos.clone().sub(ship.flight.position).applyQuaternion(ship.flight.quaternion.clone().invert()); return Math.abs(Math.atan2(Math.sin(Math.atan2(-q.x, -q.z) - dish.yaw), Math.cos(Math.atan2(-q.x, -q.z) - dish.yaw))); };
+  for (const [x, z] of [[300, -60], [-60, 320]]) {
+    const pos = new THREE.Vector3(x, 30, z).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+    const o = sim.ordnance.spawn({ kind: 'missile', pos, vel: new THREE.Vector3(0, 0, 0), damage: 5, owner: 'player', life: 9, turnRate: 1, source: sim.player.id });
+    ship.attacks.turnback.wait = 0;
+    let least = 9, lit = 0, last = dish.yaw, most = 0;
+    for (let i = 0; i < 1.1 / DT; i++) { frame(); least = Math.min(least, away(o)); lit = Math.max(lit, dish.heat); most = Math.max(most, Math.abs(Math.sin(dish.yaw - last))); last = dish.yaw; }
+    assert.equal(ship.attacks.turnback.phase, 'lights');
+    assert.ok(least < 0.05 && lit === 1 && dish.open === 1, `${least} ${lit} ${dish.open}`);
+    assert.ok(most < 0.15, 'it swings, it does not jump');
+    o.active = false;
+    for (let i = 0; i < 4 / DT; i++) frame();
+    assert.deepEqual([dish.open, dish.heat], [0, 0], 'folded again');
+  }
 });

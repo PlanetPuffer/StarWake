@@ -29,6 +29,8 @@ const GUN = Object.freeze({ stands: 0.8, shuts: 3.2, cools: 6 });
 const CRADLE = Object.freeze({ lights: 0.25, cools: 1.5 });
 /** Its missiles' hatches, a pair after a pair: s for one pair to lift, and for all to shut. */
 const HATCH = Object.freeze({ names: ['hatch-1', 'hatch-2', 'hatch-3', 'hatch-4'], lifts: SALVO.warns / 4, great: 1, shuts: 2 });
+/** Its dish: s to stand up, and to fold; how fast it swings round (radians a second); how hot its face is while it jams, and how fast it warms to that (a second). */
+const DISH = Object.freeze({ stands: 0.5, folds: 2, swings: 5, low: 0.35, warms: 3 });
 const _muzzle = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
@@ -91,6 +93,21 @@ function workHatches(ship, { salvo, breach }, dt) {
   for (let i = 0; i < HATCH.names.length; i++) work(HATCH.names[i], salvo.phase === 'lifts', (SALVO.warns - salvo.t) / HATCH.lifts - i);
   work('great', breach.phase === 'lifts', (BREACH.warns - breach.t) / HATCH.great);
   if (moved) ship.pose();
+}
+
+/** The dish of `ship` over `dt`, as its `turnback` and its jamming have it: it stands up and lights, its face on the missile it will turn back, or low on you (the `eye`); then it folds. */
+function workDish(ship, { turnback, jams }, eye, dt) {
+  const { dish } = ship.fittings, turns = turnback.phase === 'lights', { open, heat, yaw } = dish;
+  if (dish.gone) return;
+  dish.open = turns || jams ? Math.min(1, open + dt / DISH.stands) : Math.max(0, open - dt / DISH.folds);
+  const hot = turns ? 1 : jams ? DISH.low : 0, by = dt * DISH.warms;
+  dish.heat = Math.max(heat - by, Math.min(heat + by, hot));
+  if (turns || jams) {
+    _way.copy(turns ? turnback.missile.pos : eye).sub(ship.object.position).applyQuaternion(_turn.copy(ship.object.quaternion).invert());
+    const off = Math.atan2(-_way.x, -_way.z) - yaw, round = Math.atan2(Math.sin(off), Math.cos(off)), most = dt * DISH.swings;
+    dish.yaw += Math.max(-most, Math.min(most, round));
+  }
+  if (dish.open !== open || dish.heat !== heat || dish.yaw !== yaw) ship.pose();
 }
 
 /** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
@@ -209,7 +226,7 @@ export function createDestroyers(root, sun) {
       lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } else if (s.deck) workHatches(s, s.deck, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } else if (s.deck) { workHatches(s, s.deck, dt); workDish(s, s.deck, eye, dt); } s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
     dispose() { clear(); fire?.dispose(); slugs?.dispose(); rings?.dispose(); },

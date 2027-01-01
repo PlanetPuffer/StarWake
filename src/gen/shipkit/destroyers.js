@@ -375,15 +375,17 @@ function oneTurn(from, to) {
 
 /**
  * The fan: five flat radar faces, a leaf between each two. Folded they lie aft along the back, a low faceted shell over the drum that
- * holds their works; at work each stands up in one turn and they make a crown, faces ahead, the bars across them and the eye in the hub
- * lit. Shot off, the works are left and a torn stump.
+ * holds their works; at work each stands up in one turn and they make a crown, faces ahead or wherever it is turned (`yaw`), the bars across them and the
+ * eye in the hub lit. Shot off, the works are left and a torn stump.
  */
 function* fan(k, rig) {
   const { long: L, foot: w0, head: w1, at } = FAN, z = (d) => at[2] + d, FLAT = 0.75, row = (d, r, p) => [z(d), r, r * FLAT, p];
-  rig.act('dish', {}, () => {
+  let mast;
+  rig.act('dish', {}, () => k.move(at, ({ fittings: { dish } }) => ({ turn: [0, dish.yaw * dish.open, 0] }), (part) => {
+    mast = part;
     k.drum([at[0], at[1]], [row(-0.75, 0.02, 'glass'), row(-0.75, 0.33, 'glass'), row(-0.75, 0.35, 'accent'), row(-0.75, 0.62, 'accent'), row(-0.45, 1.0, 'accent'), row(-0.3, 1.34, 'body'), row(0.35, 1.34, 'body'), row(0.6, 0.9, 'dark'), row(0.6, 0.02, 'dark')], { seg: 20, both: false });
     k.drum([at[0], at[1]], [row(-0.74, 0.25, 'lamp'), row(-0.8, 0.25, 'lamp'), row(-0.8, 0.36, 'lamp'), row(-0.74, 0.36, 'lamp')], { seg: 12, both: false });
-  });
+  }, { far: true }));
   // What the shell lies over: the works, banded, a door in the after end.
   k.drum([at[0], at[1]], [row(0.3, 0.62, 'patch'), row(1.3, 1.0, 'dark'), row(1.5, 1.0, 'dark'), row(1.5, 1.08, 'patch'), row(2.5, 1.45, 'dark'), row(2.7, 1.45, 'dark'), row(2.7, 1.54, 'patch'), row(3.45, 1.8, 'body'), row(3.7, 1.8, 'body'), row(3.85, 1.6, 'dark'), row(3.85, 0.02, 'dark')], { seg: 16, both: false });
   yield;
@@ -391,7 +393,7 @@ function* fan(k, rig) {
   const piece = (i, sink, draw) => {
     const { from: f, axis, turn, hinge } = oneTurn(folded(i, sink), atWork(i, sink));
     const stand = (body) => k.turned(([x, y, d]) => f.o.map((o, n) => o + f.x[n] * x + f.y[n] * y + f.d[n] * d), body);
-    const act = (o, body) => rig.act('dish', { how: 'turn', hinge, axis, turn, ...o }, () => stand(body));
+    const act = (o, body) => rig.act('dish', { how: 'turn', hinge, axis, turn, ...o }, () => k.ride(mast, false, () => stand(body)));
     draw(act);
   };
   const half = (d, m) => (w0 + ((w1 - w0) * d) / L) - m, trap = (a, b, m) => [[-half(a, m), a], [half(a, m), a], [half(b, m), b], [-half(b, m), b]];
@@ -522,7 +524,7 @@ const stood = (side, name, draw) => ({
 });
 /** The two, a navy each. */
 export const DESTROYERS = Object.fromEntries([['hegemony', hegemony], ['compact', compact]].map(([side, draw]) => {
-  const design = stood(side, 'Destroyer', draw);
+  const design = { ...stood(side, 'Destroyer', draw), ...(side === 'compact' && { travel: { turretYaw: [-Math.PI, Math.PI] } }) }; // the fan turns all the way round on its hub: for the drawing check (scripts/studio/check.js)
   // Drawn from afar with the same moving parts; it never breaks as that (the pieces are the whole one's), so it is not cut for it.
   return [side, { ...design, far: { ...design, plain: true, cuts: undefined, fittings: design.fittings.map((f) => (f.kind === 'break' ? { ...f, wound: undefined } : f)) } }];
 }));

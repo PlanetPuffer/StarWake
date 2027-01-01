@@ -117,7 +117,7 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
-import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, stepAttacks as stepSalvos } from './destroyercompact.js';
+import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -312,7 +312,7 @@ export const EVENT_TYPES = [
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'destroyerDish', 'missileTurned', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
@@ -7560,6 +7560,18 @@ const at = new Vector3(), turn = new Quaternion();
   const notStructure = (a) => !a.structure;
   /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
   const _hatch = new Vector3();
+  const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false }; // (`told`: what has been said of the Compact's destroyers this fight)
+  /** Who sent missile `o`, if it is one `ship`'s dish may turn: a small ship hostile to it, no part of a big one, nothing of the Bloom's. Else null. */
+  function senderFor(ship, o) {
+    for (const s of smallMarks(ship)) if (s.id === o.source) return s.alive && !s.mount && !s.grounded && !s.ofPost && s !== sim.boss && s.side !== 'bloom' ? s : null;
+    return null;
+  }
+  const mayTurn = (o) => {
+    if (o.kind !== 'missile') return;
+    if (o.target === player && o.age < turning.clear) turning.fresh = true;
+    const off = o.pos.distanceTo(turning.ship.flight.position);
+    if (off <= turning.range && o.turnRate > 0 && !o.rack && !o.turned && senderFor(turning.ship, o)) { turning.range = off; turning.best = o; }
+  };
   const railIo = {
     time: () => sim.time, sector: () => sim.sector ?? 1, scale: damageScale, cuts: cutRocks,
     stops: (from, to, out, ship) => lineStops(from, to, out, notStructure, ship),
@@ -7617,6 +7629,34 @@ const at = new Vector3(), turn = new Quaternion();
       if (o) emit({ type: 'missile', pierce: true, pos: o.pos.clone(), mouths: [o.pos.clone()], count: 1, homing: true, owner: 'enemy', friendly: ship.friendly });
       return o !== null;
     },
+    /** The nearest missile within `range` that `ship`'s dish may turn; null, too, while one has come at you for less than `clear` s. */
+    turnable(ship, range, clear) {
+      Object.assign(turning, { ship, range, clear, best: null, fresh: false });
+      sim.ordnance.forEachActive(mayTurn);
+      return turning.fresh ? null : turning.best;
+    },
+    aims: (ship, o, lasts) => emit({ type: 'destroyerDish', id: ship.id, friendly: ship.friendly, pos: o.pos.clone(), lasts }),
+    /** `o` comes about, `ship`'s now, at whoever sent it. */
+    turns(ship, o) {
+      const to = senderFor(ship, o), { speed, turnRate, life } = ENEMY_MISSILE;
+      if (!to) return;
+      const own = o.owner === 'enemy' ? o.damage / damageScale(to) : o.damage; // (an enemy's is scaled as it is fired)
+      _round.copy(o.vel).normalize();
+      _aside.copy(o.pos).sub(ship.flight.position);
+      _aside.addScaledVector(_round, -_aside.dot(_round)); // out from the ship, square to its way
+      if (_aside.lengthSq() < 1) _aside.copy(UP).addScaledVector(_round, -_round.y);
+      if (_aside.lengthSq() < 0.01) _aside.set(1, 0, 0);
+      _about.copy(o.pos);
+      _aside.normalize().multiplyScalar(TURNBACK.wide).add(_about);
+      sim.ordnance.kill(o);
+      sim.ordnance.spawn({
+        kind: 'missile', turned: true, pos: _about, vel: _round.multiplyScalar(speed), via: _aside, speed, turnRate, life, damage: Math.min(own, TURNBACK.most) * damageScale(ship),
+        target: to, targetId: to.id, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
+      });
+      const ours = !ship.friendly && (to === player || sim.wing.includes(to)), first = ours && !told.turned;
+      told.turned ||= ours;
+      emit({ type: 'missileTurned', id: ship.id, friendly: ship.friendly, first, pos: _about.clone() });
+    },
     sent: (ship) => emit({ type: 'missile', pos: ship.flight.position.clone(), mouths: SALVO.hatches.map((h) => hullPoint(ship, _hatch.fromArray(h), new Vector3())), count: SALVO.hatches.length, homing: true, owner: 'enemy', friendly: ship.friendly }),
   };
   /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */
@@ -7631,11 +7671,15 @@ const at = new Vector3(), turn = new Quaternion();
       sim.slugLanes[n++] = lane;
     }
     sim.slugLanes.length = n;
+    let any = false;
     for (const ship of sim.enemies) {
       if (ship.role !== 'destroyercompact' || !ship.alive) continue;
+      any = true;
       const mark = quarry(ship, sim);
       stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship));
+      stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !arriving(ship));
     }
+    if (!any) told.turned = false; // (the next is another fight)
   }
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
