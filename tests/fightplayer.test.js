@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createFight } from '../src/audio/fightmusic.js';
 import { createBars } from '../src/audio/recorded.js';
 import { createRng } from '../src/core/rng.js';
-import { RATE, calmPack, clicks, fightPack, halves, largestFall, madeSounds, playScene, toneOf } from './fightscene.js';
+import { RATE, calmPack, clicks, fightPack, fightPacks, halves, largestFall, madeSounds, playScene, toneOf } from './fightscene.js';
 import { madeBy } from './madekit.js';
 import { createOffline } from './offlineaudio.js';
 
@@ -298,8 +298,8 @@ test('the bars of the calm piece and the fight are one clock\'s, and slow frames
 });
 
 test('a fight that climbs, is hurt, is won, or is won and begun again holds under 40 MB of music unpacked, the calm piece that falls counted in', async () => {
-  const REAL = { fight: fightPack(), calm: calmPack() }, ONE_EAR = ['pulse', 'run', 'heart', 'hold'];
-  const MB = (name) => { const [kind, layer] = name.split(':'), { layers, piece, bar, spare } = REAL[kind]; return (Math.min(piece, layers[layer].bars) * bar + 2 * spare) * layers[layer].rate * 4 * (kind === 'fight' && ONE_EAR.includes(layer) ? 1 : 2) / 1e6; };
+  const REAL = { calm: calmPack() }, FIGHTS = fightPacks().map(fightPack);
+  const MB = (name, fight) => { const [kind, layer] = name.split(':'), { layers, piece, bar, spare } = REAL[kind] ?? fight; return (Math.min(piece, layers[layer].bars) * bar + 2 * spare) * layers[layer].rate * 4 * (layers[layer].mono ? 1 : 2) / 1e6; };
   const within = (t, from, to) => t >= at(from) && t < at(to);
   const courses = [
     ...[8.2, 10.2, 12.7].map((up) => [`up at ${up}, hurt, won`, 44, (t, g) => { g.pack = t >= at(6.5); g.level = within(t, up, 30.2) ? 4 : 0; g.hurt = within(t, 19.3, 25.2); g.over = t >= at(33.5); }]),
@@ -313,7 +313,7 @@ test('a fight that climbs, is hurt, is won, or is won and begun again holds unde
       const held = new Set(ctx.playing().map(({ buffer }) => buffer)), add = (buffer) => { if (buffer) held.add(buffer); return 0; };
       fight.count(made.fight, add);
       calm.count(made.calm, add);
-      const sum = [...held].reduce((n, { name }) => n + MB(name), 0);
+      const sum = Math.max(...FIGHTS.map((pack) => [...held].reduce((n, { name }) => n + MB(name, pack), 0)));
       if (sum > most.sum) most = { sum, bar: ((clock - at(0)) / BAR).toFixed(1), names: [...held].map(({ name }) => name).sort().join(' ') };
     } });
     assert.ok(most.sum < 40, `${what}: ${most.sum.toFixed(1)} MB in bar ${most.bar}: ${most.names}`);

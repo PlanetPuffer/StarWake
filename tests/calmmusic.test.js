@@ -1,7 +1,7 @@
 // The calm pieces: their packs in music/, the turns they take (src/audio/turns.js), and their player (src/audio/calm.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
@@ -11,8 +11,8 @@ import { createRng } from '../src/core/rng.js';
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 
 test('each pack is there and whole, and its pieces cover its layers\' bars', () => {
-  for (const piece of [...CALM, FIGHT]) {
-    const bytes = bytesOf(piece), pack = readPack(bytes);
+  for (const file of readdirSync(new URL('../music/', import.meta.url))) {
+    const bytes = bytesOf({ file }), pack = readPack(bytes);
     for (const [name, { bars, pieces }] of Object.entries(pack.layers)) {
       assert.equal(pieces.length, Math.ceil(bars / pack.piece), name);
       for (const p of pieces) assert.equal(String.fromCharCode(...new Uint8Array(p, 0, 4)), 'OggS', name);
