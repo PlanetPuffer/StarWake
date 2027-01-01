@@ -1,10 +1,10 @@
 // What render.mjs asks of its page: the events of one sample or the fight, old or new, rendered off line through the game's mix.
-import { bytesOf } from '../../../src/audio/baked/bake.js';
 import { dice } from '../../../src/audio/baked/dsp.js';
 import { FIGHT, FIGHT_LONG } from './items.js';
 import { createPlayer, heavy } from './player.js';
 import { HEAVY } from './sounds.js';
 
+const bytesOf = ({ takes, tail }) => 4 * [...takes, ...tail].reduce((n, x) => n + x.length, 0);
 const SETTLE = 0.3, RATE = 48000; // s the mix takes to come to its level: cut off again
 export async function render(events, seconds, which, options, seed = 5) {
   const off = new OfflineAudioContext(2, Math.ceil((seconds + SETTLE) * RATE), RATE), player = createPlayer(off, which, { ...options, rnd: dice(seed) });

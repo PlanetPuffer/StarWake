@@ -2,6 +2,7 @@
 import { yourSounds } from '../src/audio/weapons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createAudio } from '../src/audio/audio.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { loudest, peakOf } from '../src/audio/baked/dsp.js';
@@ -186,3 +187,14 @@ test("allies' shots do not keep your own gun on the plain sound", () => {
   audio.blaster(0);
   assert.ok(shots()[1] > 0);
 });
+
+// The owner picked these three by ear: a changed number here is a changed sound, which only the owner asks for.
+test('the arc gun, the arc burst and the EMP sound as they were picked', () => {
+  const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
+  assert.deepEqual(Object.fromEntries(['arc', 'arcburst', 'emp'].map((name) => [name, bake(name).takes.map(print)])), PICKED);
+});
+const PICKED = {
+  arc: ['1c1e72b9f7c7', 'e12289a32206', '7ae71880275f', '16cb76245b36', 'c0d2aa20ffe4', '9b92152dd471'],
+  arcburst: ['2463ba52c4e2', '091d88500d77', '843f79c5ef3f'],
+  emp: ['fbb8a4fb3ee4', '9713a06ab3c6'],
+};

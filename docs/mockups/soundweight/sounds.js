@@ -1,9 +1,25 @@
 // The approved samples' recipes: those the game has (src/audio/baked/recipes.js), and those still to go there.
 import { blank, boil, cable, dies, drive, even, falls, filter, flyby, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times, tube } from '../../../src/audio/baked/dsp.js';
-import { bolt, crack, debris, dense, fire, groan, motor, puff } from '../../../src/audio/baked/layers.js';
+import { bolt, crack, dense, fire, groan, motor, puff } from '../../../src/audio/baked/layers.js';
+import { dark, ears, ROOMS } from '../../../src/audio/baked/rooms.js';
 import { RECIPES } from '../../../src/audio/baked/recipes.js';
 
 const { max, min, PI, sin } = Math;
+
+/** What is thrown off: struck scraps, many at first and then few. */
+function debris(r, seconds, n, { f = [350, 2600], from = 0.05, t60 = 0.16 } = {}) {
+  const x = blank(seconds);
+  for (let i = 0; i < n; i++) {
+    const at = from + (seconds - from - 0.1) * r() ** 2.1, size = r.in(...f);
+    put(x, even(ring(0.2, strike(r.in(0.0004, 0.002), r, 0.8), plate(r, size, { top: 9000, t60: t60 * r.in(0.5, 1.3), most: 14 }))), r.in(0.25, 1) * (1 - 0.6 * at / seconds), at);
+  }
+  return even(x);
+}
+/** The inside of your own hull: small, close, all ribs and plate. */
+ROOMS.cabin = () => ears(37, (r) => {
+  const x = dark(0.55, r, [[110, 1.4, 0.5, 0.004], [260, 1.2, 0.4, 0.003], [700, 0.6, 0.25, 0.002]]);
+  return put(x, even(ring(0.55, strike(0.003, r), plate(r, 62, { top: 1200, t60: 0.5, most: 40 }))), 0.9);
+});
 export const HEAVY = {
   ...RECIPES,
   passing: { takes: 3, room: 'open', wet: -12, low: 0.25, air: 0.14, tail: 1, make(r) {

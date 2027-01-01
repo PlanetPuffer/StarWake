@@ -37,4 +37,3 @@ export function bake(name, seed = 1, book = RECIPES) {
   const by = 10 ** ((loudest([dry[0]], 0.1) + wet - loudest(answer, 0.1)) / 20), far = answer.map((x) => ceiling(half(scaled(x, by)), 0.98));
   return { takes: dry, tail: far };
 }
-export const bytesOf = ({ takes, tail }) => 4 * [...takes, ...tail].reduce((n, x) => n + x.length, 0);

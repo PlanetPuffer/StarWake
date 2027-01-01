@@ -1,4 +1,4 @@
-// What the heavy sounds are built of: cracks, fire, scraps, groaning metal, a bolt's wire (see recipes.js). `r`: seeded dice (dsp.js).
+// What the heavy sounds are built of: cracks, fire, groaning metal, a bolt's wire (see recipes.js). `r`: seeded dice (dsp.js).
 import { blank, boil, cable, dies, drive, even, falls, filter, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times } from './dsp.js';
 
 const { max, min, PI, sin } = Math;
@@ -15,15 +15,6 @@ export function fire(r, seconds, { from = 7000, to = 220, close = 0.25, t60 = 0.
   const high = times(shape(filter(noise(seconds, r), 'low', falls(from, to, close), 0.6), dies(t60 * 0.55, 0.0015)), boil(seconds, r, boils * 2, deep));
   const low = times(shape(filter(filter(noise(seconds, r), 'low', falls(900, 90, close * 2), 0.8), 'high', 38), dies(t60, 0.004)), boil(seconds, r, boils * 0.6, deep * 1.2));
   return even(drive(mix(seconds, [even(high), 0.8], [even(low), 1]), hard, 0.15));
-}
-/** What is thrown off: struck scraps, many at first and then few. */
-export function debris(r, seconds, n, { f = [350, 2600], from = 0.05, t60 = 0.16 } = {}) {
-  const x = blank(seconds);
-  for (let i = 0; i < n; i++) {
-    const at = from + (seconds - from - 0.1) * r() ** 2.1, size = r.in(...f);
-    put(x, even(ring(0.2, strike(r.in(0.0004, 0.002), r, 0.8), plate(r, size, { top: 9000, t60: t60 * r.in(0.5, 1.3), most: 14 }))), r.in(0.25, 1) * (1 - 0.6 * at / seconds), at);
-  }
-  return even(x);
 }
 /** Metal under too much load: it sticks and slips, `rate(t)` times a second, and the hull (its `modes`) cries out at each. */
 export function groan(r, seconds, rate, modes, loud = () => 1) {
