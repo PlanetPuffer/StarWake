@@ -44,12 +44,12 @@ for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: the fi
   assert.ok([...ours, ...theirs].every((c) => c.far > 300), 'clear of its capital');
 });
 
-test('for each later one 7 of weight leaves the reserve, gunboats and frigates first, and never of the last twelve', () => {
-  for (const side of ['hegemony', 'compact']) {
+test('for each later one the weight of one of its side leaves the reserve, gunboats and frigates first, and never of the last twelve', () => {
+  for (const side of ['hegemony', 'compact']) for (const takes of Object.values(DESTROYER_WEIGHT)) {
     const groups = fleetGroups(side), was = weight(groups), last = JSON.stringify(groups.filter((g) => g.last)), heavy = () => groups.flatMap((g) => g.ships).filter((s) => HEAVY.has(s.kind)).length, had = heavy();
     for (let n = 1; n <= 2; n++) {
-      makeRoom(groups, DESTROYER_WEIGHT, weighs);
-      assert.equal(weight(groups), was - n * DESTROYER_WEIGHT, side);
+      makeRoom(groups, takes, weighs);
+      assert.equal(weight(groups), was - n * takes, side);
     }
     assert.ok(heavy() < had);
     assert.equal(JSON.stringify(groups.filter((g) => g.last)), last);
@@ -63,6 +63,17 @@ test('no destroyer comes without the word of the sector, and with it the other s
   const [with_, without] = [looks(true), looks(false)];
   assert.deepEqual(with_.slice(0, 2), without.slice(0, 2));
   assert.ok(with_[2].every((s) => without[2].includes(s)), 'the same looks, those gone apart');
+});
+
+test('the rival gives up more of its reserve for each later one than your side does for yours', () => {
+  const at = (destroyers) => { const sim = battleSector({ side: 'hegemony', rival: 'compact', number: 10, destroyers }); fly(sim, DT); return sim; };
+  const [without, with_] = [at(undefined), at(true)], ships = (groups) => groups.reduce((n, g) => n + g.ships.length, 0);
+  const less = (groups, times, takes) => { const left = structuredClone(groups), had = ships(left); for (let i = 0; i < times; i++) makeRoom(left, takes, weighs); return had - ships(left); };
+  const gone = (whose) => without.battleStatus()[whose].aboard - with_.battleStatus()[whose].aboard;
+  assert.ok(DESTROYER_WEIGHT.theirs > DESTROYER_WEIGHT.ours);
+  assert.equal(weight(without.home.fleet.hangar) - weight(with_.home.fleet.hangar), DESTROYER_WEIGHT.ours);
+  assert.equal(gone('ours'), less(without.home.fleet.hangar, 1, DESTROYER_WEIGHT.ours));
+  assert.equal(gone('theirs'), less(fleetGroups('compact'), 2, DESTROYER_WEIGHT.theirs));
 });
 
 /** A battle with the destroyer of `mine` (your side's, or the rival's) alone in it, held `off` from a part standing of the other capital's, `s.step` flying it. */

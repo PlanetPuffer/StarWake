@@ -8978,7 +8978,8 @@ const at = new Vector3(), turn = new Quaternion();
   /** Those of `fleet` after the first come each at its time, in place of ships of its reserve (a Compact one's drones take no room: see freeEnemies). */
   function laterDestroyersFor(fleet) {
     fleet.destroyers = DESTROYERS_AT.slice(1, destroyersFor(fleet));
-    fleet.destroyers.forEach(() => makeRoom(fleet.hangar, DESTROYER_WEIGHT, (role) => WAVE_WEIGHT[role] ?? 1));
+    const takes = DESTROYER_WEIGHT[fleet === battle.ours ? 'ours' : 'theirs'];
+    fleet.destroyers.forEach(() => makeRoom(fleet.hangar, takes, (role) => WAVE_WEIGHT[role] ?? 1));
   }
   const destroyerDue = (fleet) => (sim.time >= fleet.destroyers[0] ? 1 : 0);
 

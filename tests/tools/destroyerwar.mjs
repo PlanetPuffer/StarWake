@@ -2,6 +2,7 @@
 // how much of the harm is theirs (a Compact one's drones' counted to it), what of it reaches the enemy capital's parts, the harm you take a minute
 // and from whom, by role (a `rival` is a named pilot of theirs, a `pdturret` a gun of their capital's, the `capital` its broadsides), how many of the enemy's are out at once (its drones, guns and capital apart), how full the field is, and how
 // it goes for you while one of the rival's destroyers lives and while none does. `--only ours` or `--only theirs`: one side's alone.
+// `--weights 4,11`: what leaves your reserve and theirs for each later one, in place of the game's (battle.js DESTROYER_WEIGHT).
 //   node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1] [--only ours]
 // One process, some 11 s a seed here; 48 seeds and more on GitHub: npm run remote -- destroyerwar --branch <b> -- --sector 8 --side compact --seeds 48 -- ...
 // Harm is told apart by who did it, which no event says: world.js is read with a line more in it here (`HOOK`), never in the game.
@@ -15,14 +16,17 @@ const HOOK = `export async function load(url, context, next) {
   if (!text.includes(head)) throw new Error('destroyerwar.mjs: world.js no longer has the hurt it reads');
   const counts = '(sector.battle?.destroyers ? destroyersOf(';
   if (!text.includes(counts)) throw new Error('destroyerwar.mjs: world.js no longer has the count it reads');
+  const takes = '= DESTROYER_WEIGHT[';
+  if (!text.includes(takes)) throw new Error('destroyerwar.mjs: world.js no longer has the weight it reads');
   const field = '  function freeEnemies() {';
   if (!text.includes(field)) throw new Error('destroyerwar.mjs: world.js no longer has the field it reads');
-  return { ...read, source: text.replace(field, () => '  globalThis.inField = freeEnemies;\\n' + field).replace(counts, () => '(sector.battle?.destroyers && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
+  return { ...read, source: text.replace(takes, '= (globalThis.takeWeights ?? DESTROYER_WEIGHT)[').replace(field, () => '  globalThis.inField = freeEnemies;\\n' + field).replace(counts, () => '(sector.battle?.destroyers && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
 }`;
 const NEAR = 1000; // off the enemy capital's middle
-const opts = { sector: 8, side: 'compact', hands: 'average', seeds: 12, from: 1, only: '' }, args = process.argv.slice(2);
+const opts = { sector: 8, side: 'compact', hands: 'average', seeds: 12, from: 1, only: '', weights: '' }, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i += 2) opts[args[i].slice(2)] = args[i + 1];
 globalThis.onlySide = opts.only;
+globalThis.takeWeights = opts.weights ? Object.fromEntries(opts.weights.split(',').map((n, i) => [['ours', 'theirs'][i], Number(n)])) : null;
 await holdSlot();
 register(`data:text/javascript,${encodeURIComponent(HOOK)}`);
 const { flyBattle } = await import('../battlepilots.js');

@@ -35,10 +35,10 @@ export const BATTLE_ESCORT_SPREAD = 160;
 /**
  * The navies' destroyers (the destroyers' design, §3): so many seconds into the battle each of a side's jumps in at its
  * station (see stationOf), the first in the gunboat's and the frigate's place, each later one in that of DESTROYER_WEIGHT of its
- * reserve (see fleetjobs.js makeRoom).
+ * reserve, your side's and the rival's (see fleetjobs.js makeRoom).
  */
 export const DESTROYERS_AT = Object.freeze([0, 45, 120]);
-export const DESTROYER_WEIGHT = 7;
+export const DESTROYER_WEIGHT = Object.freeze({ ours: 4, theirs: 11 });
 /**
  * A destroyer leads out ahead of its fleet: its station is `off` its capital's middle (its turrets reach 500, and who fights a
  * destroyer does it from some 300 off; its leash is 200), `toward` of the way to the foe's, the rest over or under that way, the third `aside` along it.

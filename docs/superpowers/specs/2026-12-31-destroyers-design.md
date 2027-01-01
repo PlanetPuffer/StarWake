@@ -317,7 +317,8 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **To measure it:** `tests/tools/destroyerwar.mjs`, the same seeds with them and without.
 
 **Rulings as it was built**
-- "Later ships" are a side's reserve, which its bays send out all battle long. It has no waves with times of their own. So each later destroyer takes 7 of the reserve's weight and jumps in as the escort does, the second at 45 s, the third at 120 s. Battles last some 6 to 8 minutes, so nearly all see all of them.
+- "Later ships" are a side's reserve, which its bays send out all battle long. It has no waves with times of their own. So each later destroyer takes 7 of the reserve's weight and jumps in at its station, the second at 45 s, the third at 120 s. Battles last some 6 to 8 minutes, so nearly all see all of them.
+- **Where they fight** (`STATION` in `battle.js`): a destroyer leads out ahead of its fleet. Its station is 850 off its capital's middle, a third of the way to the other capital and the rest over that way (the first, and the third 300 beside it) or under it (the second). A capital's turrets reach 500 from where each stands, so whoever fights one there is out of both capitals' turrets. It jumps in there, or at the nearest clear spot: no rock, hull or body, and no ship within 180. It goes up to 200 off its station after its mark, then back; with nobody to fight its nose is on the enemy's capital. Before, each jumped in 400 off its capital and stayed 400 to 630 off it, under its turrets.
 - The third attack of every three that can harm a part is the one for the capital. With no part in its sight, that turn waits for one.
 - A great missile's way is judged from the point where it turns in, not from the ship's middle. This holds for a lone one too.
 - No Bloom fleet battle exists to bring one to. Its count is 0.
