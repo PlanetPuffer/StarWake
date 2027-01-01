@@ -46,6 +46,10 @@ test('everything stands on level ground, on the plateau, and nothing on another'
   }
 });
 
+test('no angle has the plateau\'s edge nearer than BRINK_LEAST says', () => {
+  for (let i = 0; i < 14400; i++) { const r = B.brink((i / 40) * DEG); assert.ok(r >= B.BRINK_LEAST, `${i / 40} degrees: ${r}`); }
+});
+
 test('the top is some 1,190 across, four fifths of it outside the wall, and no wider by the strip', () => {
   let all = 0, yard = 0;
   for (let i = 0; i < 1440; i++) { all += (Math.PI / 1440) * B.brink((i / 4) * DEG) ** 2; yard += (Math.PI / 1440) * B.wallAt((i / 4) * DEG) ** 2; }

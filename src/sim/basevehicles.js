@@ -1,7 +1,7 @@
 // The ground of your base for the attackers' vehicles (vehicles.js): a lane beside each of the ways laid by hand
 // (gen/baseplan.js WAYS), measured once, so that none is ever off the open ground, which section of its wall closes each,
 // and what of yours there is to shoot at.
-import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, gateAt, offWall } from '../gen/baseplan.js';
+import { BRINK_LEAST, FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, gateAt, offWall } from '../gen/baseplan.js';
 import { GARAGE_GATE, offGarage } from '../gen/garageplan.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { hypot2 } from './hypot.js';
@@ -32,9 +32,12 @@ const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) 
 export function openAt(x, z, half = HALF, garage = false) {
   if (garage && !(offGarage(x, z) > half)) return false;
   const out = hypot2(x, z);
-  if (!(out > TOWN_FOOT - 4 && out < brink(Math.atan2(z, x)) - 20)) return false;
-  for (let i = 0; i < TAKEN.length; i++) if (!(hypot2(x - TAKEN[i][0], z - TAKEN[i][1]) > TAKEN[i][2] + half)) return false;
-  return true;
+  if (!(out > TOWN_FOOT - 4)) return false;
+  for (let i = 0; i < TAKEN.length; i++) {
+    const t = TAKEN[i], dx = x - t[0], dz = z - t[1], off = t[2] + half;
+    if (dx <= off && dx >= -off && dz <= off && dz >= -off && !(hypot2(dx, dz) > off)) return false;
+  }
+  return out < BRINK_LEAST - 20 || out < brink(Math.atan2(z, x)) - 20; // (the brink last: its noise costs the most)
 }
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */

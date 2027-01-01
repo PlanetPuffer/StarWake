@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openAt } from '../src/sim/basevehicles.js';
 import { BULWARK } from '../src/sim/bulwark.js';
 import { BELL, aheadOf } from '../src/sim/packs.js';
-import { createWays, noWay, onto } from '../src/sim/packway.js';
+import { CLEAR, createWays, noWay, onto } from '../src/sim/packway.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, offBulwark } from './basefightkit.js';
@@ -90,6 +90,23 @@ function sent(ahead, aside, speed) {
   ways.next(pack, way, { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, { x: at.x, z: at.z + 40 }, 1, {});
   return way.x.length;
 }
+test('who is said to be wide of a body has all the room to it that anyone keeps, whether it stands, walks or turns', () => {
+  const at = { x: 20, z: -30 };
+  for (const speed of [0, BULWARK.speed]) for (const yaw of [0, 0.7, 2.9]) {
+    const body = { half: BULWARK.half, nose: 0, front: BULWARK.nose, stern: 9.4, goes: 0, comes: false }, off = {};
+    const b = { yaw, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: -Math.sin(yaw) * speed, z: -Math.cos(yaw) * speed } } } };
+    const ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null });
+    ways.step(DT);
+    let wide = 0, looked = 0;
+    for (let x = -60; x <= 60; x += 1.5) for (let z = -60; z <= 60; z += 1.5, looked++) {
+      if (!ways.wide(b, at.x + x, at.z + z)) continue;
+      wide++;
+      assert.ok(ways.offOne(b, at.x + x, at.z + z, off).far >= CLEAR.open, `${x}, ${z}: ${off.far}`);
+    }
+    assert.ok(wide > looked / 3, `${wide} of ${looked}`);
+  }
+});
+
 test('with his place behind a bulwark, one before it is sent round it, however near, whether it stands or walks', () => {
   for (const speed of [0, BULWARK.speed]) for (const ahead of [6, 8, 10, 14]) for (const aside of [0, 3]) assert.ok(sent(ahead, aside, speed) > 0, `${ahead} before it, ${aside} aside, at ${speed}`);
 });

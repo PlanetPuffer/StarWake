@@ -154,8 +154,10 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   }
   /** Soldier `b`, at `p`, going at `v` ({ x, z }): never into a bulwark's body, and off it, as far as the way it goes has room. */
   function keepsOff(b, p, v) {
-    const clear = Math.min(clearAt(p.x, p.z), Math.max(CLEAR.last, b.path.room));
-    for (const o of solid) {
+    for (let i = 0; i < solid.length; i++) {
+      const o = solid[i];
+      if (ways.wide(o, p.x, p.z)) continue;
+      const clear = Math.min(clearAt(p.x, p.z), Math.max(CLEAR.last, b.path.room));
       const { far, near, nx, nz, ox, oz } = ways.offOne(o, p.x, p.z, _o, v.x, v.z);
       if (far >= clear) continue;
       const turn = o.body.turn * ((p.x - o.body.x) * nz - (p.z - o.body.z) * nx); // (its side comes round at him so fast)

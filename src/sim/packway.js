@@ -96,6 +96,8 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     out.ox = ja * o.fx - jc * o.fz; out.oz = ja * o.fz + jc * o.fx;
     return out;
   }
+  /** Whether (x, z) is so far from body `o` that nobody keeps any farther off one: asked before its edges are, and before what room is to be kept there. */
+  const wide = ({ body: o }, x, z) => { const dx = x - o.x, dz = z - o.z; return dx * dx + dz * dz > o.wide; };
   const _s = { x: 0, z: 0, short: false };
   /** Off body `o` from `q`, by its side `side` (0: over its stern), into `_s`. */
   function edge({ body: o }, q, side, clear) {
@@ -112,11 +114,20 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     return _s;
   }
   /** How much (x, z) wants of the room its way keeps to every body that stands, 0: nothing. */
-  const wants = (x, z) => solid.reduce((most, o) => (o.body.nose > o.body.front ? most : Math.max(most, clearAt(x, z) - offOne(o, x, z, _off).far)), 0);
+  function wants(x, z) {
+    let most = 0;
+    for (let i = 0; i < solid.length; i++) {
+      const o = solid[i];
+      if (o.body.nose <= o.body.front && !wide(o, x, z)) most = Math.max(most, clearAt(x, z) - offOne(o, x, z, _off).far);
+    }
+    return most;
+  }
   /** The place `q` of one of `pack`, who is at `p`, off every body. Where that is more than a step off its edge, or something stands there, he waits where he is, out of its way, till his own place is free again; from farther away, or while it walks (it may go his pack's way, over his place for as long as that goes on), he makes for the side of it that is nearest to him. */
   function beside(pack, q, p) {
     for (let i = 0; i < solid.length; i++) {
-      const o = solid[i], clear = clearAt(q.x, q.z);
+      const o = solid[i];
+      if (wide(o, q.x, q.z)) continue;
+      const clear = clearAt(q.x, q.z);
       if (offOne(o, q.x, q.z, _off).far >= clear) continue;
       let { x, z, short } = exit(pack, o, q.x, q.z, clear);
       if (!short || !fits(pack, x, z)) {
@@ -255,7 +266,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   }
 
   return {
-    offOne, beside, wants, across,
+    offOne, wide, beside, wants, across,
     /**
      * A pack's way (`points`; `went`, how far along it each lies; `laid`, how far along its lane that is), `at(far)` the place so far along it: where one of the bodies `stands` lies across it within AHEAD of the pack's
      * foremost place, `front` ahead of `far`, the same way led round that, as long as that is, or null. It is left no nearer than that place: so none of the pack's is anywhere else for it.
@@ -282,7 +293,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         laid: [...laid.slice(0, first), ...runs.map((r) => la + ((lb - la) * r) / (off || 1)), ...laid.slice(then)],
       };
     },
-    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be (but one that `yields`: that stops for whoever is before it), and how fast it turns (`turn`, radians a second, from x to z). */
+    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be (but one that `yields`: that stops for whoever is before it), from how far off its middle nobody has to keep off it any more (`wide`, squared), and how fast it turns (`turn`, radians a second, from x to z). */
     step(dt) {
       left = PLANS;
       for (let i = 0; i < solid.length; i++) {
@@ -293,6 +304,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         const goes = ship.alive && climbs === 0 && !yields ? v.x * body.fx + v.z * body.fz : 0;
         body.goes = goes > STANDS ? goes : 0;
         body.nose = body.front + COMING * body.goes;
+        body.wide = (hypot2(Math.max(body.nose, body.stern), body.half) + CLEAR.open) ** 2;
       }
     },
     /** Where the soldier of `pack` whose way is `way` goes next, from `p` to its place `q`, into `out`: `x`, `z`; returns how far it has still to go. */
