@@ -144,7 +144,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
-    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : raider?.shell ? raider.vein(state.act, state.time) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
+    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : raider?.vein ? raider.vein(state.act, state.time) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     if (clung > 0) u.uRim.value.add(_glow.copy(CLUNG).multiplyScalar(Math.min(1, clung) * (calm() ? 1 : 0.85 + 0.15 * Math.sin(clung * 9)))); // it wavers, and dies away over its last second
     if (hunted > 0) u.uRim.value.add(_glow.copy(HUNTED).multiplyScalar(hunted));

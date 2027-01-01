@@ -73,10 +73,10 @@ export function createPacer() {
 }
 
 /**
- * The loop: `step(dt)` the sim and `frame(dt, alpha, interval)` draw, `interval` the seconds since the last frame, not
+ * The loop: `begin(now)` a frame, `step(dt)` the sim and `frame(dt, alpha, interval)` draw, `interval` the seconds since the last frame, not
  * capped as `dt` is. `rate()` is the frames a second wanted now. Paused, it asks for no animation frames at all.
  */
-export function createLoop({ step, frame, rate }) {
+export function createLoop({ begin = () => {}, step, frame, rate }) {
   const pacer = createPacer();
   let acc = 0;
   let last = 0;
@@ -89,6 +89,7 @@ export function createLoop({ step, frame, rate }) {
     if (!pacer.due(now, rate())) return;
     const elapsed = last ? (now - last) / 1000 : 0;
     last = now;
+    begin(now);
     const r = advanceAccumulator(acc, elapsed, FIXED_DT);
     acc = r.acc;
     for (let i = 0; i < r.steps; i++) step(FIXED_DT);
