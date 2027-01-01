@@ -1,7 +1,6 @@
-// The packs of recorded music as they are wanted: each fetched from beside the page, the fight's and the next sector's while this one is flown, and kept for
-// every sound built from the sector before its own to the one after; the page's own cache makes a second fetch cheap.
+// The packs of recorded music as they are wanted: each fetched from beside the page, the next fight's and the next sector's while this one is flown. A calm piece's is kept for
+// every sound built from the sector before its own to the one after, a fight's from the start of the fight before it to the start of the one after; the page's own cache makes a second fetch cheap.
 import { readPack } from './pack.js';
-import { FIGHT } from './turns.js';
 
 const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.baseURI));
 
@@ -12,6 +11,7 @@ const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.ba
 export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null) {
   const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
   let before = null, here = null, next = null; // the files of the last sector's piece, which may still be heard, of this one's and the next one's
+  let fights = []; // the files of this fight's style, or the last's, and of the next one's
   const missing = new Set(); // files that are not there
   let came = false; // whether any pack has
   const ask = async (file, own) => {
@@ -31,12 +31,17 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     kept.set(file, own);
     ask(file, own);
   }
-  /** Has this sector's pack fetched, once it is here the fight's, and then the next sector's. */
+  /** Has this sector's pack fetched, once it is here the fights', and then the next sector's. */
   function fetch() {
-    for (const file of [here, FIGHT.file, next]) {
+    for (const file of [here, ...fights, next]) {
       want(file);
       if (kept.get(file)?.coming) return;
     }
+  }
+  /** Only the packs still wanted are kept; that one is broken is remembered, unless `mended`: then it may be asked for once more. */
+  function prune(mended) {
+    const wanted = [before, here, next, ...fights];
+    for (const [name, { coming, pack }] of kept) if (coming || pack ? !wanted.includes(name) : mended) kept.delete(name);
   }
   return {
     fetch,
@@ -44,13 +49,20 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     of: ({ file }) => kept.get(file)?.pack ?? null,
     /** Whether `piece` may still come. */
     coming: ({ file }) => kept.get(file)?.coming ?? false,
+    /** Whether `piece` was asked for and will not come: broken, for this sector, or not there at all. */
+    lost: ({ file }) => missing.has(file) || (kept.has(file) && !kept.get(file).coming && !kept.get(file).pack),
     /** `piece` could not be unpacked. */
     drop({ file }) { kept.set(file, { coming: false, pack: null }); },
-    /** A new sector, whose piece is `piece`, and the next one's `coming`: only those, the last sector's and the fight's are kept, and what was broken may be asked for once more. */
+    /** A new sector, whose piece is `piece`, and the next one's `coming`: only those, the last sector's and the fights' are kept, and what was broken may be asked for once more. */
     turn({ file }, coming) {
       if (file !== here) [before, here] = [here, file];
       next = coming.file;
-      for (const [name, { coming: soon, pack }] of kept) if (![before, here, next, FIGHT.file].includes(name) || !(soon || pack)) kept.delete(name);
+      prune(true);
+    },
+    /** The styles of this fight, or of the last (null, none yet), and of the next. */
+    fight(now, coming) {
+      fights = [now, coming].filter(Boolean).map(({ file }) => file);
+      prune(false);
     },
   };
 }

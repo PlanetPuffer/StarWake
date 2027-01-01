@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHT } from '../src/audio/turns.js';
+import { CALM, FIGHTS } from '../src/audio/turns.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 
@@ -13,7 +13,8 @@ const bytesOf = (file) => { const { buffer, byteOffset, length } = readFileSync(
 const { bar: BAR } = readPack(bytesOf(CALM[0].file));
 const CALMLY = { scene: 'sector', stage: 0 }, WAVE = { scene: 'sector', stage: 1 }, GATE = { scene: 'sector', stage: 4 }, ON = mergeVolume({ off: false });
 const PIECE = { duration: 4 * BAR + 0.2, piece: 'calm' }, LOUD = { ...PIECE, piece: 'fight' }, HOLD = { ...PIECE, piece: 'hold' }; // the last is one cello that dies away by itself, under what comes
-const LOUD_SIZES = new Map(Object.entries(readPack(bytesOf(FIGHT.file)).layers).flatMap(([name, { pieces }]) => pieces.map((p) => [p.byteLength, name])));
+const LOUD_SIZES = new Map(FIGHTS.flatMap(({ file }) => Object.entries(readPack(bytesOf(file)).layers)).flatMap(([name, { pieces }]) => pieces.map((p) => [p.byteLength, name])));
+const isFight = (file) => FIGHTS.some((style) => style.file === file), isStyle = (name) => FIGHTS.some((style) => style.name === name);
 const BOSS = { scene: 'iron', stage: 0, theirs: 'hegemony' };
 
 /** What `param` is at `t`, a time gone by: worked out once, for the gains a whole music goes through are asked for by each of its sounds. */
@@ -40,7 +41,7 @@ function replayed({ value, events }, t) {
 
 /** The game's sound on a made-up clock, its packs as `answer` gives them, the fight's only with `fights`: `to(t)` runs it there. `calm(t)`, `fight(t)` and `band(t)`: how loud each music stands, of its own full. */
 const there = async (file) => ({ ok: true, arrayBuffer: async () => bytesOf(file) });
-async function flown(t, { fights = false, answer = (file) => (fights || file !== FIGHT.file ? there(file) : { ok: false, status: 404 }), unpack = async (bytes) => ({ undefined: PIECE, hold: HOLD }[LOUD_SIZES.get(bytes.byteLength)] ?? LOUD) } = {}) {
+async function flown(t, { fights = false, answer = (file) => (fights || !isFight(file) ? there(file) : { ok: false, status: 404 }), unpack = async (bytes) => ({ undefined: PIECE, hold: HOLD }[LOUD_SIZES.get(bytes.byteLength)] ?? LOUD) } = {}) {
   const was = globalThis.OfflineAudioContext;
   globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return unpack(bytes); } };
   t.after(() => { globalThis.OfflineAudioContext = was; });
@@ -217,7 +218,7 @@ async function fighting(t, more) {
   await to(23);
   audio.setHeat(3);
   await to(45);
-  assert.equal(audio.music(), FIGHT.name);
+  assert.ok(isStyle(audio.music()), audio.music());
   return game;
 }
 
@@ -332,6 +333,41 @@ test('a dock\'s sound as a run is left from its pause: the music sinks on under 
   }
 });
 
+test('fights take turns: one goes on in its style through a breather and a pause, and when its enemies are back in eight bars; the next has another; a boss and a base draw none', async (t) => {
+  const game = await flown(t, { fights: true }), { audio, asked, to } = game, styles = [], sent = () => asked.filter(isFight).length;
+  const styleAt = async (at) => { await to(at); return audio.music(); };
+  await to(20);
+  const before = sent();
+  audio.setScene({ ...WAVE, base: true });
+  await to(24);
+  audio.setScene(BOSS);
+  await to(28);
+  audio.setScene(CALMLY);
+  await to(54);
+  assert.equal(sent(), before, 'a card drawn with no ordinary fight');
+  for (const at of [55, 155, 255]) {
+    await to(at);
+    audio.setScene(WAVE);
+    const style = await styleAt(at + 8);
+    audio.setScene(CALMLY);
+    await to(at + 12); // a breather
+    audio.setScene(WAVE);
+    assert.equal(await styleAt(at + 16), style, 'after a breather');
+    audio.pause();
+    await to(at + 20 + 9 * BAR);
+    audio.resume();
+    assert.equal(await styleAt(at + 22 + 9 * BAR), style, 'after a pause');
+    audio.setScene(CALMLY);
+    await to(at + 24 + 9 * BAR + 7 * BAR);
+    assert.equal(audio.fightLevel(), null, 'it was not over');
+    audio.setScene(WAVE);
+    assert.equal(await styleAt(at + 32 + 16 * BAR), style, 'back in eight bars');
+    audio.setScene(CALMLY);
+    styles.push(style);
+  }
+  assert.ok(styles.every(isStyle) && new Set(styles).size === 3, styles.join(', '));
+});
+
 test('an attack on your base keeps the band: its waves play no recorded fight, and its last breath no chord of one', async (t) => {
   const game = await flown(t, { fights: true }), { audio, to, fight, band, chords } = game;
   await to(20);
@@ -346,7 +382,7 @@ test('an attack on your base keeps the band: its waves play no recorded fight, a
 
 test('the fight\'s pack not there as a fight starts, or its sounds not to be unpacked: the band plays all of that fight', async (t) => {
   let come;
-  const late = await flown(t, { answer: (file) => (file === FIGHT.file ? new Promise((r) => { come = () => r(there(file)); }) : there(file)) });
+  const late = await flown(t, { answer: (file) => (isFight(file) ? new Promise((r) => { come = () => r(there(file)); }) : there(file)) });
   await late.to(20);
   late.audio.setScene(WAVE);
   await late.to(25);
@@ -361,7 +397,7 @@ test('the fight\'s pack not there as a fight starts, or its sounds not to be unp
   await late.to(80);
   late.audio.setScene(WAVE);
   await late.to(95);
-  assert.equal(late.audio.music(), FIGHT.name, 'and the next is recorded');
+  assert.ok(isStyle(late.audio.music()), 'and the next is recorded');
   const bad = await flown(t, { fights: true, unpack: async (bytes) => { if (LOUD_SIZES.has(bytes.byteLength)) throw new Error('no'); return PIECE; } });
   await bad.to(20);
   bad.audio.setScene(WAVE);

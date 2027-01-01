@@ -5,7 +5,7 @@ import { createCalm } from '../src/audio/calm.js';
 import { createFight } from '../src/audio/fightmusic.js';
 import { readPack } from '../src/audio/pack.js';
 import { createBars } from '../src/audio/recorded.js';
-import { CALM, FIGHT } from '../src/audio/turns.js';
+import { CALM, FIGHTS } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 import { createOffline } from './offlineaudio.js';
 
@@ -13,8 +13,8 @@ import { createOffline } from './offlineaudio.js';
 export const packOf = (file) => { const b = readFileSync(file); return readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 export const MUSIC = new URL('../music/', import.meta.url);
 const ours = ({ file }, name) => packOf(new URL(name ? readdirSync(MUSIC).find((x) => x.startsWith(`${name}.`)) : file, MUSIC));
-/** The game's first calm piece and its fight, or those of a name, as `npm run music` has it. */
-export const calmPack = (name) => ours(CALM[0], name), fightPack = (name) => ours(FIGHT, name);
+/** The game's first calm piece and its first fight, or those of a name, as `npm run music` has it. */
+export const calmPack = (name) => ours(CALM[0], name), fightPack = (name) => ours(FIGHTS[0], name);
 /** Every fight there is a pack of, by name. */
 export const fightPacks = () => readdirSync(MUSIC).filter((file) => file.includes('-fight.')).map((file) => file.split('.')[0]);
 

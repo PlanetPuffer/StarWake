@@ -190,8 +190,10 @@ their bands most lie within 2 dB, the farthest 5 dB off from 60 Hz up and 8 dB u
 **The rate (Built): 64 kbit/s, two ears, at 24 kHz; the tick at 48 kHz.** Against the unpacked sound, band by band and moment by moment, 48 kbit/s strays by 0.2 to 0.6 dB, 64 by 0.1 to 0.4, 96 by 0.1 to 0.2; width and mean loudness stay at
 all three. 48 would do; 64 costs 0.4 MB a piece more (1.3 MB, against a limit of 5 MB fetched before a sector). Measured, not heard.
 
-**Fights (Plan told; the exact rule Proposed).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts.
-Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
+**Fights (Built: `createFightTurns` in `src/audio/turns.js`).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts, and the
+one for the fight after it at once, so that its pack is there in time; only those two packs are kept. Enemies back within eight bars of the last are the same fight: same style. So they are after a breather, a pause and a hurt hull. In another
+sector they are another fight. Bosses, fleets, sieges and the base do not draw. A pack that is late: this fight takes the last one's style, if that is there, and the late one has the next. One that is broken or missing gives its turn to another. Only
+with no style there does the band play. The bag lasts as long as the page is open, from run to run, and is not kept over a reload, like the calm one's.
 
 **What is remembered (Proposed).** In the browser's store, one record: both bags, the last card of each, and a count of draws. It lasts over runs and reloads; if it cannot be read, new bags are filled.
 Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music. As built, the phrases inside a piece come in one fixed order of turns, begun again whenever the sound is built anew (a new page, or the sound off and on).
