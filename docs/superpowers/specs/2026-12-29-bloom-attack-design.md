@@ -676,6 +676,12 @@ Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard
 
 That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. What was done for weak pilots since, and how they fare now, is in the next table.
 
+**How long it stands.** One list (`rankOf` in `skygun.js`) says what its gun shoots at on the ground, for the shot, for the place it chooses and for how long it stays. Before, the stay counted only the wall and the tower, and it left while it was still firing at a building. It lifts once it has seen nothing of that list for 5 s, or has had something before all of it for 15 s (a soldier, a vehicle, one of the base's guns), and it chooses no place from where one of the base's guns is before its mark. With its pack dead it stands for the sky alone.
+
+**Its flak** hurts within 16 units. The puff is no wider than the bore; 14 tiny green drops fly out of it and hang at 16 as they fade, so how far it hurts is seen. The one burst in four that is for a wingman counts once a shot has left, not when the light goes out with none.
+
+**A limit that is a rate.** `tests/packway.test.js` asks that of forty assaults at most one has a soldier held over 9 s, and none one held over 15 s. It asked for none over 9 s before. Over seeds 1 to 400 that is 6 fights now and 13 on main, so main itself fails the old one on some forties.
+
 **How soldiers get by it.** A soldier's way round a body is judged by where that body will be when he gets there, and none waits for one that walks. One before a body that walks at him is pushed straight off it, and only close before it; he was pushed aside at up to 44 units a second, by a bulwark as well. A sky guard comes down and plants only where a soldier can pass between it and another that is planted. Assaults at sector 9, seeds 1 to 400, with a soldier kept from his place for over 9 s:
 
 | | fights of 400 | longest |
