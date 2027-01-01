@@ -6,6 +6,6 @@ No debug key is needed: they come in a run now. To see one sooner, press N until
 - [ ] It comes in with no hitch in the picture.
 - [ ] From sector 8 some sectors bring a second one, in a later wave.
 - [ ] In a fleet battle on the route: the rival's first one jumps in with its capital, the others later; your own navy's flies on your side.
-- [ ] An attack on your base by a navy, from sector 7, fought over the planet: one comes once the attack is some 45 s old.
+- [ ] An attack on your base by a navy, from sector 7, fought over the planet: one comes, first of all in a raid, after some 45 s in a bigger attack.
 - [ ] The Bloom's and the rogues' sectors have none.
 - [ ] Say if they come too often, or last too long.

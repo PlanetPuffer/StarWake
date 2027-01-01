@@ -12,7 +12,8 @@ import { PILOTS } from './destroyerduel.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
-const DEEP = 1e5; // the hull they fly with, so that one who would have died flies on and the waves after can be compared
+/** The least hull a hit leaves them, and it is whole again each step: one who would have died flies on, so that the waves after can be compared. (Its most stays its own: a flare burns a share of it, a patch mends up to it.) */
+const FLOOR = 0.001;
 const ITS_TRACKS = ['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'];
 
 /**
@@ -56,12 +57,14 @@ const sitsOff = () => (sim) => {
 
 /**
  * One sector flown for at most `limit` seconds: `{ cleared, t, died (whether its own hull would have run out), waves: [{ time, harm }], up (seconds its destroyers stood, each), stands (one still did at the end) }`. `idle`: by one who sits off.
+ * From wave `from` (those before it are empty: nobody comes) to wave `until`.
  */
-export function flySector({ limit = 900, idle = false, hands = 'average', until = Infinity, ...of }) {
+export function flySector({ limit = 900, idle = false, hands = 'average', from = 0, until = Infinity, ...of }) {
   const sim = sectorSim({ hands, ...of }), me = sim.player, fly = idle ? sitsOff() : flier(hands, of.seed);
   const waves = sim.waves.map(() => ({ time: 0, harm: 0 })), stood = new Map();
+  for (const groups of sim.waves.slice(0, from)) groups.length = 0;
   let own = me.dmg.hullMax, t = 0, died = false;
-  me.dmg.hull = me.dmg.hullMax = DEEP;
+  me.dmg.floor = FLOOR;
   for (; t < limit && !sim.cleared && sim.waveIndex <= until; t += DT) {
     const was = me.dmg.hull + me.dmg.shield, hull = me.dmg.hull, w = Math.max(0, sim.waveIndex);
     sim.step(DT, fly(sim));
@@ -69,7 +72,7 @@ export function flySector({ limit = 900, idle = false, hands = 'average', until 
     died ||= own <= 0;
     waves[w].time += DT;
     waves[w].harm += Math.max(0, was - me.dmg.hull - me.dmg.shield);
-    me.dmg.hull = DEEP;
+    me.dmg.hull = me.dmg.hullMax;
     for (const e of sim.enemies) if (e.alive && isDestroyer(e.role)) stood.set(e.id, (stood.get(e.id) ?? 0) + DT);
     sim.drainEvents();
   }

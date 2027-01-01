@@ -373,11 +373,11 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **In play since build 5:** only the tests and tools that compare say `destroyers: false`.
 
 - **Where:** `src/sim/baseraiders.js` (`BIG`: when, its room, its place), `basespace.js` (it comes; it is kept), `baseboth.js` (the record of a fight on the ground and over it), `pieces.js` (what had come off it).
-- **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: it comes once the attack is 45 s old and there is room for it.
+- **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: a raid's is the first to come, an assault's or a siege's comes once the attack is 45 s old and there is room for it.
 - **To measure it:** `basefight.mjs --kind space`, and the same seeds with `--without-destroyers` beside it.
 
 **Rulings as it was built**
-- **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. From 45 s the next 3 places are held for it. A heavy one already there fights on.
+- **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. In an assault or a siege the next 3 places are held for it from 45 s on; in a raid, which has 4 in all, it is the first to come. A heavy one already there fights on.
 - **As their other raiders it comes at half:** half the hull and plates, half the harm (its drones too), and 15% of the pay, its parts' too. Its drones pay nothing, as anywhere.
 - **It stays over the planet,** never in the air or on the ground. It comes in 900 to 1,150 out their way and 300 to 480 over the base. Its flight turns it out of the planet's air whoever it is after.
 - **Go down and come up again,** and it is where you left it, with what you had shot off it; its drones are in their racks again. Killed once, it does not come again.
@@ -471,53 +471,20 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | Compact, 12 | average | 5% / 5% | 308 / 282 | 137 / 225 | 0.74 (0.50 to 1.17) | 64 s |
 | | good | 61% / 65% | 325 / 268 | 65 / 93 | 0.82 (0.65 to 1.03) | 28 s |
 
-**The curve bands failed at weight 7 while the model took all its hull for work: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
+**The curve's model does not know of destroyers** *(Ruling)*. `tests/curvekit.js` prices a wave as it was planned before one took its places; only what the sector pays is counted with them, as it is really earned. So the curve bands hold as they did without destroyers, and **they say nothing of them**. What guards a sector with one is flying it: the tables here, and `tests/destroyerborders.test.js`, which holds its wave's harm and time to at most 1.10 of the same wave without one.
 
-| Space | Without | Weight 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|
-| Compact | 4.3% | 12.4% | 9.4% | 8.6% | 6.3% |
-| Hegemony | 3.8% | 10.4% | 7.8% | 6.9% | 4.9% |
-| Both | 5.4% | 11.3% | 8.5% | 8.0% | 6.1% |
-| Compact and Bloom | 6.9% | 19.8% | 17.3% | 14.9% | 13.2% |
+- **Why not a figure for it in the model.** By its hull the model had a wave with one at 2.4 to 3.4 times the work; flown it is 0.56 to 0.84 times the time. A figure a navy, fitted to the flights, was tried and is gone: set in the navy's own space it made a border with the Bloom 15% dearer, where the ships it replaces are lighter, and squadron sectors cheaper, and 115 of the 1,688 checks failed on that alone.
+- **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much.
 
-- **Seven more sectors in twenty have one from 8, and a quarter of those a second**, all at one sector: the step.
-- **In a border with the Bloom weight alone does not do it.** Likely cause, not proved: waves there count more, smaller ships (the Bloom's crowding), so 7 of their weight is worth less than 7 elsewhere.
-- **The model and the flights disagree.** By its hull the model had a wave with one at 2.4 to 3.4 times the work; flown it is 0.56 to 0.84 times the time.
+FLOWN_BORDERS
 
-**So what the model takes it for is set from the flights** (`DESTROYER_STANDS` in `curvekit.js`). *(Ruling)* A wave with one costs the model what the same wave costs without it: 1.0 in the mean of sectors 5, 8 and 12, rounded up from the 0.56 to 0.84 of the time and 0.51 to 0.82 of the harm flown at weight 8, so never cheaper than what it replaces. A border is outside the ruling and its test: between the two navies the model takes such a wave for 1.00, 0.98 and 0.94 of the work (threat and room 1.0), at a border with the Bloom for 1.05 to 1.23.
+**The base bands with it on.** An assault in space on a full base, average hand, 64 fights at each of sectors 8 and 12: won 97% and 98%, and 100% without a destroyer.
 
-- **In work, in threat and in room.** With the work alone so set, the model had the wave at a third of the threat on a field a third as full, and 799 of the curve's 1,688 checks failed, nearly all "a boss-less sector's waves are no less than its boss sector's". The wave's harm is its work times the threat of its field, so all three are set.
-- **The Hegemony's:** 0.33 of its hull's work, 13.4 times what one alone lands a second, the room of 7.6 ships. **The Compact's:** 0.27, 9.7 and 7.6. 600 seeds each:
-
-| The wave with one over that without | 5 | 8 | 12 |
-|---|---|---|---|
-| Hegemony, work | 1.06 | 1.02 | 0.97 |
-| Hegemony, threat | 1.01 | 1.01 | 1.01 |
-| Hegemony, room | 1.00 | 1.02 | 1.03 |
-| Compact, work | 1.06 | 1.01 | 0.96 |
-| Compact, threat | 1.01 | 1.00 | 1.01 |
-| Compact, room | 1.00 | 1.01 | 1.01 |
-
-- A test holds them. `destroyersectors.mjs` prints the model's figure beside the flown one: measure again when its weight, hull or attacks change.
-- **Why not from duels,** as first done (0.85 and 0.76): that figure leans on how far off the fight begins (0.70 and 0.51 from 600 off), and by it such a wave was 2.0 to 2.5 times the work.
-
-- **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
-
-**The curve bands do not all hold with it on** (`npm run bands`: 115 of 1,688 fail), and need a ruling. With destroyers taken out of the plans and the same seeds, the three files they are in (`curve`, `curvesquad-hegemony`, `curvesquad-hegemony-capital`) pass whole, 808 of 808.
-
-- **Borders with the Bloom:** "sector 8: a wall", 8 to 16% up from sector 7 where 8% is the limit. The factors are one figure a navy, set in that navy's own space. In a border with the Bloom the ships it replaces are lighter, so there the same figure makes a boss-less sector 15 to 16% dearer at 8 and 7% at 7; in the Hegemony's own space it is 2 to 3%.
-- **Flying for the Hegemony in a squadron sector of 3 or 4 places, with the bastion or without (78 of the 115):** "a boss-less sector's waves less work than its boss sector's", at 10, 12 and 14. Why was not found.
-- **No single pair of figures mends both:** one asks for less and the other for more. What would: the model taking a destroyer for the very ships it replaced, wave by wave. That is the same rule (never cheaper than what it replaces) held in every kind of sector, but it makes the bands say the same with destroyers as without.
-
-**The base bands with it on:** 12 of the 13 files hold. `basebandsspace` fails 2 of its 9:
-
-| An assault in space on a full base, average hand | Band | In the test | 64 fights, sector 8 / 12 | Without, 64 fights |
-|---|---|---|---|---|
-| won | 0.9 | 21 of 24 (0.88) | 97% / 98% | 100% / 100% |
-| time with a heavy raider up | 0.7 | 0.68 | 64% / 65% | 95% / 96% |
-
-- The first is chance. The second is not: the destroyer comes in place of the heavies, and the band does not count it as one.
-- **Four places and not three was tried:** 74% and 72%, with 4.0 raiders up, the band's least (4.7 without a destroyer). But in a raid, where only 4 may be up, it then waits until every other raider is dead. In 2 of 8 raids flown by someone who stays away it never came. So it stays at three.
+- **A destroyer counts as a heavy raider up:** it comes in place of the heavies, so "a heavy one up 7 tenths of the time" asks for either. A heavy of the old kind is up 64% and 65% of the time, and 95% and 96% without a destroyer.
+- **The test of the average pilot over a full base flies 64 fights and not 24.** Its limit is 90 in 100 as before: of 24 fights at a true 97% one run in thirty fell under it.
+- **Four places and not three was tried:** 4.0 raiders up, the band's least (4.7 without a destroyer). It stays at three.
+- **A raid's comes first.** It came at 45 s like an assault's, when a raid, 4 raiders at most, had no room for it or was over (41 to 66 s at sector 7): in 64 raids at 7 the good hand met none, the average one 4, and 54 to 64 at 8 and 12. Now it is the first of a raid to come: 64 of 64 at 7, 8 and 12 for the weak, the average and the good hand, and each of them still wins every one.
+- **Someone who never fires** loses none of those raids, but does not end them either: the base's guns do not reach the Compact's so high up. Half of 32 raids at sector 7 still ran after 12 minutes, and 4 of 32 at 12.
 
 **Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
 
