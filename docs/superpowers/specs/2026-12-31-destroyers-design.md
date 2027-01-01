@@ -111,7 +111,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 - Letting a rack out is a turn; the drones then fire by themselves beside the other attacks. C3 and C4 run beside them on clocks of their own, because neither hurts by itself. C3 never begins within 1.5 s of a missile's warning at you.
 - **H1's slug goes through everything** *(Owner)*: rocks, wrecks, ships of either side, its own friends for full harm. It stops only on a planet or moon and in a capital's or station's hull. Its friends do not move out of the lane and it does not wait for them: leading it on to them is meant to work.
-- **H1 is not the Ironmaw's** *(Owner)*. Shared: only the look of a bolt out of an open rail. The world's `fireRail` hits you and your wing alone, so the hit is new. Different: the Ironmaw charges by banks, 6 s, 100 harm. Here two halves of the tip slide apart, the light runs forward along one rail, and after the shot separate embers drift and die along the line, thinner than the muzzle. No solid beam stays.
+- **H1 is not the Ironmaw's** *(Owner)*. Shared: only the look of a bolt out of an open rail. The world's `fireRail` hits you and your wing alone, so the hit is new. Different: the Ironmaw charges by banks, 6 s, 100 harm. Here two halves of the tip slide apart, the light runs forward along one rail, and after the shot a thin line of burning metal breaks up from the muzzle on into small embers that drift and die along the line, thinner than the muzzle. No solid beam stays.
 - **H2 is not a mine** *(Owner)*: nothing sets it off but its fuse, it cannot be shot, it does not hunt, it leaves nothing. A step up or down clears the ring: with your whole ship more than 5 from its plane you are safe. It cuts its own friends for the same harm and breaks small rocks. It is not the pulse drone's shell (`emitWave`, `sim.rings`), which is a ball; the pool can be shared, the test for a hit is new: distance to the plane, and to the edge.
 - **H3** shot before it opens takes all six with it.
 - **C1 with the dish broken:** missiles in the air stop turning 1 s later, and new ones follow 1 s (C2 as well; it then flies straight). They still jump.
@@ -162,7 +162,7 @@ Dish, racks, gun and engines are pieces as a gunboat's are (`src/sim/pieces.js`)
 
 - The frame on High in a fleet battle with five of them (three and two), all drones out and their attacks: at most 1 ms more than the same scene without, and under the 12 of the budget (`npm run gpuframe`). Build 4 measures it; if High does not hold it says so, and the number of them is then the owner's to decide. The drones in the air are one instanced draw.
 - In the sim: nothing allocated a step; all five together, 30 drones and their bolts with them, at most 0.25 ms a step; `perf`, `fleetperf` and `squadronperf` hold with their limits as they are.
-- *(Proposed, not measured)* All of this section. Pools fixed, for five ships: 5 lanes with 24 embers each, 5 rings, 40 missiles, 30 drones (six a ship), 60 small bolts (some 28 of the guns and 15 of the drones fly at once).
+- *(Proposed, not measured)* All of this section. Pools fixed, for five ships: 5 lanes with one burning line each, 5 rings, 40 missiles, 30 drones (six a ship), 60 small bolts (some 28 of the guns and 15 of the drones fly at once).
 
 ## 9. What is shared, what is new
 
@@ -243,6 +243,7 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 **Frame** (`gpuframe`, High): the six just opened 5.6 ms, with main's trails 5.5; the Arsenal's volley of 24 missiles 5.6 against 5.7; a barge's rockets 7.3 against 7.2. The first great missile of a run adds at most 1.4 ms to its frame, so it is not warmed up beforehand.
 
 **Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
+- **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six spread as six lights to a flower 32 out in 0.4 s, back over 0.6 s (`PETAL.flower`). The flower is laid on top of the way each flies, which it does not change: they arrive when and where they did. Hit tables as before (straight 98, turns 2, shoots 40 of 100); but a pilot who shoots and is hit takes more, 10.3 a missile over all instead of 7.6, since the six are no longer bunched in front of the shots that opened them. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
 
 ## 11. Doubts about the drawing
 
