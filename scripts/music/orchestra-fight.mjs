@@ -88,19 +88,20 @@ export const DUCKS = { 'drums.floor': 1, 'drums.basses': 1, 'tune.organ': 0.3, '
 const DRY = { choir: 0.35, organ: 0.5, horns: 0.6, trombones: 0.75, tubas: 0.75, drums: 0.9, floor: 1.3, pulse: 1.2 };
 export const NEAR = Object.fromEntries(Object.keys(DESK).filter((part) => part.split('.')[1] in DRY).map((part) => [part, DRY[part.split('.')[1]]]));
 export const WAS = { 'pulse.pulse': 'slow.pulse', 'pulse.tick': 'slow.tick', 'soft.drums': 'drums.drums', 'drums.floor': 'low.floor', 'drums.basses': 'low.basses', 'tune.organ': 'full.organ', 'tune.choir': 'full.choir', 'tune.violins': 'full.violins', 'heart.drums': 'hull.drums', 'choir.choir': 'hull.choir' };
-// What is cut for the pack: bars. What a machine plays the same each time goes round in eight; the players have two rounds.
-const ONE = { from: 9, bars: 8, every: 8, loop: true }, TWO = { from: 9, bars: 16, every: 16, loop: true, kbit: 48 };
+// What is cut for the pack: bars. What a machine or a drum plays the same each time goes round in eight; the players have two rounds.
+const ONE = { from: 9, bars: 8, every: 8, loop: true }, TWO = { from: 9, bars: 16, every: 16, loop: true };
 export const LAYERS = {
-  bed: { ...ONE, kbit: 40 }, pulse: { ...ONE, mono: true, kbit: 32 }, run: { ...ONE, mono: true, kbit: 32 }, strings: TWO, soft: { ...ONE, kbit: 48 }, drums: { ...TWO, rate: 48000, kbit: 56 }, brass: TWO, tune: TWO,
-  heart: { ...ONE, mono: true, kbit: 24 }, choir: { ...ONE, kbit: 40 },
-  lead: { from: 1, bars: 2, kbit: 48 }, fill: { from: 5, bars: 2, kbit: 48 }, big: { of: 'fill', from: 9, bars: 4, rate: 48000, kbit: 56 }, end: { from: 1, bars: 3, kbit: 48 }, hold: { from: 1, bars: 4, mono: true, kbit: 32 },
+  bed: { ...ONE, kbit: 28 }, pulse: { ...ONE, mono: true, kbit: 18 }, run: { ...ONE, mono: true, kbit: 20 }, strings: { ...TWO, kbit: 36 }, soft: { ...ONE, kbit: 32 }, drums: { ...ONE, rate: 48000, kbit: 56 },
+  brass: { ...TWO, kbit: 32 }, tune: { ...TWO, kbit: 40 }, heart: { ...ONE, mono: true, kbit: 16 }, choir: { ...ONE, kbit: 28 },
+  lead: { from: 1, bars: 2, kbit: 40 }, fill: { from: 5, bars: 2, kbit: 40 }, big: { of: 'fill', from: 9, bars: 4, rate: 48000, kbit: 48 }, end: { from: 1, bars: 3, kbit: 40 }, hold: { from: 1, bars: 4, mono: true, kbit: 24 },
 };
 // Who plays at each level, dB; beside them while hurt; and what is played once, with the bars it takes before the beat it leads to.
+// The sample's glue lifted its quieter stretches: here the numbers do.
 export const LEVELS = [
-  { bed: 7, pulse: 6 },
-  { bed: 5, run: 0 },
-  { bed: 5, run: 0, strings: 0, soft: -5 },
-  { bed: 0, run: 0, strings: 0, soft: -1, drums: -1, brass: 0 },
+  { bed: 9, pulse: 8 },
+  { bed: 11, run: 9 },
+  { bed: 8, run: 5, strings: 3, soft: -2 },
+  { bed: 2, run: 2, strings: 2, soft: 1, drums: 1, brass: 2 },
   { bed: 0, run: 0, strings: -1, soft: 0, drums: 0, brass: -2, tune: 0 },
 ];
 export const HURT = { heart: 5, choir: 5 };

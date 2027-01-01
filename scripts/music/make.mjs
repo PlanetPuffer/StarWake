@@ -77,6 +77,7 @@ if (!isMainThread) {
       return integrated(sum);
     };
     const start = LEVELS ? db(LOUD - whole(LEVELS.at(-1))) : setting(LOUD);
+    LEVELS?.forEach((levels, n) => console.log(`level ${n} ${(whole(levels) + 20 * Math.log10(start)).toFixed(1)} LUFS`));
     for (const [layer, { of = layer }] of Object.entries(LAYERS)) {
       const bus = busses[of];
       layers[layer] = cut((LEVELS ? trimmed : glued)(bus, start), LAYERS[layer]);
