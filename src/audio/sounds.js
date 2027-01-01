@@ -33,6 +33,7 @@ import { ORGAN_SOUNDS } from './organ.js';
 import { ROGUE_GUN_SOUNDS } from './rogueguns.js';
 import { SATELLITE_SOUNDS } from './satellitesounds.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { SKYGUARD_SOUNDS } from './skyguard.js';
 import { STORM_SOUNDS } from './storm.js';
 import { SWARM_SOUNDS } from './swarm.js';
 import { TAKEOFF_SOUNDS } from './takeoff.js';
@@ -322,6 +323,7 @@ export const SOUNDS = Object.freeze({
   ...ROGUE_GUN_SOUNDS,
   ...SATELLITE_SOUNDS,
   ...SILENT_SOUNDS,
+  ...SKYGUARD_SOUNDS,
   ...STORM_SOUNDS,
   ...SWARM_SOUNDS,
   ...TAKEOFF_SOUNDS,

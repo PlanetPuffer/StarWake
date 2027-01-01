@@ -48,6 +48,7 @@ import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, sp
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { plateShare } from './bulwark.js';
+import { SKYGUARD } from './skyguard.js';
 import { DIGGER } from './digger.js';
 import { FLYERS_FROM, FLYER_ROLES, GUNNER, SHUTTER, STRIKER, fillShutter, shutterTakes, thrownWay } from './bloomflyers.js';
 import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
@@ -309,6 +310,7 @@ export const EVENT_TYPES = [
   'cruiserIn', 'lampTurns', 'crescentIn', 'crescentLeaves', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeAboard', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
+  'skyguard', // the Bloom's (skygun.js), by `what`: 'lights' (its gun: 0.8 s before it fires)
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -385,7 +387,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   vehicle: 300, // an attacker's on your base's ground
-  shellpod: 150, bell: 75, bulwark: 225, digger: 200, // the Bloom's there: four soldiers to one of those, and three
+  shellpod: 150, bell: 75, bulwark: 225, digger: 200, skyguard: 210, // the Bloom's there: four soldiers to one of those, and three
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, striker: 260, gunner: 300, shutter: 260, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -2799,11 +2801,11 @@ export function createSim({
         if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
         return out.sub(from).normalize();
       },
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, st.thick ?? 1.2, 'explosive', st.look), // (heard as a shell; `st.thick`: how thick it is; `st.look`: as for `light`)
       /** …`look`: how it is drawn (render/effects.js LOOKS), if not as any enemy's bolt. */
       light: (ship, from, dir, st, look) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS, voiceOf(ship), look),
       flak(ship, from, dir, st) {
-        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
+        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot, sap: st.sap }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
       /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. `st.falls`: a bomb let go of, not fired. */
       lob(ship, from, at, flies, st) {
@@ -2931,7 +2933,7 @@ export function createSim({
           return stop !== null;
         },
       },
-      /** One out of the Bloom's pods: a soldier (packs.js), a bulwark or a digger. */
+      /** One out of the Bloom's pods: a soldier (packs.js), a bulwark, a digger or a sky guard. */
       soldier: (x, y, z, yaw, role = 'bell') => theirs(Object.assign(addEnemy(role, new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
       /** One of your Garage's: a `kind` of `make`'s, in that navy's paint as it stands there in peace (render/base/garaged.js), yours whoever you fly for. */
       own(make, kind, hull, x, z, yaw) {
@@ -7018,7 +7020,7 @@ const at = new Vector3(), turn = new Quaternion();
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
-    const shelled = shut(ship) ? SHELL_TAKES : ship.role === 'shutter' ? shutterTakes(ship, amount, vel, fromDir, sim.time, weighty) : ship.role === 'bulwark' ? plateShare(ship, vel, fromDir, weighty) : 1;
+    const shelled = shut(ship) ? SHELL_TAKES : ship.role === 'shutter' ? shutterTakes(ship, amount, vel, fromDir, sim.time, weighty) : ship.role === 'bulwark' ? plateShare(ship, vel, fromDir, weighty) : ship.role === 'skyguard' && weighty ? SKYGUARD.heavy : 1;
     const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
@@ -13419,9 +13421,9 @@ const at = new Vector3(), turn = new Quaternion();
   function sendFlak(shooter, from, dir, st, life, kind, quiet = false) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, fall: st.fall, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, fall: st.fall, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet, sap: st.sap });
     if (!shell) return false;
-    if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner });
+    if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner, ...(st.sap && { sap: true }) });
     return true;
   }
 
@@ -13773,9 +13775,9 @@ const at = new Vector3(), turn = new Quaternion();
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake, great } = o;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake, sap, great } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }), ...(great && { great }) });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }), ...(sap && { sap }), ...(great && { great }) });
     if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     heavily(() => blast(center, radius, damage, owner, damageKind, source, side));
     if (owner === 'enemy' && kind === 'shell') sim.baseFight?.posts.burst(center, source); // (what is dropped on it, not what a raider fires at whoever flies there)
@@ -14287,7 +14289,7 @@ const at = new Vector3(), turn = new Quaternion();
     sim.yards?.step(dt);
     sim.shoreWaves?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
-    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
+    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, sim, GROUND_SINK, dt);
     stepDecoy(dt);
     stepCloud(dt);
     stepSpores(dt);
