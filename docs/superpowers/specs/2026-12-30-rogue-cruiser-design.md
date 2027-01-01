@@ -107,6 +107,18 @@ Measured in real fights, from an attack's end to the next warning: about 7 s in 
 - **None twice running,** and the next one by seed from those it still can. What a sector has not brought yet, or a lost gun took away, leaves those that remain. With fewer than two left it pairs any two attacks it still has whose ways out do not shut each other, under the same rules; with no such pair it uses what it has one at a time, every 2.5 s; with none it only flies, and its hull is all it has.
 - **The warnings of a combined one end together** or up to 0.4 s apart, never sooner than they would alone. In C the thread has been laid before it launches; the point shuts at once and leaves the thread lying where it was, from where the point stood, and the lightning runs down that as the beams light. Parted, the prongs would stand in the beams' way (`peakClear`).
 - **What it begins it ends.** A gun whose mark goes where it cannot fire, past its swing or behind another part of the ship, stays as it last lay on the ship, and follows again when it can. Only the gun shot off, its mark dead or the fins shutting ends an attack as it follows; the lightning is broken off by distance too. A line that is laid ends if the ship turns so far that its own hull is in the way. Either half of two that is over leaves the other to go on. The thorns are thrown with a shorter lead where the full one is not clear.
+- **It stays open till an attack is fired out.** Only a charge shuts it in the middle of one, and leaving for good waits too: some 6 s at most, 8 with its rockets to come; rockets already out do not hold it.
+- **How much lands.** *(Owner: accepted.)* Sector 9, 24 battles of 100 s in each stage, you whole at every attack and it held in that stage:
+
+| You | % that land, stage 1 / 2 / 3 | Harm a minute |
+|---|---|---|
+| fly straight | 75 / 88 / 89 | 99 / 177 / 197 |
+| circle steadily | 79 / 85 / 91 | 94 / 168 / 187 |
+| weave | 40 / 53 / 67 | 45 / 85 / 104 |
+| dodge, an average hand | 26 / 28 / 40 | 34 / 48 / 80 |
+| dodge, a good hand | 18 / 21 / 28 | 30 / 30 / 41 |
+
+  The most one attack takes of a healthy ship is 30 %, off whoever flies straight on.
 - **It begins nothing it cannot end:** none with less left of the glide than it takes. With two due and no two that can be begun it does one alone, but never in the last stage. A squadmate it has drawn and has nothing to begin at is let go for whoever it can reach.
 - **By sector.** Its first comes at sector 7 with 1, 2, 4, 6, 7, 8 and 10, so with A, B, C, E and F. The great shot and the rockets join from sector 9 (D and G), the three at once (H) from 11.
 - **Never more than two at once** but in H, and never two whose ways out shut each other. A run is a rest too: it fires nothing shut but the charge, and it charges one run in three. In the last stage a charge comes with the lightning (C) while its point is on, the one time anything else comes as it runs: a thread it laid while still open.
