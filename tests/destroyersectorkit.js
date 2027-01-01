@@ -24,15 +24,23 @@ export function sectorSim({ navy, number, seed, destroyers, hands = 'average', g
 /** The waves of it a destroyer comes in. */
 export const wavesWithIt = (sim) => sim.waves.flatMap((groups, w) => (groups.some((g) => isDestroyer(g.role)) ? [w] : []));
 
+const VAIN = 8, OFF = 4; // seconds without a mark made on the destroyer it flies at before it flies straight off for so long and comes at it anew
 /**
  * The hand of destroyerduel.js, which makes passes at a destroyer, as its hull was set by (20 to 40 s); at anything else it does what gets a sector done: it runs the last ones down and
- * does not stay on one it cannot hit. (That hand would hold still behind a destroyer, its nose on it all the while, and have it down in 11 s.)
+ * does not stay on one it cannot hit. (That second hand would hold still behind a destroyer, its nose on it all the while, and have it down in 11 s; the first can come to circle one that
+ * lies still, 40 off its middle and never at a shot, for good.)
  */
 function flier(hands, seed) {
   const passes = shooter(PILOTS[hands], seed, { hunts: true }), runs = shooter(PILOTS[hands], seed, { hunts: true, tires: true }), far = (e, p) => e.flight.position.distanceToSquared(p);
+  let least = Infinity, since = 0, on = null;
   return (sim) => {
     const p = sim.player.flight.position, near = sim.enemies.filter((e) => e.alive && !e.mount).sort((a, b) => far(a, p) - far(b, p))[0];
-    return (near && isDestroyer(near.role) ? passes : runs)(sim);
+    if (!near || !isDestroyer(near.role)) return runs(sim);
+    const left = near.dmg.hull;
+    if (near !== on || left < least) [on, least, since] = [near, left, sim.time];
+    const vain = sim.time - since - VAIN;
+    if (vain > OFF) since = sim.time;
+    return vain > 0 ? controls(sim, { throttle: 1, aimDir: _away.copy(p).sub(near.flight.position).normalize().clone() }) : passes(sim);
   };
 }
 
@@ -46,7 +54,7 @@ const sitsOff = () => (sim) => {
 /**
  * One sector flown for at most `limit` seconds: `{ cleared, t, died (whether its own hull would have run out), waves: [{ time, harm }], up (seconds its destroyers stood, each), stands (one still did at the end) }`. `idle`: by one who sits off.
  */
-export function flySector({ limit = 600, idle = false, hands = 'average', until = Infinity, ...of }) {
+export function flySector({ limit = 900, idle = false, hands = 'average', until = Infinity, ...of }) {
   const sim = sectorSim({ hands, ...of }), me = sim.player, fly = idle ? sitsOff() : flier(hands, of.seed);
   const waves = sim.waves.map(() => ({ time: 0, harm: 0 })), stood = new Map();
   let own = me.dmg.hullMax, t = 0, died = false;
