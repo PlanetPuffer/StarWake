@@ -5,7 +5,7 @@ import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { standingOf } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
-import { createControls } from './controls.js';
+import { createSettings } from './settings.js';
 import { createRunOver } from './runover.js';
 import { scoreText } from './figures.js';
 
@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = Object.freeze({ battle: 'Ending the run now loses this battle', tower: 'Leave now and the tower falls' });
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onStrange, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -63,35 +63,32 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   fillKeys();
   const action = root.querySelector('#screen-action');
   const buttons = root.querySelector('.screen-buttons');
-  const extra = root.querySelector('.screen-extra');
   const summary = root.querySelector('#summary');
   const sides = root.querySelector('#sides');
-  const quality = root.querySelector('#btn-quality');
-  const frameRate = root.querySelector('#btn-framerate'), strange = root.querySelector('#btn-strange');
+  const settingsButton = root.querySelector('#btn-settings');
+  let from = null; // the face the settings page was opened over: what Back goes to
   let onTitle = true, seed = null, pauseSub = PAUSE_SUB;
   const pauseFace = () => face('pause', 'PAUSED', seed === null ? pauseSub : `${pauseSub}\nSector seed ${seed}`);
   const endRun = root.querySelector('#btn-endrun'), loadout = root.querySelector('#btn-loadout');
-  // The pause screen's Controls section: a rebind refreshes the controls list under it and goes to main.js to be saved.
-  const controls = createControls(root.querySelector('#controls'), {
-    onChange(bindings) {
+  const settings = createSettings(root.querySelector('#settings'), {
+    onVolume, onSound, onNormal, onSample, onQuality, onFrameRate, onStrange,
+    onBindings(bindings) {
       fillKeys();
       onBindings(bindings);
     },
-    onClose: pauseFace,
+    onBack: () => back(),
   });
 
-  root.addEventListener('click', () => {
-    if (onTitle) onStart();
+  root.addEventListener('click', (e) => {
+    if (onTitle && !e.target.closest('button')) onStart(); // a button on the title does its own thing
   });
   root.querySelector('#btn-resume').addEventListener('click', onResume);
-  quality.addEventListener('click', onQuality);
-  frameRate.addEventListener('click', onFrameRate);
-  strange.addEventListener('click', onStrange);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
-  root.querySelector('#btn-controls').addEventListener('click', () => {
-    face('controls', 'CONTROLS', 'Click an action, then press its new key');
-    controls.open(root.querySelector('#btn-controls'));
+  settingsButton.addEventListener('click', () => {
+    from = { name: onTitle ? 'title' : 'pause', heading: title.textContent, sub: sub.textContent };
+    face('settings', from.heading, from.sub);
+    settings.open();
   });
   sides.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-side]');
@@ -100,25 +97,42 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   const runOver = createRunOver(summary, { onContinue, onCapital, onBase });
   const inner = root.querySelector('.screen-inner');
 
-  /** Lay the screen out as one of its five faces. */
+  /** From the settings page back to the screen it was opened from; false when it was not open. */
+  function back() {
+    if (!settings.isOpen) return false;
+    face(from.name, from.heading, from.sub);
+    settingsButton.focus();
+    return true;
+  }
+
+  /** Lay the screen out as one of its faces. */
   function face(name, heading, subText) {
     onTitle = name === 'title';
     title.textContent = heading;
     sub.textContent = subText;
-    keys.hidden = name === 'sides' || name === 'controls';
-    if (name !== 'controls') controls.close();
+    keys.hidden = name !== 'title' && name !== 'summary';
+    if (name !== 'settings') settings.close();
     sides.hidden = name !== 'sides';
     action.hidden = name !== 'title';
-    buttons.hidden = name !== 'pause';
-    extra.hidden = name !== 'pause';
+    buttons.hidden = name !== 'title' && name !== 'pause';
+    for (const b of buttons.children) b.hidden = name === 'title' && b !== settingsButton;
+    loadout.hidden ||= seed === null;
     summary.hidden = name !== 'summary';
-    inner.hidden = name === 'summary'; // the run-over screen lays the whole window out itself
+    inner.hidden = name === 'summary' || name === 'settings'; // these lay the whole window out themselves
     root.classList.toggle('over', name === 'summary');
     root.classList.toggle('paused', name !== 'title'); // only the title takes a click anywhere
     root.hidden = false;
   }
 
   return {
+    back,
+    setVolume: settings.setVolume,
+    setQuality: settings.setQuality,
+    /** The frame rate setting (see platform/loop.js frameRateOf). */
+    setFrameRate: settings.setFrameRate,
+    /** How much of Communion is shown: with `less`, no eyes, no plates, no beams, and your display keeps its words. The fight is the same. */
+    setStrange: settings.setStrange,
+    get inSettings() { return settings.isOpen; },
     showTitle(best) {
       face('title', 'STARWAKE', `Best ${scoreText(best)}`);
     },
@@ -154,7 +168,6 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       seed = of;
       pauseSub = of === null ? GROUND_SUB : LOSING_SUB[losing] ?? PAUSE_SUB;
       endRun.textContent = of === null ? 'Back to the hangar' : 'End run';
-      loadout.hidden = of === null;
       pauseFace();
     },
     /** The run-over screen for summary `s`; `how.still` when it is a saved one shown on opening the page. */
@@ -168,21 +181,10 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       root.hidden = false;
     },
     hide() {
+      back(); // the screen comes back on its own face, and a waiting rebind is dropped
       root.hidden = true;
-      controls.close(); // a rebind waiting for a key is dropped; the pause screen comes back on its own face
       // A button left focused would take Space (boost) as a press.
       if (root.contains(document.activeElement)) document.activeElement.blur();
-    },
-    setQuality(q) {
-      quality.textContent = `Quality: ${q === 'low' ? 'Low' : 'High'}`;
-    },
-    /** The frame rate setting (see platform/loop.js frameRateOf). */
-    setFrameRate(r) {
-      frameRate.textContent = `Frame rate: ${r === 'display' ? 'Display' : r}`;
-    },
-    /** How much of Communion is shown: with `less`, no eyes, no plates, no beams, and your display keeps its words. The fight is the same. */
-    setStrange(less) {
-      strange.textContent = `Strange sights: ${less ? 'Less' : 'Full'}`;
     },
   };
 }

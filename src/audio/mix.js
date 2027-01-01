@@ -90,7 +90,7 @@ export function createMix(ctx, destination) {
   top.curve = ceiling();
   sum.connect(clear).connect(limit).connect(trim).connect(top).connect(destination);
   const room = createRoom(ctx, sum);
-  let effects = 1;
+  let gains = {}; // the player's, a bus each (volume.js)
   const over = []; // sounds that have ended, still plugged in
   const buses = {};
   for (const [name, b] of Object.entries(BUSES)) {
@@ -165,7 +165,7 @@ export function createMix(ctx, destination) {
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
     open(name, t, dur, { near = 1, side = 0, level = 1, sure = false, of = null } = {}) {
       const bus = buses[name];
-      if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
+      if (near < 0.02 || (gains[name] === 0 && name !== 'music')) return null;
       sweep(t);
       if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
       const g = ctx.createGain();
@@ -219,10 +219,11 @@ export function createMix(ctx, destination) {
      * playing as it fell asleep is heard.
      */
     hear(volume, what, atOnce = false) {
-      effects = volume.effects;
+      gains = volume;
       const whole = what === 'play' || what === 'ending', open = { music: whole || what === 'music', dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
-        const to = (open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0;
+        const heard = Array.isArray(what) ? what.includes(name) : open[name] ?? what === 'play'; // a list: an example's buses
+        const to = heard ? BUSES[name].level * (volume[name] ?? 1) : 0;
         if (atOnce) {
           bus.input.gain.cancelScheduledValues(0);
           bus.input.gain.setValueAtTime(bus.heard = to, ctx.currentTime);

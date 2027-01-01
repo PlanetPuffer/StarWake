@@ -101,7 +101,7 @@ import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
-import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
+import { VOLUME_KEY, mergeVolume, moved, normal, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
@@ -122,8 +122,6 @@ import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
-import { createSoundSliders } from './ui/soundsliders.js';
-import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
@@ -1765,16 +1763,13 @@ function showStrange() {
   screens.setStrange(gfx.lessStrange);
 }
 
-/** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
+/** The player's volume as the settings page or M now has it (see volume.js), kept. */
 function setVolume(next) {
   audio.setVolume(next);
   storage.set(VOLUME_KEY, next);
   showVolume();
 }
-function showVolume() {
-  soundToggle.set(silent(audio.volume));
-  soundSliders.set(shown(audio.volume));
-}
+const showVolume = () => screens.setVolume(audio.volume);
 const toggleSound = () => setVolume(toggled(audio.volume));
 
 function spawnAhead(role) {
@@ -2318,20 +2313,30 @@ const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: a
 const screens = createScreens(document.getElementById('screen'), {
   onStart: () => openHangar(),
   onResume: play,
-  onQuality() {
-    gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
+  onVolume(id, to) {
+    setVolume(moved(audio.volume, id, to));
+    audio.sample(id);
+  },
+  onSound(on) {
+    if (on === silent(audio.volume)) toggleSound();
+  },
+  onNormal: () => setVolume(normal(audio.volume)),
+  onSample: (id) => audio.sample(id),
+  onQuality(quality) {
+    if (quality === gfx.quality) return;
+    gfx.setQuality(quality);
     storage.set('quality', gfx.quality);
     screens.setQuality(gfx.quality);
     if (base?.awake) standAs(base.state); // what moves there was not laid on Low
     redrawIfStill();
   },
-  onFrameRate() {
-    frameRate = frameRate === 'display' ? '60' : 'display';
+  onFrameRate(r) {
+    frameRate = r;
     storage.set('frameRate', frameRate);
     screens.setFrameRate(frameRate);
   },
-  onStrange() {
-    storage.set('strange', gfx.lessStrange ? 'full' : 'less');
+  onStrange(strange) {
+    storage.set('strange', strange);
     showStrange();
     redrawIfStill();
   },
@@ -2346,7 +2351,7 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onBindings(bindings) {
     storage.set('bindings', bindings);
-    showVolume(); // the button names the sound key
+    showVolume(); // its switch names the sound key
   },
 });
 
@@ -2496,11 +2501,6 @@ function openLoadout() {
 screens.setQuality(gfx.quality);
 screens.setFrameRate(frameRate);
 showStrange();
-const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
-const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
-  setVolume(moved(audio.volume, which, to));
-  audio.sample(which);
-});
 showVolume();
 
 const panel = createTuningPanel(document.getElementById('tuning'), {
@@ -2543,6 +2543,7 @@ window.addEventListener('keydown', (e) => {
     }
     return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
+  if (pausing && screens.back()) return; // off the settings page, to the title or the pause screen it was opened from
   if (pausing) {
     if (mode === 'tuning') {
       panel.close();
@@ -2551,7 +2552,7 @@ window.addEventListener('keydown', (e) => {
     } else pause();
     return;
   }
-  if (typing) return;
+  if (typing || (screens.inSettings && action !== 'sound')) return; // behind the settings page, only the sound key acts
   if (mode === 'aboard' && !debug && bay.key(e)) return; // the panel's number keys: the flight's are asleep
   const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 5
   if (card >= 0) {

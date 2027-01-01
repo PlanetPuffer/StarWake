@@ -17,7 +17,7 @@ import { createMix } from './mix.js';
 import { SECTOR } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
-import { gainsOf, silent } from './volume.js';
+import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
 
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
@@ -39,7 +39,7 @@ const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'se
  * Each sound of sounds.js is a method: its own arguments, then the place it comes from (hearing.js), or
  * `{ level }`, or nothing for one of yours, here, at full.
  */
-export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1, effects: 1, off: true }, every = repeat, later = once } = {}) {
+export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolume(null, true), every = repeat, later = once } = {}) {
   let sound = null; // the built sound, while it is on
   let inPlay = false; // between resume() and suspend()
   let hidden = false;
@@ -65,9 +65,10 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     if (inPlay || menu) start();
     const heard = inPlay ? 'play' : menu;
     const wakes = Boolean(sound && heard && !hidden);
-    sound?.hear(gainsOf(audio.volume), heard, wakes && !awake);
+    const gains = gainsOf(audio.volume);
+    sound?.hear(gains, heard, wakes && !awake);
     awake = wakes;
-    if (wakes) sound.wake(audio.volume.music > 0 && (heard === 'play' || heard === 'music'));
+    if (wakes) sound.wake(gains.music > 0 && (heard === 'play' || heard === 'music'));
     else sound?.sleep();
   }
   /** Awake in a menu for `what`, `seconds` long, and a little after. */
@@ -129,11 +130,14 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
       start(); // on the click that turned it on, as a browser wants
       settle();
     },
-    /** In a menu, what a slider just moved sounds like: some of the music, or one sound. */
-    sample(which) {
-      if (inPlay || hidden || !(gainsOf(audio.volume)[which] > 0)) return;
-      if (which === 'music') stir('music', 0);
-      else audio.pickup('consumable');
+    /** In a menu, what kind `id` (volume.js KINDS, or `overall`) sounds like: some of the music, or one sound. */
+    sample(id) {
+      const kind = KINDS[id] ?? KINDS.menus;
+      if (inPlay || hidden || !(gainsOf(audio.volume)[kind.buses[0]] > 0)) return;
+      if (!kind.example) return stir('music', 0);
+      const [name, a, b] = kind.example, recipe = SOUNDS[name];
+      stir(kind.buses, lasts(recipe, a, b));
+      sound?.play(name, recipe, a, b, undefined, TRY_GAP);
     },
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
@@ -144,7 +148,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     audio[name] = (a, b, c) => {
       if (hidden) return;
       if (!inPlay) {
-        if (recipe.bus !== 'dock' || audio.volume.effects === 0) return; // the fight is not heard in a menu
+        if (recipe.bus !== 'dock' || !gainsOf(audio.volume).dock) return; // the fight is not heard in a menu
         stir('dock', lasts(recipe, a, b));
       }
       sound?.play(name, recipe, a, b, c, inPlay ? 0 : TRY_GAP);
@@ -402,8 +406,11 @@ function buildSound(ctx, every) {
 
   const last = {}; // when each sound last began
   return {
-    /** What is heard (mix.js `hear`). */
-    hear: mix.hear,
+    /** What is heard (mix.js `hear`). An example in a menu opens your own bus without what is held on it (your engine). */
+    hear(gains, what, atOnce) {
+      held.gain.value = Array.isArray(what) ? 0 : HELD;
+      mix.hear(gains, what, atOnce);
+    },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
