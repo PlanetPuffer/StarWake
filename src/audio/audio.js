@@ -125,7 +125,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       yours = recipesOf(names);
       sound?.carry(yours);
     },
-    /** What only the sector being made can play (`sectorSounds`): made before it is heard, so its first time is the heavy one too. */
+    /** What only the sector being made can play (`sectorSounds`): made before it is heard, so its first time is the heavy one too. The last sector's own go. */
     expect(names) {
       near = recipesOf(names);
       sound?.expect(near);
@@ -527,6 +527,7 @@ function buildSound(ctx, every, shelf, yours, near) {
     },
     expect(recipes) {
       expected = recipes;
+      shelf.keep([...carried, ...recipes]);
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),

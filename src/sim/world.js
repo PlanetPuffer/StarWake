@@ -1527,6 +1527,7 @@ export function createSim({
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
+    bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too

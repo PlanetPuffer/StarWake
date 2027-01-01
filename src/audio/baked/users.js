@@ -147,12 +147,19 @@ const KINDS = {
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
 /**
- * The entries of `USERS` that only some sectors can play and that are heard once or twice there, so made ahead: of what `sim` was made with, the recording you are
- * sent for, the siren of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps.
+ * The entries of `USERS` that only some sectors can play, so made ahead there and let go after: of what `sim` was made with, the recording you are sent for, the siren
+ * of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps; the great guns of a
+ * capital, a cruiser, a walker, a diving warship, a sky fortress, and the Bloom's strikers and shutters; lightning, small and great, of a Storm Fort, the rogues' cruiser, an arc
+ * gun and a gas giant's sky. One entry is enough for its recipe.
  */
-export const sectorSounds = ({ voyage, baseFight, front, walker, fort, enemies }) => [
-  voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
-  enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
-].filter(Boolean);
+export const sectorSounds = ({ voyage, baseFight, front, walker, fort, diver, enemies, waves, cruiserDue, rogueCruiserDue, bossDue, hazards }) => {
+  const storm = bossDue === 'stormfort' || rogueCruiserDue;
+  return [
+    voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
+    enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
+    (baseFight || walker || fort || diver || cruiserDue || rogueCruiserDue || bossDue === 'carrier' || waves.flat().some(({ role }) => role === 'striker' || role === 'shutter')) && 'broadside',
+    storm && 'zapped', (storm || front || hazards?.kind === 'lightning') && 'boltStrike',
+  ].filter(Boolean);
+};
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];

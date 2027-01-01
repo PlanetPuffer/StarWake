@@ -440,6 +440,10 @@ Build 3, everyone else's guns and the electric sounds (the jaws, their lance and
     shot and not a run of bolts, lies at 307, so only half an octave off.
   - `foeSlug` is lower, duller and shorter. Its approved take has 2.3 dB more on top than the sample the owner heard, for a laptop: accepted.
   - `foeCannon` and their `launch` are lower and duller. Longer than yours, which is free: a ship's gun is longer than a fighter's.
+- **Loading by sector.** `foeBolt`, `foeSlug` and `launch` are made for everyone. `foeCannon`, `zap` and `lightning` are made as a sector with a great gunner or lightning in it is made (`sectorSounds`), so the jump covers it; elsewhere
+  (a wing that strays in, a debug key) when first heard. As the next sector is made, the last one's own are let go: kept, waiting or still being made. What both want stays.
+  Memory, with every gun of yours at once beside them: a ground battle with a Keep 25.9 MB (4.2 its own), the worst; a gas giant's fortress 24.2, an attack on your base 24.1, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
+  of it 21.7. The limit is 40. `PRINT=1 node --test tests/baked.test.js` prints them.
 
 Build 6, messages and warnings:
 

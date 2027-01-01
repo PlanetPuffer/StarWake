@@ -18,6 +18,9 @@ import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
+import { baseSim } from './basefightkit.js';
+import { battleSector } from './battlekit.js';
+import { sea } from './diverkit.js';
 import { warSim } from './groundwarkit.js';
 import { walkerGround } from './walkerkit.js';
 import { wardenSim } from './wardenkit.js';
@@ -125,10 +128,10 @@ const SIGNALS = [
   ['recording', [], 'voyage'], ['townSiren', [], 'attack'], ['horn', [true], 'front'], ['horn', [false], 'front'],
   ['walkerFinds', [KEEP.flak.warn], 'keep'], ['walkerFinds', [ATTACKS.flak.warn], 'fort'], ['wardenLamps', [0.5], 'warden'],
 ];
-const PLACES = {
-  voyage: { voyage: {}, enemies: [] }, attack: { baseFight: {}, groundFight: {}, enemies: [] }, front: { front: {}, groundFight: {}, enemies: [] },
-  keep: { walker: { id: 'keep' }, enemies: [] }, fort: { fort: {}, enemies: [] }, warden: { enemies: [{ role: 'dart' }, { role: 'warden' }] },
-};
+const PLACES = Object.fromEntries(Object.entries({
+  voyage: { voyage: {} }, attack: { baseFight: {}, groundFight: {} }, front: { front: {}, groundFight: {} }, keep: { walker: { id: 'keep' } }, fort: { fort: {} },
+  warden: { enemies: [{ role: 'dart' }, { role: 'warden' }] },
+}).map(([name, of]) => [name, { enemies: [], waves: [], ...of }]));
 
 test('every signal is the baked one from its first time, those of a place once its sector is made', () => {
   for (const [name, args, where] of SIGNALS) {
@@ -145,11 +148,11 @@ test('every signal is the baked one from its first time, those of a place once i
     const [plain, baked] = shots();
     assert.ok(plain === 0 && baked >= 2, `${name}(${args}): ${plain} plain, ${baked} baked`);
   }
-  assert.deepEqual(sectorSounds({ enemies: [{ role: 'dart' }], walker: { id: 'siege' } }), [], 'a sector with none of them asks for nothing');
+  assert.deepEqual(sectorSounds({ enemies: [{ role: 'dart' }], waves: [[{ role: 'dart' }]] }), [], 'a sector with none of them asks for nothing');
 });
 
 test("a sector's own are asked for before what every sector needs, and once the sound is on if it was not", () => {
-  const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names, _, soon) => (soon ? asked.unshift(...names) : asked.push(...names)), ready: () => undefined };
+  const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names, _, soon) => (soon ? asked.unshift(...names) : asked.push(...names)), keep() {}, ready: () => undefined };
   const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
   audio.carry(['beam']);
   audio.expect(['townSiren']);
@@ -160,12 +163,60 @@ test("a sector's own are asked for before what every sector needs, and once the 
   assert.deepEqual(asked.slice(0, 2), ['hornOurs', 'hornTheirs']);
 });
 
-test('the game says itself what of a place a sector has: a keep that walks, a fort and a warden', () => {
-  assert.ok(sectorSounds(walkerGround({ seed: 2, sector: 8, walker: 'keep' })).includes('walkerFinds.keep'));
-  assert.ok(sectorSounds(createSim({ seed: 3, surface: { biome: 'city', walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } })).includes('walkerFinds.fort'));
-  assert.ok(sectorSounds(wardenSim().sim).includes('wardenLamps'));
-  const fought = sectorSounds(warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }));
-  assert.deepEqual(['horn.ours', 'horn.theirs', 'walkerFinds.keep'].filter((name) => !fought.includes(name)), []);
+/** Real sectors, each with what only it can play. */
+const inSector = (boss, more = {}) => createSim({ seed: 3, sector: { number: 8, curve: 8, boss, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } });
+const overGround = (biome) => createSim({ seed: 3, surface: { biome, walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } });
+const SECTORS = {
+  'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'broadside', 'boltStrike']],
+  'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'broadside']],
+  'a sky fortress over a city': [() => overGround('city'), ['walkerFinds.fort', 'broadside']],
+  'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'broadside', 'boltStrike']],
+  'a diving warship': [() => sea(), ['broadside']],
+  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside']],
+  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside']],
+  'a fleet battle': [() => battleSector(), ['broadside']],
+  'a Storm Fort': [() => inSector('stormfort'), ['zapped', 'boltStrike']],
+  'a warden': [() => wardenSim().sim, ['wardenLamps']],
+  'another boss': [() => inSector('dreadnought'), []],
+};
+test('the game says itself what of a place a sector has, whoever made it', () => {
+  for (const [name, [make, sounds]] of Object.entries(SECTORS)) assert.deepEqual(sectorSounds(make()), sounds, name);
+  const quiet = { enemies: [], waves: [] };
+  for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['broadside', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['broadside']]])
+    assert.deepEqual(sectorSounds({ ...quiet, ...due }), sounds);
+});
+
+test("a sector's samples, with every gun of yours beside them, stay well under what the shelf may hold", () => {
+  const size = (names) => names.reduce((n, name) => { const { takes, tail } = bake(name); return n + [...takes, ...tail].reduce((m, x) => m + x.byteLength, 0); }, 0) / 1e6;
+  const recipes = (sounds) => sounds.map((name) => USERS[name].recipe), yours = Object.keys(USERS).slice(0, Object.keys(USERS).indexOf('hit.shield'));
+  const all = size([...new Set([...ORDER, ...recipes(yours)])]);
+  for (const [name, [, sounds]] of Object.entries(SECTORS)) {
+    const own = size(recipes(sounds));
+    if (process.env.PRINT) console.log(`${name.padEnd(33)}${own.toFixed(1)} MB of its own, ${(all + own).toFixed(1)} in all`);
+    assert.ok(all + own < 40, `${name}: ${all + own} MB`);
+  }
+});
+
+test('nothing of a sector stays after it: not what was kept, nor waiting, nor still being made', () => {
+  const { workers, start, give } = hands(), shelf = createShelf({ start, hands: 1, always: ['a'] });
+  shelf.want(['a', 'b', 'c', 'd', 'e'], buffers);
+  give(workers[0]); give(workers[0]); // a and b here, c being made
+  shelf.keep(['e']);
+  give(workers[0]); give(workers[0]);
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((name) => Boolean(shelf.ready(name))), [true, false, false, false, true]);
+  assert.deepEqual([workers[0].asked, shelf.waiting], [['a', 'b', 'c', 'e'], 0]);
+  shelf.want(['b']);
+  assert.deepEqual(workers[1].asked, ['b'], 'made again when it is next heard');
+});
+
+test('a new sector keeps your guns and its own, and only those', () => {
+  const { Ctx } = fakeContext(), timer = fakeTimer(), kept = [], shelf = { want() {}, keep: (names) => kept.push(names), ready: () => undefined };
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  audio.carry(['beam']);
+  audio.expect(['townSiren']);
+  audio.expect([]);
+  assert.deepEqual(kept, [['lance', 'townSiren'], ['lance']]);
 });
 
 test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
