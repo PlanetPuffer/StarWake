@@ -6,6 +6,8 @@ import { isDestroyer } from '../src/sim/destroyer.js';
 import { TWO_FROM } from '../src/sim/destroyerwaves.js';
 import { WAVE_WEIGHT, createRun, planWaves, sectorOptions } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { drawFlight } from '../src/sim/seating.js';
+import { lighten } from '../src/sim/snare.js';
 import { createSim } from '../src/sim/world.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
@@ -102,6 +104,10 @@ test('it jumps in where there is room for it, and the wave waits for it', () => 
 });
 
 test('no rival flight comes with it, a trap leaves it whole and its first wave has none, and a sector with the switch off has none', () => {
+  const it = { role: 'destroyerhegemony', count: 1, side: 'hegemony' }, wave = [it, { role: 'dart', count: 2, side: 'hegemony' }], pilot = { id: 'a', side: 'hegemony' };
+  assert.equal(drawFlight(createRng(1), 9, [[it]], { cast: [pilot], due: ['a'], forced: false }), null, 'a flight needs another group to come on');
+  assert.deepEqual(drawFlight(createRng(1), 9, [wave], { cast: [pilot], due: ['a'], forced: false }).waves[0].map((g) => Boolean(g.flight)), [false, true]);
+  assert.deepEqual(lighten([[it], [it, { role: 'dart', count: 1, side: 'hegemony' }]], 0), [[it], [it]], 'the claws left out take none of it');
   let out = 0, snared = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0), sector: 9, boss: null, planet: false, twist: null, territory: { kind: 'rival', sides: ['hegemony'] } };

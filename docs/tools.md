@@ -319,6 +319,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
 - `node tests/tools/destroyerduel.mjs [--navies hegemony,compact] [--hands weak,average,good] [--guns pulse] [--seconds seeker] [--seeds 24] [--sector 8] [--drones 1] [--hull 1.5] [--shield 1]`:
   how long a destroyer lasts alone against one pilot, and what is shot off it first, for a change to its hull, shield or parts (see that file)
+- `node tests/tools/destroyersectors.mjs [--navies hegemony,compact] [--sectors 5,8,12] [--hands weak,average,good] [--seeds 100] [--from 1] [--guns pulse] [--idle]`:
+  the ordinary sectors a destroyer comes to, flown with it and without: won, harm a minute, and the time and harm of the wave it is in, for a change to its weight, odds, hull or attacks
 - `node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1] [--only ours|theirs] [--weights 4,11]`: fleet battles with destroyers
   in them against the same seeds without: who wins, how long, how long a destroyer lives, its share of the harm done to you, the ships and
   the capitals' parts, who harms you by role and how many of the enemy's are out at once, for a change to when they come, how many or what they do (48 seeds on GitHub; see that file).
