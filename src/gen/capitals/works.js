@@ -72,7 +72,7 @@ export const curve = (points) => { const c = new THREE.CatmullRomCurve3(points.m
 
 /** `draw()` stood at `at`: its up along `up`, its forward (-z) `rest` radians round that from the bow, its unit `u` long. */
 export function stand(k, at, up, rest, u, draw) {
-  const Y = V(up).normalize(), Z = new THREE.Vector3(0, 0, 1);
+  const Y = V(up).normalize(), Z = Math.abs(Y.z) > 0.999 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); // (what faces astern has its own up for its aft)
   Z.addScaledVector(Y, -Z.dot(Y)).normalize().applyAxisAngle(Y, rest);
   const X = new THREE.Vector3().crossVectors(Y, Z);
   k.turned(([x, y, z]) => [0, 1, 2].map((c) => at[c] + u * (x * X.getComponent(c) + y * Y.getComponent(c) + z * Z.getComponent(c))), draw);
@@ -235,7 +235,15 @@ export function mainBattery(k, side, foot) {
   if (foot > 0.8) for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; brick(k, [0.24, foot - 0.5, 0.24], [Math.sin(a) * 1.66, -0.46 - (foot - 0.5) / 2, Math.cos(a) * 1.66], 'dark'); }
   heavy(own, side, { axis: TALL, long: LONG, xs: XS, back: 0, masts: false });
 }
-/** The collar a small gun stands in on a slope, about its foot, its unit 1. */
-export function collar(k, at, up, u) {
-  stand(k, at, up, 0, u, () => k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false }));
+/** How wide a collar's foot is, in its units, unless its place says. */
+export const COLLAR_WIDE = 1.7;
+/**
+ * The collar a small gun stands in, about its foot at `at`, its unit `u`. Its own foot is `deep` under the gun's: on a slope
+ * deep enough to be in the hull all round, and at an edge drawn in, `wide` and `inn` toward the ship's middle, as a bracket's is.
+ */
+export function collar(k, { at, up, u, deep, wide = COLLAR_WIDE, inn = 0 }) {
+  const lean = (inn * -Math.sign(at[0]) * Math.sign(up[1])) / (deep - 0.1); // (across the ship, `stand`'s +x is to port of what hangs and to starboard of what stands)
+  stand(k, at, up, 0, u, () => k.turned(([x, y, z]) => [x + lean * Math.max(0, -0.1 - y), y, z], () => {
+    k.drum([0, 0], [[-deep, wide, wide, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false });
+  }));
 }

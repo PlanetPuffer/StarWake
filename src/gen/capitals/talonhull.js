@@ -114,8 +114,8 @@ export const BAYS = { zs: [-18.4, -9.1, 9.1, 17.9], y: 0, mouth: 8.1, tall: 3.6,
 export const ENGINES = { xs: [-6.2, 0, 6.2], y: 0, mouth: 45, radius: 2.35 };
 
 const SIDES = [1, -1];
-const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0 }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on })));
-const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot: 1.4, spare: 1.5 });
+const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0, foot }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on, foot })));
+const main = (name, s, x, z, rest, unit, off = 0.75, foot = 1.4) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot, spare: 1.5 });
 /**
  * Its main batteries (as the Bastion's, bastionhull.js GUNS), one on the crown of each of its fore shells, a pair on the after one,
  * two under its keel. The fore one of those stands on the first shell under the hull, not at the drawing's (0, -8.4), where no
@@ -124,21 +124,24 @@ const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z,
 export const GUNS = [
   main('main-fore', OVER[0], 0, -15.5, 0, 2.05), main('main-waist', OVER[1], 0, 0.4, 0, 2.05),
   main('main-keel-1', UNDER[0], 0, -16.4, 0, 2.05), main('main-keel-2', UNDER[2], 0, 21.6, Math.PI, 2.05, 1.15),
-  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 5.8, 29.2, Math.PI, 1.72)),
+  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 5.8, 29.2, Math.PI, 1.72, 0.75, 3.6)),
 ];
 
 const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
 /**
  * A small gun on a shell's lip or its fellow's belly, `t` of the way along: leaning down, so that one going for the emitters
- * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it.
+ * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it: its collar
+ * is a bracket, drawn in up to the plate.
  */
-const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1, foot: { deep: 2.2, wide: 1, inn: 1.2 } }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
 /** Its small guns (`on`: the shell it stands on, from 1, or 0), six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
   { at: add(prowGun(-30.5, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),
   lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
 ]);
+/** The collars (works.js) they stand in. */
+export const COLLARS = POINTS.map(({ at, up, on, foot }) => ({ at, up, on, u: 0.6, deep: 0.9, ...foot }));
 /** Its shield emitters, a pair a section, each at the bottom of its well, under its shutter. */
 export const EMITTERS = OVER.map((s) => both([seat(s)]));
 /** Its fire control, a section's each. */
