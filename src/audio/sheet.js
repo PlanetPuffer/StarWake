@@ -445,13 +445,36 @@ export const SHEET = Object.freeze({
 });
 /** The held sounds that change with a weapon's level: the beam carbine's hum (the lance's charge is at the lance's). */
 export const BEAM_CARBINE = Object.freeze([0.498, 0.456]);
-/** A number, or a pair's at level `x` (0 to 1). */
-/** How loud a baked sound (baked/users.js) plays: to be as loud as the plain one beside it. Not measured yet: 0.2 is a guess. */
+/** How loud a baked sound (baked/users.js) plays: as loud as the plain one beside it, by `node tests/tools/bakedlevels.mjs --write`, never by hand. */
 export const BAKED_SHEET = Object.freeze({
-  blaster: [0.2, 0.2],
-  turretShot: 0.2,
-  twinShot: 0.2,
+  blaster: [0.11, 0.147],
+  turretShot: 0.161,
+  twinShot: [0.0989, 0.111],
+  scatter: [0.347, 0.452],
+  rail: [0.323, 0.417],
+  needle: [0.078, 0.103],
+  needles: 0.317,
+  spray: [0.1, 0.117],
+  seeker: [0.188, 0.233],
+  penetrator: [0.156, 0.208],
+  swarm: [0.221, 0.244],
+  pod: [0.262, 0.288],
+  massdriver: [0.214, 0.287],
+  ricochetFire: [0.312, 0.404],
+  flak: [0.36, 0.539],
+  stolenShot: [0.073, 0.163],
+  mortar: [0.44, 0.754],
+  mortarstrike: 0.509,
+  beam: [0.501, 0.795],
+  beamsurge: 0.298,
+  arc: [0.126, 0.164],
+  arcburst: 0.5,
+  emp: [0.555, 0.912],
+  arcLeap: 0.00768,
+  acidspit: 0.441,
+  tendril: 0.137,
 });
+/** A number, or a pair's at level `x` (0 to 1, or whether it is the heavy one). */
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));

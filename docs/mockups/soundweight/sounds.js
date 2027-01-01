@@ -1,33 +1,11 @@
 // The approved samples' recipes: those the game has (src/audio/baked/recipes.js), and those still to go there.
 import { blank, boil, cable, dies, drive, even, falls, filter, flyby, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times, tube } from '../../../src/audio/baked/dsp.js';
-import { bolt, crack, debris, dense, fire, groan, puff } from '../../../src/audio/baked/layers.js';
+import { bolt, crack, debris, dense, fire, groan, motor, puff } from '../../../src/audio/baked/layers.js';
 import { RECIPES } from '../../../src/audio/baked/recipes.js';
 
 const { max, min, PI, sin } = Math;
 export const HEAVY = {
   ...RECIPES,
-  scatter: { takes: 4, room: 'hall', wet: -9, low: 0.32, air: 0.16, tail: 1.2, make(r) {
-    const barrel = even(ring(0.5, strike(0.003, r, 0.9), tube(128 * r.about(0.03), 0.16)));
-    const pellets = blank(0.5);
-    for (let i = 0; i < 11; i++) put(pellets, puff(r, 0.016, 'band', r.in(1600, 4600), 1.3, 0.014, 0), r.in(0.3, 1), 0.006 + 0.075 * r() ** 1.5);
-    const breech = (at, f) => [even(ring(0.14, strike(0.0012, r, 0.7), plate(r, f, { top: 6000, t60: 0.1, most: 24 }))), 0.2, at];
-    return dense(mix(0.5, [crack(r, { t: 0.0045, bright: 3600, n: 6, spread: 0.009 }), 1], [fire(r, 0.5, { from: 5200, to: 240, close: 0.1, t60: 0.34, hard: 4 }), 0.85], [barrel, 0.45], [even(pellets), 0.3], [sub(0.5, 105, 41, 0.09, 0.42), 0.85], breech(0.21, 410), breech(0.285, 300)), 0.26, 3.5, 1.7);
-  } },
-  rail: { takes: 3, room: 'open', wet: -8, low: 0.3, air: 0.2, tail: 1.9, make(r) {
-    const snap = even(cable(0.9, strike(0.0005, r, 0.5), { trip: 0.02, stiff: 1500, back: 0.6, trips: 5, air: 15000 }));
-    const rails = even(ring(0.9, strike(0.0009, r, 0.6), [1, 2.756, 5.404, 8.933, 13.34].flatMap((k, i) => [[171 * k * r.about(0.01), 1 / (1 + i * 0.5), 0.75 / (1 + i * 0.5)], [187 * k * r.about(0.01), 0.8 / (1 + i * 0.5), 0.6 / (1 + i * 0.5)]])));
-    const wake = even(times(puff(r, 0.9, 'band', falls(5200, 420, 0.3), 0.7, 0.62, 0.012), boil(0.9, r, 60, 0.5)));
-    return dense(mix(0.9, [crack(r, { t: 0.003, bright: 6800, n: 7, spread: 0.007 }), 1.15], [even(drive(snap, 4)), 1], [even(drive(rails, 3)), 0.65], [wake, 0.65], [fire(r, 0.9, { from: 9000, to: 160, close: 0.05, t60: 0.3, hard: 4 }), 0.35], [sub(0.9, 92, 34, 0.12, 0.75), 0.95]), 0.24, 3.5, 1.7, 0.12);
-  } },
-  needle: { takes: 5, room: 'hall', wet: -14, low: 0.15, air: 0.3, tail: 0.5, rapid: true, make(r) {
-    const clack = even(ring(0.075, strike(0.0005, r, 0.5), plate(r, 620 * r.about(0.16), { top: 8000, t60: 0.045, damp: 0.75, most: 26 })));
-    return dense(mix(0.075, [shock(0.0014), 0.9], [clack, 0.5], [puff(r, 0.075, 'band', falls(3600, 700, 0.02), 0.7, 0.045), 0.6], [sub(0.075, 190, 88, 0.02, 0.07), 0.6]), 0.4, 2.5, 1.6);
-  } },
-  launch: { takes: 3, room: 'open', wet: -10, low: 0.3, air: 0.12, tail: 1.6, make(r) {
-    const clamp = even(ring(0.4, strike(0.002, r, 0.6), plate(r, 130, { top: 4000, t60: 0.22 })));
-    const s = 1.5, roar = mix(s, [motor(r, s, 0.03), 1], [crack(r, { t: 0.005, bright: 2600, n: 5, spread: 0.012 }), 0.9]);
-    return dense(mix(s, [clamp, 0.5], [shape(flyby(roar, (t) => 22 + 150 * max(0, t - 0.1) ** 1.6, 340, 20), dies(1.9)), 1.1, 0.055], [sub(0.7, 88, 36, 0.14, 0.6), 0.7, 0.055]), 0.24, 3, 1.5, 0.14);
-  } },
   passing: { takes: 3, room: 'open', wet: -12, low: 0.25, air: 0.14, tail: 1, make(r) {
     const s = 1.5, v = 210 * r.about(0.1), miss = 11 * r.about(0.2);
     return dense(shape(flyby(motor(r, s, 0.3), (t) => Math.hypot(miss, v * (t - 0.32)), 340, 14), (t) => min(1, t / 0.16) * min(1, (s - t) / 0.5)), 0.3, 2.5, 1.5, 0.12);
@@ -84,11 +62,3 @@ export const HEAVY = {
   foeBolt: { takes: 4, room: 'hall', wet: -10, low: 0.2, air: 0.3, tail: 0.6, rapid: true, make: (r) => dense(filter(bolt(r, 0.24, { trip: 0.085 * r.about(0.06), stiff: 170, air: 2600, back: 0.55, sub: [120, 55], blow: 0.5, t60: 0.2 }), 'low', 2300), 0.3, 3, 1.8) },
   foeSlug: { takes: 4, room: 'hall', wet: -10, low: 0.3, air: 0.14, tail: 0.6, rapid: true, make: (r) => dense(filter(mix(0.18, [crack(r, { t: 0.0035, bright: 1500, n: 3, spread: 0.005 }), 1], [even(ring(0.18, strike(0.002, r, 0.7), tube(165 * r.about(0.05), 0.1))), 0.6], [puff(r, 0.18, 'low', falls(1800, 260, 0.05), 0.7, 0.12), 0.7], [sub(0.18, 120, 58, 0.05, 0.14), 0.6]), 'low', 1900), 0.3, 3, 1.6) },
 };
-
-/** A rocket's motor: a roar with a hard core of low thrust, and the crackle of its flame tearing. `up` seconds to catch. */
-function motor(r, s, up) {
-  const torn = blank(s);
-  for (let i = 0; i < torn.length; i++) if (r() < 260 / RATE) put(torn, shock(r.in(0.0006, 0.002)), r.in(0.3, 1), i / RATE);
-  const roar = times(filter(noise(s, r), 'low', 1700, 0.6), boil(s, r, 70, 0.4)), low = times(filter(filter(noise(s, r), 'low', 190, 1.4), 'high', 45), boil(s, r, 24, 0.4));
-  return shape(even(drive(mix(s, [even(roar), 0.75], [even(low), 1], [even(torn), 0.7]), 3.2, 0.25)), (t) => min(1, 0.15 + t / up));
-}

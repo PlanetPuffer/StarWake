@@ -2,7 +2,10 @@
 // some ms), a body (noise and struck things pushed into saturation, each band dying in its own time), a sub with the overtones
 // a small speaker needs, and a tail from a made room (rooms.js), which alone is wide. `make(r, take)` gives the dry sound of one
 // take; `take` bends what a player would notice: where a plate is struck, how long a cable is, how the fire boils.
-import { bolt, dense } from './layers.js';
+import { blank, boil, cable, dies, drive, even, falls, flyby, mix, plate, put, ring, shape, shock, strike, sub, times, tube } from './dsp.js';
+import { bolt, crack, dense, fire, groan, motor, puff } from './layers.js';
+
+const { max } = Math;
 
 /**
  * Each: `takes`; `room` and how loud it answers (`wet`, dB beside the dry sound); `low` the share of its power under 110 Hz, `air` that over 1 kHz; `tail` seconds of that kept;
@@ -10,4 +13,48 @@ import { bolt, dense } from './layers.js';
  */
 export const RECIPES = {
   pulse: { takes: 5, room: 'hall', wet: -11, low: 0.18, air: 0.35, tail: 0.75, rapid: true, make: (r) => dense(bolt(r, 0.2, { trip: 0.046 * r.about(0.05), stiff: 520 * r.about(0.06), sub: [150, 62], blow: 0.6, t60: 0.17 }), 0.35, 2.5) },
+  scatter: { takes: 4, room: 'hall', wet: -9, low: 0.32, air: 0.16, tail: 1.2, make(r) {
+    const barrel = even(ring(0.5, strike(0.003, r, 0.9), tube(128 * r.about(0.03), 0.16)));
+    const pellets = blank(0.5);
+    for (let i = 0; i < 11; i++) put(pellets, puff(r, 0.016, 'band', r.in(1600, 4600), 1.3, 0.014, 0), r.in(0.3, 1), 0.006 + 0.075 * r() ** 1.5);
+    const breech = (at, f) => [even(ring(0.14, strike(0.0012, r, 0.7), plate(r, f, { top: 6000, t60: 0.1, most: 24 }))), 0.2, at];
+    return dense(mix(0.5, [crack(r, { t: 0.0045, bright: 3600, n: 6, spread: 0.009 }), 1], [fire(r, 0.5, { from: 5200, to: 240, close: 0.1, t60: 0.34, hard: 4 }), 0.85], [barrel, 0.45], [even(pellets), 0.3], [sub(0.5, 105, 41, 0.09, 0.42), 0.85], breech(0.21, 410), breech(0.285, 300)), 0.26, 3.5, 1.7);
+  } },
+  rail: { takes: 5, room: 'open', wet: -8, low: 0.2, air: 0.2, tail: 1.9, make(r) {
+    const snap = even(cable(0.9, strike(0.0005, r, 0.5), { trip: 0.02, stiff: 1500, back: 0.6, trips: 5, air: 15000 }));
+    const rails = even(ring(0.9, strike(0.0009, r, 0.6), [1, 2.756, 5.404, 8.933, 13.34].flatMap((k, i) => [[171 * k * r.about(0.01), 1 / (1 + i * 0.5), 0.75 / (1 + i * 0.5)], [187 * k * r.about(0.01), 0.8 / (1 + i * 0.5), 0.6 / (1 + i * 0.5)]])));
+    const wake = even(times(puff(r, 0.9, 'band', falls(5200, 420, 0.3), 0.7, 0.62, 0.012), boil(0.9, r, 60, 0.5)));
+    return dense(mix(0.9, [crack(r, { t: 0.003, bright: 6800, n: 7, spread: 0.007 }), 1.15], [even(drive(snap, 4)), 1], [even(drive(rails, 3)), 0.65], [wake, 0.65], [sub(0.9, 92, 34, 0.12, 0.75), 0.95]), 0.24, 3.5, 1.7, 0.12);
+  } },
+  needle: { takes: 8, room: 'hall', wet: -14, low: 0.15, air: 0.3, tail: 0.5, rapid: true, make(r) {
+    const clack = even(ring(0.075, strike(0.0005, r, 0.5), plate(r, 620 * r.about(0.16), { top: 8000, t60: 0.045, damp: 0.75, most: 26 })));
+    return dense(mix(0.075, [shock(0.0014), 0.9], [clack, 0.5], [puff(r, 0.075, 'band', falls(3600, 700, 0.02), 0.7, 0.045), 0.6], [sub(0.075, 190, 88, 0.02, 0.07), 0.6]), 0.4, 2.5, 1.6);
+  } },
+  launch: { takes: 3, room: 'open', wet: -10, low: 0.3, air: 0.12, tail: 1.6, make(r) {
+    const clamp = even(ring(0.4, strike(0.002, r, 0.6), plate(r, 130, { top: 4000, t60: 0.22 })));
+    const s = 1.5, roar = mix(s, [motor(r, s, 0.03), 1], [crack(r, { t: 0.005, bright: 2600, n: 5, spread: 0.012 }), 0.9]);
+    return dense(mix(s, [clamp, 0.5], [shape(flyby(roar, (t) => 22 + 150 * max(0, t - 0.1) ** 1.6, 340, 20), dies(1.9)), 1.1, 0.055], [sub(0.7, 88, 36, 0.14, 0.6), 0.7, 0.055]), 0.24, 3, 1.5, 0.14);
+  } },
+  cannon: { takes: 4, room: 'hall', wet: -10, low: 0.36, air: 0.13, tail: 0.9, make(r) {
+    const barrel = even(ring(0.36, strike(0.0028, r, 0.8), tube(158 * r.about(0.05), 0.11))), breech = even(ring(0.14, strike(0.001, r, 0.7), plate(r, 360 * r.about(0.08), { top: 5000, t60: 0.08, most: 22 })));
+    return dense(mix(0.36, [crack(r, { t: 0.0038, bright: 2900, n: 5, spread: 0.006 }), 1], [fire(r, 0.36, { from: 3800, to: 200, close: 0.05, t60: 0.18, hard: 4 }), 0.7], [barrel, 0.6], [sub(0.36, 122, 44, 0.05, 0.28), 0.95], [breech, 0.16, 0.085 * r.about(0.1)]), 0.26, 3.5, 1.7);
+  } },
+  mortar: { takes: 3, room: 'open', wet: -9, low: 0.48, air: 0.05, tail: 1.5, make(r) {
+    const cough = even(ring(0.8, strike(0.007, r, 0.9), tube(84 * r.about(0.05), 0.3, 6)));
+    return dense(mix(0.8, [crack(r, { t: 0.0065, bright: 1500, n: 3, spread: 0.012 }), 0.8], [puff(r, 0.8, 'low', falls(1300, 130, 0.09), 0.9, 0.42, 0.006), 0.9], [cough, 0.8], [sub(0.8, 86, 31, 0.16, 0.72), 1]), 0.26, 3, 1.5, 0.12);
+  } },
+  lance: { takes: 3, room: 'open', wet: -10, low: 0.28, air: 0.2, tail: 1.3, make(r) {
+    const s = 0.95, torn = even(times(puff(r, s, 'band', falls(4600, 800, 0.5), 0.6, 0.9, 0.004), boil(s, r, 110, 0.75))), hull = groan(r, s, (t) => 74 - 26 * t, plate(r, 104 * r.about(0.05), { top: 2400, t60: 0.3, most: 40 }));
+    return dense(mix(s, [crack(r, { t: 0.0035, bright: 5200, n: 6, spread: 0.01 }), 1], [torn, 0.9], [shape(hull, dies(0.95, 0.02)), 0.75], [sub(s, 98, 42, 0.3, 0.9), 0.8]), 0.26, 3.2, 1.6, 0.12);
+  } },
+  arc: { takes: 4, room: 'hall', wet: -14, low: 0.14, air: 0.4, tail: 0.5, rapid: true, make(r) {
+    const s = 0.2, sparks = put(blank(s), shock(0.0012), 1), skin = even(ring(s, strike(0.0005, r, 0.6), plate(r, 540 * r.about(0.12), { top: 7000, t60: 0.06, most: 24 })));
+    for (let i = 0; i < 11; i++) { const at = 0.13 * r() ** 1.5, loud = r.in(0.35, 1) * (1 - 4 * at); put(sparks, shock(r.in(0.0004, 0.0013)), loud, at); put(sparks, puff(r, 0.014, 'band', r.in(2600, 7000), 0.9, r.in(0.004, 0.012), 0), loud * 0.8, at); }
+    return dense(mix(s, [even(sparks), 1], [skin, 0.35], [sub(s, 170, 74, 0.03, 0.12), 0.55]), 0.35, 2.6, 1.7);
+  } },
+  wet: { takes: 4, room: 'hall', wet: -13, low: 0.3, air: 0.1, tail: 0.5, make(r) {
+    const s = 0.34, drops = blank(s), slap = (at, loud) => [puff(r, 0.16, 'low', falls(1900, 260, 0.03), 1.1, 0.1, 0.002), loud, at];
+    for (let i = 0; i < 9; i++) { const f = r.in(320, 1000), up = r.in(5, 14); put(drops, puff(r, 0.05, 'band', (t) => f * (1 + up * t), 7, 0.04, 0.003), r.in(0.3, 1), 0.02 + 0.22 * r() ** 1.3); }
+    return dense(mix(s, slap(0, 1), slap(0.045 * r.about(0.25), 0.7), [even(drops), 0.55], [sub(s, 128, 52, 0.05, 0.22), 0.85]), 0.28, 3, 1.8);
+  } },
 };

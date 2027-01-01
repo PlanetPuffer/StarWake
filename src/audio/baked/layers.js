@@ -40,3 +40,10 @@ export function bolt(r, seconds, { trip, stiff, blow, sub: [f0, f1], air = 8000,
 }
 /** The whole pressed together and its peaks bent: what makes it dense. */
 export const dense = (x, above = 0.3, ratio = 3, hard = 1.3, release = 0.09) => even(drive(even(press(even(x), above, ratio, 0.003, release)), hard));
+/** A rocket's motor: a roar with a hard core of low thrust, and the crackle of its flame tearing. `up` seconds to catch. */
+export function motor(r, s, up) {
+  const torn = blank(s);
+  for (let i = 0; i < torn.length; i++) if (r() < 260 / RATE) put(torn, shock(r.in(0.0006, 0.002)), r.in(0.3, 1), i / RATE);
+  const roar = times(filter(noise(s, r), 'low', 1700, 0.6), boil(s, r, 70, 0.4)), low = times(filter(filter(noise(s, r), 'low', 190, 1.4), 'high', 45), boil(s, r, 24, 0.4));
+  return shape(even(drive(mix(s, [even(roar), 0.75], [even(low), 1], [even(torn), 0.7]), 3.2, 0.25)), (t) => min(1, 0.15 + t / up));
+}
