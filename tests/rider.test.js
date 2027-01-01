@@ -240,6 +240,17 @@ test('a taken rival scores as that rival would, at either stage; a taken rogue s
   }
 });
 
+test("a rider never takes a drone of a destroyer's rack, nor does the Bloom wake its wreck", () => {
+  const sim = field({ raiders: 'compact' });
+  across(sim, []);
+  const drone = ahead(sim, 'deckdrone', FAR, 0, { side: 'compact' });
+  const r = facingAcross(ahead(sim, 'rider', FAR - 15));
+  run(sim, 1, () => across(sim, [[drone, FAR, 0]]));
+  assert.ok(drone.alive && r.alive);
+  assert.notEqual(r.latch?.host, drone);
+  assert.equal(wakeAs(drone), null);
+});
+
 test('a rider never takes the freighter, a fusion, a creature, a boss or a ship another rider holds', () => {
   const sim = field();
   const dart = farRival(sim);

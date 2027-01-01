@@ -58,6 +58,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], warden: [9.6, 10.4],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
+  destroyercompact: [58, 58],
   destroyerhegemony: [58, 58], // as it is drawn (sim/destroyer.js REACH)
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
   reaver: [7.5, 8.7], scrap: [2.2, 2.5], // the rogues' frigate (sidekits.js), half as big again as a gunboat; its plates planned at their share (SCRAP_PLATE)
@@ -65,7 +66,7 @@ export const ROLE_RADIUS = {
   turret: [3.4, 3.9], hangar: [8, 9.6], carrier: [222, 222], deckgun: [12, 12], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
-  droneswarm: [8, 8], commanddrone: [9, 9], flagdrone: [14, 14], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
+  droneswarm: [8, 8], commanddrone: [9, 9], flagdrone: [14, 14], deckdrone: [4.5, 4.5], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   barge: [BARGE_REACHES, BARGE_REACHES], ...Object.fromEntries(Object.entries(BARGE_RADII).map(([part, r]) => [part, [r, r]])), // …the prison barge's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
@@ -2015,7 +2016,7 @@ function skyguardDesign() {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign], bulwark: [bulwarkDesign], digger: [diggerDesign], skyguard: [skyguardDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], deckdrone: [commandDroneDesign], marker: [markerDesign], shellpod: [shellpodDesign], bell: [bellDesign], bulwark: [bulwarkDesign], digger: [diggerDesign], skyguard: [skyguardDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).

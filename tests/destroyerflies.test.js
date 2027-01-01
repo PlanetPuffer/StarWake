@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS, avoidance, steerToward } from '../src/sim/ai.js';
-import { flyDestroyer } from '../src/sim/destroyerhegemony.js';
+import { flyHegemony } from '../src/sim/destroyerhegemony.js';
 import { throttleFor } from '../src/sim/flight.js';
 import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
@@ -131,7 +131,7 @@ test('boxed in ahead and to every side, closer than it likes to be, it turns out
 test('flying it allocates next to nothing, round a rock too', () => {
   const s = facing(1100), helm = { ROLE_STATS, avoidance, steerToward, throttleFor };
   past(s, [[[s.at.x + 4, s.at.y, s.at.z - 900], 60]], 2);
-  const step = () => flyDestroyer(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
+  const step = () => flyHegemony(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
   const made = madeBy(step, 1.1);
   assert.ok(made < 1.5, `${made} made a step`); // (one, as for every ship: the store of the grid query's list, emptied for each query and made anew at the first thing put in it)
 });

@@ -188,7 +188,7 @@ Each is one PR, off in play until build 5: until then only a debug key brings on
 2. **The Hegemony's in flight and fight.** Opus. `src/sim/destroyer.js` (stats, flight, parts, plates, turns), `src/sim/destroyerhegemony.js`, small lines in `ai.js`, `world.js`. Tests: each attack's warning, cap and way out; a friend is cut; above and below the ring is safe; shot early, no six; plates; with gun and engines gone, one who sits still at any place within 1,600 is hurt. Film: all three attacks, a plate blown off, a kill from the bare side.
 3. **The Compact's.** Opus. `src/sim/destroyercompact.js`, the radar's snow in `src/ui/radar.js` and `radarmodel.js`. Tests: shares of eight; dish off at once and in mid flight; one turned each 20 s, never under 1.2 s of warning; one jams of two; six drones at most, hovering by their ship, 24 at most in any 6 s, dead with it; a rack full again after 20 s, never once it is shot off; one explosive hit a drone; dish and engines gone, nobody within 1,600 is safe. Film: the same, with the dish broken half way, and a rack seen to fill.
 4. **In fleets and at your base.** Opus. `battle.js`, `baseraiders.js`, your own side's rules, what the dish turns. Run `battlesim`, `fleetperf`, `baseperf`. Film: a fleet battle with two of theirs and one of yours. Measure the frame and the step with three and two (section 8).
-5. **In ordinary sectors, on for all.** Opus. `run.js` (weight, cap, stream, the wave it takes), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the count of section 3 as a test (40 and 60 within 3); the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
+5. **In ordinary sectors, on for all.** Opus. First the hull of both, till an average hand needs 20 to 40 s and a good one 12 s or more (builds 2 and 3 measured 14.1 and 2.9 s, 12.3 and 2.7 s). `run.js` (weight, cap, stream, the wave it takes), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the count of section 3 as a test (40 and 60 within 3); the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
 6. **Pages, sounds, comms, changelog.** Sonnet, *small*. `encounterfacts.js`, `encounters.js`, `messages.js`, `src/audio/sounds.js`. Run `encounterpages`, `soundevents`, `mix`. Film: none; the two pages as pictures.
 
 Builds 2 and 3 use sounds the game has; 6 gives them their own.
@@ -249,6 +249,65 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 
 **Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
 - **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six flying out as six lights to a flower 32 out in 0.4 s and back over 0.6 s (`PETAL.flower` in `bigmissile.js`). *(Ruling)* The flower is flown, not only drawn: what is seen, shot at, marked and hit is one place. It lies on top of the way each steers, so they arrive when and where they would have. A pilot who flies on or turns is hit as before (98, 2 of 100), and one who shoots as often (40, with 60 brought down whole), but for 10.3 a missile over all instead of 7.6, since the six are no longer bunched in front of the shots that opened them; accepted. On a pilot who flies in it may open far nearer than 250: of 52 opened within 180 of him 28 hurt him, for 9.2 each, against 26 and 13.0 had it stayed whole, so the flower is as wide there. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
+
+## Built: build 3
+
+The Compact's destroyer flies and fights with all five: its eight missiles (C1), its penetrating one after each salvo and alone beyond 900 (C2), its drones (C5), and beside them, while its dish stands, yours turned back (C3) and jamming (C4). **How it is met today:** by the debug key Tab+F4 alone, in space. No sector sends it yet. Only a Hegemony pilot is its foe there: a Compact pilot is fired on by nothing and turns nothing back.
+
+**C3, yours turned back**, and **C4, jamming**, stand beside its attacks while its dish does. C3 measured (`tests/tools/salvoshots.mjs --attack turnback`, 100 tries each, sent at 145 from 180 to 500 off): one alone is turned in 91 or 92; of two, one is turned in 93 and the other strikes; one from within 170 is never turned. Of the turned ones 35 in a hundred strike a pilot who flies straight on, 47 one who turns hard from 2 s off, none one who lets his flares go, for its cap of 27. C4: your radar is snow within 900, but for that ship's mark and the missiles on you.
+
+- **Where:** `src/sim/destroyercompact.js` (its flight, the choice of attack, the salvo), `destroyerflight.js` (the flight both navies share), `destroyer.js` (boxes, parts, ports, turns, `inOrder`, `stepTurn`), `ordnance.js` (the jump, the steering that ends), `deckdrones.js` (its drones), `src/render/destroyerview.js` (its hatches), `deckdroneview.js` (the drones).
+- **To see it:** `npm run shot -- destroyer-salvo --sheet`, `destroyer-turnback`, `destroyer-jam`, `destroyer-drones`.
+
+**Rulings as it was built**
+- The jump comes when 40% of the way left at the launch is still to go. It moves the missile 45 in the 0.2 s, straight on, and is cut short at 120 off its mark, or not made.
+- A missile counts its own jump in when it leads its mark. Without that it passed ahead of everyone who flew straight on.
+- It steers for 4 s from the end of its climb. So one who still turns after that is missed.
+- The shares: the one it is after gets three, you never more than three while another is in reach, the rest go by turns to the others. What nobody else can take goes back to the one it is after. A lone mark gets all eight, which share 27.
+- With the dish gone, a missile still climbing turns for 1 s after its climb. The ship's death or its jump away counts as the dish gone.
+- With no room for eight in the pool of missiles it does not launch.
+- It never backs off, as the other navy's (build 2): who comes nearer than 450 is not kept away.
+- The Bloom neither takes one nor wakes its wreck.
+- A drone's 45 is its way beside the ship, which carries them along. Their places are fixed in the world's axes, 102 to 150 from its middle (they do not turn with it). They slide straight out to 66 first.
+- "Within 350" (500 with the dish gone, after 0.5 s and not 1.5) for a rack is from the ship's middle to open it, and from the drone to fire. They fire on small ships only.
+- A drone takes no side's lean (a quarter of the hull as shield, where the spec says none). It is nobody's kill, whoever shot it: no score, count, drop, squadmate's log or wreck for a brood (`uncounted`, asked once, in `hurt`; no other role has it). No Rider and no waker of wrecks takes one (`untaken`).
+- Opening a rack takes its turn among the attacks, so the second may come later than 10 s.
+- A drone is drawn cheaply from 470 off, where the change does not show.
+
+**How often C1 hits** (`salvoshots.mjs`, 100 salvos each, from 450 to 850 off on any course, harm before the sector's scale; the cap is 27)
+
+| Pilot | Salvos that went | Hurt | Struck, of eight | Harm a salvo | At most |
+|---|---|---|---|---|---|
+| flies straight on | 97 | 46 | 3.7 | 12.6 | 27 |
+| turns hard, the nearest 2 s off | 95 | 5 | 0.4 | 1.2 | 27 |
+| shoots them, average hand, stock gun | 96 | 17 | 0.3 | 1.1 (7.0 shot down) | 13.5 |
+| lets go his flares | 96 | 26 | 0.5 | 1.8 | 6.8 |
+
+**C2, the penetrating missile** (`BREACH` in `src/sim/destroyercompact.js`; `salvoshots.mjs --attack breach`, 100 each, from 450 to 1,550 off on any course, harm before scale; the cap past the shield is 18): flies straight on, 50 hit, 9.0 a missile; turns hard, 46, 8.3; shoots at it, none, every one brought down; lets his flares go, none. *(Ruling)* "One shot from a rack" is a missile of yours that meets it on its way, or any one shot of 18; lighter shots add up (three of the stock gun).
+
+Those it misses on a straight course fly away from it: 950 is as far as a missile goes. **With the dish gone**: one who flies straight on is hurt by 13 of 99, one who turns by none, one who shoots by 4 of 100, one who uses flares by 9 of 97.
+
+**A whole fight, with its drones** (sector 8's harm, a level 3 Wayfarer in open space, 12 seeds, no missiles of yours; straight and weaving fly past it for 60 s and do not shoot; weak, average and good shoot until it dies or 180 s pass)
+
+| Pilot | Harm a minute (without drones) | Harm in all | Drones | Small guns | Eight | Penetrating | Rams | Destroyed, from the first hit (without drones) |
+|---|---|---|---|---|---|---|---|---|
+| straight | 96 (116) | 96 | 12% | 17% | 46% | 24% | 1% | not shot at |
+| weaving | 44 (73) | 44 | 5% | 2% | 40% | 53% | 0 | not shot at |
+| weak | 179 (88) | 305 | 31% | 42% | 12% | 8% | 7% | 101 s (40 s); 10 of 12 |
+| average | 76 (59) | 18 | 24% | 76% | 0 | 0 | 0 | 13.1 s (11.9 s); 12 of 12 |
+| good | 26 (26) | 2 | 0 | 100% | 0 | 0 | 0 | 2.7 s (2.7 s); 12 of 12 |
+
+A rack fills again 20 s after the last of its three is dead. In 40 s against one who does not shoot, none does; the weak hand sees 0.6 a fight.
+
+**One who shoots the dish first** (`compactfight.mjs --aim dish`, the same 12 seeds; the tool gives the table above with `--aim middle`): weak 151 a minute, 125 s, 8 of 12 destroyed; average 90, 16.3 s; good 23, 2.7 s. The sooner and farther rack of a ship with no dish changes none of these, nor 48 seeds: once its dish was gone no weak pilot was ever more than 327 off, and it counts only for one who stays 350 to 500 off.
+
+**An average and a good hand still break it far sooner than section 2 aims at** (20 to 40, 12 to 25), and the Hegemony's too (14.1 and 2.9 s, `pieces.mjs duel`). No figure was changed for it: **build 5 has to raise the hull of both** (section 2: the hull or how often it attacks, never the harm of one blow).
+
+**Why a turned missile strikes one who turns hard more often than one who flies straight:** it is an ordinary missile, which lives 6 s. Every one that missed ran out of that life (60 of 60 straight, ending 122 off; 48 of 48 turning, ending 54 off). One who flies on draws it out; one who circles stays within its reach. Left as it is.
+
+**Time of a step** (ms, mean, before the drones): empty space 0.012, one Compact's 0.017, one of each 0.018.
+
+**Not built for either navy:** the pay for each part shot off (section 2).
 
 ## 11. Doubts about the drawing
 

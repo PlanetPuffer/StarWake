@@ -141,6 +141,10 @@ const ENTRIES = {
     name: 'Destroyer', description: 'A Hegemony warship between a cruiser and a frigate, three armour plates down either flank. It comes slowly in, holds its distance and keeps its nose on you, four small guns firing from ports in its hull.',
     tip: 'Hold a heavy weapon on one flank: a strong blow throws a plate off, and the bare place behind it takes more. An engine gone halves its turn, and with both gone it cannot turn at all.',
   },
+  destroyercompact: {
+    name: 'Destroyer', description: 'A Compact warship between a cruiser and a frigate, a fan dish folded on its back. It holds far off with its nose on you. Four pairs of hatches lift on its deck and eight missiles go up and come round at you and your wing, each jumping ahead once on its way.',
+    tip: 'Shoot its missiles down, or turn hard late: they follow for four seconds only. Blow its dish off and they follow for one.',
+  },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
