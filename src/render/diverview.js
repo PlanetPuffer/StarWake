@@ -45,6 +45,9 @@ export function* diverShapes(side) {
   for (; pending() > 0; yield) buildSlices(SLICE);
 }
 
+/** How many to throw in a step of `dt` at `rate` a second. */
+const many = (rate, dt) => Math.floor(rate * dt + Math.random());
+
 /** The warship of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
 export function createDiverView(sim, group, sun, effects) {
   const it = sim.diver, ship = createWarship(designOf(it.side)), { fittings: fit, object } = ship;
@@ -95,16 +98,15 @@ export function createDiverView(sim, group, sun, effects) {
   function throwUp(dt, boiling, up, close) {
     if (attacks.steam) effects.steamOut(it.core.flight.position, ATTACKS.steam.reach, ATTACKS.steam.lasts, dt);
     if (!close) return;
-    const many = (rate) => Math.floor(rate * dt + Math.random());
-    if (boiling > 0) for (let i = many(170 * boiling); i > 0; i--) { on(some(38), 0, some(122)); at.y = it.water + 1; toss(at, some(7), 10 + 26 * Math.random() * boiling, some(7), 4 + 6 * Math.random(), 0.9); }
-    if (boiling > 0) for (let i = many(80 * boiling); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()); on(74 * r * Math.cos(a), 0, 132 * r * Math.sin(a)); at.y = it.water + 3; toss(at, some(5), 6 + 14 * Math.random() * boiling, some(5), 10 + (6 + 14 * Math.random()) * boiling, 1.5); } // a low bank of it, white from far off
-    if (pour > 0.05) for (let i = many(38 * pour); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * (14 + 3 * Math.random()), 2 + 7 * Math.random(), some(100)); if (at.y > it.water) toss(at, some(3) + s * 6 * Math.cos(yaw), -9, some(3) - s * 6 * Math.sin(yaw), 2.5 + 3 * Math.random(), 0.6); }
-    if (up > 0.6) for (let i = many(110); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1, aft = Math.random() ** 2; on(s * (2 + 9 * aft), 1, -117 + 26 * aft); at.y = it.water + 0.5; toss(at, Math.cos(yaw) * s * 12 + some(3), 5 + 7 * Math.random(), -Math.sin(yaw) * s * 12 + some(3), 2.5 + 4 * Math.random(), 0.7); }
-    if (attacks.lit.steam >= 0) for (let i = many(60 + 160 * share(attacks.lit.steam, ATTACKS.steam.warn)); i > 0; i--) { on(some(11), 17, 26 + some(16)); toss(at, some(8), 20 + 50 * share(attacks.lit.steam, ATTACKS.steam.warn) * Math.random(), some(8), 4 + 3 * Math.random(), 0.7); } // jets, harder as it comes
-    if (attacks.lit.missiles >= 0 && it.under) for (let i = many(26); i > 0; i--) { on(some(9), 0, i % 3 ? -93 + some(9) : 96 + some(5)); at.y = it.water + 1; toss(at, some(4), 14 + 14 * Math.random(), some(4), 5, 0.7); }
+    if (boiling > 0) for (let i = many(170 * boiling, dt); i > 0; i--) { on(some(38), 0, some(122)); at.y = it.water + 1; toss(at, some(7), 10 + 26 * Math.random() * boiling, some(7), 4 + 6 * Math.random(), 0.9); }
+    if (boiling > 0) for (let i = many(80 * boiling, dt); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()); on(74 * r * Math.cos(a), 0, 132 * r * Math.sin(a)); at.y = it.water + 3; toss(at, some(5), 6 + 14 * Math.random() * boiling, some(5), 10 + (6 + 14 * Math.random()) * boiling, 1.5); } // a low bank of it, white from far off
+    if (pour > 0.05) for (let i = many(38 * pour, dt); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * (14 + 3 * Math.random()), 2 + 7 * Math.random(), some(100)); if (at.y > it.water) toss(at, some(3) + s * 6 * Math.cos(yaw), -9, some(3) - s * 6 * Math.sin(yaw), 2.5 + 3 * Math.random(), 0.6); }
+    if (up > 0.6) for (let i = many(110, dt); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1, aft = Math.random() ** 2; on(s * (2 + 9 * aft), 1, -117 + 26 * aft); at.y = it.water + 0.5; toss(at, Math.cos(yaw) * s * 12 + some(3), 5 + 7 * Math.random(), -Math.sin(yaw) * s * 12 + some(3), 2.5 + 4 * Math.random(), 0.7); }
+    if (attacks.lit.steam >= 0) for (let i = many(60 + 160 * share(attacks.lit.steam, ATTACKS.steam.warn), dt); i > 0; i--) { on(some(11), 17, 26 + some(16)); toss(at, some(8), 20 + 50 * share(attacks.lit.steam, ATTACKS.steam.warn) * Math.random(), some(8), 4 + 3 * Math.random(), 0.7); } // jets, harder as it comes
+    if (attacks.lit.missiles >= 0 && it.under) for (let i = many(26, dt); i > 0; i--) { on(some(9), 0, i % 3 ? -93 + some(9) : 96 + some(5)); at.y = it.water + 1; toss(at, some(4), 14 + 14 * Math.random(), some(4), 5, 0.7); }
     for (let k = 0; k < attacks.spouts.length; k++) { // the sea spits where a spout will come, and is flung out from its foot once it is up
       const s = attacks.spouts[k], swell = s.t > 0 ? 1 - s.t / ATTACKS.spout.warn : 1, { reach } = ATTACKS.spout;
-      for (let i = many(s.t > 0 ? 30 + 130 * swell * swell : 80); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = reach * (s.t > 0 ? Math.random() * 0.8 : 1), c = Math.cos(a), d = Math.sin(a); toss(at.set(s.x + c * r, it.water + 1, s.z + d * r), s.t > 0 ? 0 : c * 22, (8 + 24 * Math.random()) * (0.4 + (s.t > 0 ? 1.7 * swell * swell : 1)), s.t > 0 ? 0 : d * 22, 3 + (s.t > 0 ? 6 * swell : 3.5) * Math.random(), 0.6); }
+      for (let i = many(s.t > 0 ? 30 + 130 * swell * swell : 80, dt); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = reach * (s.t > 0 ? Math.random() * 0.8 : 1), c = Math.cos(a), d = Math.sin(a); toss(at.set(s.x + c * r, it.water + 1, s.z + d * r), s.t > 0 ? 0 : c * 22, (8 + 24 * Math.random()) * (0.4 + (s.t > 0 ? 1.7 * swell * swell : 1)), s.t > 0 ? 0 : d * 22, 3 + (s.t > 0 ? 6 * swell : 3.5) * Math.random(), 0.6); }
     }
   }
 

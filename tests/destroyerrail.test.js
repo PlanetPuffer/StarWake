@@ -1,13 +1,12 @@
 // The railgun of the Hegemony's destroyer (docs/superpowers/specs/2026-12-31-destroyers-design.md §5, H1): its warning, its slug, its burning line and the turns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { RAILGUN, stepAttacks } from '../src/sim/hegemonyattacks.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TURN_GAP, restOf } from '../src/sim/destroyer.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const WARNING = RAILGUN.follow + RAILGUN.hold;
@@ -248,20 +247,12 @@ test('one of your own side begins no shot down a lane you are in, or will be, an
   assert.equal(begins(250, [0, 0, -120], [0, 0, 0], 20), null, 'no other to make: it waits for you');
 });
 test('a step of it allocates next to nothing, warning or burning', () => {
-  setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc'), s = facing(), { ship, me, lane } = s;
+  const s = facing(), { ship, me, lane } = s;
   s.until('follow');
   const nobody = () => {}, io = { time: () => 0, sector: () => 1, scale: () => 1, stops: () => false, cuts: nobody, warns: nobody, fires: nobody, ships: (each) => each(me), meets: () => 0.5, hurt: nobody, against: () => true };
   for (const phase of ['follow', 'hold', 'wait', 'burn']) {
     const step = () => { lane.phase = phase; lane.t = 0.4; stepAttacks(ship, me.flight, DT, io, true); };
-    for (let i = 0; i < 20000; i++) step();
-    let each = Infinity;
-    for (let k = 0; k < 12 && each >= 100; k++) {
-      gc();
-      const was = process.memoryUsage().heapUsed;
-      for (let i = 0; i < 2000; i++) step();
-      each = Math.min(each, (process.memoryUsage().heapUsed - was) / 2000);
-    }
-    assert.ok(each < 100, `${phase}: ${Math.round(each)} bytes a step`);
+    const made = madeBy(step);
+    assert.ok(made < 0.5, `${phase}: ${made} made a step`);
   }
 });

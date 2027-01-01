@@ -29,7 +29,10 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   _way.copy(_to);
   if (pace > 0) {
     _friends.length = _near.length = 0;
-    for (const e of sim.enemies) if (e !== ship && e.alive && e.turns) _friends.push((e.bulk ??= { pos: e.flight.position, velocity: e.flight.velocity, radius: e.radius }));
+    for (let i = 0; i < sim.enemies.length; i++) { // (by number, as in `look`: walked by its iterator, a list makes it anew each step)
+      const e = sim.enemies[i];
+      if (e !== ship && e.alive && e.turns) _friends.push((e.bulk ??= { pos: e.flight.position, velocity: e.flight.velocity, radius: e.radius }));
+    }
     sim.obstacleGrid.query(f.position, SEES, _near);
     look(f, sim.bodies, look(f, _near, 0));
     const room = wayRound((ship.way ??= _to.clone()), far - middle);
@@ -47,7 +50,8 @@ const faceOf = (o) => o.harm ?? o.radius;
 /** Takes down what of `list` is near enough to matter, after the `n` already taken; returns how many there are now. */
 function look(f, list, n) {
   const p = f.position;
-  for (const o of list) {
+  for (let k = 0; k < list.length; k++) {
+    const o = list[k];
     if (o.alive === false) continue;
     const x = o.pos.x - p.x, y = o.pos.y - p.y, z = o.pos.z - p.z, d = Math.sqrt(x * x + y * y + z * z), face = faceOf(o);
     if (d - face - ROOM > SEES) continue;
