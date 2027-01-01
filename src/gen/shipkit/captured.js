@@ -205,7 +205,6 @@ const GROW = {
   *wing(k, s, t, h) {
     const at = (x) => h.section(0, x) ?? h.section(0, 0.9 * x), root = at(1.1 * h.body), out = at(0.93 * h.hi[0]), mid = at((h.body + h.hi[0]) / 2), long = (q) => q[1][2] - q[0][2];
     const m = (q, x) => [x, (q[0][1] + q[1][1]) / 2, (q[0][2] + q[1][2]) / 2], span = h.hi[0] - h.body;
-    if (process.env.DBG) console.log(k.fine, h.body, h.hi[0], m(root, 0.7 * h.body), m(out, 0.95 * h.hi[0]), long(root), long(mid), long(out));
     yield* wing(s, t, { root: m(root, 0.7 * h.body), tip: m(out, 0.95 * h.hi[0]), chord: [long(root), max(long(mid), 0.35 * span), max(long(out), 0.3 * span)], high: max(0.06 * span, 0.09 * long(root)), bow: 0.05 * span });
   },
   *nose(k, s, t, h) {
