@@ -163,6 +163,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 | Escapes so far | None | One | Two | Three or more |
 |---|---|---|---|---|
 | Hull | 100% | 70% | 100% | 150% |
+| Destroyed by an average hand, its weapon unchanged (section 18) | 46% | 60% | 23% | 5% |
 
 - **It comes back whole.** *(Ruling)* What you shot off has been bolted on again, rough and unlike the rest, because its last stage needs all its guns. Its scars stay.
 - **When:** *(Ruling)* with a raid that would have one anyway, in the same run or a later one, never sooner than two sectors on.
@@ -331,3 +332,30 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **A weak hand at 12, by the raid,** destroys it 7% of the time. 15 was wanted; 7 is accepted.
 - **Fights that end neither way at 600 s** happen without it too (weak hands: 19 to 31%) and are more with it (29 to 48%).
 - **Its harm a minute** is higher in its second stage than its first for every hand. Its third, some 10 s a fight, does not always add to that: a strong hand takes less there than in the second in four of the six kinds of fight.
+
+**Its strength when it comes back, measured** (31 December 2026; the same tool with `--back`, by the raid, sectors 9 and 12, 96 seeds each, the hand dodging; shares are of the 181 to 192 fights it was met in; the rest ended neither way at 600 s). The hand's pulse and seeker do nearly all their harm as energy, and its plates are against that. Seconds: from its coming to its end, where it was destroyed. Largest: the most one attack took of a healthy ship.
+
+| Hand | It comes | Destroyed | Got away | You lost | Seconds | Largest |
+|---|---|---|---|---|---|---|
+| weak | fresh | 14% | 25% | 40% | 351 | 33% |
+| weak | at 70% | 25% | 15% | 41% | 289 | 35% |
+| weak | at 100% | 13% | 26% | 40% | 381 | 35% |
+| weak | at 150% | 2% | 36% | 41% | 453 | 46% |
+| weak | at 150%, engines first | 14% | 0% | 41% | 499 | 35% |
+| weak | at 150%, a needlegun instead | 18% | 48% | 22% | 382 | 42% |
+| average | fresh | 46% | 45% | 8% | 198 | 23% |
+| average | at 70% | 60% | 33% | 7% | 199 | 23% |
+| average | at 100% | 23% | 69% | 7% | 230 | 25% |
+| average | at 150% | 5% | 86% | 8% | 318 | 29% |
+| average | at 150%, engines first | 90% | 0% | 8% | 281 | 26% |
+| average | at 150%, a needlegun instead | 29% | 70% | 1% | 192 | 30% |
+| strong | fresh | 76% | 24% | 0% | 103 | 18% |
+| strong | at 70% | 74% | 24% | 1% | 95 | 18% |
+| strong | at 100% | 60% | 39% | 2% | 116 | 18% |
+| strong | at 150% | 21% | 79% | 1% | 131 | 18% |
+| strong | at 150%, engines first | 98% | 0% | 2% | 160 | 20% |
+| strong | at 150%, a needlegun instead | 64% | 35% | 1% | 105 | 17% |
+
+- **Its engines first** is the surest way at 150% for an average or strong hand; a weapon it is not plated against is the next, for every hand.
+- **At 150%, its weapon unchanged,** an average hand seldom stops it: it is fresh as it leaves, because its wear goes by its hull and its plates (section 3).
+- **Over a third in one attack** happens to weak hands alone: 46% at the worst, at 150%. A third was wanted for every hand. Open.
