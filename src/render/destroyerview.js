@@ -1,6 +1,6 @@
 // The navies' destroyers (docs/superpowers/specs/2026-12-31-destroyers-design.md §7), drawn: the kit's designs
 // (gen/shipkit/destroyers.js) as warships (warship.js), each whole near by and its cheap drawing farther off, with the fires
-// of their wounds, the light of their guns (slugline.js), what is shot off them and how they break up. In a run only a debug key brings one yet.
+// of their wounds, the light of their guns (slugline.js), their charges (seismicring.js), what is shot off them and how they break up. In a run only a debug key brings one yet.
 import { Quaternion, Vector3 } from 'three';
 import { DESTROYERS } from '../gen/shipkit/destroyers.js';
 import { buildSlices, pending, want } from './kitbuild.js';
@@ -9,6 +9,7 @@ import { createWreckFire } from './wreckfire.js';
 import { PLACE } from './warshipview.js';
 import { piecePose } from '../sim/breakup.js';
 import { RAILGUN } from '../sim/hegemonyattacks.js';
+import { createSeismicRings } from './seismicring.js';
 import { createSlugLines, firedFor, warnedFor, warning } from './slugline.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 
@@ -55,25 +56,37 @@ function workGun(ship, lane, dt) {
   if (gun.open !== open || gun.heat !== heat) ship.pose();
 }
 
+/** The chute of `ship`: its charge is off as it rolls, the next comes down, and it is full again once the ring is over. */
+function workChute(ship, { phase }) {
+  const { charge } = ship.fittings, off = phase === null ? 0 : 1;
+  if (charge.open === off) return;
+  charge.open = charge.spent = off;
+  ship.pose();
+}
+
 /** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
 export function createDestroyers(root, sun) {
   const ships = [], burning = [], fights = new Map(), loose = [], wrecks = [], lanes = [];
-  let fire = null, slugs = null;
+  let fire = null, slugs = null, rings = null;
   const doused = () => fire?.sync([], 0, 'high');
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); for (const l of loose.splice(0)) l.dispose(); wrecks.length = lanes.length = 0; fights.clear(); doused(); lit(0); };
-  /** The railguns' light, by the lanes as they stand; a line burns on after its ship. */
+  /** The railguns' light and the charges, by the sim's as they stand; both go on after their ship. */
   function lit(time) {
     if (!slugs) return;
     slugs.begin();
+    rings.begin();
     let n = 0;
     for (const lane of lanes) {
       const mesh = fights.get(lane.ship.id)?.object;
-      if (!mesh && lane.phase === null) continue;
+      const { charge } = lane.ship.attacks;
+      if (!mesh && lane.phase === null && charge.phase === null) continue;
+      rings.add(charge, time);
       lanes[n++] = lane;
       slugs.add(lane, mesh ? _muzzle.fromArray(RAILGUN.from).applyQuaternion(mesh.quaternion).add(mesh.position) : null, time);
     }
     lanes.length = n;
     slugs.end(time);
+    rings.end();
   }
   /** What is loose, and the wrecks, by `time` of the sim. */
   function drift(dt, time) {
@@ -116,6 +129,7 @@ export function createDestroyers(root, sun) {
       ships.push(ship);
       fire ??= createWreckFire(root, FIRES, sun);
       slugs ??= createSlugLines(root);
+      rings ??= createSeismicRings(root);
       return ship;
     },
     remove(ship) {
@@ -162,10 +176,10 @@ export function createDestroyers(root, sun) {
       lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { if (s.lane) workGun(s, s.lane, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); } s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
-    dispose() { clear(); fire?.dispose(); slugs?.dispose(); },
+    dispose() { clear(); fire?.dispose(); slugs?.dispose(); rings?.dispose(); },
   };
   return view;
 }
