@@ -93,7 +93,7 @@ function guns(k, house, cradle, barrel) {
   }, { far: true, name: 'turret0' });
 }
 
-function compact(k) {
+function* compact(k) {
   // The plough: one swept shell, dished like a ship's bow wave, in five leaves.
   const line = [[0, -9.0, -2.7, 2.0], [1.6, -8.75, -2.72, 2.12], [3.3, -8.05, -2.7, 2.2], [5.0, -6.95, -2.6, 2.2], [6.5, -5.6, -2.35, 2.05], [7.7, -4.1, -1.85, 1.65]].map(([x, z, lo, hi]) => ({ x, z, lo, hi }));
   const shell = [...other(line), ...line.slice(1)], shape = { dish: 0.85, foot: 1.0, lip: 0.5, thick: 0.45 };
@@ -115,12 +115,14 @@ function compact(k) {
   k.detail(() => { k.rod([0.35, 2.8, 4.2], [0.35, 4.6, 4.5], 0.05, { paint: 'metal', seg: 5 }); k.rod([-0.4, 2.8, 4.4], [-0.4, 4.0, 4.6], 0.04, { paint: 'metal', seg: 5 }); });
   // Blades out to the lift engines.
   for (const [x, y, z] of Object.values(LIFTS)) k.wing([[1.5, y + 0.15, z - 1.5, z + 1.6, 0.95], [x - 1.7, y, z - 0.95, z + 1.1, 0.7]], { paint: (i, c) => (c < 0.16 ? 'accent' : 'body') });
+  yield;
   lifts(k, (s, at) => {
     k.box([0.9, 0.7, 1.5], [s * (Math.abs(at[0]) - 2.0), at[1], at[2]], { paint: 'dark', both: false, cut: 0.2 });
     roundLift(k, s, at, 2.1);
   });
   // Its turret: a turned dome on a swelling of the deck, two sleeved barrels.
   k.drum([0, 0], [[-0.2, 1.75, 2.1, 'body'], [0.35, 1.62, 1.8, 'dark'], [0.5, 1.5, 1.6, 'soot'], [0.5, 0.01, 0.01, 'soot']], { seg: 24, both: false, stand: [2.2, DECK.at[2]] });
+  yield;
   guns(k, (y, z) => {
     const d = k.hull([[z - 1.55, 0.85, 0.3, 0.45, 0, y - 0.1], [z - 1.0, 1.35, 0.62, 0.62, 0, y - 0.05], [z + 0.3, 1.5, 0.75, 0.62, 0, y - 0.05], [z + 1.5, 1.1, 0.5, 0.5, 0, y - 0.1], [z + 2.5, 0.35, 0.16, 0.2, 0, y - 0.2]], { section: 'round', smooth: true, steps: 3, both: false, ends: ['dark', 'dark'] });
     accentBand(k, d, z + 0.5, 0.3);
@@ -133,7 +135,7 @@ function compact(k) {
   engine(k, [0, 0.2, 8.9], 0.95, 0.75, 6.6, { long: 1.3, both: false });
 }
 
-function hegemony(k) {
+function* hegemony(k) {
   // The plough: three flat slabs a side, each lapped behind the last, on a heavy stem between two tusks.
   const slabs = [[0.35, 2.95, -8.7, 1.75], [2.75, 5.35, -7.45, 2.05], [5.1, 7.75, -6.1, 1.8]], slope = 0.52;
   slabs.forEach(([x0, x1, z, hi], i) => {
@@ -165,6 +167,7 @@ function hegemony(k) {
   // Shelves out to the lift engines, and the skirt between them.
   for (const [x, y, z] of Object.values(LIFTS)) k.box([x - 2.6, 1.0, 1.9], [(x + 0.3) / 2 + 0.2, y, z], { paint: 'dark', cut: 0.2 });
   k.box([0.6, 0.8, 7.2], [2.45, -0.4, 1.9], { cut: 0.14 });
+  yield;
   lifts(k, (s, at, name) => {
     squareLift(k, s, at, name === 'lift' ? [4.0, 4.4] : [3.7, 4.5]);
     k.box([0.3, 0.8, 1.9], [at[0] + s * (name === 'lift' ? 2.0 : 1.86), at[1] + 0.1, at[2] + 0.5], { paint: 'patch', both: false, cut: 0.1 });
@@ -172,6 +175,7 @@ function hegemony(k) {
   // Its turret: a stepped house of slabs, two square-sleeved barrels.
   k.box([3.5, 1.1, 3.6], [0, 2.1, DECK.at[2] + 0.1], { both: false, cut: 0.4, nose: [0.86, 0.9] });
   k.drum([0, 0], [[0, 1.45, 1.45, 'dark'], [0.16, 1.42, 1.42, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: 20, both: false, stand: [2.7, DECK.at[2]] });
+  yield;
   guns(k, (y, z) => {
     k.box([2.9, 1.15, 3.1], [0, y, z + 0.25], { both: false, cut: 0.26, nose: [0.78, 0.7], tail: [0.86, 0.8] });
     k.box([2.96, 0.3, 0.9], [0, y + 0.44, z + 0.5], { paint: 'accent', both: false, cut: 0.08 });
@@ -187,7 +191,7 @@ function hegemony(k) {
   k.fin([[0, 0], [1.7, 1.1], [1.7, 2.0], [0, 2.4]], 0.26, [1.7, 1.2, 5.0], 0.2, { paint: 'accent' });
 }
 
-function rogue(k) {
+function* rogue(k) {
   // The plough: on the right a dozer's curved blade, on the left the plates of two warships and a hangar's door, held on one beam.
   const dozer = [[0.15, -8.6], [2.6, -8.1], [5.2, -6.8], [7.6, -4.9]].map(([x, z]) => ({ x, z, lo: -2.7, hi: 2.0 })), shape = { dish: 0.95, foot: 0.9, lip: 0.6, thick: 0.4 };
   blade(k, dozer, { ...shape, paint: 'patch' });
@@ -221,6 +225,7 @@ function rogue(k) {
     spar(k, [0.8, y, z], [x - 1.7, y, z], 0.7, 0.2, { n: 4 });
     k.box([x - 2.0, 0.5, 1.7], [-(x + 0.2) / 2, y, z], { paint: 'dark', both: false, cut: 0.1 });
   }
+  yield;
   lifts(k, (s, at, name) => {
     k.box([0.9, 0.8, 1.6], [s * (Math.abs(at[0]) - 1.95), at[1], at[2]], { paint: 'dark', both: false, cut: 0.12 });
     if ((s > 0) === (name === 'lift')) roundLift(k, s, at, 2.1, { paint: s > 0 ? 'patch' : 'body', ring: 'dark', blades: s > 0 ? 7 : 5 });
@@ -229,6 +234,7 @@ function rogue(k) {
   // Its turret: one house, a long gun off a cruiser beside one in a jacket.
   k.box([3.3, 1.2, 3.4], [0, 2.05, DECK.at[2]], { paint: 'dark', both: false, cut: 0.3 });
   k.drum([0, 0], [[0, 1.45, 1.45, 'metal'], [0.2, 1.42, 1.42, 'soot'], [0.2, 0.01, 0.01, 'soot']], { seg: 14, both: false, stand: [2.7, DECK.at[2]] });
+  yield;
   guns(k, (y, z) => {
     k.box([2.5, 1.2, 2.9], [0, y, z + 0.2], { both: false, cut: 0.2, nose: [0.86, 0.74] });
     k.box([0.4, 0.9, 1.9], [1.42, y, z], { paint: 'patch', both: false, cut: 0.1, rot: [0, 0, 0.1] });
