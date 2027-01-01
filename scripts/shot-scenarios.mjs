@@ -5462,7 +5462,7 @@ export const SCENARIOS = {
       const SMALL = { call: "(() => { document.querySelector('.radar').style.width = ''; for (const a of document.querySelector('.radar-snow').getAnimations({ subtree: true })) a.play(); return 'small'; })()" };
       return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([], 'Tab+F4'), ...SHOTS(['01-jammed', "document.getElementById('hud').style.display = ''; c.attacks.rest = 0; c.attacks.last = 'breach'; c.attacks.turnback.wait = 999; put(0, 80, -700)", "(__d.up ||= c.attacks.salvo.phase === 'lifts') && c.attacks.salvo.phase !== 'lifts' && (__d.out = (__d.out ?? 0) + 1) > 90 && (__d.aside ||= (__d.put(560, 80, -420), true)) && __d.out > 100"]),
       ...RADAR('02-radar-jammed', 3000), ...RADAR('03-radar-jammed-half-a-second-on', 3500), SMALL,
-      ...SHOTS(['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 0.15]),
+      ...SHOTS(['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 4]),
       ...RADAR('05-radar-clear', 0), SMALL];
     },
   },
