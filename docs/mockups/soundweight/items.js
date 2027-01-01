@@ -1,5 +1,5 @@
-// What is heard side by side: each sound as the game has it (`was`: its name in src/audio/sounds.js and its arguments) and the baked
-// one in its place, the twelve samples, and one fight of 20 seconds.
+// What is heard side by side: each sound as the game has it (its name in src/audio/sounds.js and its arguments) and the baked
+// one in its place, every gun of yours for the film, and one fight of 20 seconds.
 export const PAIRS = {
   pulse: ['blaster', 0], scatter: ['scatter', 0], rail: ['rail', 0], needle: ['needle', 0], launch: ['seeker', 0], passing: ['closeCall'],
   missileHit: ['explosion', 7], shield: ['hit', 'shield'], hullLight: ['hit', 'light'], hullHeavy: ['hit', 'light', 'strong'], youHull: ['hitYou', false],
@@ -10,20 +10,15 @@ export const PAIRS = {
 export const HEAVY_OF = { youShield: 'shield' };
 const run = (n, from, gap, name, place) => Array.from({ length: n }, (_, i) => [+(from + i * gap).toFixed(4), name, place]);
 
-/** [id, its title on the film, seconds of the old, seconds of the new, its events]. */
-export const SAMPLES = [
-  ['pulse', 'PULSE GUN', 1.5, 1.8, [[0, 'pulse'], ...run(8, 0.5, 0.1, 'pulse')]],
-  ['scatter', 'SCATTER CANNON', 0.8, 1.3, [[0, 'scatter']]],
-  ['rail', 'RAIL GUN', 0.9, 1.7, [[0, 'rail']]],
-  ['needle', 'NEEDLE STREAM', 1, 1.3, run(15, 0, 0.06, 'needle')],
-  ['missile', 'MISSILE: LAUNCH, PASSING', 2.1, 2.6, [[0, 'launch'], [1.15, 'passing']]],
-  ['missileHit', 'MISSILE HIT', 1, 1.7, [[0, 'missileHit']]],
-  ['shield', 'HIT ON A SHIELD', 0.8, 1, [[0, 'shield'], [0.3, 'shield']]],
-  ['hull', 'HIT ON A HULL: LIGHT, HEAVY', 1.1, 1.6, [[0, 'hullLight'], [0.15, 'hullLight'], [0.3, 'hullLight'], [0.7, 'hullHeavy']]],
-  ['youHull', 'YOU ARE HIT', 0.8, 1.2, [[0, 'youHull']]],
-  ['smallBlast', 'SMALL SHIP EXPLODES', 1, 1.7, [[0, 'smallBlast']]],
-  ['bigBlast', 'LARGE SHIP EXPLODES', 2.5, 3.6, [[0, 'bigBlast']]],
-  ['great', "A BOSS'S GREAT GUN", 4.6, 5.2, [[0, 'greatCharge'], [2, 'greatShot'], [2.95, 'boom']]],
+/** The film: every sound of yours the game bakes (src/audio/baked/users.js) as [name, its title, the seconds at which it is fired]. */
+const again = (n, gap) => Array.from({ length: n }, (_, i) => +(i * gap).toFixed(4));
+export const GUNS = [
+  ['blaster', 'PULSE GUN', [0, ...again(8, 0.1).map((t) => t + 0.5)]], ['turretShot', 'TURRET', again(3, 0.4)], ['twinShot', 'TWIN GUNS', again(4, 0.25)],
+  ['scatter', 'SCATTER CANNON', again(2, 0.6)], ['rail', 'RAIL GUN', [0]], ['needle', 'NEEDLE STREAM', again(15, 0.06)], ['spray', 'SPRAY', again(8, 0.12)],
+  ['seeker', 'SEEKER MISSILE', [0]], ['penetrator', 'PENETRATOR', [0]], ['swarm', 'SWARM', [0]], ['pod', 'MISSILE POD', [0]],
+  ['massdriver', 'MASS DRIVER', again(3, 0.35)], ['ricochetFire', 'RICOCHET', again(3, 0.35)], ['flak', 'FLAK CANNON', again(2, 0.7)], ['stolenShot', 'STOLEN GUN', again(4, 0.18)],
+  ['mortar', 'MORTAR', [0]], ['mortarstrike', 'MORTAR STRIKE', [0]], ['beam', 'LANCE', [0]], ['beamsurge', 'BEAM SURGE', [0]],
+  ['arc', 'ARC GUN', again(3, 0.4)], ['arcburst', 'ARC BURST', [0]], ['emp', 'EMP', [0]], ['acidspit', 'ACID SPIT', [0]], ['tendril', 'TENDRIL', again(3, 0.35)],
 ];
 
 const at = (near, side) => ({ near, side, theirs: true });

@@ -1,6 +1,6 @@
 // `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the heavy sounds beside the
 // game's own, each through the game's mix in headless Chrome and as loud as the other: their figures (measure.js) and a sheet of
-// spectrograms (old left, new right), how clear the warnings stand in the same fight, and the film for the owner's ears. Needs ffmpeg.
+// spectrograms (old left, new right), how clear the warnings stand in the same fight, and the film of your guns for the owner's ears. Needs ffmpeg.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../../../scripts/shot-lib.mjs';
 import { ceiling, loudest, RATE } from '../../../src/audio/baked/dsp.js';
-import { FIGHT, PAIRS, SAMPLES } from './items.js';
+import { GUNS, PAIRS } from './items.js';
 import { differ, frames, measure, over, thirds } from './measure.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), [dir, ...asked] = process.argv.slice(2), out = resolve(dir);
@@ -82,18 +82,18 @@ try {
     const names = Object.keys(PAIRS).filter((n) => n !== 'youShield'), even = Object.fromEntries(names.map((n) => [n, thirds(louder(ones[n][which], -20 - loudest(ones[n][which])))]));
     console.log(`nearest, ${which}:`, names.map((a) => { const [d, b] = names.filter((b) => b !== a).map((b) => [differ(even[a], even[b]), b]).sort((x, y) => x[0] - y[0])[0]; return `${a}-${b} ${d.toFixed(1)}`; }).join(', '));
   }
-  const fights = {};
-  if (want('fight') || want('film')) for (const which of ['old', 'new']) fights[which] = ears(await ask('fight', which, { gains }));
+  const fights = {}, game = { game: true }; // the fight is the game's: only what it bakes now is new
+  if (want('fight') || want('film')) for (const which of ['old', 'new']) fights[which] = ears(await ask('fight', which, game));
   if (want('fight')) {
     const rest = ['music', 'yours', 'guns', 'hits', 'blasts', 'ships', 'dock'], warned = {};
     for (const which of ['old', 'new']) {
-      const warns = ears(await ask('fight', which, { gains, mute: rest })), others = ears(await ask('fight', which, { gains, mute: ['warn'] })), m = measure(fights[which]);
-      console.log(`fight ${which}: loudest ${m.loud.toFixed(1)} LUFS, peak ${m.peak.toFixed(1)}, crest ${m.crest.toFixed(1)}, under 100 Hz ${m.low.toFixed(0)}%, clipped ${m.clipped}, render ${(await ask('fight', which, { gains })).cost.toFixed(0)} ms`);
+      const warns = ears(await ask('fight', which, { ...game, mute: rest })), others = ears(await ask('fight', which, { ...game, mute: ['warn'] })), m = measure(fights[which]);
+      console.log(`fight ${which}: loudest ${m.loud.toFixed(1)} LUFS, peak ${m.peak.toFixed(1)}, crest ${m.crest.toFixed(1)}, under 100 Hz ${m.low.toFixed(0)}%, clipped ${m.clipped}, render ${(await ask('fight', which, game)).cost.toFixed(0)} ms`);
       for (const [name, from, until] of [['missileWarn', 7.95, 9.3], ['missileWarn urgent', 9.3, 10.1], ['tell', 11.4, 12.8], ['great gun charging', 13.4, 15.4]]) { const o = over(warns, others, from, until); (warned[name] ??= []).push(`${which} ${(100 * o.share).toFixed(0)}% by ${o.by.toFixed(1)} dB`); }
     }
     for (const [name, both] of Object.entries(warned)) console.log(`  heard over the rest: ${name.padEnd(20)} ${both.join('   ')}`);
   }
-  if (want('film')) await film(ask, gains, fights);
+  if (want('film')) await film(ask, fights);
 } finally {
   await browser.close();
 }
@@ -115,21 +115,24 @@ function heard(two) {
   const end = Math.min(two[0].length, (level.findLastIndex((v) => v > top * 10 ** -2.8) + 1) * n + RATE * 0.12);
   return two.map((x) => x.slice(0, end).map((v, i) => v * Math.min(1, (end - i) / (RATE * 0.12))));
 }
-/** The film: a name with OLD, then with NEW, and the fight both ways; 1280x720 for a phone, and its sound by itself. */
-async function film(ask, gains, fights) {
-  const parts = [], HEAD = 0.3, GAP = 0.06; // s of silence before the first of a pair, and after each
-  for (const [id, title] of SAMPLES) for (const which of ['old', 'new']) parts.push({ title, which, head: which === 'old' ? HEAD : 0.12, two: levelled(heard(ears(await ask('sample', id, which, { gains }))), -17, loudest) });
-  for (const which of ['old', 'new']) parts.push({ title: 'THE SAME FIGHT', which, head: 0.4, two: levelled(fights[which], -17, whole) });
+/** The film: each gun of yours OLD, then NEW, as loud as each other; the fight both ways; and the new fight 2 dB louder. 1280x720, and its sound by itself. */
+async function film(ask, fights) {
+  const parts = [], HEAD = 0.3, GAP = 0.06, AIM = -17, MORE = 2; // s of silence before the first of a pair, and after each; LUFS; dB louder
+  for (const [name, title, times] of GUNS) for (const which of ['old', 'new']) parts.push({ title, label: which.toUpperCase(), head: which === 'old' ? HEAD : 0.12, meter: loudest, two: levelled(heard(ears(await ask('sample', name, times, which, { game: true }))), AIM, loudest) });
+  const fight = (which, label, aim) => parts.push({ title: 'THE SAME FIGHT', note: 'only your guns are new', label, head: 0.4, meter: whole, two: levelled(fights[which], aim, whole) });
+  fight('old', 'OLD', AIM);
+  fight('new', 'NEW', AIM);
+  fight('new', 'NEW, A LITTLE LOUDER', AIM + MORE);
   let long = 0.2;
   for (const p of parts) { p.at = long; p.sound = long + p.head; long = p.sound + p.two[0].length / RATE + GAP; }
   const all = [0, 1].map((e) => { const x = new Float32Array(Math.ceil(long * RATE)); for (const p of parts) x.set(p.two[e], Math.round(p.sound * RATE)); return x; });
-  wav(join(out, 'samples.wav'), all);
+  wav(join(out, 'guns.wav'), all);
   const words = parts.flatMap((p, i) => {
-    const text = (n, v) => { const f = join(out, `words-${n}.txt`); writeFileSync(f, v); return f; }, on = `enable='between(t,${p.at.toFixed(3)},${(p.at + p.head + p.two[0].length / RATE + GAP - 0.001).toFixed(3)})'`;
-    return [`drawtext=textfile=${text(`${i}a`, p.title)}:x=(w-tw)/2:y=190:fontsize=72:fontcolor=white:${on}`, `drawtext=textfile=${text(`${i}b`, p.which.toUpperCase())}:x=(w-tw)/2:y=350:fontsize=170:fontcolor=${p.which === 'old' ? '0x8a93a0' : '0xffb347'}:${on}`];
+    const on = `enable='between(t,${p.at.toFixed(3)},${(p.sound + p.two[0].length / RATE + GAP - 0.001).toFixed(3)})'`;
+    const line = (n, v, y, size, color) => { const f = join(out, `words-${i}${n}.txt`); writeFileSync(f, v); return `drawtext=textfile=${f}:x=(w-tw)/2:y=${y}:fontsize=${size}:fontcolor=${color}:${on}`; };
+    return [line('a', p.title, 190, 72, 'white'), line('b', p.label, 350, p.label.length > 3 ? 96 : 170, p.label === 'OLD' ? '0x8a93a0' : '0xffb347'), ...(p.note ? [line('c', p.note, 560, 36, '0x8a93a0')] : [])];
   });
-  ffmpeg(['-f', 'lavfi', '-i', `color=black:s=1280x720:r=30:d=${long.toFixed(3)}`, '-i', join(out, 'samples.wav'), '-vf', words.join(','), '-c:v', 'libx264', '-profile:v', 'main', '-level', '4.0', '-pix_fmt', 'yuv420p', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-shortest', join(out, 'samples.mp4')]);
-  ffmpeg(['-i', join(out, 'samples.wav'), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', join(out, 'samples.m4a')]);
+  ffmpeg(['-f', 'lavfi', '-i', `color=black:s=1280x720:r=30:d=${long.toFixed(3)}`, '-i', join(out, 'guns.wav'), '-vf', words.join(','), '-c:v', 'libx264', '-profile:v', 'main', '-level', '4.0', '-pix_fmt', 'yuv420p', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-shortest', join(out, 'guns.mp4')]);
   console.log(`film ${long.toFixed(1)} s`);
-  for (let i = 0; i < parts.length; i += 2) { const m = i === parts.length - 2 ? whole : loudest; console.log(`  ${parts[i].title.padEnd(28)} at ${parts[i].at.toFixed(1)} s: old ${m(parts[i].two).toFixed(1)}, new ${m(parts[i + 1].two).toFixed(1)} LUFS`); }
+  for (const p of parts) console.log(`  ${p.title.padEnd(16)} ${p.label.padEnd(21)} at ${p.at.toFixed(1)} s: ${p.meter(p.two).toFixed(2)} LUFS, peak ${(20 * Math.log10(Math.max(...p.two.map((x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0))))).toFixed(1)} dB`);
 }

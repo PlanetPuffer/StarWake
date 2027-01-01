@@ -1,7 +1,7 @@
 // What render.mjs asks of its page: the events of one sample or the fight, old or new, rendered off line through the game's mix.
 import { bytesOf } from '../../../src/audio/baked/bake.js';
 import { dice } from '../../../src/audio/baked/dsp.js';
-import { FIGHT, FIGHT_LONG, SAMPLES } from './items.js';
+import { FIGHT, FIGHT_LONG } from './items.js';
 import { createPlayer, heavy } from './player.js';
 import { HEAVY } from './sounds.js';
 
@@ -25,7 +25,8 @@ const text = (ears) => { // 32-bit, the ears in turn, as base64
   return out.join('');
 };
 globalThis.soundweight = {
-  async sample(id, which, options) { const [, , was, now, events] = SAMPLES.find(([n]) => n === id), { ears, cost } = await render(events, which === 'old' ? was : now, which, options); return { pcm: text(ears), cost }; },
+  /** One gun of the film by itself, fired at `times`. */
+  async sample(name, times, which, options) { const { ears, cost } = await render(times.map((t) => [t, name]), Math.max(...times) + 3.5, which, options); return { pcm: text(ears), cost }; },
   /** One sound of `PAIRS` by itself, `seed` for another take. */
   async one(name, which, seconds, options, seed) { const { ears, cost } = await render([[0, name]], seconds, which, options, seed); return { pcm: text(ears), cost }; },
   async fight(which, options) { const { ears, cost } = await render(FIGHT, FIGHT_LONG, which, options); return { pcm: text(ears), cost }; },
