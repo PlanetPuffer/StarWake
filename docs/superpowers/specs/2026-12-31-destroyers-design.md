@@ -215,6 +215,10 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 - It is let go only at a mark it can reach as he flies now. What counts is how fast he draws away along the line, half as much again for one who crosses, never more than his speed. So one who circles is shot at within 6 s, and one who flies straight off is let go (section 5).
 - Your own navy's great missile and its six pass you by, as every missile of your side's does. Its slug and its ring do you half.
 - The charge's ring and the slug meet every ship but a capital: freighters and the wave's cruiser too.
+- It begins no slug or ring that would catch one of its own side, or you on it, as each flies now (a quarter of the way it goes is allowed for turning), and makes another attack meanwhile. With no other to make it waits 6 s for its side's ships, then goes on; for you it waits as long as you are there. Once begun, it goes on.
+- Its small guns go for the nearest of whoever fights its side (rogues too), never for its own side's, one unseen or a capital's part.
+- The Bloom neither takes one nor wakes its wreck (`untaken`, in its role's figures).
+- One that jumps away ends its attack and its side's turn as one that dies does.
 - The plates lie lapped and lean ahead, so the plate that a shot meets is told by the lean: before, a fifth of what is seen of one counted for its neighbour.
 - A small missile's trail is drawn in 32 steps, a great one's in 64: all 48 trails at once then take 0.10 ms on the CPU, where 64 for each took 0.14.
 
