@@ -1,9 +1,10 @@
 // The rogues' cruiser as the game flies it (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md), in three parts: it comes with a
 // rogue raid, opens and glides round you with single attacks; under 40% it attacks in pairs, and at 15% it runs; back after three escapes,
 // it wears its stripes, plates and cages and pairs its attacks from the start. You weave and shoot, as a player does. The sim flies and
-// fights: only where you start, how much hull it has left and where the camera stands are set here.
+// fights; set here are where you start and that you cannot be hurt, how much hull it and its parts have left, where its raid flies, when
+// some attacks fall due, and where the camera stands.
 //
-//   npm run film -- rogue-cruiser <out> [--stills] --sound --ratio 1.5
+//   npm run film -- rogue-cruiser <out> [--stills] --sound --mb 18
 import { f, sector, sim, steer, sw, v } from '../kit.js';
 
 const HUD_WORDS = 84, ROAM_OFF = 250;

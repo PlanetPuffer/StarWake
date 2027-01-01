@@ -217,7 +217,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
 6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8), its stripes, scars, plates and cages ("Built: how it looks when it comes back").
-7. **Its page, its last sounds, its film.** The page is built: in the guide's Cruisers, unlocked by destroying it yourself, as a navy cruiser's is. The sounds and the film are to come.
+7. **Its page, its last sounds, its film.** The page is built: in the guide's Cruisers, unlocked by destroying it yourself, as a navy cruiser's is. The film is made (`npm run film -- rogue-cruiser`). The sounds are to come.
 
 ## 13. Open with the owner
 
