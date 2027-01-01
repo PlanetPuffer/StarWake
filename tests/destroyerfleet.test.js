@@ -95,20 +95,32 @@ function alone(side, mine, { spare = [] } = {}) {
   return s;
 }
 
-for (const side of ['hegemony', 'compact']) test(`one in three of the ${side}'s great attacks is for a part of the enemy capital, and harms it; its small guns never do`, () => {
+for (const side of ['hegemony', 'compact']) test(`one in three of the ${side}'s great attacks is for a part of the enemy capital; its small guns never harm one`, () => {
   const s = alone(side, false), { ship, foe, sim } = s, you = sim.player, went = [];
-  let shots = 0, lost = 0, other = 0, was = new Map(foe.parts.map((p) => [p, p.dmg.hull]));
-  for (const cap of sim.capitals) cap.guns.scale = 0; // (the capitals' own fire aside, and what shoots missiles down)
-  for (const p of foe.parts) if (p.role === 'pdturret') p.alive = false;
+  let shots = 0, other = 0;
+  for (const cap of sim.capitals) cap.guns.scale = 0; // (the capitals' own fire aside)
   s.step(150, () => {
     you.dmg.hull = you.dmg.hullMax;
-    for (const p of foe.parts) { const d = was.get(p) - p.dmg.hull; if (d > 0) { if (p === ship.attacks.part) lost += d; else other += d; } p.dmg.hull = p.dmg.hullMax; was.set(p, p.dmg.hull); }
+    for (const p of foe.parts) { if (p !== ship.attacks.part) other += p.dmg.hullMax - p.dmg.hull; p.dmg.hull = p.dmg.hullMax; }
     if (ship.attacks.shots > shots) { shots = ship.attacks.shots; went.push(Boolean(ship.attacks.part)); }
   });
   assert.ok(went.length >= 4, `it attacks: ${went.length}`);
   went.forEach((part, i) => assert.equal(part, i % 3 === 2, `attack ${i + 1} of ${went.length}`));
-  assert.ok(lost > 0, 'the part is harmed');
-  assert.equal(other, 0, 'and no other');
+  assert.equal(other, 0);
+});
+for (const side of ['hegemony', 'compact']) test(`the ${side}'s attack on a part it sees plainly harms it, and no other`, () => {
+  const s = alone(side, false), { ship, foe, sim } = s, over = foe.parts.find((p) => p.alive && p.mount.up.y > 0.5), lost = new Map();
+  for (const cap of sim.capitals) cap.guns.scale = 0;
+  sim.cruisers.length = 0; // (they burn missiles down)
+  ship.attacks.shots = 2; ship.attacks.rest = 4; // (time to find one)
+  s.step(20, () => {
+    const p = ship.attacks.part ?? over, { position, quaternion, velocity } = ship.flight;
+    position.copy(p.flight.position).addScaledVector(p.mount.up, 420); velocity.set(0, 0, 0);
+    quaternion.setFromUnitVectors(new Vector3(0, 0, -1), p.mount.up.clone().negate());
+    for (const q of foe.parts) { const d = q.dmg.hullMax - q.dmg.hull + q.dmg.shieldMax - q.dmg.shield; if (d > 1e-9) lost.set(q, d); q.dmg.hull = q.dmg.hullMax; q.dmg.shield = q.dmg.shieldMax; }
+    if (ship.attacks.shots > 3) ship.attacks.rest = Infinity;
+  });
+  assert.equal(lost.size, 1, `harmed: ${[...lost.keys()].map((p) => p.role)}`);
 });
 test('which of its attacks those are, by count alone', () => assert.deepEqual([0, 1, 2, 3, 4, 5].map((shots) => atCapital({ shots })), [false, false, true, false, false, true]));
 

@@ -317,6 +317,9 @@ whole. Each tool's own header says more.
   and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
   said there (see that file).
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
+- `node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1]`: fleet battles with destroyers
+  in them against the same seeds without: who wins, how long, how long a destroyer lives, its share of the harm done to you, the ships and
+  the capitals' parts, for a change to when they come, how many or what they do (48 seeds on GitHub; see that file).
 - `node tests/tools/improvedwins.mjs [--branch b] [--seeds 1152] [--out file]`: how many more fleet battles a fully improved capital wins
   than one as built, each side, against the owner's limit of 12 in 100, flown on GitHub, for a change to its improvements or to the fleet
   battle (see that file).
