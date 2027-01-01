@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../../../scripts/shot-lib.mjs';
-import { ceiling, loudest, RATE } from './dsp.js';
+import { ceiling, loudest, RATE } from '../../../src/audio/baked/dsp.js';
 import { FIGHT, PAIRS, SAMPLES } from './items.js';
 import { differ, frames, measure, over, thirds } from './measure.js';
 
@@ -34,7 +34,7 @@ function draw(file, two, s, words) {
 }
 
 const script = (await build({ entryPoints: [join(here, 'page.js')], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' })).outputFiles[0].text;
-const small = (await build({ entryPoints: ['bake.js'].map((f) => join(here, f)), bundle: true, format: 'esm', minify: true, write: false, target: 'es2022' })).outputFiles[0].text.length;
+const small = (await build({ entryPoints: [join(here, 'sounds.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022' })).outputFiles[0].text.length;
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--disable-audio-output'] });
 try {
   let page = null;

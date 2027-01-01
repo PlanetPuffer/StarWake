@@ -1,0 +1,107 @@
+// The baked sounds: the maths of each recipe, and the keeping of them with a pretend worker.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAudio } from '../src/audio/audio.js';
+import { bake } from '../src/audio/baked/bake.js';
+import { loudest, peakOf } from '../src/audio/baked/dsp.js';
+import { RECIPES } from '../src/audio/baked/recipes.js';
+import { createShelf } from '../src/audio/baked/shelf.js';
+import { ORDER, USERS } from '../src/audio/baked/users.js';
+import { createMix } from '../src/audio/mix.js';
+import { BAKED_SHEET } from '../src/audio/sheet.js';
+import { SOUNDS } from '../src/audio/sounds.js';
+import { fakeContext, fakeTimer } from './audiokit.js';
+
+for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked, no two takes alike, the same every time`, () => {
+  const { takes, tail } = bake(name), again = bake(name);
+  for (const x of [...takes, ...tail]) {
+    assert.ok(x.every(Number.isFinite), 'a bad number');
+    assert.ok(Math.abs(x[0]) < 0.01 && Math.abs(x.at(-1)) < 0.01, 'starts and ends at nothing');
+    assert.ok(peakOf(x) <= 0.98 + 1e-6, `peak ${peakOf(x)}`);
+  }
+  for (const x of takes) assert.ok(Math.abs(loudest([x], 0.1) + 16) < 0.5, `${loudest([x], 0.1)} LUFS`);
+  takes.forEach((x, i) => { assert.deepEqual(x, again.takes[i]); for (const y of takes.slice(i + 1)) assert.notDeepEqual(x, y); });
+});
+
+test('every user has a recipe, a sound of the game and a level, and every recipe a user', () => {
+  for (const [name, { recipe }] of Object.entries(USERS)) assert.ok(RECIPES[recipe] && SOUNDS[name] && BAKED_SHEET[name], name);
+  assert.deepEqual(Object.keys(BAKED_SHEET), Object.keys(USERS));
+  assert.deepEqual(Object.keys(RECIPES).filter((name) => !Object.values(USERS).some(({ recipe }) => recipe === name)), []);
+  assert.deepEqual(ORDER.filter((name) => !RECIPES[name]), []);
+});
+
+/** Workers the test answers for. */
+function hands() {
+  const workers = [];
+  const start = () => { const w = { asked: [], postMessage: (name) => w.asked.push(name), terminate: () => { w.gone = true; } }; workers.push(w); return w; };
+  const give = (w, more = {}) => w.onmessage({ data: { name: w.asked.at(-1), rapid: true, takes: [new Float32Array(800), new Float32Array(800)], tail: [new Float32Array(800), new Float32Array(800)], ...more } });
+  return { workers, start, give };
+}
+const buffers = (ears, rate) => ({ ears, rate });
+
+test('the shelf: in order, one each to its workers, what is asked for soon first, and each worker gone when there is no more', () => {
+  const { workers, start, give } = hands(), shelf = createShelf({ start, hands: 2 });
+  shelf.want(['a', 'b', 'c', 'd'], buffers);
+  shelf.want(['d', 'a'], buffers, true);
+  assert.deepEqual(workers.map((w) => w.asked), [['a'], ['b']]);
+  give(workers[0]);
+  assert.ok(shelf.ready('a') && !shelf.ready('b'));
+  give(workers[0]); give(workers[1]); give(workers[0]);
+  assert.deepEqual(workers.map((w) => [w.asked, w.gone]), [[['a', 'd', 'c'], true], [['b'], true]]);
+  assert.equal(shelf.waiting, 0);
+});
+
+test('a recipe that throws leaves the rest; no worker, a refused one or one that dies leaves the plain sounds, told once', () => {
+  const told = [], log = (line) => told.push(line), one = hands(), shelf = createShelf({ start: one.start, hands: 1, log });
+  shelf.want(['a', 'b'], buffers);
+  one.workers[0].onmessage({ data: { name: 'a', fault: 'Error: x' } });
+  one.give(one.workers[0]);
+  assert.ok(!shelf.ready('a') && shelf.ready('b') && told.length === 1);
+  const refused = createShelf({ start: () => { throw new Error('refused'); }, log });
+  refused.want(['a'], buffers); refused.want(['b'], buffers);
+  const two = hands(), dies = createShelf({ start: two.start, hands: 2, log });
+  dies.want(['a', 'b', 'c'], buffers);
+  two.workers[0].onerror({ message: 'blocked' });
+  assert.ok(two.workers.every((w) => w.gone) && told.length === 3 && refused.waiting + dies.waiting === 0);
+  createShelf({ start: () => null, log: assert.fail }).want(['a'], buffers);
+});
+
+/** The game's sound in play, its baked pulse to be handed over by `bring()`; `shots()`: [plain sources, baked sources] since last asked. */
+function playing() {
+  const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), { workers, start, give } = hands();
+  const audio = createAudio(Ctx, { volume: { music: 1, effects: 1, off: false }, every: timer.every, later: timer.later, shelf: createShelf({ start, hands: 1 }) });
+  audio.resume();
+  let seen = nodes.length;
+  const shots = () => { const now = nodes.slice(seen).filter((n) => n.began !== undefined); seen = nodes.length; const baked = now.filter((n) => n.playbackRate?.value !== 1 && n.playbackRate).length; return [now.length - baked, baked]; };
+  return { audio, shots, clock, bring: () => give(workers[0]) };
+}
+
+test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
+  const { audio, shots, clock, bring } = playing();
+  audio.blaster(0);
+  const [plain, none] = shots();
+  assert.ok(plain > 0 && none === 0);
+  bring();
+  clock().currentTime = 0.1;
+  audio.blaster(0);
+  assert.deepEqual(shots(), [plain, 0]);
+  clock().currentTime = 0.5;
+  audio.blaster(0);
+  assert.deepEqual(shots(), [0, 2], 'its take and its tail, and nothing of the plain one');
+  clock().currentTime = 0.6;
+  audio.blaster(1);
+  assert.deepEqual(shots(), [0, 2]);
+});
+
+test('tails: eight at most, one a burst for a rapid gun, half as loud under a warning, and none takes a place on its bus', () => {
+  const { Ctx } = fakeContext(), ctx = new Ctx(), mix = createMix(ctx, ctx.destination), gone = (g) => g.gain.events.some(({ kind, v }) => kind === 'target' && v === 0);
+  const first = mix.tail('yours', 0, 2, { gun: 'pulse' }), next = mix.tail('yours', 0.1, 2, { gun: 'pulse' });
+  assert.ok(gone(first) && !gone(next));
+  const more = Array.from({ length: 8 }, () => mix.tail('guns', 0.2, 2, { near: 0.5 }));
+  assert.ok(gone(next) && !more.some(gone));
+  assert.equal(mix.playing(0.2), 0);
+  mix.duck('warn', 0.2, 1);
+  assert.equal(more[0].gain.events.at(-1).v, more[0].gain.value / 2);
+  assert.equal(mix.tail('guns', 0.3, 2, { near: 1 }).gain.value, 0.5);
+  assert.equal(mix.tail('guns', 1.5, 2, { near: 1 }).gain.value, 1);
+});

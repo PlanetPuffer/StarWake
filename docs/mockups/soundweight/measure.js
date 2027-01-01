@@ -1,5 +1,5 @@
 // A rendered sound described in figures, as nobody here can hear it (render.mjs). `ears`: [left, right] at RATE.
-import { fft, loudest, RATE } from './dsp.js';
+import { fft, loudest, RATE } from '../../../src/audio/baked/dsp.js';
 
 const dB = (v) => 10 * Math.log10(v + 1e-20);
 /** Power by frame and bin, of both ears together: `size` samples a frame, `hop` apart, each round its own moment (a crack at the very start counts in full). */

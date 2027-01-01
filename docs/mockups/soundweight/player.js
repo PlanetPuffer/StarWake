@@ -3,13 +3,13 @@ import { createKit } from '../../../src/audio/kit.js';
 import { createMix } from '../../../src/audio/mix.js';
 import { levelOf } from '../../../src/audio/sheet.js';
 import { SOUNDS } from '../../../src/audio/sounds.js';
-import { bake, TAIL_RATE } from './bake.js';
-import { RATE } from './dsp.js';
+import { bake } from '../../../src/audio/baked/bake.js';
+import { RATE, TAIL_RATE } from '../../../src/audio/baked/rates.js';
 import { HEAVY_OF, PAIRS } from './items.js';
 import { HEAVY } from './sounds.js';
 
 const baked = new Map();
-export const heavy = (name) => baked.get(name) ?? baked.set(name, bake(name)).get(name);
+export const heavy = (name) => baked.get(name) ?? baked.set(name, bake(name, 1, HEAVY)).get(name);
 
 /** `{ call(name, ...) }` on `ctx`: `which` is `old` or `new`; `gains` a heavy sound's own level; `mute` buses not heard (they still turn the rest down). */
 export function createPlayer(ctx, which, { gains = {}, mute = [], rnd = Math.random } = {}) {

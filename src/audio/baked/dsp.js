@@ -1,6 +1,8 @@
-// What the heavy sounds are worked with (docs/mockups/soundweight): plain arrays of samples at RATE, no audio API, so the same
+// What the heavy sounds are worked with (recipes.js): plain arrays of samples at RATE, no audio API, so the same
 // code bakes in Node, in a page or in a worker. Every function returns a new array unless it says otherwise.
-export const RATE = 48000;
+import { RATE } from './rates.js';
+
+export { RATE };
 const { PI, abs, exp, log, max, min, sin, cos, sqrt, tanh } = Math;
 export const count = (seconds) => Math.ceil(seconds * RATE);
 export const blank = (seconds) => new Float32Array(count(seconds));

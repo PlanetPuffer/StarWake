@@ -121,7 +121,7 @@ test('what gave way to a sound that is cut comes back with it, and nothing else 
   mix.duck('warn', 0, 7);
   ctx.currentTime = 1;
   mix.cut('it', 1);
-  assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [1, DUCKS.warn.music]);
+  assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [DUCKS.warn.yours, DUCKS.warn.music]);
 });
 
 test('a warning that is cut leaves what gave way to another still sounding turned down', () => {

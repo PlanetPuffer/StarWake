@@ -446,6 +446,12 @@ export const SHEET = Object.freeze({
 /** The held sounds that change with a weapon's level: the beam carbine's hum (the lance's charge is at the lance's). */
 export const BEAM_CARBINE = Object.freeze([0.498, 0.456]);
 /** A number, or a pair's at level `x` (0 to 1). */
+/** How loud a baked sound (baked/users.js) plays: to be as loud as the plain one beside it. Not measured yet: 0.2 is a guess. */
+export const BAKED_SHEET = Object.freeze({
+  blaster: [0.2, 0.2],
+  turretShot: 0.2,
+  twinShot: 0.2,
+});
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));

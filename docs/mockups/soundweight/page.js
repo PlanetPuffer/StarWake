@@ -1,6 +1,6 @@
 // What render.mjs asks of its page: the events of one sample or the fight, old or new, rendered off line through the game's mix.
-import { bytesOf } from './bake.js';
-import { dice } from './dsp.js';
+import { bytesOf } from '../../../src/audio/baked/bake.js';
+import { dice } from '../../../src/audio/baked/dsp.js';
 import { FIGHT, FIGHT_LONG, SAMPLES } from './items.js';
 import { createPlayer, heavy } from './player.js';
 import { HEAVY } from './sounds.js';

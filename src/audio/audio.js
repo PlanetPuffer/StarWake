@@ -10,12 +10,15 @@
 // to start) the sound stays silent behind the same interface, so the game never has to check.
 
 import { TUNNEL } from './arrivals.js';
+import { createShelf } from './baked/shelf.js';
+import { ORDER } from './baked/users.js';
+import { createVoices } from './baked/voice.js';
 import { createBand } from './band.js';
 import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { SECTOR } from './score.js';
-import { BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
+import { BAKED_SHEET, BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { gainsOf, silent } from './volume.js';
 
@@ -35,11 +38,12 @@ const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'se
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
  * the game is being played, `setHidden(on)` whether its tab is out of sight. `every(fn, ms)` runs the music's scheduler on
  * a timer and `later(fn, ms)` something once, each returning its cancel (tests pass their own to drive them by hand).
+ * `shelf` holds the baked sounds (baked/shelf.js), made from the first time there is sound and kept through its being turned off.
  *
  * Each sound of sounds.js is a method: its own arguments, then the place it comes from (hearing.js), or
  * `{ level }`, or nothing for one of yours, here, at full.
  */
-export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1, effects: 1, off: true }, every = repeat, later = once } = {}) {
+export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1, effects: 1, off: true }, every = repeat, later = once, shelf = createShelf() } = {}) {
   let sound = null; // the built sound, while it is on
   let inPlay = false; // between resume() and suspend()
   let hidden = false;
@@ -55,7 +59,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     } catch {
       return; // refused: silent
     }
-    sound = buildSound(ctx, every);
+    sound = buildSound(ctx, every, shelf);
     if (music) sound.setMusic(music.seed, music.environment);
     sound.setScene(scene);
     sound.setHurt(hurt);
@@ -164,8 +168,13 @@ function repeat(fn, ms) {
 }
 
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
-function buildSound(ctx, every) {
-  const kit = createKit(ctx), mix = createMix(ctx, ctx.destination);
+function buildSound(ctx, every, shelf) {
+  const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
+  shelf.want(ORDER, (ears, rate) => {
+    const b = ctx.createBuffer(ears.length, ears[0].length, rate);
+    ears.forEach((x, i) => b.copyToChannel(x, i));
+    return b;
+  });
 
   const band = createBand(kit, mix.bus('music'));
   const queue = () => band.run(ctx.currentTime + MUSIC_LOOKAHEAD, ctx.currentTime);
@@ -425,13 +434,16 @@ function buildSound(ctx, every) {
       const t = ctx.currentTime, place = recipe.takes === 0 ? a : recipe.takes === 1 ? b : c;
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
-      const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
-      const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
+      const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
+      const voice = voices.of(name, t - (last[name] ?? -Infinity)), rate = voice ? voices.rate(voice, a) : 1, dur = voice ? voice.take.duration / rate : long;
+      const level = (voice ? at(BAKED_SHEET[name], a) : levelOf(name, a, b)) * (place?.level ?? 1);
+      const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
-      recipe.play(kit, t, out, a, b);
+      if (voice) voices.play(voice, t, rate, out, bus, level, place ?? {});
+      else recipe.play(kit, t, out, a, b);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */
     cut: (id) => mix.cut(id, ctx.currentTime),
