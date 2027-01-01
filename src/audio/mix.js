@@ -231,10 +231,10 @@ export function createMix(ctx, destination) {
     sound.out.gain.setTargetAtTime(0, t, TURN);
     over.push({ end: t, out: sound.out });
   };
-  /** What the `downs` of a bus bring it to between them: to the lowest share there is, as fast as the quickest that asks for it (`down`), and `by` the one whose cut it has, the widest, then the deepest, then the last begun. */
+  /** What the `downs` of a bus bring it to between them: to the lowest share there is, as fast as the quickest that asks for it (`down`), and `by` the one whose cut it has: whose `asked` is the widest, then the deepest, then the last begun, so that every bus makes room for the same warning. */
   const deepest = (downs) => {
     const to = Math.min(1, ...downs.map((d) => d.to)), down = Math.min(...downs.filter((d) => d.to === to).map((d) => d.down));
-    return { to, down, by: downs.filter((d) => d.dip > 0).sort((a, b) => a.q - b.q || b.dip - a.dip || b.from - a.from)[0] ?? null };
+    return { to, down, by: downs.filter((d) => d.dip > 0).sort((a, b) => a.asked.q - b.asked.q || b.asked.dip - a.asked.dip || b.from - a.from)[0] ?? null };
   };
   const sameCut = (a, b) => a === b || Boolean(a && b) && a.dip === b.dip && a.q === b.q && a.f === b.f;
   /** Turn `bus` down, and up again, as its `downs` ask from `t` on, `at` being where it is held now (`deepest`): at each of their beginnings and ends, to the deepest there is then. */
@@ -363,7 +363,7 @@ export function createMix(ctx, destination) {
         if (same) same.until = Math.max(same.until, t + dur);
         else {
           const way = dip > 0 && MUSIC_DIP.buses.includes(name) ? MUSIC_DIP : usual;
-          bus.downs.push({ kind, of, to, f, from: t, until: t + dur, dip: way.dip, q: way.q, down: way.down, after: way.after });
+          bus.downs.push({ kind, of, to, f, from: t, until: t + dur, asked: usual, dip: way.dip, q: way.q, down: way.down, after: way.after });
         }
         turn(bus, now, at);
       }

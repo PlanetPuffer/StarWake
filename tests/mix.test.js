@@ -185,6 +185,18 @@ test('the second cut of the music acts on what the first has left', () => {
   assert.ok(one.band.to[0].to.includes(two.band) && !two.band.to[0].to.includes(one.band));
 });
 
+test('of two warnings at once the music makes room for the one the fight does, whichever came last', () => {
+  for (const name of MUSIC_DIP.buses) {
+    const { mix } = mixed();
+    mix.duck('lock', 1, 0.5, null, 1560);
+    mix.duck('warn', 1.2, 1);
+    mix.duck('lock', 1.6, 1, null, 2400); // its next step, in the midst of the missile's
+    const where = (bus, by) => said(cutter(mix, bus).band.frequency).map(([f, at]) => [Math.round(f / by), at]);
+    assert.deepEqual(where(name, MUSIC_DIP.beside[0]), [[1560, 1], [DIP.f, 1.2], [2400, 2.2]]);
+    assert.deepEqual(where(name, MUSIC_DIP.beside[0]), where('yours', 1));
+  }
+});
+
 test('a lock said again and again holds the music, it does not pump', () => {
   const { mix, ctx } = mixed();
   for (let t = 1; t < 4; t += 0.27) { ctx.currentTime = t; mix.duck('lock', t, 0.35, null, 1800); }
