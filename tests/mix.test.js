@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { comingIn } from '../src/audio/arrivals.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
@@ -13,8 +14,10 @@ import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { battleSector, fly, launched } from './battlekit.js';
 
-const ON = { music: 1, effects: 1, off: false };
+const ON = mergeVolume({ music: 1, effects: 1, off: false });
 
+/** The player's gains: the music's bus, and every other's. */
+const gains = (music, effects) => Object.fromEntries(Object.keys(BUSES).map((name) => [name, name === 'music' ? music : effects]));
 const mixed = () => {
   const fake = fakeContext(), ctx = new fake.Ctx(), mix = createMix(ctx, ctx.destination);
   return { ...fake, ctx, mix };
@@ -192,23 +195,37 @@ test('warnings never give way, and nothing turns up', () => {
 test("each slider turns its own; a menu hears its own sounds or the music, never the fight's", () => {
   const { mix } = mixed();
   const at = (name) => mix.bus(name).gain.events.at(-1)?.v ?? mix.bus(name).gain.value;
-  mix.hear({ music: 0.25, effects: 0.5 }, 'play');
+  mix.hear(gains(0.25, 0.5), 'play');
   for (const [name, { level }] of Object.entries(BUSES)) assert.equal(at(name), level * (name === 'music' ? 0.25 : 0.5), name);
-  mix.hear({ music: 0.25, effects: 0.5 }, 'dock');
+  mix.hear(gains(0.25, 0.5), 'dock');
   for (const name of Object.keys(BUSES)) assert.equal(at(name) > 0, name === 'dock', name);
-  mix.hear({ music: 0.25, effects: 0.5 }, 'music');
+  mix.hear(gains(0.25, 0.5), 'music');
   for (const name of Object.keys(BUSES)) assert.equal(at(name) > 0, name === 'music', name);
-  mix.hear({ music: 0.25, effects: 0.5 }, null);
+  mix.hear(gains(0.25, 0.5), null);
   for (const name of Object.keys(BUSES)) assert.equal(at(name), 0, name);
-  mix.hear({ music: 1, effects: 0 }, 'play');
+  mix.hear(gains(1, 0), 'play');
   assert.equal(mix.open('yours', 0, 1), null, 'a sound was made with the effects off');
+});
+
+test('what is held on a bus turns with the level it follows, is heard when the bus is, and goes behind its wall', () => {
+  const { mix } = mixed(), side = mix.bus('yours', 'ships'), at = () => side.gain.events.at(-1)?.v ?? side.gain.value;
+  assert.equal(mix.bus('yours', 'ships'), side, 'one input for each level followed');
+  assert.equal(mix.bus('yours', 'yours'), mix.bus('yours'));
+  assert.equal(side.to[0], mix.bus('yours').to[0], 'ducked with its bus');
+  mix.hear({ ...gains(1, 1), yours: 0, ships: 0.5 }, 'play');
+  assert.equal(at(), 0.5);
+  mix.hear({ ...gains(1, 1), ships: 0.5 }, 'dock');
+  assert.equal(at(), 0, 'its bus is not heard in a menu');
+  mix.muffle('yours', true, 0);
+  assert.equal(side.to.at(-1), mix.bus('yours').to.at(-1), 'past the wall');
+  assert.equal(mix.bus('yours', 'guns').to.at(-1), mix.bus('yours').to.at(-1), 'one made behind the wall');
 });
 
 test('the fight is not heard for a moment as a menu wakes the sound: what it wakes to is set at once', () => {
   const { mix } = mixed();
-  mix.hear({ music: 1, effects: 1 }, 'play');
-  mix.hear({ music: 1, effects: 1 }, null); // paused, and asleep before its fade is out
-  mix.hear({ music: 1, effects: 1 }, 'dock', true);
+  mix.hear(gains(1, 1), 'play');
+  mix.hear(gains(1, 1), null); // paused, and asleep before its fade is out
+  mix.hear(gains(1, 1), 'dock', true);
   for (const name of Object.keys(BUSES)) assert.deepEqual(mix.bus(name).gain.events.map(({ kind, v }) => [kind, v]), [['set', name === 'dock' ? 1 : 0]], name);
 });
 

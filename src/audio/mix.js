@@ -1,5 +1,5 @@
-// The mix: a bus for each kind of sound, what gives way to what, how many sounds of a kind play at once, the player's two
-// volumes, a room they all sit in, and a ceiling nothing passes. Nothing here knows the game: hearing.js says how near a
+// The mix: a bus for each kind of sound, what gives way to what, how many sounds of a kind play at once, the player's volume
+// for each, a room they all sit in, and a ceiling nothing passes. Nothing here knows the game: hearing.js says how near a
 // sound is and on which side.
 
 /**
@@ -98,7 +98,7 @@ export function createMix(ctx, destination) {
   top.curve = ceiling();
   sum.connect(clear).connect(limit).connect(trim).connect(top).connect(destination);
   const room = createRoom(ctx, sum);
-  let effects = 1;
+  let gains = {}; // the player's, a bus each (volume.js)
   const over = []; // sounds that have ended, still plugged in
   const buses = {};
   let tails = [], quietTill = 0; // those sounding, the oldest first, and till when a warning hushes them
@@ -111,7 +111,7 @@ export function createMix(ctx, destination) {
       send.gain.value = b.room;
       duck.connect(send).connect(room);
     }
-    buses[name] = { input, heard: b.level, out: duck, wall: null, dull: false, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
+    buses[name] = { input, inputs: new Map([[name, input]]), out: duck, wall: null, dull: false, duck: duck.gain, set: new Map(), cap: b.cap, places: new Map(), playing: [], ringing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -196,13 +196,15 @@ export function createMix(ctx, destination) {
     tail.out.gain.setTargetAtTime(0, t, TAILS.back / 3);
     over.push({ end: t + TAILS.back, out: tail.out });
   };
-  /** Whether a sound of the fight this near is heard at all. */
-  const hears = (near = 1) => near >= 0.02 && effects > 0;
+  /** Whether a sound on bus `name` this near is heard at all. */
+  const hears = (name, near = 1) => near >= 0.02 && gains[name] !== 0;
   return {
     hears,
+    /** Everything out to the speaker down to nothing from `t`, for a mix about to be closed. */
+    fade(t) { trim.gain.setTargetAtTime(0, t, TURN); },
     /** Where the tail of a sound on bus `name` plays, or null out of hearing. It takes no place on its bus. A `gun`'s has one for its whole burst. */
     tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null }) {
-      if (!hears(near)) return null;
+      if (!hears(name, near)) return null;
       for (const tail of tails.filter((other) => other.end <= t)) over.push(tail);
       tails = tails.filter((other) => other.end > t);
       const before = gun && tails.find((other) => other.gun === gun);
@@ -217,7 +219,7 @@ export function createMix(ctx, destination) {
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), heard for `rings` in all, or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
     open(name, t, dur, { near = 1, side = 0, level = 1, sure = false, of = null, rings = dur } = {}) {
       const bus = buses[name];
-      if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
+      if (name === 'music' ? near < 0.02 : !hears(name, near)) return null;
       sweep(t);
       if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
       const g = ctx.createGain();
@@ -237,8 +239,11 @@ export function createMix(ctx, destination) {
         bus.wall.type = 'lowpass';
         bus.wall.Q.value = -3;
         bus.wall.frequency.value = OPEN;
-        bus.input.disconnect();
-        bus.input.connect(bus.wall).connect(bus.out);
+        for (const input of bus.inputs.values()) {
+          input.disconnect();
+          input.connect(bus.wall);
+        }
+        bus.wall.connect(bus.out);
       }
       bus.wall.frequency.setTargetAtTime(on ? BEHIND : OPEN, t, on ? 0.8 : 0.05);
     },
@@ -280,22 +285,40 @@ export function createMix(ctx, destination) {
     },
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
-     * alone, the `music`'s alone, or an `ending`'s, both; or, with null, none. `atOnce`, waking: with no fade, or what was
-     * playing as it fell asleep is heard.
+     * alone, or in an `ending` the music's and the dock's; for an example on the settings page the `music`'s alone, or a
+     * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
      */
     hear(volume, what, atOnce = false) {
-      effects = volume.effects;
+      gains = volume;
       const whole = what === 'play' || what === 'ending', open = { music: whole || what === 'music', dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
-        const to = (open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0;
-        if (atOnce) {
-          bus.input.gain.cancelScheduledValues(0);
-          bus.input.gain.setValueAtTime(bus.heard = to, ctx.currentTime);
-        } else if (to !== bus.heard) bus.input.gain.setTargetAtTime(bus.heard = to, ctx.currentTime, TURN);
+        const heard = Array.isArray(what) ? what.includes(name) : open[name] ?? what === 'play'; // a list: an example's buses
+        for (const [follows, input] of bus.inputs) {
+          const to = heard ? BUSES[name].level * (volume[follows] ?? 1) : 0;
+          if (atOnce) {
+            input.gain.cancelScheduledValues(0);
+            input.gain.setValueAtTime(to, ctx.currentTime);
+          } else if (to !== (bus.set.get(input) ?? BUSES[name].level)) input.gain.setTargetAtTime(to, ctx.currentTime, TURN);
+          bus.set.set(input, to);
+        }
       }
     },
     /** Sounds playing at `t` on bus `name`, or over every bus but the music's. */
     playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (bus === 'music' ? n : n + count(b, t)), 0)),
-    bus: (name) => buses[name].input,
+    /**
+     * Where what is held on bus `name` leads in: it is ducked, muffled and heard with its bus, and is as loud as the
+     * player has level `follows`, another bus's name.
+     */
+    bus(name, follows = name) {
+      const bus = buses[name];
+      let input = bus.inputs.get(follows);
+      if (!input) {
+        input = ctx.createGain();
+        input.gain.value = BUSES[name].level;
+        input.connect(bus.wall ?? bus.out);
+        bus.inputs.set(follows, input);
+      }
+      return input;
+    },
   };
 }

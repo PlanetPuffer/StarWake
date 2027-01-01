@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../../scripts/shot-lib.mjs';
-import { USERS } from '../../src/audio/baked/users.js';
+import { USERS, soundOf } from '../../src/audio/baked/users.js';
 
 /** The arguments an entry is measured at, where they are not a weapon's level: one level for them all. */
 const ASKED = {
@@ -21,7 +21,7 @@ import { bake } from './src/audio/baked/bake.js';
 import { dice, loudest, RATE } from './src/audio/baked/dsp.js';
 import { RATE as FULL, TAIL_RATE } from './src/audio/baked/rates.js';
 import { RECIPES } from './src/audio/baked/recipes.js';
-import { USERS } from './src/audio/baked/users.js';
+import { USERS, soundOf } from './src/audio/baked/users.js';
 import { createVoices } from './src/audio/baked/voice.js';
 import { createKit } from './src/audio/kit.js';
 import { createMix } from './src/audio/mix.js';
@@ -29,7 +29,7 @@ import { bakedLevel, levelOf } from './src/audio/sheet.js';
 import { SOUNDS } from './src/audio/sounds.js';
 const TAKES = 6, START = 0.3, LONG = 3.2, kept = {};
 async function play(user, args, baked, level, seed) {
-  const ctx = new OfflineAudioContext(2, LONG * RATE, RATE), mix = createMix(ctx, ctx.destination), rnd = dice(seed), { recipe } = USERS[user], own = SOUNDS[user.split('.')[0]], [x] = args;
+  const ctx = new OfflineAudioContext(2, LONG * RATE, RATE), mix = createMix(ctx, ctx.destination), rnd = dice(seed), { recipe } = USERS[user], own = SOUNDS[soundOf(user)], [x] = args;
   const buffer = (ears, rate) => { const b = ctx.createBuffer(ears.length, ears[0].length, rate); ears.forEach((v, i) => b.copyToChannel(v, i)); return b; };
   const long = typeof own.dur === 'function' ? own.dur(...args) : own.dur;
   if (baked) {
@@ -49,7 +49,7 @@ const mid = (offs) => (Math.max(...offs) + Math.min(...offs)) / 2;
 /** What the entry is to be times for it to be as loud as the plain sound at each of \`asked\`, or as near to all of them as can be. */
 async function fit(user, asked) {
   const aims = [], offs = async (by) => { const all = []; for (const [i, a] of asked.entries()) all.push((await loud(user, a, true, bakedLevel(user, ...a) * by)) - aims[i]); return all; };
-  for (const a of asked) aims.push(await loud(user, a, false, levelOf(user.split('.')[0], ...a)));
+  for (const a of asked) aims.push(await loud(user, a, false, levelOf(soundOf(user), ...a)));
   const off = await offs(1);
   let by = 1, left = off;
   for (let i = 0; i < 8 && Math.abs(mid(left)) > 0.02; i++) { by *= 10 ** (-mid(left) / 20); left = await offs(by); }

@@ -70,3 +70,5 @@ const KINDS = {
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
+/** The sound that entry `user` of `USERS` is of. */
+export const soundOf = (user) => user.split('.')[0];

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 import { KINDS, arriveTime, comingIn, createArrivalEar, createJumpEar } from '../src/audio/arrivals.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { BUSES } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -20,7 +21,7 @@ import { DT, controls } from './simkit.js';
 
 const FRAME = 1 / 60;
 const playing = () => {
-  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, ...fakeTimer() });
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), ...fakeTimer() });
   audio.resume();
   return { fake, audio };
 };

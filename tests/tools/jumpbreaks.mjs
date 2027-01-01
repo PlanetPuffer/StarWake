@@ -184,7 +184,7 @@ try {
     await tab.evaluate(() => window.dispatchEvent(new Event('blur')));
     await tab.waitForTimeout(200);
     await is(tab, `take-off, ${phase}: the window left`, { ...there, mode: 'paused', locked: false });
-    await tab.evaluate(() => { window.dispatchEvent(new Event('focus')); document.getElementById('btn-quality').click(); });
+    await tab.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#settings [data-pick="quality"] button[aria-pressed="false"]').click(); });
     await tab.setViewportSize({ width: 900, height: 600 });
     await tab.waitForTimeout(300);
     await tab.click('#btn-resume');
