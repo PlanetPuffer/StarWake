@@ -72,6 +72,7 @@ test('its gun and its engines come off; one engine gone slows its turn, both sto
 });
 test('its small guns wear 0.5 to 1.5 a second off one who sits still at 300', () => {
   const s = facing(300), { me } = s;
+  s.ship.attacks.rest = Infinity; // (its railgun has tests of its own: destroyerrail.test.js)
   s.sim.invincible = false;
   let lost = 0;
   fly(s, 60, () => { lost += me.dmg.hullMax - me.dmg.hull; });

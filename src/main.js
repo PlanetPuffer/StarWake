@@ -932,6 +932,8 @@ function route(ev, cleared, arrivals) {
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
+    case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerSlug': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;

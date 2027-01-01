@@ -115,6 +115,7 @@ import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
+import { createAttacks, dropAttacks, stepAttacks, stepEmbers } from './hegemonyattacks.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -308,7 +309,7 @@ export const EVENT_TYPES = [
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
@@ -1434,6 +1435,7 @@ export function createSim({
     projectiles: createProjectiles(MAX_PROJECTILES),
     falseShots: null, // what a Ghost's false ghosts have fired (ghostfalse.js), once any has: they are drawn, and nothing here ever meets them
     ordnance: createOrdnance(MAX_ORDNANCE),
+    slugLanes: [], // the lanes of the Hegemony's destroyers' railguns, a ship's own, and one that burns on after its ship (see hegemonyattacks.js)
     lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // an Ovarch's acid (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
@@ -5772,7 +5774,7 @@ export function createSim({
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
-    if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()) });
+    if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()), attacks: createAttacks(enemy) }) && sim.slugLanes.push(enemy.attacks.lane);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
@@ -6290,6 +6292,7 @@ export function createSim({
       mini().down(ship, by);
       return;
     }
+    if (ship.attacks) dropAttacks(ship);
     ship.turns?.end(ship.id, sim.time); // another destroyer may attack
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
@@ -7540,6 +7543,34 @@ const at = new Vector3(), turn = new Quaternion();
   };
 
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
+  const notStructure = (a) => !a.structure;
+  /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
+  const railIo = {
+    time: () => sim.time, sector: () => sim.sector ?? 1, scale: damageScale, cuts: cutRocks,
+    stops: (from, to, out, ship) => lineStops(from, to, out, notStructure, ship),
+    meets: (who, from, to, width) => shipHit(who, from, to, width, HIT_SCALE),
+    warns: (ship, lane, lasts) => emit({ type: 'destroyerRail', id: ship.id, friendly: ship.friendly, pos: lane.from.clone(), lasts }),
+    fires: (ship, lane) => emit({ type: 'destroyerSlug', id: ship.id, friendly: ship.friendly, pos: lane.from.clone(), to: lane.to.clone() }),
+    ships(each) {
+      if (player.alive) each(player);
+      for (const w of sim.wing) if (w.alive) each(w);
+      for (const e of sim.enemies) if (e.alive && !e.mount && !arriving(e)) each(e);
+    },
+    hurt: (who, amount, at, back, ship) => hurt(who, amount, at.clone(), back.clone(), null, null, ship.id),
+  };
+  /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */
+  function stepRails(dt) {
+    let n = 0;
+    for (const lane of sim.slugLanes) {
+      const { ship } = lane;
+      if (ship.alive) {
+        const mark = quarry(ship, sim);
+        stepAttacks(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship)); // (with nobody to go for, its mark is only a place)
+      } else stepEmbers(lane, dt, railIo);
+      if (ship.alive || lane.phase) sim.slugLanes[n++] = lane;
+    }
+    sim.slugLanes.length = n;
+  }
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
     stop: (from, to, out, clearOf) => lineStops(from, to, out, heldDebris, clearOf),
@@ -14357,6 +14388,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (sim.boss?.role === 'barge' && !arriving(sim.boss)) stepBarge(sim.boss, sim, dt, bargeIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);
+    stepRails(dt);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its ships (and its own, leaving or back) would upset
     if (sim.swarm) { // after it: the boss's place is its drones' middle. Its drones drift on after it falls, till the last breaks up
       sim.swarm.step(dt);
