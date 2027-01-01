@@ -409,6 +409,8 @@ export const POINTS = Object.freeze({
 export const BOSS_DELAY = 4;
 /** On a surface in a run, destroying every ground target pays this × the sector. */
 export const SURFACE_BONUS = 400;
+/** What a part shot off a standing destroyer pays, by what it does (the others nothing), flat: no combo, and it raises none. */
+const PART_POINTS = Object.freeze({ dish: 60, rack: 30, plate: 20 });
 /** The most ground targets a surface has. */
 export const MAX_TARGETS = 6;
 /** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
@@ -7042,7 +7044,7 @@ const at = new Vector3(), turn = new Quaternion();
     const whole = dealt > 0 && kind && ROLE_STATS[ship.role]?.whole === kind ? ship.dmg.hullMax * 10 : dealt; // (one of this kind is enough for it)
     const passed = pastShield ? whole : soakBubble(ship, whole, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos, by) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;
@@ -7054,7 +7056,9 @@ const at = new Vector3(), turn = new Quaternion();
       const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by, source);
       if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
     }
-    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
+    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by, source, fleetShot);
+    if (_shorn) emit({ type: 'pieceOff', id: ship.id, piece: _shorn.name, does: 'plate', points: r.destroyed ? 0 : payPart(ship, 'plate', by, source, fleetShot), pos: hitPos.clone(), by });
+    _shorn = null;
     const works = by === 'player' || by === 'wing' ? ship.stoodOn ?? ship.ai?.holds : null; // what stands on a gas giant's works, or guards it
     if (works) hurtOn(works, by === 'player' ? player.id : source, sim.time);
     if (ship.pair && ourFire(by)) Object.assign(ship.pair, { by: by === 'player' ? player.id : source, at: sim.time }); // whom the rest of a prison barge's elites turn on
@@ -7131,7 +7135,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (hunter) noteKill(hunter, sim);
       if (by === 'wing') sim.guardHelp?.killed(source);
       if (mate) sim.pilotLog[mate.id].kills++;
-      fleetKill = fleetShot || Boolean(hunter?.brood); // a brood's kill pays in full, as a squadron's
+      fleetKill = paysWhole(source, fleetShot);
       if (ship !== player && !ship.wing && !ship.friendly) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
       // Who did it, for a named pilot's deeds (memory.js): the other side's named pilot, or you; a turret or a rock, nobody.
       const who = !ship.pilot ? null : ship.mate ? pilotShips.get(source)?.id : by === 'player' ? 'you' : mate?.id;
@@ -7142,21 +7146,22 @@ const at = new Vector3(), turn = new Quaternion();
   }
   const _pieceFrom = new Vector3();
   /** A shot from `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
-  function losePiece(ship, amount, from, at, by) {
+  function losePiece(ship, amount, from, at, by, source, fleetShot) {
     const off = from && hurtPiece(ship, amount, from, at);
     const jammed = sim.snow === ship;
     if (off?.does === 'dish') { sim.ordnance.blind(ship.id, SALVO.blind); jams(); } // (it steered them, and jammed your radar)
-    if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
+    if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, points: payPart(ship, off.does, by, source, fleetShot), pos: hullPoint(ship, off.at, new Vector3()), by });
     if (jammed && !sim.snow) snowSaid(ship, false);
   }
-  /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off. */
-  const platesMeet = (ship, at, by) => (blow) => {
+  /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off (`_shorn`). */
+  const platesMeet = (ship, at) => (blow) => {
     const plate = plateAt(ship.plates, _plateAt.copy(at).sub(ship.flight.position).applyQuaternion(_plateTurn.copy(ship.flight.quaternion).invert())), stood = plate && !plate.off;
     const through = throughPlate(plate, blow);
-    if (stood && plate.off) emit({ type: 'pieceOff', id: ship.id, piece: plate.name, does: 'plate', pos: at.clone(), by });
+    if (stood && plate.off) _shorn = plate;
     return through;
   };
   const _plateAt = new Vector3(), _plateTurn = new Quaternion();
+  let _shorn = null;
   let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
 
   /**
@@ -7350,6 +7355,17 @@ const at = new Vector3(), turn = new Quaternion();
     sim.score += points;
     sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
+  }
+
+  /** Whether your side's shot from `source` pays in full where the wing's pays its share: your fleet's in a battle, and a brood's, as a squadron's. */
+  const paysWhole = (source, fleetShot) => fleetShot || Boolean(sim.lead && sim.wing.find((w) => w.id === source)?.brood);
+  /** A part that does `does` comes off `ship`, which still stands: what it pays, as a kill of `by`'s would but for the combo (PART_POINTS). */
+  function payPart(ship, does, by, source, fleetShot) {
+    if (ship.friendly || (by !== 'player' && by !== 'wing')) return 0;
+    const points = Math.round((PART_POINTS[does] ?? 0) * (by === 'player' || winged || paysWhole(source, fleetShot) ? 1 : WING_SHARE));
+    sim.score += points;
+    sim.killScore += points;
+    return points;
   }
 
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
