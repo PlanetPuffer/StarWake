@@ -24,7 +24,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut', 'carry'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 

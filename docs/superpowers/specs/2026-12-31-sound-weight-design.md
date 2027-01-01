@@ -370,6 +370,31 @@ Build 1, the engine and your guns, with the three electric sounds of section 10.
 - A gun changes from plain to baked only after a pause in your own shots; others' do not count.
 - A sound holds its place on its bus for its body, as long as the plain one; what rings on is not cut and takes no place. Over `RINGING` (6) of those on a bus, the quietest is let go over 60 ms. Others' never let go of yours.
 - Room tails are capped apart (`TAILS`, mix.js), hushed under a warning, and brought back if it is cut.
-- The `warn` duck takes your guns to 0.55.
+- The `warn` duck takes your guns to 0.55 (and since build 2 hits and blasts to 0.35).
 - Loudness is as before. The three electric sounds are pinned by `tests/baked.test.js`.
 - Open: the arc gun and arc burst leave a missile warning under the 20 dB rule (figures in the PR); the owner's ear on them in play (`docs/verify/sound-weight.md`).
+
+Build 2, hits and blasts: the nine recipes of order 2, and everything of its rows in the table.
+
+- `users.js` has an entry for each kind of a sound (`hit.shield`, `hitYou.hull`, `explosion.large`); `userOf` picks it from what the game says. An explosion's place says `what` it was where
+  that is not a ship: a missile, or a great gun's shell (`boom`: the walker's). Great guns' own shots and strikes are build 4's `greatShot`.
+- Still plain, as the table asks nothing new for them: hits on living flesh, weak hits, hits on a sealed hull, a breach's arcs, an empty frame blowing. They are short and light on purpose.
+- Differs from the table: a drop on your shield plays `shield`, on your hull `hullHeavy`; a broadside's hit is a run of three heavy takes; a strong hit on a shield is the shield, 1.38 as loud.
+  A bigger ship's blast is louder by as much as before (`blastLoud`), not lower: its recipe changes at `BIG`.
+- The approved takes are pinned by `tests/baked.test.js`. No old maker went: each is the stand-in until its recipe is baked, and all there is where no worker starts.
+- **Warnings.** The `warn` duck takes hits and blasts to 0.35 (they were 0.7 and 0.75); your shield going down has its own, `bared` (0.15); a boss's great blow, itself a hit or a blast, keeps the old
+  one (`blow`), so as not to turn itself down. Over hits and blasts as thick as the game's own dogfight and fleet battle throw them, in the plain maths of `tests/bakedmix.test.js`, dB:
+
+  | Warning | Dogfight | Fleet battle |
+  |---|---|---|
+  | missile | 23.5 | 20.8 |
+  | missile, urgent | 22.8 | 20.2 |
+  | your shield down | 23.3 | 18.0 |
+  | a lock begun | 16.5 | 7.3 |
+  | a lock all but on | 11.1 | 9.2 |
+
+  The lock's two thin notes do not reach 20 dB, nor did they over the old sounds in a battle (13.5 and 14.2). Build 6 gives the warnings their own sounds and has to mend it. The game has no sound for a low hull, only the radio.
+- **The fleet battle's own 20 seconds through the real mix, old sounds and new:** at most 61 and 74 sources at once, rings and tails among them; the loudest second -17.8 and -17.4 dB; the peak 0.53 of 1 in
+  both; the limiter takes off 3.8 and 3.6 dB in the middle of that second. Audio thread 20.7 and 22.2 ms a second (21.3 with build 1 alone), main thread 1.1 and 0.9. So the audio thread does 1.5 ms a second more than the old sounds, over the "no more than today" of section 5.
+- Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.
+- Recordings (`soundrecord.mjs`, films with `--sound`) wait for the baked sounds (`audio.baking`).
