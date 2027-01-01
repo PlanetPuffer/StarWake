@@ -8,7 +8,7 @@ import { toLocal } from '../src/sim/boss.js';
 import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
-import { pilot } from './answerkit.js';
+import { clean, pilot } from './answerkit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const V = (...p) => new Vector3(...p);
@@ -949,22 +949,27 @@ function pairs(a, b, o) {
 }
 test('the rockets and the spit together: one warning, the rockets from either side and the spit between; a break across it on the boost, begun as it shows where it goes, answers both', () => {
   const run = (extra) => {
-    const got = { n: 0, late: 0, rockets: 0, blobs: 0 };
+    const got = { n: 0, late: 0, rockets: 0, blobs: 0, whole: 0 }, tries = [];
     for (const seed of Array.from({ length: 32 }, (_, i) => 41 + i)) {
-      let last = false;
-      for (const k of rounds({ seed, left: 0.3, sector: 9, s: 80, hurt: true, off: ['prow', 'gun 1', 'gun 3'], extra, each({ sim, c, evs }) {
+      let last = false, now = null;
+      for (const k of rounds({ seed, left: 0.3, sector: 9, s: 80, hurt: true, empty: true, off: ['prow', 'gun 1', 'gun 3'], extra, each({ sim, c, evs }) {
         if (c.arms.now.length) last = c.arms.now.some((x) => x.name === 'rockets') && !c.arms.now.some((x) => x.name === 'thorns');
         for (const e of evs) if (last && e.targetId === sim.player.id) { if (e.type === 'ordnanceHit') got.rockets++; else if (e.shot === 'rogueacid') got.blobs++; }
+        const { dmg } = sim.player;
+        if (c.arms.now.length && now?.count !== c.arms.count) { now = { count: c.arms.count, took: 0 }; if (c.arms.last === 'rockets spit') tries.push(now); }
+        if (now) now.took += 1 - (dmg.hull + dmg.shield) / (dmg.hullMax + dmg.shieldMax);
         mends(sim);
       } })) if (k.of.join() === 'rockets,spit' && k.struck.rockets && k.struck.spit) { got.n++; got.late += Math.abs(k.struck.rockets - k.struck.spit) > 0.4; }
     }
+    got.whole = clean(tries.map((k) => [null, k.took]));
     return got;
   };
   const at = run((sim) => (sim.waveCruiser?.arms ? { throttle: 1, aimDir: sim.waveCruiser.flight.position.clone().sub(sim.player.flight.position).normalize() } : {})), straight = run({}), across = run(pilot('straight', 'breaks aside, boosting')), says = JSON.stringify([at, straight, across]);
   assert.ok(COMBOS.some((k) => k.parts.join() === 'rockets,spit'));
   assert.ok(straight.n >= 4 && across.n >= 4 && straight.late + across.late <= 0.02 * (straight.n + across.n), says);
-  assert.ok(straight.rockets >= straight.n * 0.5 && at.blobs >= at.n, says); // (whoever flies straight at it meets some 1.4 blobs each time, over many seeds; whoever breaks across it next to none)
-  assert.ok(across.rockets <= across.n * 2 * 0.2 && across.blobs <= across.n * 0.1, says);
+  assert.ok(straight.rockets >= straight.n * 0.5 && at.blobs >= at.n * 1.4 && straight.blobs >= straight.n * 1.4, says);
+  // Whoever breaks across it comes through nine in ten of them with a graze at most (one blob takes less than half a hundredth of a ship), and meets less than a tenth of the blobs of whoever flies on.
+  assert.ok(across.rockets <= across.n * 2 * 0.2 && across.whole >= 0.9 && across.blobs / across.n <= 0.1 * straight.blobs / straight.n, says);
 });
 test('the lightning and the rockets together: whoever breaks aside on the boost once the thread is laid is hit by neither, seven times in eight at least; whoever flies on is hit', () => {
   /** On at cruising speed; `late` s after the thread is laid over to `side` of your own, on the boost. */
