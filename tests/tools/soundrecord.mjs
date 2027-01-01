@@ -23,21 +23,16 @@ import { chromeArgs, findChrome, seededRandomSource } from '../../scripts/shot-l
 import { halves } from '../fightscene.js';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
-import { CALM, FIGHTS as STYLES } from '../../src/audio/turns.js';
 import { seedFor } from '../../src/gen/scene.js';
 import { OFFLINE, RECORDED } from '../../scripts/film/sound.mjs';
 import { RATE } from '../../src/audio/baked/dsp.js';
 import { balance, MUTED, samples, stages, table } from './soundbalance.mjs';
 import { pageScript } from './soundpage.mjs';
-import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
+import { SCENES, builtPage, launch, onlyPiece, openPage, root, setScene, toDock } from './gamepage.mjs';
 
-const SONGS = Object.fromEntries([...CALM, ...STYLES].map(({ name, file }) => [name, file]));
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
 for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
-for (const kind of ['calm', 'fight']) if (opt[kind] && !(SONGS[opt[kind]] && opt[kind].endsWith(`-${kind}`))) throw new Error(`no piece ${opt[kind]}: ${Object.keys(SONGS).join(', ')}`);
-/** Page code: whichever piece of a kind, `calm` or `fight`, is drawn, this one comes. */
-const ONLY = (kind, file) => `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-${kind}\\.[^/]*pack/.test(url) ? new URL('music/${file}', document.baseURI) : url, ...o); }`;
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
@@ -519,7 +514,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   for (const cut of (opt.balance ?? opt.only ?? 'all').split(',')) {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
     try {
-      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(opt.page ? [seededRandomSource(Number(opt.page))] : []), ...['calm', 'fight'].filter((kind) => opt[kind]).map((kind) => ONLY(kind, SONGS[opt[kind]])), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(opt.page ? [seededRandomSource(Number(opt.page))] : []), ...[opt.calm, opt.fight].filter(Boolean).map(onlyPiece), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
       const faults = new Set();
       tab.on('pageerror', (e) => faults.add(e.message));
       tab.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) faults.add(m.text()); }); // (the web fonts are refused)
