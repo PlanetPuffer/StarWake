@@ -10,6 +10,7 @@ import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { drawFlight } from '../src/sim/seating.js';
 import { lighten } from '../src/sim/snare.js';
 import { createSim } from '../src/sim/world.js';
+import { sectorSim } from './destroyersectorkit.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -108,6 +109,16 @@ test('it jumps in where there is room for it, and the wave waits for it', () => 
     }
     assert.ok(sim.waveIndex === 0 && !sim.cleared, `seed ${seed}: its wave is not over while it stands`);
   }
+});
+
+test('the sector says from its start whose destroyers are to come, so that the picture has them ready', () => {
+  let some = 0, none = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const sim = sectorSim({ navy: seed % 2 ? 'hegemony' : 'compact', number: 9, seed, destroyers: true }), sides = new Set(sim.waves.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side));
+    assert.deepEqual(sim.destroyersDue, [...sides], `seed ${seed}`);
+    sides.size ? some++ : none++;
+  }
+  assert.ok(some >= 10 && none >= 5, `${some} with, ${none} without`);
 });
 
 test('no rival flight comes with it, a trap leaves it whole and its first wave has none, and a sector with the switch off has none', () => {
