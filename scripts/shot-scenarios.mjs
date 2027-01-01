@@ -5250,7 +5250,7 @@ export const SCENARIOS = {
       const whose = side === 'compact' ? 'compact' : 'hegemony', alone = (how = {}) => [[whose, [0, 0, 0], 0, how]];
       return [
         ...launchRun(side, 1), ...invincible, ...DESTROYER_SECTOR(whose),
-        ...DESTROYER_SHOT('beside', alone(), [[210, 110, -260], [30, 0, 30], 50], { beside: { side: whose, cruiser: [170, 0, 60], gunboat: [-75, 0, 0] } }),
+        ...DESTROYER_SHOT('beside', alone(), [[180, 190, -330], [80, 0, 30], 50], { beside: { side: whose, cruiser: [250, 0, 60], gunboat: [-55, 0, -25] } }),
         ...DESTROYER_POSES[whose].flatMap(([name, state, gone, view]) => DESTROYER_SHOT(name, alone({ state, gone }), view)),
         ...DESTROYER_SHOT('low', alone(), DESTROYER_POSES[whose][0][3], { quality: 'low' }),
         ...[610, 630].flatMap((far) => DESTROYER_SHOT(far < 620 ? 'swap-near' : 'swap-far', alone(), [[far * 0.72, far * 0.29, -far * 0.63], [0, 0, 0], 12])),
