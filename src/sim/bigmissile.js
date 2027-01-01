@@ -3,7 +3,7 @@
 // missile (ordnance.js), which knows nothing of its ship: it goes on after that ship's death. Nothing is made a step.
 import { Vector3 } from 'three';
 
-/** Each of the six: how fast it flies, how fast it turns and for how long (`steers`, s), its life, its harm, its `size` to a shot, and its `flower`: thrown `wide` out from its own way by `out` s and back on it `back` s later, so that you see six come from one, and yet each comes to you when and where it would have. */
+/** Each of the six: how fast it flies, how fast it turns and for how long (`steers`, s), its life, its harm, its `size` to a shot, and its `flower`: thrown `wide` out from its own way by `out` s and back on it `back` s later, so that you see six come from one; once it is back, each is where it would have been without it. */
 export const PETAL = Object.freeze({ speed: 110, turnRate: 0.6, steers: 1.2, life: 8, damage: 4.5, size: 1.4, flower: Object.freeze({ wide: 32, out: 0.4, back: 0.6 }) });
 /** What one of the pool opens into: `count` of `each`, evenly round a cone `cone` radians off its way, `near` from its mark or half way to it, whichever comes first, once it heads within `faces` (a cosine) of where it meets it; or, if nothing else has opened it, `by` s old. */
 export const OPENS = Object.freeze({ count: 6, cone: (12 * Math.PI) / 180, near: 250, by: 7, faces: Math.cos(0.35), each: PETAL });
