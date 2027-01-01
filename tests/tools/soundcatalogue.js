@@ -24,7 +24,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -143,6 +143,7 @@ const warnings = () => [
   run('Hits', 'Drops of acid on you', 'The rogues’ cruiser spits on you: heard ten times a second at the most', 6, 0.1, 'dropOnYou', true),
   twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
+  twice('Warnings', 'Your hull is low', 'Your hull falls under a quarter', 'lowHull'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A seismic charge goes silent', 'The lamps of a Hegemony destroyer’s charge go out: its ring is 0.35 s away', 'silence'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
@@ -413,6 +414,9 @@ export function catalogue() {
     twice('Warnings', 'The Bloom’s digger breaking out', 'It comes up through the ground inside your wall', 'diggerBreaks'),
     entry('Warnings', 'The Bloom’s digger drilling', 'It saws into a building or a gun, higher the longer it is at it', 8.6, Array.from({ length: 16 }, (_, i) => [0.5 * i, 'diggerDrills', i / 16])),
     entry('Ships coming and going', 'The Bloom’s digger thrown out', 'A blast near its place throws it out of the ground, and it lands', 1.9, [[0, 'diggerThrown'], [1, 'diggerLands']]),
+    entry('Warnings', 'The Bloom’s sky guard lighting its gun', 'The light gathers in its bore: it fires as this ends', 3, [[0, 'guardLights'], [1.6, 'guardLights']]),
+    entry('Warnings', 'The Bloom’s sky guard at a ship', 'Four small shells, one after another', 1.2, [0, 1, 2, 3].map((i) => [0.12 * i, 'guardFlak'])),
+    twice('Warnings', 'The Bloom’s sky guard at the ground', 'One heavy slug at the base', 'guardSlug'),
     twice('Blasts and kills', 'The Bloom’s digger broken', 'Its five blades come apart and fall', 'diggerDies'),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),

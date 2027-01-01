@@ -4,6 +4,7 @@
 // take; `take` bends what a player would notice: where a plate is struck, how long a cable is, how the fire boils.
 import { blank, boil, cable, dies, drive, even, falls, filter, flyby, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times, tube } from './dsp.js';
 import { bolt, crack, debris, dense, fire, groan, motor, puff } from './layers.js';
+import { MESSAGES } from './messages.js';
 
 const { exp, max, min, PI, sin } = Math;
 
@@ -131,4 +132,5 @@ export const RECIPES = {
     const s = 2.2, roll = times(even(filter(noise(s, r), 'low', falls(520, 85, 0.9), 0.8)), boil(s, r, 11, 0.75));
     return dense(mix(s, [filter(crack(r, { t: 0.016, bright: 900, n: 5, spread: 0.03 }), 'low', 1500), 1], [even(drive(shape(even(roll), dies(1.9, 0.02)), 4)), 1], [fire(r, s, { from: 1500, to: 110, close: 0.3, t60: 1.1, hard: 4, boils: 12 }), 0.6, 0.02], [sub(s, 62, 27, 0.4, 1.7, 3), 1.1]), 0.18, 4, 1.8, 0.22);
   } },
+  ...MESSAGES,
 };

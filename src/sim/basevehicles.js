@@ -1,7 +1,7 @@
 // The ground of your base for the attackers' vehicles (vehicles.js): a lane beside each of the ways laid by hand
 // (gen/baseplan.js WAYS), measured once, so that none is ever off the open ground, which section of its wall closes each,
 // and what of yours there is to shoot at.
-import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, gateAt, offWall } from '../gen/baseplan.js';
+import { BRINK_LEAST, FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, gateAt, offWall } from '../gen/baseplan.js';
 import { GARAGE_GATE, offGarage } from '../gen/garageplan.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { hypot2 } from './hypot.js';
@@ -29,7 +29,16 @@ const HALTS = { first: [86, 106], more: [8, 32] };
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 27]), ...FILL.map(({ x, z }) => [x, z, 15])];
 /** Whether a vehicle may stand at (x, z), the wall aside; `garage`: with that on its lot. */
-export const openAt = (x, z, half = HALF, garage = false) => (!garage || offGarage(x, z) > half) && hypot2(x, z) > TOWN_FOOT - 4 && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => hypot2(x - p, z - q) > r + half);
+export function openAt(x, z, half = HALF, garage = false) {
+  if (garage && !(offGarage(x, z) > half)) return false;
+  const out = hypot2(x, z);
+  if (!(out > TOWN_FOOT - 4)) return false;
+  for (let i = 0; i < TAKEN.length; i++) {
+    const t = TAKEN[i], dx = x - t[0], dz = z - t[1], off = t[2] + half;
+    if (dx <= off && dx >= -off && dz <= off && dz >= -off && !(hypot2(dx, dz) > off)) return false;
+  }
+  return out < BRINK_LEAST - 20 || out < brink(Math.atan2(z, x)) - 20; // (the brink last: its noise costs the most)
+}
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */
 function middleOf(way) {

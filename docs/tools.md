@@ -139,6 +139,7 @@ whole. Each tool's own header says more.
 - `npm run film -- bloom-pods <out folder> --sound --mb 11`: the Bloom's raid on Cairn: its lines of fire, a pod shot apart, one landing and opening, its pack at work, you strafing it, a missile, the last soldier, 56 s.
 - `npm run film -- bulwark <out folder> --sound --mb 11.6`: the Bloom's shield walker on Cairn: out of its pod, walking, your fire on its gate (its hull written over it), among its pack, its missiles up, over and down on a gun and on the wall, its flares against one missile and not the next, lost, 42 s. For a change to `src/sim/bulwark.js`, `src/render/bulwarks.js` or `bulwarkwalk.js`. `npm run gpuframe -- --scenes bloomcrowd`: all its siege has out at once, two bulwarks and 28 soldiers, before your ship.
 - `npm run film -- digger <out folder> --sound --mb 11.6`: the Bloom's digger, out of its pod, cutting under, seen from your seat, up inside the wall, drilling, thrown out and lost. For a change to it.
+- `npm run film -- skyguard <out folder> --sound --mb 12`: the Bloom's sky guard on Cairn: rolling out beside its pack, planting, firing at you over it and at your base, lost where it stood, and lost as it climbs out of its pod, 39 s. For a change to `src/sim/skyguard.js`, `src/sim/skygun.js` or `src/render/skyguards.js`.
 - `npm run film -- crescent-pods <out folder> --sound --mb 11.5`: the Bloom's great ship against Cairn: in space with its pods, one let go, one shot on its horn, a ship hauled in; then from the ground, its pods coming down, one shot, one landing, and it turning away, 59 s. For a change to that attack or to the ship's look from below.
 - `npm run film -- swarm-fourth <out folder> --sound --mb 11`: the Swarm's last stage: the third command drone's fall, the fourth waking and the bar climbing, its drill, the launch ship back and the warship filling, its drone cannon from your seat and from outside, its end; then a Swarm of four from the start and one of three as more come in, 58 s. `npm run gpuframe -- --scenes swarmship,swarmthree,swarmwall,swarmcage`; `sim.swarmWay` (`surprise`, `four`, `three`) forces which way it goes, and `--way` of `node tests/tools/swarmfight.mjs`.
 - `node tests/tools/diggerstands.mjs [--dry]`: where the Bloom's digger stands to drill each building, gun, stretch of wall and the tower, found from the drawing and written to `src/sim/diggerstands.js`: run it when the look of one of them has changed and `tests/diggerstands.test.js` fails.
@@ -327,13 +328,15 @@ whole. Each tool's own header says more.
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
   game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
+- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, in plain maths, in seconds: for a
+  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
   film of your guns. Needs ffmpeg.
-- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
+- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>|plain] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
-  battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
+  battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]

@@ -4,12 +4,12 @@
 // The game's sounds measured, as nobody here can hear them: those it has (src/audio/sounds.js, the held ones, the band:
 // soundgame.js), then those the sound design proposes (docs/mockups/sound/sound.html, 2026-12-23). Every row is rendered off
 // line in the installed Chrome, headless, and for each its peak (dBFS); its loudness, weighted as BS.1770
-// does (the loudest 100 ms; for music and the held sounds the loudest 3 s); the same as a laptop's speakers have it (nothing under 200 Hz);
+// does (the loudest 100 ms, or 0.4 s beside the plain ones, as the baked were set by bakedlevels.mjs; for music and the held sounds the loudest 3 s); the same as a laptop's speakers have it (nothing under 200 Hz);
 // the mean over the whole; the middle of its spectrum (Hz, by energy); and how long it lasts to 30 dB under its peak.
 // A failure (it exits 1): silence, a peak at or over -0.5 dBFS, a sound that starts or stops dead, DC, a console error, any
 // request. On the page, a fault in a sound of now is named on its line and is not a failure: the game's own rows have it.
 //
-// --against <checkout>: the game's sounds beside another checkout's (one with the mix), and how many dB louder each is.
+// --against <checkout>: the game's sounds beside another checkout's (one with baked sounds), or, `plain`, beside what plays where one is not baked, and how many dB louder each is.
 // --takes: every take and side, not the first alone (music always has every take). --pictures: a sheet of waveforms and spectrograms for
 // each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once (and over a raid's band, and the Swarm's fight and the Gate's at their busiest), and what a
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
@@ -26,6 +26,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { normal } from '../../src/audio/volume.js';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, launch, openPage, setScene, toDock, SCENES } from './gamepage.mjs';
 import { pageScript, watched } from './soundpage.mjs';
@@ -57,11 +58,14 @@ if (problems.length) {
   process.exitCode = 1;
 } else console.log('\nno problems');
 
-/** The game's sounds, bundled from this checkout (and from `--against`). */
+/** The game's sounds, the baked ones with them, bundled from this checkout (and from `--against`). */
 async function gamePage(browser) {
-  const audioOf = (at) => JSON.stringify(join(resolve(at), 'src', 'audio', 'audio.js'));
-  const contents = `import { install } from './soundgame.js'; ${opt.against ? `import { createAudio } from ${audioOf(opt.against)};` : 'const createAudio = undefined;'} install(createAudio);`;
-  const script = await pageScript(contents);
+  const from = (at, name, file) => `import { ${name} } from ${JSON.stringify(join(resolve(at), 'src', 'audio', file))};\n`;
+  /** The code that brings in a checkout's baked sounds as `name`. */
+  const bakedOf = (at, name) => from(at, `createShelf as s${name}`, 'baked/shelf.js') + from(at, `bake as b${name}`, 'baked/bake.js') + from(at, `RECIPES as r${name}`, 'baked/recipes.js')
+    + `const ${name} = { createShelf: s${name}, bake: b${name}, RECIPES: r${name} };\n`;
+  const other = !opt.against || opt.against === 'plain' ? 'const before = {};' : `${from(opt.against, 'createAudio', 'audio.js')}${bakedOf(opt.against, 'baked')}const before = { make: createAudio, baked };`;
+  const script = await pageScript(`import { install } from './soundgame.js';\n${bakedOf(root, 'here')}${other}\ninstall(here, before);`);
   const page = await watched(browser, problems);
   await page.addScriptTag({ content: script });
   await page.evaluate(measurer);
@@ -120,7 +124,7 @@ async function check(page, of) {
       const sides = i.sided && opt.takes && which !== 'now' ? ['compact', 'hegemony', 'bloom', 'rogue'] : [undefined];
       for (const take of takes) for (const stage of stages) for (const side of sides) {
         const options = { ...(take && { take }), ...(stage !== undefined && { stage }), ...(side && { side }) };
-        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.seconds ?? (i.music ? 24 : i.held ? 3 : 0), label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
+        jobs.push({ id: i.id, group: i.group, which, options, over: opt.against === 'plain' ? 0.4 : 0.1, seconds: i.seconds ?? (i.music ? 24 : i.held ? 3 : 0), label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
       }
     }
   }
@@ -197,18 +201,18 @@ async function live() {
     const tab = await openPage(browser, builtPage(), { size: [1280, 800], ratio: 1, scripts: [counted] });
     /** What the sound does over the next half second. */
     const now = async () => {
-      const read = () => tab.evaluate(() => ({ made: __sound.made.length, ticks: __sound.ticks, state: __sound.made.at(-1)?.state ?? 'none', at: __sound.made.at(-1)?.currentTime ?? 0 }));
+      const read = () => tab.evaluate(() => ({ made: __sound.made.length, ticks: __sound.ticks, states: __sound.made.map((c) => c.state), at: __sound.made.map((c) => c.currentTime) }));
       const a = await read();
       await tab.waitForTimeout(500);
       const b = await read();
-      return { made: b.made, state: b.state, runs: b.at > a.at, ticks: b.ticks - a.ticks };
+      return { made: b.made, state: b.states.join(' ') || 'none', runs: b.at.some((t, i) => t > (a.at[i] ?? 0)), ticks: b.ticks - a.ticks };
     };
     const want = async (where, made, runs, ticks) => {
       const s = await now(), ok = s.made === made && s.runs === runs && (ticks ? s.ticks > 5 : s.ticks === 0);
       console.log(`${where.padEnd(44)} ${s.made} made, ${s.state}, ${s.runs ? 'running' : 'still'}, ${s.ticks} ticks in half a second${ok ? '' : '   WRONG'}`);
       if (!ok) problems.push(`${where}: wanted ${made} made, ${runs ? 'running' : 'still'}, ${ticks ? 'ticking' : 'no ticks'}`);
     };
-    const slide = (name, to) => tab.evaluate(([n, v]) => { const s = document.querySelector(`#volume [name=${n}]`); s.value = v; s.dispatchEvent(new Event('input')); }, [name, to]);
+    const slide = (name, to) => tab.evaluate(([n, v]) => { const s = document.getElementById(`set-${n}`); s.value = v; s.dispatchEvent(new Event('input')); }, [name, to]);
     /** A level of the hull bought in the Shop, with the credits for it or without. */
     const buyHull = (credits) => tab.evaluate((c) => {
       starwake.progress.credits = c;
@@ -228,28 +232,32 @@ async function live() {
     await want('turned on, flying', 1, true, true);
     await tab.keyboard.press('Escape');
     await want('paused', 1, false, false);
+    await tab.click('#btn-settings');
+    await want('the settings page', 1, false, false);
     await slide('music', 60);
-    await want('paused, the music slider moved', 1, true, true);
-    await tab.waitForTimeout(2000);
-    await want('and 2 s on', 1, false, false);
-    await slide('effects', 60);
-    await want('paused, the effects slider moved', 1, true, false);
+    await want('its music slider moved', 2, true, true);
+    await tab.waitForTimeout(3500);
+    await want('and 3.5 s on', 2, false, false);
+    await slide('yours', 60);
+    await want('the slider of your weapons moved', 2, true, false);
     await tab.waitForTimeout(2200);
-    await want('and 2 s on', 1, false, false);
+    await want('and 2 s on', 2, false, false);
+    await tab.keyboard.press('Escape');
+    await want('back at the pause screen', 2, false, false);
     await tab.click('#btn-resume');
-    await want('flying again', 1, true, true);
+    await want('flying again', 2, true, true);
     await setScene(tab, SCENES.warp);
-    await want('the route', 1, true, true);
+    await want('the route', 2, true, true);
     await tab.evaluate(() => __hide(true));
-    await want('the route, on a hidden tab', 1, false, false);
+    await want('the route, on a hidden tab', 2, false, false);
     await tab.evaluate(() => __hide(false));
-    await want('and back', 1, true, true);
+    await want('and back', 2, true, true);
     await tab.keyboard.press('KeyM');
-    await want('turned off', 1, false, false);
+    await want('turned off', 2, false, false);
     await tab.keyboard.press('KeyM');
-    await want('and on again', 2, true, true);
+    await want('and on again', 3, true, true);
     await tab.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
-    await want('the run over', 2, false, false);
+    await want('the run over', 3, false, false);
     await tab.reload();
     await tab.waitForFunction(() => window.starwake?.sim);
     await want('loaded with the sound on', 0, false, false);
@@ -264,7 +272,7 @@ async function live() {
     await tab.waitForTimeout(2200);
     await want('and 2 s on', 1, false, false);
     const kept = await tab.evaluate(() => JSON.stringify(starwake.audio.volume));
-    if (kept !== '{"music":0.6,"effects":0.6,"off":false}') problems.push(`the volume was not kept: ${kept}`);
+    if (kept !== JSON.stringify({ ...normal({ off: false }), music: 0.6, yours: 0.6 })) problems.push(`the volume was not kept: ${kept}`);
     await launch(tab);
     await setScene(tab, SCENES.space);
     await tab.evaluate(() => { starwake.loop.setPaused(false); });
@@ -367,7 +375,7 @@ function measurer() {
     const { data: [l, r], rate, seconds } = await rendered(job), n = l.length;
     let peak = 0, sum = 0;
     for (let i = 0; i < n; i++) { peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i])); sum += l[i] + r[i]; }
-    const wl = weighted(l), wr = weighted(r), secs = job.seconds ? 3 : 0.1;
+    const wl = weighted(l), wr = weighted(r), secs = job.seconds ? 3 : job.over;
     const loudest = (secs, wl, wr) => {
       const w = Math.floor(secs * rate), hop = Math.floor(w / 4);
       let best = 0;

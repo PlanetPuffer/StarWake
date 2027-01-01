@@ -60,7 +60,7 @@ export function diggerOf(draw, n = 1, taken = -1) {
  * The diggers of `packs` (packs.js). `list`: all of theirs that live on the ground, each `{ ship, room, digger? }`; `lane(lane, far, i)`: the place so far along it; `whole(pack)`, `ways` as packs.js has them;
  * `hits(ship, on, harm, way)`: what a bite does; `rng`: their own stream.
  */
-export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane: along, whole, ways, rng }) {
+export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, cars, lane: along, whole, ways, rng }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), R = DIGGER.radius;
   const drilled = []; // { n, on, x, y, z, yaw, worked }: of each, the `n`th; what, where its middle stood and how it faced as the scar began, and the seconds worked there since
   const tells = (b, what, more) => emit({ type: 'digger', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw, ...more });
@@ -80,12 +80,15 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
 
   /** Whether what is left of a bulwark lies at (x, z). */
   const inWreck = (x, z) => wrecks.some(({ ship: { flight: { position: p }, radius } }) => hypot2(p.x - x, p.z - z) < R + radius + 1);
+  /** Whether one that drives for the base stands within `more` of its reach of (x, z), or is going to. */
+  const carAt = (x, z, more) => cars.some(({ ship, climbs, to }) => { const at = climbs > 0 ? to : ship.flight.position; return hypot2(at.x - x, at.z - z) < R + ship.radius + more; });
   /** Whether nobody stands within its reach of (x, z): theirs, yours, or what drives and lies on your ground. */
   function clearOf(b, x, z) {
     const off = (e, reach) => !e.alive || hypot2(e.flight.position.x - x, e.flight.position.z - z) > R + reach || Math.abs(e.flight.position.y - high(x, z)) > 30;
     for (const o of list) if (o !== b && !o.ship.under && !off(o.ship, o.digger ? R + 1 : o.ship.radius + 1)) return false;
     if (inWreck(x, z)) return false;
     for (const { e, kind } of ground.marks) if (kind === 'car' && !off(e, e.radius + 1)) return false;
+    if (carAt(x, z, 1)) return false;
     if (!off(sim.player, sim.player.radius + 1)) return false;
     for (const e of sim.wing) if (!off(e, e.radius + 1)) return false;
     return true;
@@ -151,7 +154,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     for (const o of list) if (o !== b && o.digger && o.ship.alive && o.door && hypot2(o.door.x - d.x, o.door.z - d.z) < 2 * R + 1) return true;
     for (let back = 0; ; back = Math.min(d.back, back + 6)) {
       const x = d.x - d.dx * back, z = d.z - d.dz * back;
-      if (inWreck(x, z) || list.some((o) => o.bulwark && o.ship.alive && onWayOf(o, x, z))) return true;
+      if (inWreck(x, z) || carAt(x, z, 1) || list.some((o) => o.ship.alive && ((o.bulwark && onWayOf(o, x, z)) || (o.skyguard && o.phase !== 'goes' && hypot2(o.ship.flight.position.x - x, o.ship.flight.position.z - z) < R + 10)))) return true;
       if (back >= d.back) return false;
     }
   }
@@ -216,6 +219,11 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     }
     return false;
   }
+  /** Whether one that drives for the base is before it as it goes straight for its door, or back from there. */
+  function carBefore(b) {
+    const p = b.ship.flight.position, back = b.off ? -1 : 1, sx = -back * Math.sin(b.yaw), sz = -back * Math.cos(b.yaw);
+    return cars.some(({ ship, climbs }) => { const dx = ship.flight.position.x - p.x, dz = ship.flight.position.z - p.z, far = hypot2(dx, dz); return climbs === 0 && far < R + ship.radius + 2 && dx * sx + dz * sz > far * 0.5; });
+  }
   /** It rolls for (x, z), at most `pace` a second, turning as it goes: by the way it points, never to a side. True once it is there. */
   function rollsTo(b, x, z, pace, dt, round = true) {
     const { ship } = b, p = ship.flight.position;
@@ -232,12 +240,14 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     stands(b, may ? nx : p.x, may ? nz : p.z, dt);
     return false;
   }
+  /** The place `far` along its lane, or beside what stands on that. */
+  const offBodies = (b, far) => ways.beside(b.pack, along(b.pack.lane, far, b.i), b.ship.flight.position);
   /** …along its lane, to `far` along it: it steers for a place a little ahead of where it has got to there. */
   function rollsOn(b, far, pace, dt) {
-    const p = b.ship.flight.position, at = along(b.pack.lane, b.far, b.i), off = hypot2(at.x - p.x, at.z - p.z);
+    const p = b.ship.flight.position, at = offBodies(b, b.far), off = hypot2(at.x - p.x, at.z - p.z);
     b.i = at.i;
     if (b.far >= far && off < 1) return true;
-    const { x, z } = along(b.pack.lane, Math.min(far, b.far + LEADS), b.i);
+    const { x, z } = offBodies(b, Math.min(far, b.far + LEADS));
     rollsTo(b, x, z, pace, dt);
     if (off < LEADS) b.far = Math.min(far, b.far + pace * dt);
     return false;
@@ -306,8 +316,14 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
     under(b, dt) {
       const { lane } = b.pack, wall = lane.went[lane.breach], inner = wall + WALL_HALF + R + 2, last = lane.went.at(-1);
       b.spin += SPINS * dt;
-      const go = DIGGER.down * dt, left = (b.up >= 0 ? b.up : last) - b.far;
-      b.far += Math.sign(left) * Math.min(Math.abs(left), go);
+      const go = DIGGER.down * dt, p = b.ship.flight.position, on = along(lane, b.far, b.i), dx = on.x - p.x, dz = on.z - p.z, off = hypot2(dx, dz);
+      if (off > go) { // (it went under beside what stood on its lane: back to that first, at the same pace)
+        b.yaw = Math.atan2(-dx, -dz);
+        stands(b, p.x + dx / off * go, p.z + dz / off * go, dt, false);
+        return;
+      }
+      const left = (b.up >= 0 ? b.up : last) - b.far;
+      b.far += Math.sign(left) * Math.min(Math.abs(left), go - off);
       const { x, z, i, nx, nz } = along(lane, b.far, b.i);
       b.i = i;
       b.yaw = Math.atan2(-nz, nx);
@@ -350,7 +366,7 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       const { lane } = b.pack, p = b.ship.flight.position, pace = b.out ? DIGGER.slow : DIGGER.speed;
       if (b.on && !b.on.alive) b.on = b.door = null;
       if (b.off) { // (it backs away from where it drilled, to open ground)
-        if (rollsTo(b, b.off.x, b.off.z, pace, dt, false)) b.off = null;
+        if (carBefore(b) || rollsTo(b, b.off.x, b.off.z, pace, dt, false)) b.off = null;
         return;
       }
       if (!b.on) {
@@ -365,6 +381,10 @@ export function createDiggers({ sim, emit, hits }, { ground, list, wrecks, lane:
       if (!b.straight) {
         if (wall && b.far < before) rollsOn(b, before, pace, dt);
         else if (rollsTo(b, d.x - d.dx * d.back, d.z - d.dz * d.back, pace, dt)) b.straight = true;
+      } else if (carBefore(b)) { // (it looks for another way at it, or for something else)
+        stands(b, p.x, p.z, dt);
+        b.on = b.door = null;
+        b.look = LOOK;
       } else if (rollsTo(b, d.x, d.z, pace, dt, false)) { b.bite = DIGGER.bites; b.scar = null; to(b, 'drills', 'drills', { on: b.on.id, at: new Vector3(d.x + d.dx * R, p.y, d.z + d.dz * R) }); }
     },
     /** It lays itself flat on the face and turns; each bite is a share of what it does a second. */

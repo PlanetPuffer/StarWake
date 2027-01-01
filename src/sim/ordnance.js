@@ -56,6 +56,7 @@ export function createOrdnance(max = 160) {
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
+    sap: false,   // a flak shell of the Bloom's sky guard: its own light, small, and heard as its own
     puff: 0, // an ovarch's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
@@ -228,6 +229,7 @@ export function createOrdnance(max = 160) {
       s.for = spec.for ?? null;
       s.wall = spec.wall ?? false;
       s.quiet = spec.quiet ?? false;
+      s.sap = spec.sap ?? false;
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
       s.rack = spec.rack ?? false;

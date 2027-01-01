@@ -136,6 +136,54 @@ test('it drives through nothing that stands there, and stays where it is with no
   }
 });
 
+/** Two that drive on one line, each to the other's far side, `mates` ({ role }) by who was there first: how near they came, and when each was there. */
+function meet(first, second, apart = 120) {
+  const { sim, gun: a, from, watch } = range(first), b = sim.spawnGround(second, from.x + apart, from.z, 77, { guard: true }), got = [null, null];
+  const ends = [{ x: from.x + apart, z: from.z }, { x: from.x, z: from.z }], began = sim.time;
+  for (const [i, e] of [a, b].entries()) {
+    e.ai.home = { x: from.x + apart / 2, z: from.z };
+    if (e.role === 'repairrig') Object.assign(e.ai, { mode: 'go', patient: { alive: true, dmg: { hull: 1, hullMax: 1e9 }, hurtAt: Infinity, flight: { position: ends[i] } } });
+    else Object.assign(e.ai, { mode: 'pack', timer: 99 });
+    e.ai.drive.way.push({ ...ends[i] });
+  }
+  let near = Infinity;
+  watch(14, up(from), undefined, () => {
+    near = Math.min(near, flat(a.flight.position, b.flight.position));
+    for (const [i, e] of [a, b].entries()) if (!got[i] && flat(e.flight.position, ends[i]) < 4) got[i] = sim.time - began;
+  });
+  return { a, b, near, got, room: 0.75 * (a.plan.radius + b.plan.radius) };
+}
+
+test('one that drives stops short of who comes to stand in its way, and goes round him if he stays', () => {
+  for (const role of ['rocketcarrier', 'repairrig']) {
+    const { sim, gun, from, watch } = range(role, { seed: 3 }), patient = sim.spawnGround('battery', from.x + 80, from.z + 20, 5, { guard: true });
+    if (role === 'repairrig') patient.dmg.hull = patient.dmg.hullMax * 0.2;
+    else { gun.ai.mode = 'pack'; gun.ai.timer = 99; gun.ai.home = { x: from.x, z: from.z }; gun.ai.drive.way.push({ x: from.x + 50, z: from.z }); }
+    let there = null, near = Infinity, stood = 0, last = 0, hardest = 0;
+    watch(18, up(from, 300, 1500), undefined, () => {
+      const p = gun.flight.position, v = gun.flight.velocity;
+      if (!there && v.length() > 20 && flat(p, from) > 4) there = sim.spawnGround('fieldgun', p.x + (v.x / v.length()) * 24, p.z + (v.z / v.length()) * 24, 5, { guard: true });
+      if (there) { near = Math.min(near, flat(there.flight.position, p)); hardest = Math.max(hardest, last - v.length()); if (v.length() === 0) stood++; }
+      last = v.length();
+    });
+    assert.ok(there && near > 0.75 * (gun.plan.radius + there.plan.radius), `${role}: ${near} off him`);
+    assert.ok(stood > 0 && hardest < 4, `${role}: it brakes, ${hardest} at once`);
+    if (role === 'repairrig') assert.ok(patient.dmg.hull > patient.dmg.hullMax * 0.9, `it got to whom it was for: ${share(patient)}`);
+  }
+});
+
+test('two that meet head on never drive into each other, and both get on', () => {
+  const rigs = meet('repairrig', 'repairrig');
+  assert.ok(rigs.near > rigs.room, `two rigs: ${rigs.near}`);
+  assert.ok(rigs.got[0] < 12, `the first of them gets there: ${rigs.got}`);
+  assert.ok(flat(rigs.b.flight.position, rigs.a.flight.position) > 2 * rigs.room / 1.5 && rigs.b.ai.patient === null, 'the other made way');
+  for (const pair of [['rocketcarrier', 'repairrig'], ['repairrig', 'rocketcarrier'], ['rocketcarrier', 'rocketcarrier']]) {
+    const { near, got, room } = meet(...pair);
+    assert.ok(near > room, `${pair}: ${near}`);
+    assert.ok(got[0] < 12, `${pair}: ${got}`);
+  }
+});
+
 // ---------- the repair rig ----------
 
 /** A rig, and a `role` hurt to `share` of its hull `far` off. */

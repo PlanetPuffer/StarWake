@@ -12,6 +12,7 @@ import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { drawCaptured } from '../../src/gen/shipkit/captured.js';
 import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
 import { ARMY, wholeBell, wholePod } from '../../src/gen/shipkit/bloomarmy.js';
+import { GUARD_AXLE, GUARD_BORNE, GUARD_DRUM, SKYGUARD } from '../../src/gen/shipkit/skyguard.js';
 import { BULWARK, BULWARK_OVER, HOMES, RACKS, gateAt, lidAt } from '../../src/gen/shipkit/bulwark.js';
 import { BLADES, DIGGER, bladeAt } from '../../src/gen/shipkit/digger.js';
 import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
@@ -279,6 +280,10 @@ const ALL = [
   { name: 'army digger', travel: { turned: [0, 6.3] },
     pieces: { hub: { draw: DIGGER.hub }, ...Object.fromEntries(Array.from({ length: BLADES }, (_, i) => [`blade ${i}`, { draw: DIGGER.blade, on: 'hub' }])) },
     pose({ turned = 0 }, parts) { for (let i = 0; i < BLADES; i++) bladeAt(i, turned).decompose(parts[`blade ${i}`].position, parts[`blade ${i}`].quaternion, parts[`blade ${i}`].scale); } },
+  { name: 'army sky guard', ground: 0, travel: { lift: [-0.12, 1.32], rolled: [0, 6.3] }, // (its gun from the ground near by to nearly overhead; its drum round once)
+    pieces: { drum: { draw: SKYGUARD.drum }, ...Object.fromEntries([0, 1, 2].map((i) => [`rind ${i}`, { draw: SKYGUARD[`rind ${i}`], on: 'drum' }])), cradle: { draw: SKYGUARD.cradle }, 'half 1': { draw: SKYGUARD['half 1'], on: 'cradle' }, 'half -1': { draw: SKYGUARD['half -1'], on: 'cradle' }, gun: { draw: SKYGUARD.gun, on: 'half 1' }, light: { draw: SKYGUARD.light, on: 'cradle' } },
+    pose({ lift = 0, rolled = 0 }, parts) { parts.drum.position.y = GUARD_DRUM; parts.drum.rotation.x = -rolled; parts.cradle.position.y = GUARD_AXLE; parts.gun.rotation.x = lift; parts.light.position.y = 2 * GUARD_DRUM - 0.1 - GUARD_AXLE; parts.light.scale.y = -GUARD_BORNE - parts.light.position.y; },
+    allow: [{ kind: 'carried', part: 'cradle', why: 'it rides over its drum on the light between them, touching nothing, so the drum turns under it' }] },
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },
