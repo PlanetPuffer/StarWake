@@ -76,8 +76,8 @@ const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 const glides = ({ fly }) => fly.state === 'glide' && fly.act >= 1 && !fly.leaving;
 
 /**
- * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone, lies)`:
- * whether it may be begun at them, `alone` or with another, the lightning as a THREAD if it `lies`, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `shares`: the guns it takes one of, and so does another it may go with. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
+ * Its attacks. `when(c)`: whether it flies as that needs. `tell`: how long its warning is; `lasts`: how long it fires on after that. `can(c)`: whether it still has what it needs. `at(c, mark, taken, alone, lies, wait)`:
+ * whether it may be begun at them (for the volley, which begins well after the lightning it goes with, in `wait` s), `alone` or with another, the lightning as a THREAD if it `lies`, with a gun not in `taken`, which its own is then put in. `loose`: it goes for whoever is nearest, at no mark. `shares`: the guns it takes one of, and so does another it may go with. `begin(c, a)`, then `step(c, a, dt)`, false once it is over: a lost gun, a dead mark
  * or the fins shutting ends it, but not what already flies (`shots`: it is over once none of those is after anybody), and never a mark its gun cannot follow (see io.aims). `shuts`: which others would
  * shut its way out, and so never go with it. `from`: the first sector it is fought with in (any, without).
  */
@@ -132,7 +132,7 @@ export function attacks(io) {
     volley: {
       tell: VOLLEY[0].hold, lasts: VOLLEY[3].hold - VOLLEY[0].hold + FLASH, shuts: ['great', 'rockets'], when: glides,
       can: (c) => io.any(c, STEELS),
-      at: (c, mark, taken) => io.fans(c, mark, taken),
+      at: (c, mark, taken, _, __, wait) => io.fans(c, mark, taken, wait),
       begin(c, a) { const { fan } = c.arms; for (let k = 0; k < LANES.length; k++) if (fan.laid[k]) a.lines.push(io.line(c, a, LANES[k].gun, VOLLEY[k], fan.at[k], LANES[k].barrel)); io.swings(c, 0); },
       step(c, a, dt) { io.swings(c, a.t += dt); return io.flies(c, a); },
     },
@@ -209,7 +209,7 @@ function choices(rows, combos) {
   });
 }
 
-const _to = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _then = new Vector3(), _side = new Vector3(), _axis = new Vector3(), _turn = new Quaternion(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
+const _to = new Vector3(), _there = new Vector3(), _from = new Vector3(), _way = new Vector3(), _led = new Vector3(), _then = new Vector3(), _side = new Vector3(), _axis = new Vector3(), _turn = new Quaternion(), _q = new Quaternion(), _aim = { yaw: 0, pitch: 0 }, _mark = { flight: null }, _may = [], _taken = [], ORDER = Object.freeze([]);
 
 /** `world`: `sim`, `emit`, `rng`, `sees(c)`, `foes(each)` (every ship not yours that its fire meets) and `shock(who, harm, c)`. */
 export function createRogueGuns(world) {
@@ -236,10 +236,10 @@ export function createRogueGuns(world) {
     nose: (c, at) => noseClear(inHers(c, at, _to), c.arms.pose),
     /** The same of gun `i` or of the nose (-1). */
     sure: (c, i, at) => (i < 0 ? io.nose(c, at) : io.clear(c, i, at)),
-    /** Gun `i`, or the nose (-1), is laid on `at` in the world; or, with that out of its swing or its way there not clear, or not to be so in `wait` s as the ship flies on, it stays as it last lay on its ship. Where that is. */
+    /** Gun `i`, or the nose (-1), is laid on `at` in the world; or, with that out of its swing or its way there not clear, or not to be so in `wait` s as the ship flies on and turns, it stays as it last lay on its ship. Where that is. */
     aims(c, i, at, wait = 0) {
       const gun = i < 0 ? c.arms.nose : c.arms.guns[i];
-      if (io.sure(c, i, at) && (!wait || io.sure(c, i, _then.copy(at).addScaledVector(c.flight.velocity, -wait)))) gun.own.copy(inHers(c, gun.to.copy(at), _to));
+      if (io.sure(c, i, at) && (!wait || io.sure(c, i, io.onward(c, _then.copy(at), wait)))) gun.own.copy(inHers(c, gun.to.copy(at), _to));
       else inWorld(c, gun.to.copy(gun.own));
       return gun.to;
     },
@@ -376,18 +376,19 @@ export function createRogueGuns(world) {
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
       io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
     },
-    /** The volley's fan for `mark`, laid into `arms.fan` with the guns not in `taken`: whether two lanes of it or more are clear, now and as they are fired down. Those guns are then in there. */
-    fans(c, mark, taken) {
-      const { fan, guns } = c.arms, { position: p } = mark.flight, may = (i) => !c.gone.has(GUNS[i].name) && !guns[i].on && !taken.includes(i);
+    /** The volley's fan for `mark`, laid into `arms.fan` with the guns not in `taken`: whether two lanes of it or more are clear as it is begun, in `wait` s, and as they are fired down, the ship flying on and turning as it is. Those guns are then in there. */
+    fans(c, mark, taken, wait = 0) {
+      const { fan, guns } = c.arms, p = wait > 0 ? io.onward(c, fore.at(mark.flight, wait, _there), wait) : mark.flight.position, may = (i) => !c.gone.has(GUNS[i].name) && !guns[i].on && !taken.includes(i);
       const one = may(1), three = may(3);
       for (let n = 0; n < SHIFTS.length; n++) {
         const s = SHIFTS[n], on = s === 0 ? 3 : LANES.findIndex((l) => l.aside === -s); // (the lane that then lies on where it will be, and so when)
-        io.meets(c, LANES[on].gun, mark.flight, VOLLEY[on], VOLLEY[on].hold, _side);
+        io.meets(c, LANES[on].gun, mark.flight, VOLLEY[on], wait + VOLLEY[on].hold, _side);
+        if (wait > 0) io.onward(c, _side, wait);
         io.across(c, _side, _led);
         let clear = 0, free = true;
         for (let k = 0; k < LANES.length && free; k++) {
           const { gun, aside } = LANES[k], at = fan.at[k].copy(_side).addScaledVector(_led, (aside + s) * FAN.half);
-          fan.laid[k] = (gun === 1 ? one : three) && io.sure(c, gun, at) && io.sure(c, gun, _then.copy(at).addScaledVector(c.flight.velocity, -VOLLEY[k].hold));
+          fan.laid[k] = (gun === 1 ? one : three) && io.sure(c, gun, at) && io.sure(c, gun, io.onward(c, _then.copy(at), VOLLEY[k].hold));
           if (!fan.laid[k]) continue;
           clear++;
           _way.copy(at).sub(io.muzzle(c, gun, at, _from, LANES[k].barrel)).normalize();
@@ -582,7 +583,7 @@ export function createRogueGuns(world) {
   function begins(c, o, mark) {
     if (!has(c, o) || c.fly.stay - c.fly.since < o.needs) return false;
     _taken.length = 0;
-    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1, o.lies === o.parts[i])) return false;
+    for (let i = 0; i < o.parts.length; i++) if (!rows[o.parts[i]].at(c, mark, _taken, o.parts.length === 1, o.lies === o.parts[i], o.tell + i * o.apart - rows[o.parts[i]].tell)) return false;
     return true;
   }
   /** Puts into `_may` what may be begun at `mark` now of those together, or alone; with a charge in it or with none; only those it was `given`, or all. */
