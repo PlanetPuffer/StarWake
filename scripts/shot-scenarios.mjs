@@ -5188,7 +5188,7 @@ export const SCENARIOS = {
     ],
   },
   'rogue-cruiser': {
-    describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off, and back with plates over the holes",
+    describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off",
     steps: ({ side, sector }) => {
       const at = (state, more = '') => ({ dress: `Object.assign(ship.state, ${JSON.stringify({ engine: 0.3, ...state })}); ${more}` }), open = { act: 1, heat: [0.8, 0.8, 0.8] };
       const shot = (what, view, o) => CRUISER(what, 'sheath', view, o);
@@ -5200,7 +5200,27 @@ export const SCENARIOS = {
         ...shot('4-jets', [[330, 90, -260], [20, 0, 40], 46], at({ ...open, heat: [1, 0.3, 1], jets: [1, 0, 0.6] })),
         ...shot('5-point', [[78, 30, -262], [2, -3, -140], 36], at({ ...open, parted: 1, spark: 1 })),
         ...shot('6-off', [[230, 130, -200], [0, 0, 0], 46], at(open, "for (const p of ['fin 1', 'gun 4', 'prow']) ship.lose(p);")),
-        ...shot('7-back', [[230, 130, -200], [0, 0, 0], 46], at(open, "for (const p of ['fin 1', 'gun 4', 'prow', 'engine 2']) ship.patch(p); ship.scar([8.4, 2, -25]); ship.scar([7, 7.6, -9]);")),
+      ];
+    },
+  },
+  'rogue-cruiser-back': {
+    describe: "the rogues' cruiser as it comes back, a row of five: new, then one escape with plates against energy, two against solid shot, three against rockets, three against acid; shut and open, from ahead, the side and behind, and each near by",
+    steps: ({ side, sector }) => {
+      const five = [null, { escapes: 1, plated: 'energy' }, { escapes: 2, plated: 'kinetic' }, { escapes: 3, plated: 'explosive' }, { escapes: 3, plated: 'acid' }];
+      // All five stood in a row `apart` from the next, each as `act` has it: `along` x or z of the first's own frame.
+      const row = (along, apart, act, more = '') => ({ dress: `const five = ${JSON.stringify(five)}.map((back, i) => { const p = local(${along === 'x' ? `[(i - 2) * ${apart}, 0, 0]` : `[0, 0, (i - 2) * ${apart}]`}); if (!i) { ship.object.position.copy(p); return ship; } return sw.view.cruisers.add('sheath', { position: p, quaternion: turn }, back); });
+  for (const s of five) { Object.assign(s.state, ${JSON.stringify({ engine: 0.3, act, heat: [0.5 * act, 0.5 * act, 0.5 * act] })}); s.pose(); } ${more}` });
+      const shot = (what, view, o, star = 0.9) => CRUISER(what, 'sheath', view, { star, ...o });
+      return [
+        ...launchRun(side, sector),
+        ...[['shut', 0], ['open', 1]].flatMap(([is, act], i) => [
+          ...shot(`${i * 3 + 1}-${is}-ahead`, [[0, 190, -1300], [0, 0, 0], 32], row('x', 290, act)),
+          ...shot(`${i * 3 + 2}-${is}-side`, [[1400, 160, 0], [0, 0, 0], 32], row('z', 330, act), 1.6),
+          ...shot(`${i * 3 + 3}-${is}-behind`, [[0, 190, 1300], [0, 0, 0], 32], row('x', 290, act), 2.4),
+        ]),
+        ...[1, 2, 3, 4].map((n) => shot(`${n + 6}-near-${five[n].escapes}-${five[n].plated}`, [[(n - 2) * 600 + 230, 110, -190], [(n - 2) * 600, 0, 0], 50], row('x', 600, 0))).flat(),
+        ...shot('11-below-3-explosive', [[780, -170, -170], [600, 0, 0], 50], row('x', 600, 0), 0.6),
+        ...shot('12-off-3-explosive', [[830, 120, 210], [600, 0, 40], 50], row('x', 600, 1, "five[3].lose('engine 2');"), 2.2),
       ];
     },
   },

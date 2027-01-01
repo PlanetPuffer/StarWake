@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { DYING } from '../gen/cruiserplan.js';
 import { BREAKS, ENGINES, FINS, GUNS, LENGTH, PART, PRONGS, UNIT, finFrame, footOf, frame, standing } from '../gen/roguecruiserplan.js';
-import { HEATS, PAINTS, PALETTE, rogueCruiser, roughPlate } from '../gen/shipkit/roguecruiser.js';
+import { HEATS, PAINTS, PALETTE, rogueCruiser } from '../gen/shipkit/roguecruiser.js';
 import { PARTS, SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { WOUNDS } from '../gen/shipkit/spots.js';
@@ -84,7 +84,9 @@ function lightParts(m, own) {
   m.customProgramCacheKey = () => 'ship-kit-rogue-cruiser';
 }
 
-const shapes = {};
+let shapes = { of: '' }; // near under true and far under false, as she looks by the one memory she was last made for (`of`)
+/** What she looks like by what she remembers of you (sim/roguecruiserback.js), as one word. */
+export const looksBy = (back) => (back?.escapes ? `${back.escapes} ${back.plated ?? ''}` : '0');
 /** The triangles of each part that comes off, with all that rides on it, by name, in the shape's own corners. */
 function piecesOf({ geometry, parts }) {
   const { part, position } = geometry.attributes, lists = new Map(Object.values(PART).filter((p) => p.off).map((p) => [p.name, []]));
@@ -97,18 +99,21 @@ function piecesOf({ geometry, parts }) {
     return [name, out];
   }));
 }
-/** Her shape made, near and far, if it is not yet: a generator, a slice at a time. */
-export function* rogueCruiserSteps() {
+/** Her shape by what she remembers of you, near and far, made if it is not what was made last: a generator, a slice at a time. */
+export function* rogueCruiserSteps(back) {
+  const now = { of: looksBy(back) };
+  if (shapes.of === now.of) return;
   for (const fine of [true, false]) {
-    if (shapes[fine]) continue;
     const k = createKit({ fine });
-    rogueCruiser(k);
+    rogueCruiser(k, back ?? undefined);
     yield;
     const geometry = yield* k.finishSteps();
-    shapes[fine] = { geometry, parts: k.parts, engines: k.engines, flames: flamesOf(k.engines, { fine }) };
+    now[fine] = { geometry, parts: k.parts, engines: k.engines, flames: flamesOf(k.engines, { fine }) };
     yield;
-    if (fine) shapes[fine].pieces = piecesOf(shapes[fine]);
   }
+  now.pieces = piecesOf(now.true);
+  for (const g of [shapes.true?.geometry, shapes.false?.geometry, ...(shapes.pieces?.values() ?? [])]) g?.dispose();
+  shapes = now;
 }
 
 /** A jet as it leaves a flat mouth, along +Z from 0 to 1, one unit wide and high at its mouth and nowhere more: a sleeve, open at both ends, narrowing. */
@@ -203,14 +208,14 @@ export function stumpAt(p, act, lean, out) {
 const _stump = frame(), _turn = new THREE.Quaternion();
 
 /**
- * One rogues' cruiser as an `object` to place in the world. `state` says what she is doing (restOf); `pose()` stands her so. `lose(name)`: a part of her
- * plan is shot off, its stump bare; `patch(name)`: it is, and rough plates are nailed over that; `scar(at)`: her plate burnt and holed there, as she stands shut (a hit on a part that has moved is taken back to where that lies shut first; in her own
+ * One rogues' cruiser as an `object` to place in the world, looking as she does by `back`, what she remembers of you. `state` says what she is doing (restOf); `pose()` stands her so. `lose(name)`: a part of her
+ * plan is shot off, its stump bare; `scar(at)`: her plate burnt and holed there, as she stands shut (a hit on a part that has moved is taken back to where that lies shut first; in her own
  * drawing), WOUNDS of them at most. `hurt(name, velocity)`: that part is shot off as she goes so (world), and comes away as a piece of its own,
  * its stump burning; `worn(name)`: it is badly hurt, and smokes; `breakUp()`: she dies from now, coming apart DYING seconds on. `update(dt, eye, blast)` each frame, `blast(at, size)` called for each blast then due. `draws`, how many meshes she is drawn in.
  */
-export function createRogueCruiser() {
-  for (const _ of rogueCruiserSteps()); // made at once if it was not made before
-  const { true: fine, false: far } = shapes, paints = { ...paintsOf(PALETTE), ...PAINTS };
+export function createRogueCruiser(back) {
+  for (const _ of rogueCruiserSteps(back)); // made at once if it was not made before
+  const { true: fine, false: far, pieces } = shapes, looks = looksBy(back), paints = { ...paintsOf(PALETTE), ...PAINTS };
   const ship = assembleKitShip(fine, { palette: PALETTE, paints, radius: FLAME.radius, flame: FLAME.base }), { object, hull, moves } = ship;
   const parts = fine.parts.map((p) => p.name), lit = new Array(PARTS).fill(-1), hue = Array.from({ length: PARTS }, () => new THREE.Color(0, 0, 0)), u = hull.material.userData.u;
   lightParts(hull.material, {
@@ -227,10 +232,6 @@ export function createRogueCruiser() {
   const state = restOf(), gone = new Set(), fires = createFires(object, fine.engines);
   object.name = 'cruiser sheath';
   object.scale.setScalar(UNIT);
-  for (const p of fine.parts) { // no plate over a hole there is not
-    const plate = roughPlate(p.name);
-    if (plate) plated(plate, false);
-  }
   let time = 0, scars = 0, dying = -1;
   const loose = [], halves = [], smokes = [], stand = () => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(FIRE, FIRE, FIRE) });
   const hearth = () => ({ mesh: stand(), wind: new THREE.Vector3(0.1, 0.35, 0.95).normalize(), age: 0, tongues: [], trails: [] }), whole = hearth(), burning = [whole];
@@ -260,7 +261,7 @@ export function createRogueCruiser() {
   object.add(torn);
   const smoking = new Set();
   function goes(name, velocity) {
-    const i = partOf(name), p = PART[name], mesh = frozen(fine.pieces.get(name)), mid = new THREE.Vector3();
+    const i = partOf(name), p = PART[name], mesh = frozen(pieces.get(name)), mid = new THREE.Vector3();
     standing(p, state.act, state.lean, mid, _turn);
     const n = loose.length, way = new THREE.Vector3(mid.x, mid.y, 0);
     if (way.lengthSq() < 4) way.set(0.5, 0.8, 0); // (off her middle line: out to a side)
@@ -313,7 +314,6 @@ export function createRogueCruiser() {
     apart();
     for (const z of BREAKS) from(z, LARGE);
   }
-  function plated({ stock, part }, on) { if (part) moves.hide(part, !on); else moves.stock(stock, on ? 1 : 0); }
   function pose() {
     fins.forEach((i, f) => { lit[i] = state.heat[f]; });
     bores.forEach((i, g) => { lit[i] = state.bores[g]; });
@@ -323,7 +323,7 @@ export function createRogueCruiser() {
   }
   pose();
   return {
-    design: ROGUE_CRUISER, plan: { side: 'rogue' }, object, hull, state, u, pose, fires: burning, gone, loose,
+    design: ROGUE_CRUISER, plan: { side: 'rogue' }, looks, object, hull, state, u, pose, fires: burning, gone, loose,
     get draws() { return object.children.filter((o) => o.visible).length; },
     get apart() { return halves.length > 0; },
     hurt(name, velocity) {
@@ -340,7 +340,6 @@ export function createRogueCruiser() {
     },
     breakUp() { if (dying < 0) dying = 0; },
     lose(name) { partOf(name); gone.add(name); moves.hide(name); },
-    patch(name) { partOf(name); gone.add(name); moves.hide(name); const plate = roughPlate(name); if (plate) plated(plate, true); },
     scar([x, y, z], open = 1) {
       if (scars >= WOUNDS) return;
       ship.wounds[scars].set(x, y, z);

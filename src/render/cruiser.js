@@ -17,7 +17,7 @@ import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
 import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearSteps, wearUniforms } from './worn.js';
 import { driftLeft } from '../sim/wreck.js';
-import { ROGUE_CRUISER, createRogueCruiser, rogueCruiserSteps } from './roguecruiser.js';
+import { ROGUE_CRUISER, createRogueCruiser, looksBy, rogueCruiserSteps } from './roguecruiser.js';
 import { createWreckFire } from './wreckfire.js';
 
 const WOUNDS = 13;             // the most places a hull burns at: every part of the Vigil's, and the blasts it dies by
@@ -307,20 +307,21 @@ export function createCruisers(root, effects, sun) {
   const fires = () => (fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun));
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
   // `prepare('sheath')` is asked for only while a sector loads (its single steps take up to 0.1 s), never in flight; the debug key may hitch.
-  function* prepare(design) {
+  function* prepare(design, back) {
     if (design !== ROGUE_CRUISER) { for (const fine of [true, false]) yield* shapeSteps(design, fine); return; }
-    if (waits) return;
-    yield* rogueCruiserSteps();
-    if (waits) return; // (made meanwhile)
-    waits = createRogueCruiser();
+    if (waits?.looks === looksBy(back)) return;
+    yield* rogueCruiserSteps(back);
+    waits?.dispose(); // (made for another memory)
+    waits = createRogueCruiser(back);
     waits.object.visible = false;
     waits.object.userData.waits = fires().mesh.userData.waits = true;
     root.add(waits.object);
   }
   return {
     ships,
-    add(design, { position, quaternion }) {
-      const ship = design === ROGUE_CRUISER ? waits ?? createRogueCruiser() : createCruiser(design);
+    add(design, { position, quaternion }, back) {
+      if (design === ROGUE_CRUISER && waits && waits.looks !== looksBy(back)) { waits.dispose(); waits = null; }
+      const ship = design === ROGUE_CRUISER ? waits ?? createRogueCruiser(back) : createCruiser(design);
       if (ship === waits) waits = null;
       ship.object.visible = true;
       ship.object.userData.waits = false;
