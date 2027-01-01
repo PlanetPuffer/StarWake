@@ -7,6 +7,9 @@ import * as THREE from 'three';
 const TRAILS = 48;       // the cap's 24, a blown frame's 8 and those still fading
 const POINTS = 22;       // a ribbon's points, its head first…
 const SPACING = 4.2;     // …a new one each time its head has flown this far
+const BETWEEN = 3;       // steps it is drawn in from one point to the next, on a curve through them, so that it bends and has no corners
+const STEPS = (POINTS - 1) * BETWEEN + 1;
+const THINS = 6;         // its last points, over which it thins to nothing however short it still is
 const FADES = 0.6;       // seconds a ribbon takes to go once its missile has
 const LOOSE = 1.5;       // seconds a loose missile corkscrews before it is gone
 const RIPPLE = [0, 0.16, 0.3, 0.46, 0.66, 0.9]; // when a full frame's blasts go (an empty one: the first alone)
@@ -25,7 +28,7 @@ void main() {
   vec3 d = (modelViewMatrix * vec4(along, 0.0)).xyz;
   vec3 across = cross(d, p.xyz);
   float l = length(across);
-  float wide = max(broad * mix(0.65, 1.8, age), -p.z * 0.0016);
+  float wide = max(broad * mix(0.55, 1.8, age), -p.z * 0.0016);
   if (l > 1e-5) p.xyz += across / l * side * wide;
   vAge = age;
   vSide = side;
@@ -41,15 +44,15 @@ varying float vAge;
 varying float vSide;
 varying float vLeft;
 void main() {
-  float soft = (1.0 - vSide * vSide) * vLeft;
-  float head = max(0.0, 1.0 - vAge * 4.5);
-  float a = (1.0 - vAge) * 0.55 * soft;
+  float soft = 1.0 - vSide * vSide, old = max(0.0, 1.0 - vAge), head = max(0.0, 1.0 - vAge * 4.5);
+  soft *= soft * vLeft;
+  float a = old * old * 0.5 * soft;
   gl_FragColor = vec4(smoke * a + hot * head * head * soft, a);
   #include <colorspace_fragment>
 }`;
 
 export function createRibbons(scene, effects) {
-  const n = TRAILS * POINTS * 2;
+  const n = TRAILS * STEPS * 2;
   const geometry = new THREE.BufferGeometry();
   const attribute = (name, size) => {
     const a = new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
@@ -60,8 +63,8 @@ export function createRibbons(scene, effects) {
   const side = attribute('side', 1);
   for (let i = 0; i < n; i++) side.array[i] = i % 2 ? 1 : -1;
   const index = [];
-  for (let t = 0; t < TRAILS; t++) for (let i = 0; i < POINTS - 1; i++) {
-    const a = (t * POINTS + i) * 2;
+  for (let t = 0; t < TRAILS; t++) for (let i = 0; i < STEPS - 1; i++) {
+    const a = (t * STEPS + i) * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
   geometry.setIndex(index);
@@ -120,33 +123,44 @@ export function createRibbons(scene, effects) {
   }
 
   const written = [position, along, age, left, broad];
-  const way = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3();
+  const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+  /** Which way trail `t` runs at its point `k`, toward its head. */
+  const runs = (t, k, out) => out.subVectors(t.points[Math.max(0, k - 1)], t.points[Math.min(t.count - 1, k + 1)]).normalize();
 
   function write() {
     let drawn = 0;
     for (const t of trails) {
       if (t.going <= 0) continue;
-      for (let i = 0; i < POINTS; i++) {
-        const k = Math.min(i, t.count - 1);
-        const at = t.points[k];
-        way.subVectors(t.points[Math.max(0, k - 1)], t.points[Math.min(t.count - 1, k + 1)]);
+      const last = t.count - 1, gone = 1 - t.going;
+      const since = Math.min(1, t.points[0].distanceTo(t.points[1]) / (SPACING * t.broad)); // how far its head is past its newest point: it ages by what it has flown, not a point at a time
+      const ends = last - (t.count === POINTS ? since : 0);
+      let long = 0;
+      for (let i = 0; i < STEPS; i++) {
+        const k = Math.min(last - 1, Math.floor(i / BETWEEN)), u = Math.min(1, i / BETWEEN - k);
+        if (i === k * BETWEEN) { runs(t, k, from); runs(t, k + 1, to); long = t.points[k].distanceTo(t.points[k + 1]); }
+        // A curve through both its points, which runs `from` and `to` there.
+        at.lerpVectors(t.points[k], t.points[k + 1], u * u * (3 - 2 * u)).addScaledVector(from, -long * u * (1 - u) * (1 - u)).addScaledVector(to, long * u * u * (1 - u));
+        way.lerpVectors(from, to, u);
+        const old = (k === 0 ? u * since : k - 1 + u + since) / (POINTS - 1);
+        const stays = t.going * smooth((ends - k - u) / Math.min(THINS, last)) * (gone > 0 ? smooth(old / gone) : 1); // (its motor stopped, it goes from the front)
         for (let s = 0; s < 2; s++) {
-          const v = (drawn * POINTS + i) * 2 + s;
+          const v = (drawn * STEPS + i) * 2 + s;
           position.setXYZ(v, at.x, at.y, at.z);
           along.setXYZ(v, way.x, way.y, way.z);
-          age.array[v] = k / (POINTS - 1);
-          left.array[v] = t.going;
+          age.array[v] = old;
+          left.array[v] = stays;
           broad.array[v] = t.broad;
         }
       }
       drawn++;
     }
     mesh.visible = drawn > 0;
-    geometry.setDrawRange(0, drawn * (POINTS - 1) * 6);
-    for (const at of written) {
-      at.clearUpdateRanges();
-      at.addUpdateRange(0, drawn * POINTS * 2 * at.itemSize);
-      at.needsUpdate = true;
+    geometry.setDrawRange(0, drawn * (STEPS - 1) * 6);
+    for (const each of written) {
+      each.clearUpdateRanges();
+      each.addUpdateRange(0, drawn * STEPS * 2 * each.itemSize);
+      each.needsUpdate = true;
     }
   }
 

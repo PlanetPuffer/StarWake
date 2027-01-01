@@ -12,10 +12,11 @@ const { r: R, long: LONG, shell: SHELL, rounds: ROUNDS } = GREAT_BODY;
 const SMALL = Object.freeze({ r: 0.72, long: 4.2, rounds: [[0, 0.02, 'accent'], [0.03, 0.42, 'accent'], [0.12, 0.8, 'accent'], [0.26, 1, 'body'], [0.72, 1, 'dark'], [0.78, 1, 'accent'], [0.86, 1, 'dark'], [1, 0.74, 'soot'], [1, 0.02, 'soot']] });
 /** The fires, all narrower than what they drive: the glow at a tail, across, and how wide a ribbon is (half of it, where it is young). */
 export const GREAT_FIRE = Object.freeze({ glow: 7.5, ribbon: 2.6 }), SMALL_FIRE = Object.freeze({ glow: 1.2, ribbon: 0.36 });
+const CATCHES = 0.3; // s it drops and swings round before its motor lights
 /** The shell parting: how long it is seen (s), how fast its pieces go out (u/s) and turn (radians a second), how soon they fall behind; the flash, across. */
 const PARTS = Object.freeze({ lasts: 0.65, out: 17, turn: 1.9, drag: 1.1, flash: 13 });
-/** Its warning: the light at its nose while the cradle has it lit, across as it begins and as it goes, and how far ahead of the missile's middle. */
-const WARNS = Object.freeze({ from: 8, to: 24, ahead: LONG / 2 + 0.5 }), LAMP = new THREE.Color(3.2, 1.3, 0.25);
+/** Its warning: the light at its nose while the cradle has it lit, across as it begins and as it goes, how far ahead of the missile's middle, and how far that comes down out of its cradle meanwhile (gen/shipkit/destroyers.js `missile`). */
+const WARNS = Object.freeze({ from: 4, to: 2 * R, ahead: LONG / 2 + 0.5, down: Object.freeze([0, -13, -6]) }), LAMP = new THREE.Color(1.9, 0.72, 0.13);
 const FILL = 0.36; // how much of its paint shows with no light on it, as the destroyer's (gen/shipkit/destroyers.js)
 const FIRE = new THREE.Color(3, 1.45, 0.5), FLASH = new THREE.Color(3.2, 1.9, 0.9);
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _turn = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -86,12 +87,13 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
       if (mesh.count === mesh.instanceMatrix.count) return;
       lay(o.vel, _q);
       mesh.setMatrixAt(mesh.count++, _m.compose(o.pos, _q, _s.setScalar(1)));
-      if (o.big) fire(o, LONG, GREAT_FIRE); else fire(o, SMALL.long, SMALL_FIRE);
+      if (o.big) { if (o.life < GREAT_MISSILE.life - CATCHES) fire(o, LONG, GREAT_FIRE); } else fire(o, SMALL.long, SMALL_FIRE);
     },
     /** `ship` has one lit in its cradle, `t` s from leaving it. */
     lights({ flight: { position, quaternion }, attacks: { cradle: { t } } }) {
-      _p.fromArray(GREAT_MISSILE.from); _p.z -= WARNS.ahead;
-      effects.flame(_p.applyQuaternion(quaternion).add(position), LAMP, WARNS.to + (WARNS.from - WARNS.to) * (t / GREAT_MISSILE.light), 0.04);
+      const left = t / GREAT_MISSILE.light;
+      _p.fromArray(GREAT_MISSILE.from).addScaledVector(_s.fromArray(WARNS.down), -left); _p.z -= WARNS.ahead;
+      effects.flame(_p.applyQuaternion(quaternion).add(position), LAMP, WARNS.to + (WARNS.from - WARNS.to) * left, 0.04);
     },
     /** One opens at `pos`, on its way `dir`. */
     opens({ pos, dir }) {

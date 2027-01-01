@@ -79,14 +79,16 @@ test('the cradle lights for 1.2 s as it comes down, is empty while the missile f
   assert.equal(d.view().spent, 0);
 });
 
-test('a light grows ahead of its nose, as it hangs there, while the cradle has it lit', () => {
+test('a light no wider than it is grows at its nose, and comes down with it, while the cradle has it lit', () => {
   const sizes = [], at = new THREE.Vector3(), { great } = alone(createOrdnance(1), { ...flat, flame: (p, c, size) => { at.copy(p); sizes.push(size); } });
   const ship = { flight: { position: new THREE.Vector3(10, 0, 0), quaternion: new THREE.Quaternion() }, attacks: { cradle: { t: GREAT_MISSILE.light } } };
   great.lights(ship);
+  const high = at.y;
   ship.attacks.cradle.t = 0;
   great.lights(ship);
   const [x, y, z] = GREAT_MISSILE.from;
-  assert.ok(sizes[1] > 2 * sizes[0] && at.x === 10 + x && at.y === y && at.z < z - GREAT_BODY.long / 2, `${sizes} at ${at.toArray()}`);
+  assert.ok(high > at.y + 10, `${high} down to ${at.y}`);
+  assert.ok(sizes[1] > 2 * sizes[0] && sizes[1] <= 2 * GREAT_BODY.r && at.x === 10 + x && at.y === y && at.z < z - GREAT_BODY.long / 2, `${sizes} at ${at.toArray()}`);
 });
 
 test('it flies, opens in six round its engine, and the six fly on; each is drawn once, and nothing of it stays', () => {
