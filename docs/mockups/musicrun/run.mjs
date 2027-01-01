@@ -13,9 +13,9 @@ import { ALONE, CHASE, CHASE_HOME, SYNTHS } from '../themestyles/tunes.mjs';
 export const AT = { title: 0, hangar: 20, launch: 47, space: 73, fight: 125, hurt: 161, hyper: 177, boss: 205, over: 257, again: 279, end: 294 };
 const { hangar: H, launch: L, space: S, fight: F, hurt: U, hyper: Y, boss: B, over: X, again: G, end: Z } = AT, O = X + 4, SAME = 1 / 48;
 export const time = clock([[0, 84], [14, 84], [20, 78], [L, 78], [L + SAME, 104], [X, 104], [X + SAME, 66], [G, 66], [G + 6, 78], [Z - 4, 76], [Z, 62], [Z + 20, 62]], 0.4);
-export const LENGTH = time(Z) + 6;
-/** How loud each place is, LUFS, before the last stage. `hurt` goes with the fight. */
-export const LOUD = { title: -29, hangar: -25, launch: -17.5, space: -27, fight: -16.5, hurt: -25, hyper: -18, boss: -15.5, blow: -16, over: -26.5, again: -25 };
+export const LENGTH = time(Z) + 4.5;
+/** How loud each place is, LUFS, before the last stage and without the hall, which adds 1 to 7. `hurt` goes with the fight. */
+export const LOUD = { title: -29, hangar: -25, launch: -17.5, space: -27, fight: -16.5, hurt: -29, hyper: -18, boss: -15.5, blow: -16, over: -26.5, again: -25 };
 
 const along = (line) => (b) => { const i = line.findIndex(([x]) => x > b); if (!i) return line[0][1]; if (i < 0) return line.at(-1)[1]; const [x0, y0] = line[i - 1], [x1, y1] = line[i]; return y0 + (y1 - y0) * (b - x0) / (x1 - x0); };
 const note = (b, midi, long, v, w = v, more) => ({ at: time(b), to: time(b + long), midi, v, w, ...more });
