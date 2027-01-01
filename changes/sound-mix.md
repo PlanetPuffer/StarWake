@@ -5,6 +5,8 @@
   anywhere in the sector.
 - **What matters is heard.** A missile on you, a boss's tell, an alarm, a hail, a capital arriving or a boss breaking up turns the music and the
   other guns down for as long as it lasts, and each kind of sound has a limit, so a fleet battle is no longer one long roar.
+- **Your volumes are kept between visits**, and `M` still turns all sound off and on again. A sound left on is as loud as it
+  was; one left off stays off.
 
 ### Fixed
 
