@@ -594,6 +594,25 @@ export const SCENES = {
   noflare: FLARE(false),
   comet: COMET(true),
   nocomet: COMET(false),
+  // A Bloom incursion's sky with both navies' ships the Bloom has captured close ahead, held: three kinds of each, as many as the field takes.
+  captured: SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    for (const e of s.enemies) e.alive = false;
+    for (const w of s.wing) w.alive = false;
+    sw.advance(1 / 60);
+    const kinds = ['compact', 'hegemony'].flatMap((host) => ['dart', 'strafer', 'gunboat'].map((role) => [role, host]));
+    const held = [];
+    for (let n = 0; n < 24; n++) {
+      const [role, host] = kinds[n % kinds.length], [e] = s.spawnGroup(role, f.position.clone(), 1, f.quaternion.clone(), 7, { host });
+      if (!e) break;
+      held.push([e, new V((n % 5 - 2) * 10, (Math.floor(n / 5) - 0.5) * 9 + 3, -34 - (n % 2) * 8).applyQuaternion(f.quaternion).add(f.position)]);
+    }
+    if (held.length < 8) throw new Error('room for only ' + held.length);
+    const hold = () => { for (const [e, at] of held) { e.arrival = 0; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); } };
+    for (let k = 0; k < 8; k++) { hold(); sw.advance(1 / 60); }
+    hold();
+    for (let k = 0; k < 600; k++) { hold(); sw.advance(1 / 2000); } // their meshes are built a slice a frame
+    const gone = held.filter(([e]) => !e.alive).length;
+    if (gone) throw new Error(gone + ' of ' + held.length + ' gone'); }`, ", territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }"),
   orbit: `
     if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     sw.sim.invincible = true; sw.advance(1);
