@@ -15,8 +15,8 @@ import { fireKind, hostile } from './sides.js';
 /** What stands for the charge's peaks where a gun is told by its number (the nose is -1). */
 const PEAK = -2;
 const LAMPS = Object.freeze([0, 2]), STEELS = Object.freeze([1, 3]), GREENS = Object.freeze([4, 5]);
-/** The two lamps' burning light: a line from each follows, lies still at the point it was laid on (it turns about that as the ship slides) and burns. */
-export const LIGHT = Object.freeze({ follow: 1.6, hold: 0.65, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
+/** The two lamps' burning light: a line from each follows, lies still at the point it was laid on (it turns about that as the ship slides), so long that whoever then changes how they fly is clear of it, and burns. */
+export const LIGHT = Object.freeze({ follow: 1.2, hold: 1.05, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
 /** A lamp on a missile fired at it: lit for `light` s, then burnt; one every `every` s, whichever lamp it is, within `reach`, looked for every `look` s. */
 export const SHOOTS_DOWN = Object.freeze({ every: 3, light: 0.4, reach: 600, look: 0.25 });
 /** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still so long that whoever starts to turn a moment late is clear of it at cruising speed, and the lightning runs down it, once. Past `reach` it finds nobody. */
@@ -66,7 +66,7 @@ export const STAGES = Object.freeze([
 export const stageOf = (c) => Math.max(opensIn(c.back), STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0));
 /** You have at least this long from the end of one at you to the next one's warning, whatever it did to a squadmate between; and so long it rests in the last stage with no two left to go together. */
 export const FLOOR = 2.5;
-const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); // s of a glide before its first; s till it looks again with nobody to fire at; s the second of two may begin late, its way not clear before; how far off, and how far off its prow, it goes for anybody
+const FIRST = 2, LOOKS = 0.25, LATE = 0.15, NEAR = 900, AHEAD = Math.cos(0.7); // s of a glide before its first; s till it looks again with nobody to fire at; s the second of two may begin late, its way not clear before; how far off, and how far off its prow, it goes for anybody
 /** How often the way a slug has to go is asked again of where its mark will be by then. */
 const MEETS = 2;
 /** How much of its mark's way ahead a row may be begun at, the whole of it first: a shorter lead than none. */

@@ -32,10 +32,10 @@ export function createForeteller() {
       t.align = alignRate;
       t.time = time;
     },
-    /** Where whoever flies `flight` will be in `s` seconds, turning on as it turns: into `out`. One never seen flies straight on. */
+    /** Where whoever flies `flight` will be in `s` seconds, turning on as it turns: into `out`. One never seen flies straight on, and so does one that slides: its way is not its nose's. */
     at(flight, s, out) {
       const { position, velocity, quaternion } = flight, t = tracks.get(flight), speed = velocity.length(), rate = t ? t.turn.length() : 0;
-      if (s <= 0 || speed < SLOW || rate * s < 1e-3) return out.copy(velocity).multiplyScalar(Math.max(0, s)).add(position);
+      if (s <= 0 || speed < SLOW || rate * s < 1e-3 || flight.slides) return out.copy(velocity).multiplyScalar(Math.max(0, s)).add(position);
       const dt = s / CURVE.steps, share = 1 - Math.exp(-t.align * dt);
       _q.setFromAxisAngle(_axis.copy(t.turn).divideScalar(rate), rate * dt);
       forwardOf(quaternion, _nose);
