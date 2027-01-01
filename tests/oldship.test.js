@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { raiderSet } from '../src/sim/boltarmour.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { PLATE_HULL } from '../src/sim/capitalguard.js';
 import { SHELTER_RATE } from '../src/sim/capitalown.js';
 import { HURRIED_REPAIR } from '../src/sim/yourcapital.js';
@@ -126,7 +127,7 @@ test('its bays: hurt ships are out again sooner, one group more is aboard, and t
 
 test('its fighters turn for home sooner with its decks improved', () => {
   for (const [how, home] of [[null, false], ['decks:2', true]]) {
-    const sim = battle(how), e = theirShip(sim) ?? sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount);
+    const sim = battle(how), e = theirShip(sim) ?? sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount && !isDestroyer(x.role));
     e.dmg.hull = ((SPARES_RETREAT + 0.4) / 2) * e.dmg.hullMax;
     e.dmg.shield = e.dmg.shieldMax = 0;
     sim.step(DT, controls(sim));
