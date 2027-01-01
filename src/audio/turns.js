@@ -30,37 +30,25 @@ export function createTurns(pieces, rng) {
   };
 }
 
-/**
- * The ordinary fights' turns, for as long as the page is open: one has its style from its first wave to its end, and the next one's is drawn as it starts, so that its pack (packs.js) is there in
- * time. `fetch()` has the packs sent for, if there is music to be heard.
- */
-export function createFightTurns(packs, rng, fetch) {
+/** The ordinary fights' turns, for as long as the page is open: one has its style from its first wave to its end, the next card's, and never the last one's, while another's pack (packs.js) is there. */
+export function createFightTurns(packs, rng) {
   const draw = createTurns(FIGHTS, rng);
-  let now = null, next = draw(), open = false; // the style of this fight, or of the last; the next one's; whether a fight may still go on in `now`
-  const isThere = (piece) => piece !== null && packs.of(piece) !== null;
-  /** Draws the next fight's style: not this one's, nor one whose pack will not come, while there is another. */
-  function deal() {
-    const good = FIGHTS.filter((piece) => piece !== now && !packs.lost(piece));
-    do next = draw(); while (good.length && !good.includes(next));
-    packs.fight(now, next);
-    fetch();
-  }
-  packs.fight(now, next);
+  let now = null, next = draw(), open = false; // the style of this fight, or of the last; the next card's, never the same; whether a fight may still go on in `now`
+  const others = () => FIGHTS.filter((piece) => piece !== next && piece !== now), isThere = (piece) => piece !== null && packs.of(piece) !== null;
+  packs.fights([next, ...others()]);
   return {
     now: () => now,
     next: () => next,
-    /** A fight starts, `apart` seconds after the last enemies: whether there is a style for it. One that goes on has its own; another has the next card's, or, its pack not being there, that of the last. */
+    /** A fight starts, `apart` seconds after the last enemies: whether there is a style for it. One that goes on has its own; another the next card's, which waits for its pack while a third style stands in, or the last one's, if nothing else is there. */
     begin(apart) {
       if (open && isThere(now) && apart < SAME * packs.of(now).bar) return true;
-      if (isThere(next)) now = next;
-      else if (!isThere(now)) return false;
-      open = true;
-      if (now === next) deal();
+      const style = [next, ...others(), now].find(isThere);
+      if (!style) return false;
+      [now, open] = [style, true];
+      if (now === next) next = draw();
       return true;
     },
     /** Another sector: what comes is another fight, however soon. */
     end() { open = false; },
-    /** The next fight's pack will not come: another card, if there is one. */
-    mend() { if (packs.lost(next) && FIGHTS.some((piece) => piece !== now && !packs.lost(piece))) deal(); },
   };
 }

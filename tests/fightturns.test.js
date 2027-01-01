@@ -13,12 +13,11 @@ const settled = async () => { for (let i = 0; i < 8; i++) await new Promise(setI
 const BAR = packOf(new URL(FIGHTS[0].file, MUSIC)).bar, LATER = 100;
 /** The turns of a page that has flown into its first sector, its packs as `answer` gives them. `fight(apart)`: another begins, `apart` s after the last; its style, or null for the band. */
 async function page(seed, answer = there) {
-  const asked = [], packs = createPacks((file) => { asked.push(file); return answer(file); }), turns = createFightTurns(packs, createRng(seed), () => packs.fetch());
+  const asked = [], packs = createPacks((file) => { asked.push(file); return answer(file); }), turns = createFightTurns(packs, createRng(seed));
   packs.turn(CALM[0], CALM[1]);
   packs.fetch();
-  const tick = async () => { await settled(); turns.mend(); await settled(); }; // the game mends every frame
-  await tick();
-  const fight = async (apart = LATER) => { const style = turns.begin(apart) ? turns.now() : null; await tick(); return style; };
+  await settled();
+  const fight = async (apart = LATER) => { const style = turns.begin(apart) ? turns.now() : null; await settled(); return style; };
   return { asked, packs, turns, fight };
 }
 
@@ -42,27 +41,40 @@ test('enemies back within eight bars are the same fight, in its style; later, or
   assert.notEqual(await fight(BAR), second);
 });
 
-test('the next fight\'s pack is sent for as this one starts, and only this one\'s and that one are kept', async () => {
-  const { fight, turns, packs, asked } = await page(5), held = () => FIGHTS.filter((style) => packs.of(style));
-  assert.deepEqual(held(), [turns.next()], 'before the first');
-  for (let n = 0; n < 7; n++) {
-    const style = await fight();
-    assert.ok(asked.includes(turns.next().file) && turns.next() !== style);
-    assert.deepEqual(new Set(held()), new Set([style, turns.next()]), `in fight ${n}`);
+test('the first fight\'s pack is sent for first, then the others, one after the other; all are kept from sector to sector, and none is sent for again', async () => {
+  const come = [], { turns, packs, asked } = await page(5, (file) => (file.includes('-fight.') ? new Promise((ok) => { come.push(() => ok(there(file))); }) : there(file))), sent = () => asked.filter((file) => file.includes('-fight.'));
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(sent().length, n, 'two at once');
+    assert.equal(sent()[0], turns.next().file);
+    come[n - 1]();
+    await settled();
+  }
+  for (let n = 1; n < 9; n++) {
+    packs.turn(CALM[n % 4], CALM[(n + 1) % 4]);
+    packs.fetch();
+    await settled();
+    assert.ok(FIGHTS.every((style) => packs.of(style)), `sector ${n}`);
+  }
+  assert.deepEqual([...sent()].sort(), FIGHTS.map(({ file }) => file).sort());
+});
+
+test('a pack late: its turn goes to the third style, never to the last while another is there, and it has the next fight once it is there', async () => {
+  for (const { file: slow } of FIGHTS) for (let seed = 1; seed <= 6; seed++) {
+    const { fight, turns, packs } = await page(seed), styles = [], of = packs.of;
+    let late = true;
+    packs.of = (piece) => (late && piece.file === slow ? null : of(piece));
+    for (let n = 0; n < 9; n++) styles.push(await fight());
+    styles.forEach((style, n) => assert.ok(style.file !== slow && style !== styles[n - 1], `seed ${seed}, fight ${n}: ${styles.map((s) => s.name)}`));
+    assert.equal(turns.next().file, slow, 'it lost its turn');
+    late = false;
+    assert.equal((await fight()).file, slow);
+    assert.notEqual((await fight()).file, slow);
   }
 });
 
-test('a pack late: the fight takes the style that is there, and the late one has the next; the band only if there is none', async () => {
-  let line = there, come = null;
-  const { fight, turns } = await page(2, (file) => line(file)), first = turns.next();
-  line = (file) => new Promise((ok) => { come = () => ok(there(file)); });
-  assert.equal(await fight(), first);
-  const due = turns.next();
-  for (let n = 0; n < 3; n++) assert.equal(await fight(), first, 'the band, though a style was there');
-  assert.equal(turns.next(), due);
-  come();
-  await settled();
-  assert.equal(await fight(), due);
+test('with one style there, it has every fight; with none, the band', async () => {
+  const first = (await page(2)).turns.next(), one = await page(2, (file) => (file.includes('-fight.') && file !== first.file ? never() : there(file)));
+  for (let n = 0; n < 3; n++) assert.equal(await one.fight(), first, 'the band, though a style was there');
   const none = await page(2, (file) => (file.includes('-fight.') ? never() : there(file)));
   assert.equal(await none.fight(), null);
 });

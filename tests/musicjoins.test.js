@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHTS } from '../src/audio/turns.js';
+import { CALM, FIGHTS, createFightTurns } from '../src/audio/turns.js';
+import { createRng } from '../src/core/rng.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 
@@ -165,11 +166,11 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   let line = true;
   const { audio, asked, to, calm, band } = await flown(t, { fights: true, answer: (file) => (line ? Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf(file) }) : new Promise(() => {})) });
   await to(20);
-  assert.equal(new Set(asked).size, 3);
+  assert.equal(new Set(asked).size, 5, 'two calm pieces and the three fights');
   line = false; // from here on nothing more comes
   audio.setMusic(8, 'belt');
   await to(40);
-  assert.equal(audio.music(), CALM.find(({ file }) => file === asked[2]).name);
+  assert.equal(audio.music(), CALM.find(({ file }) => file === asked.filter((sent) => !isFight(sent))[1]).name);
   for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1 && band(at) === 0, `a hole, or the band, at ${at}`);
 });
 
@@ -334,17 +335,15 @@ test('a dock\'s sound as a run is left from its pause: the music sinks on under 
 });
 
 test('fights take turns: one goes on in its style through a breather and a pause, and when its enemies are back in eight bars; the next has another; a boss and a base draw none', async (t) => {
-  const game = await flown(t, { fights: true }), { audio, asked, to } = game, styles = [], sent = () => asked.filter(isFight).length;
+  const game = await flown(t, { fights: true }), { audio, to } = game, styles = [];
   const styleAt = async (at) => { await to(at); return audio.music(); };
   await to(20);
-  const before = sent();
   audio.setScene({ ...WAVE, base: true });
   await to(24);
   audio.setScene(BOSS);
   await to(28);
   audio.setScene(CALMLY);
   await to(54);
-  assert.equal(sent(), before, 'a card drawn with no ordinary fight');
   for (const at of [55, 155, 255]) {
     await to(at);
     audio.setScene(WAVE);
@@ -365,7 +364,8 @@ test('fights take turns: one goes on in its style through a breather and a pause
     audio.setScene(CALMLY);
     styles.push(style);
   }
-  assert.ok(styles.every(isStyle) && new Set(styles).size === 3, styles.join(', '));
+  const bag = createFightTurns({ fights() {}, of: () => ({ bar: BAR }) }, createRng(7).fork('music:fights')), cards = styles.map(() => { bag.begin(Infinity); return bag.now().name; });
+  assert.deepEqual(styles, cards, 'the boss or the base drew a card');
 });
 
 test('an attack on your base keeps the band: its waves play no recorded fight, and its last breath no chord of one', async (t) => {

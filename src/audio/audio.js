@@ -192,7 +192,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       music = { seed, environment, piece: coming ?? draw() };
       coming = draw();
       packs.turn(music.piece, coming);
-      fights ??= createFightTurns(packs, createRng(seed).fork('music:fights'), fetchPack);
+      fights ??= createFightTurns(packs, createRng(seed).fork('music:fights'));
       fights.end();
       if (sound) fetchPack();
       sound?.setMusic(music);
@@ -341,7 +341,6 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, fights }) {
   function take(clock) {
     const quiet = isQuiet();
     if (!paused) [rested, apart] = [rested + clock - taken, apart + clock - taken];
-    if (packs) fights?.mend();
     taken = clock;
     if (!quiet) {
       rested = asked ? 0 : Infinity; // you fell, or left: what comes is no breather
