@@ -34,6 +34,7 @@ const TRIES = 2 * OFFS.length * ONS.length, FARTHER = 12, AGAIN = 3; // places l
 const OFF_LANES = 16.4;                   // units: so far off every lane that is walked: a bulwark makes way for nobody
 const SKY = 150, SIDES = 8, ENOUGH = 5, LOW = Math.tan(Math.PI / 18), SHOT = 40; // how high over the base it has to see; you can get at it, so near the ground, from so many of so many sides (and so from higher up), from so far off
 const LOOKS = 0.1, BLIND = 5, STUCK = 8;  // s: between two looks at what there is to shoot at; without any for so long there is none; and held up so long on its way to its place it gives that up
+const DOWN_BY = 52;                       // units: so much farther on along its lane it may come down
 const HALTS = 62;                         // units short of a wall that stands, left alone
 const UP = new Vector3(0, 1, 0), _a = new Vector3(), _b = new Vector3();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -81,6 +82,14 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
   }
   /** Whether planted at its spot it would leave no way for a soldier between it and another that has chosen one: two such are a wall to who is by them. */
   const shuts = (b) => list.some((o) => o.skyguard && o !== b && o.ship.alive && o.leg !== 'lane' && (corners(b.spot, o.spot) || corners(o.spot, b.spot)));
+  /** How far along `lane` it comes down, `far` or the first place on from there that leaves such a way by those planted: it waits there for its pack, that comes out behind it. */
+  function downAt(lane, far, i) {
+    for (let on = far; on < Math.min(far + DOWN_BY, lane.went[lane.went.length - 1]); on += 2) {
+      const at = along(lane, on, i);
+      if (!shuts({ spot: { x: at.x, z: at.z, yaw: Math.atan2(-at.nz, at.nx) } })) return on;
+    }
+    return far;
+  }
   /** Whether another body is in its way at (x, z), going by (`sx`, `sz`); both 0: is there at all, or is to be: a digger's way under, the place another of them has chosen. */
   function taken(b, x, z, sx, sz) {
     const r = PARTS[0][1], still = sx === 0 && sz === 0;
@@ -291,8 +300,9 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
   }
 
   return {
-    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. `ship.skyguard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
-    of(ship, far, i, from, counts) {
+    /** What `ship`, come for `counts` soldiers, has besides what any of its pack has (packs.js `climbs`), `ahead` along its `lane`, or a little farther. `ship.skyguard` is what the drawing reads: made here, and written in place from then on (`fires`: when the shot is due that its light gathers for, null for none; `heavy`: that is one for the ground). */
+    of(ship, lane, ahead, i, from, counts) {
+      const far = downAt(lane, ahead, i);
       ship.skyguard = { phase: 'goes', t: 0, aim: { yaw: 0, pitch: 0 }, fires: null, fired: -Infinity, heavy: false, stunned: false };
       const gun = ship.hull.solids[GUN];
       gun.turn = new Quaternion(); gun.inv = new Quaternion();

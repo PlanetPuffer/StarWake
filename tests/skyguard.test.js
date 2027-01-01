@@ -522,7 +522,7 @@ function rig({ at = 360, shut = () => false, solid = [], list = [], laid = null,
   const sim = { time: 0, terrain: { surfaceAt: () => 0 }, player: { alive: false, flight: { position: new Vector3(0, 900, 0), velocity: new Vector3() } }, wing: [], enemies: [] }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0), velocity: new Vector3() } }, pack = { lane, far: 100, gap: lane.points[lane.breach], bells: [] };
   const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to), arms: { lead: (a, b, c, out) => out.set(0, 0, -1), flak: () => {}, shell: () => {} } }, { ground: { ways: [{ garage }], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => whole });
   const ship = { id: 1, ai: {}, alive: true, stun: 0, hull: hullOf({ boxes: [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]] }), flight: { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() } };
-  const start = laid ? 20 : 80, from = along(lane, start), b = { ship, pack, ...guards.of(ship, start, 0, ship.flight.position, 3) };
+  const start = laid ? 20 : 80, from = along(lane, start), b = { ship, pack, ...guards.of(ship, lane, start, 0, ship.flight.position, 3) };
   Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: Math.atan2(-from.nz, from.nx) });
   ship.flight.position.set(from.x, SKYGUARD.over, from.z);
   const r = { b, sim, guards, p: ship.flight.position };
@@ -601,13 +601,24 @@ test('with its way back shut it plants itself again where it is, and leaves once
   solid.length = 0;
   r.run(() => r.b.phase === 'goes' && r.b.leg === 'lane');
 });
+const edge = ({ x, z, yaw }) => [1, -1].flatMap((side) => [-SKYGUARD.stern, 0, SKYGUARD.front].map((on) => [x - Math.sin(yaw) * on + side * SKYGUARD.half * Math.cos(yaw), z - Math.cos(yaw) * on - side * SKYGUARD.half * Math.sin(yaw)]));
+const between = (a, c) => Math.min(...edge(a).flatMap(([x, z]) => edge(c).map(([u, w]) => Math.hypot(x - u, z - w))));
 test('two of them never choose one place, nor two with no way for a soldier between them', () => {
   const free = placed(), other = { skyguard: true, leg: 'turns', ship: { alive: true, flight: { position: new Vector3(360, 0, -200) } }, spot: { ...free } };
-  const apart = (s) => Math.hypot(s.x - free.x, s.z - free.z), edge = ({ x, z, yaw }) => [1, -1].flatMap((side) => [-SKYGUARD.stern, 0, SKYGUARD.front].map((on) => [x - Math.sin(yaw) * on + side * SKYGUARD.half * Math.cos(yaw), z - Math.cos(yaw) * on - side * SKYGUARD.half * Math.sin(yaw)]));
+  const apart = (s) => Math.hypot(s.x - free.x, s.z - free.z);
   assert.ok(apart(placed({ list: [other] })) > 13);
   for (let off = -30; off <= 30; off += 3) for (const along of [0, 12]) {
-    const spot = { ...free, x: free.x + off, z: free.z + along }, s = placed({ list: [{ ...other, spot }] }), gap = Math.min(...edge(s).flatMap(([x, z]) => edge(spot).map(([u, w]) => Math.hypot(x - u, z - w))));
+    const spot = { ...free, x: free.x + off, z: free.z + along }, s = placed({ list: [{ ...other, spot }] }), gap = between(s, spot);
     assert.ok(gap > 2 * CLEAR.last, `the other ${off}, ${along} off it: ${gap.toFixed(1)} between them`);
   }
   assert.ok(apart(placed({ list: [{ ...other, ship: { ...other.ship, alive: false } }] })) < 1e-6, 'a dead one keeps none');
+});
+test('one comes down where it leaves a soldier a way by another that is planted, as near before its pack as that lets it', () => {
+  const along = (list) => rig({ list }).b.far, other = (z) => ({ skyguard: true, leg: 'out', ship: { alive: true }, spot: { x: 377, z, yaw: -Math.PI / 2 } });
+  assert.equal(along([]), 80);
+  for (let z = -60; z <= 20; z += 4) {
+    const far = along([other(z)]), gap = between({ x: 360, z: far - 100, yaw: Math.PI }, other(z).spot);
+    assert.ok(gap > 2 * CLEAR.last && far >= 80 && far < 132, `the other at ${z}: down at ${far}, ${gap.toFixed(1)} between them`);
+  }
+  assert.equal(along([{ ...other(-20), leg: 'lane' }]), 80, 'one that goes on is soon gone');
 });

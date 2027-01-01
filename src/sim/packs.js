@@ -146,7 +146,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
       const into = Math.max(0, turn - v.x * nx - v.z * nz) * Math.min(1, (clear - far) / 2) + Math.min(OFF, 4 * (clear - far));
       v.x += into * nx;
       v.z += into * nz;
-      const on = Math.max(0, -v.x * ox - v.z * oz) * Math.max(0, Math.min(1, (clear - near) / 2)) + 12 * Math.max(0, CLEAR.last - near); // (straight off where it is: to the side of one that walks at him it is no farther, however hard he is pushed; the nearer the harder, whatever pushes it in)
+      const on = Math.max(0, -v.x * ox - v.z * oz) * Math.max(0, Math.min(1, (CLEAR.last + 2 - near) / 2)) + 12 * Math.max(0, CLEAR.last - near); // (straight off where it is: to the side of one that walks at him it is no farther, however hard he is pushed; the nearer the harder, whatever pushes it in)
       v.x += on * ox;
       v.z += on * oz;
     }
@@ -302,7 +302,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     /** The next soldier of `pack`, its `i`th, climbs out of the shell that stands at `from`; `last`: no more will. */
     climbs(pack, from, last = false, i = pack.bells.length) {
       const bulwark = pack.bears && i === 0, digger = pack.digs && i === 0, skyguard = pack.guards && i === 0, off = bulwark ? [0, BULWARK.ahead] : pack.places[i], yaw = rng.range(-Math.PI, Math.PI), ship = soldier(from.x, from.y, from.z, yaw, bulwark ? 'bulwark' : digger ? 'digger' : skyguard ? 'skyguard' : 'bell');
-      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, path: noWay(), least: Infinity, longer: false, stands: 0, down: false, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from, pack.bears)), ...(digger && diggers.of(pack, pack.far + DIGGER.ahead, pack.start, from, pack.digs)), ...(skyguard && skyguards.of(ship, pack.far + SKYGUARD.ahead, pack.start, from, pack.guards)) };
+      const b = { ship, counts: 1, pack, off, i0: i, i: 0, short: 0, climbs: CLIMB, out: from.clone(), to: { x: from.x, z: from.z }, yaw, nod: 0, way: yaw, kick: 0, charge: 0, room: rng.range(0.9, 1.35), wait: rng.range(0.4, 2.2), look: rng.range(0, LOOK), on: null, fired: -Infinity, path: noWay(), least: Infinity, longer: false, stands: 0, down: false, steady: rng.chance(STEADY), ...(bulwark && bulwarks.of(pack.far + BULWARK.ahead, pack.start, from, pack.bears)), ...(digger && diggers.of(pack, pack.far + DIGGER.ahead, pack.start, from, pack.digs)), ...(skyguard && skyguards.of(ship, pack.lane, pack.far + SKYGUARD.ahead, pack.start, from, pack.guards)) };
       ship.ai.hitBy = -1;
       ship.ai.shots = 0;
       pack.bells.push(b);
