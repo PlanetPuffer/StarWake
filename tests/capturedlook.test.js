@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import { checkModel } from '../scripts/studio/check.js';
 import { MODELS } from '../scripts/studio/kitmodels.js';
 import { CAPTURED_PALETTE } from '../src/gen/fusion.js';
-import { SLOTS } from '../src/gen/shipkit/kit.js';
+import { createKit, SLOTS } from '../src/gen/shipkit/kit.js';
+import { drawRaider } from '../src/gen/shipkit/raiders.js';
+import { middleOf } from '../src/render/kitbuild.js';
 import { raiderLook } from '../src/render/raiderlook.js';
 
 const captured = MODELS.filter((m) => m.name.startsWith('captured '));
@@ -59,4 +61,29 @@ test('its bone, shell and plum are as light beside the Bloom’s striker and gun
     const got = { bone: mine('primer', 'iron') / shell, shell: mine('body', 'patch') / shell, plum: mine('dark') / theirs('dark') };
     for (const [name, [low, high]] of Object.entries(BANDS)) assert.ok(got[name] >= low && got[name] <= high, `${role}, sky ${sky}: ${name} ${got[name].toFixed(2)}, ${low} to ${high}`);
   }
+});
+
+/** What `draw` fills, drawn `fine` or for far off: its three least and three greatest, in radii `r`. */
+function outline(draw, fine, r) {
+  const k = createKit({ fine });
+  draw(k);
+  const g = k.finish({ shade: false });
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  return [...min.toArray(), ...max.toArray()].map((x) => x / r);
+}
+
+// A builder's own ship may differ near and far: where the longer of the two is that ship's own furthest point, or the
+// two differ by no more than its do, it is not the Bloom's doing.
+test('far off each captured ship reaches as far as it does near, on every side', () => {
+  const NEAR = 0.02, short = [];
+  for (const m of captured) {
+    const { role, side, alt } = m.show, r = middleOf(role), plain = (k) => drawRaider(k, { role, side, alt });
+    const [near, far] = [true, false].map((fine) => outline(m.draw, fine, r)), [ownNear, ownFar] = [true, false].map((fine) => outline(plain, fine, r));
+    near.forEach((n, i) => {
+      const f = far[i], nearer = Math.abs(n) > Math.abs(f), own = nearer ? ownNear[i] : ownFar[i];
+      if (Math.abs(n - f) > Math.max(NEAR, Math.abs(ownNear[i] - ownFar[i]) + NEAR) && Math.abs((nearer ? n : f) - own) > 0.002) short.push(`${m.name} ${'xyzXYZ'[i]}: ${n.toFixed(3)} near, ${f.toFixed(3)} far`);
+    });
+  }
+  assert.deepEqual(short, []);
 });

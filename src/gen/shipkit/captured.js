@@ -97,8 +97,10 @@ function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, pl
   for (let i = 0; i < n; i++) {
     const lean = 0.7 * (hash(i, salt) - 0.5), a = i / n, step = 1 / n, last = i === n - 1, side = (k) => 0.05 * hash(i, salt + k);
     const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, abs(x - lean) / (1 + abs(lean))) ** 1.5; return S(mix(side(2), 1 - side(3), u), a + step * ((i ? 0.12 : 0) + w * ((last ? 0.72 : 0.78) + (last ? 0.28 : 0.4) * tip)), (i || w > 0 ? base + lift * w ** 1.5 : -0.5 * t) + up); };
-    s.plate((u, w) => P(u, w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
-    if (s.fine && plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, u), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: 3, nv: 1, out: facing(P), paint: PLUM });
+    // Far off a plate is two across, its middle on the lip's point: it reaches as far as the near one.
+    const point = (lean + 1) / 2, across = s.fine ? (u) => u : (u) => (u < 0.5 ? mix(0, point, 2 * u) : mix(point, 1, 2 * u - 1));
+    s.plate((u, w) => P(across(u), w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
+    if (plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, across(u)), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: s.fine ? 3 : 2, nv: 1, out: facing(P), paint: PLUM }); // (far off too: it stands out past the lip)
   }
 }
 
@@ -157,8 +159,8 @@ const lining = (s, mid, r, [z0, z1], inner, z) => s.plate((u, v) => {
   const a = 2 * Math.PI * u, rim = 0.92 - 0.02 * sin(a), [x, y] = mid(rim), [rx, ry] = r(rim);
   return [x + cos(a) * mix(inner[0], rx, v), y + sin(a) * mix(inner[1], ry, v), mix(z, mix(z0, z1, rim), v)];
 }, { thin: true, nu: 10, nv: 1, out: [0, 0, 1], paint: PLUM });
-/** A dark cord for what is within, `a` to `b`. */
-const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [[w0, h0], [w1, h1]], { side, n: 6, rows: 1, tip: null, paint: DARK });
+/** A dark cord for what is within, `a` to `b`: five-sided, the most a horn has far off, so it reaches as far there (a wing's can show in the outline). */
+const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [[w0, h0], [w1, h1]], { side, n: 5, rows: 1, tip: null, paint: DARK });
 
 /** A wing: a thick blade of lapped plates over and under a dark core, light along its two edges, from `root` out to `tip` ([x, y, z] of its middle), `chord` ([root, middle, tip]) long and `high` thick, blunt at its end. */
 function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
@@ -200,6 +202,7 @@ const GROW = {
   *wing(k, s, t, h) {
     const at = (x) => h.section(0, x) ?? h.section(0, 0.9 * x), root = at(1.1 * h.body), out = at(0.93 * h.hi[0]), mid = at((h.body + h.hi[0]) / 2), long = (q) => q[1][2] - q[0][2];
     const m = (q, x) => [x, (q[0][1] + q[1][1]) / 2, (q[0][2] + q[1][2]) / 2], span = h.hi[0] - h.body;
+    if (process.env.DBG) console.log(k.fine, h.body, h.hi[0], m(root, 0.7 * h.body), m(out, 0.95 * h.hi[0]), long(root), long(mid), long(out));
     yield* wing(s, t, { root: m(root, 0.7 * h.body), tip: m(out, 0.95 * h.hi[0]), chord: [long(root), max(long(mid), 0.35 * span), max(long(out), 0.3 * span)], high: max(0.06 * span, 0.09 * long(root)), bow: 0.05 * span });
   },
   *nose(k, s, t, h) {
