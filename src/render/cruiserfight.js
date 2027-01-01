@@ -5,7 +5,7 @@
 // its shell are the broadsides' own (lanes.js, capitalfight.js). The beams are one instanced draw.
 import * as THREE from 'three';
 import { UNIT, drawnAs } from '../gen/cruiserplan.js';
-import { GUNS, SWINGS, UNIT as ROGUE_UNIT, aimOf, muzzleAt } from '../gen/roguecruiserplan.js';
+import { ENGINES, GUNS, SWINGS, UNIT as ROGUE_UNIT, aimOf, muzzleAt } from '../gen/roguecruiserplan.js';
 import { GREAT_GUN } from '../sim/cruiser.js';
 import { hullPoint } from '../sim/boss.js';
 import { FLIGHT } from '../sim/roguecruiserflight.js';
@@ -34,8 +34,8 @@ const JAW = ['jaw0', 'jaw1', 'jaw2'];
 const JAWS = 1.6;                // a satellite's jaws shut at this rate (of their way a second)
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
 const Z = new THREE.Vector3(0, 0, 1);
-/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`); on a run they come up at once, whatever the sim's are still spooling (by `kicks` of a whole burn a second), their core full as it begins and `cruises` of it at speed; and from what share of its hull a part smokes. */
-const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks: 5.9, cruises: 0.45, smokes: 0.5 };
+/** The rogues' (roguecruiser.js): how fast its engines' flames and its guns follow (a second), how far a gun turns off its nose (radians), its flames as it glides against a run's, how much longer they are as a run begins (`surge`); on a run they come up at once, whatever the sim's are still spooling (by `kicks` of a whole burn a second), their core full as it begins and `cruises` of it at speed; from what share of its hull a part smokes; and in how long, s, its light comes up as it wakes. */
+const ROGUE = { burns: 6, surge: 0.8, aims: 2.5, turns: 0.3, idles: 0.62, kicks: 5.9, cruises: 0.45, smokes: 0.5, wakes: 1.5 };
 /**
  * Its guns as they fire: how fast one with a mark of its own comes round to it (a second, and at most, radians a second); how bright a lamp's bore is as its line
  * follows, holds and burns; how fast a bore goes dark (a second); how far a barrel jumps back at each blob of spit, of a whole shot's; how fast the sparks of its point come up.
@@ -153,6 +153,19 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
       if (!p.alive) { if (c.gone.has(p.of) && ship.hurt(p.of, f.velocity)) effects.explosion(p.flight.position, p.plate.kind === 'fin' || p.plate.kind === 'engine' ? 4 : 2.5); } else if (p.dmg.hull < ROGUE.smokes * p.dmg.hullMax) ship.worn(p.of);
     }
     if (!c.alive) return;
+    state.worn = fly.worn;
+    for (let i = 0; i < ENGINES.length; i++) if (fly.worn > i / ENGINES.length) ship.worn(ENGINES[i].name); // worn by a long fight, they smoke one after another
+    const { uWake } = ship.hull.material.userData.u;
+    if (c === sim.darkCruiser) { // it lies dark on the edge: nothing of it burns
+      uWake.value = state.engine = state.kick = state.spark = 0;
+      state.heat.fill(0);
+      state.jets.fill(0);
+      return;
+    }
+    if (uWake.value < 1) { // waking: its light comes up, then its engines light
+      uWake.value = Math.min(1, uWake.value + dt / ROGUE.wakes);
+      if (uWake.value < 1) return;
+    }
     state.act = THREE.MathUtils.lerp(d.prevAct, fly.act, alpha);
     state.lean = THREE.MathUtils.lerp(d.prevLean, fly.lean, alpha);
     const runs = fly.state === 'run', slow = Math.max(0, 1 - f.velocity.length() / FLIGHT.run), eased = 1 - Math.exp(-dt * ROGUE.burns);
@@ -193,7 +206,7 @@ export function createCruiserFight(sim, root, effects, cruisers, poseOf) {
     charge.begin();
     for (const d of drawn.values()) {
       const { c, ship } = d;
-      if (!c.rogue || !c.alive) continue;
+      if (!c.rogue || !c.alive || !c.arms) continue; // (lying dark, it has no guns yet)
       charge.add(d, lamplight);
       for (let i = 0; i < c.arms.lines.length; i++) {
         const shot = c.arms.lines[i], gun = GUN_NAMES.indexOf(shot.ship.of);

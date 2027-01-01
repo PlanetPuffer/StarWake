@@ -26,7 +26,7 @@ test('the warp map says the Bloom is coming, where, and by your Radar station ho
   assert.deepEqual(warned('ground', 'raid', 0), { by: 'bloom', text: 'The Bloom is coming for Cairn' });
   assert.equal(warned('space', 'siege', 1).text, 'The Bloom is coming for Cairn, in space · 18 pods');
   assert.match(warned('ground', 'raid', 2).text, /^The Bloom is coming for Cairn · 6 pods, the first on the [a-z-]+, [a-z-]+ and [a-z-]+$/);
-  assert.match(warned('both', 'assault', 3).text, /^The Bloom is coming for Cairn, above and below · 12 pods, the first on the [a-z-]+, [a-z-]+ and [a-z-]+, the Crescent will charge the satellite$/, 'one of the first four held back for the satellite');
+  assert.match(warned('both', 'assault', 3).text, /^The Bloom is coming for Cairn, above and below · 12 pods, the first on the [a-z-]+, [a-z-]+ and [a-z-]+, the Crescent will fire on the satellite$/, 'one of the first four held back for the satellite');
   assert.match(attackText(defendCard(card('both', 'assault'), { ...radar(3), sat: null }).known), /^12 pods, the first on every side but the [a-z-]+$/, 'without one, all four');
   assert.deepEqual(warningOf({ card: {}, base: radar(3), run: { wrath: { by: 'bloom', at: 9 }, due: 10 }, sector: 9 }), { by: 'bloom', text: 'The Bloom is coming for Cairn after the next sector' });
 });
@@ -40,7 +40,7 @@ test('its card: a raid, an assault or a siege by the Bloom, no word of dropships
 
 test('before you defend it the build map says pods', () => {
   const line = (foe) => baseMapModel({ ...startingProgress(1), base: newBase() }, {}, { foe }).panel.line;
-  assert.equal(line({ by: 'bloom', drops: 12, both: true, sat: true }), 'The Bloom is coming, above and below. 12 pods. The Crescent will charge the satellite.');
+  assert.equal(line({ by: 'bloom', drops: 12, both: true, sat: true }), 'The Bloom is coming, above and below. 12 pods. The Crescent will fire on the satellite.');
   assert.equal(line({ by: 'compact', drops: 6, sat: true }), 'The Compact is coming. 6 dropships. Their cruiser goes for the satellite first.');
   assert.equal(line({ by: 'compact', drops: 6 }), 'The Compact is coming. 6 dropships.');
 });

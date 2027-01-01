@@ -23,6 +23,8 @@ const GIVES = [0.75, 0.36, 0.36, 0.2]; // the share of each heat's colour a fin'
 const STORM = new THREE.Color(0.62, 0.76, 1), LIGHTS = { compact: new THREE.Color(0x58a8ff), hegemony: new THREE.Color(0xffa030), bloom: new THREE.Color(0x9dff50) };
 /** A fin's jet, no brighter than one of your own (thrusters.js) when both its layers lie one on the other: the fire round a blue-white heart. How long at full, its flicker's share. */
 export const JET = { fire: new THREE.Color(0.95, 0.36, 0.1), heart: new THREE.Color(0.5, 0.62, 0.85), long: 32, heartLong: 0.5, heartWide: 0.55, flicker: 0.14 };
+/** Worn out by a long fight, her first engine's fire falls short by up to this much, on and off. */
+const STUTTER = 0.85;
 /** Her engines' core as she runs, at each mouth over their own flames: the fins' fire round a heart that is white. How long, its share of the mouth's width and the heart's of that. */
 const CORE = { heart: new THREE.Color(0.85, 0.9, 1), long: 52, wide: 0.92, heartLong: 0.55, heartWide: 0.6 };
 const MOST = (FINS.length + ENGINES.length) * 2;
@@ -54,6 +56,7 @@ const LIGHTS_IT = `
 
 /** What it gives off; and of a wreck's piece (uKeep.z over 0) only what lies between its two breaks (uKeep.xy, along her as she stood), ragged and hot there, dark inside, its lights out. */
 const TORN = ` totalEmissiveRadiance += vHot * (0.6 + 0.4 * facing);
+      if (abs(vFire) > 0.5) totalEmissiveRadiance *= uWake; // asleep its windows and lamps are out
       if (uKeep.z > 0.5) {
         float wild = (noise3(vAt * 0.5) - 0.5) * 7.0 + (noise3(vAt * 1.7) - 0.5) * 2.5, tear = min(vAlong - uKeep.x, uKeep.y - vAlong) + wild;
         if (tear < 0.0) discard;
@@ -62,6 +65,9 @@ const TORN = ` totalEmissiveRadiance += vHot * (0.6 + 0.4 * facing);
         diffuseColor.rgb *= 1.0 - 0.85 * burnt;
         totalEmissiveRadiance = totalEmissiveRadiance * (vFire > 0.5 ? 0.0 : 1.0 - 0.8 * burnt) + vec3(1.05, 0.27, 0.035) * (1.0 - smoothstep(0.0, 0.7, tear)) * smoothstep(0.4, 0.7, noise3(vAt * 1.3));
       }`;
+
+/** Asleep (uWake 0; 1 awake) it gives this share of its light back, so about a third as bright on the screen, its colours kept, with a faint cold rim so that it is no black hole. */
+const ASLEEP = `outgoingLight = outgoingLight * mix(0.12, 1.0, uWake) + (1.0 - uWake) * vec3(0.004, 0.008, 0.016) * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);\n`;
 
 /** The kit ship's material `m`, its parts lit one by one as `own` ({ uLit, uHue, ... }) says. */
 function lightParts(m, own) {
@@ -72,7 +78,8 @@ function lightParts(m, own) {
     const put = (code, at, add) => { if (!code.includes(at)) throw new Error('the kit ship\'s shader has changed'); return code.replace(at, `${at}${add}`); };
     shader.vertexShader = DECLARES + put(shader.vertexShader, 'vec3 movedAt = position, movedNormal = normal;', LIGHTS_IT);
     shader.vertexShader = put(shader.vertexShader, 'if (part > -0.5) carry(movedAt, movedNormal);', ' vAlong = movedAt.z;');
-    shader.fragmentShader = `varying vec3 vHot; varying float vAlong; uniform vec3 uKeep;\n${put(shader.fragmentShader, 'totalEmissiveRadiance += uArms.rgb * vArms;', TORN)}`;
+    shader.fragmentShader = `varying vec3 vHot; varying float vAlong; uniform vec3 uKeep; uniform float uWake;\n${put(shader.fragmentShader, 'totalEmissiveRadiance += uArms.rgb * vArms;', TORN)}`;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', (at) => `${ASLEEP}${at}`);
   };
   m.customProgramCacheKey = () => 'ship-kit-rogue-cruiser';
 }
@@ -168,7 +175,7 @@ function createFires(object, engines) {
       });
       if (state.kick > 0.02) engines.forEach(([x, y, z, w, h], i) => {
         if (gone.has(ENGINES[i].name)) return;
-        const long = CORE.long * (0.4 + 0.6 * state.kick) * (1 - JET.flicker * hash(Math.floor(time * 40), i + 3)), wide = 2 * w * CORE.wide, high = 2 * h * CORE.wide, from = _from.set(x, y, z);
+        const long = CORE.long * (0.4 + 0.6 * state.kick) * (1 - (i ? JET.flicker : Math.max(JET.flicker, STUTTER * state.worn)) * hash(Math.floor(time * 40), i + 3)), wide = 2 * w * CORE.wide, high = 2 * h * CORE.wide, from = _from.set(x, y, z);
         put(from, right, up, astern, wide, high, long, JET.fire, state.kick);
         put(from, right, up, astern, wide * CORE.heartWide, high * CORE.heartWide, long * CORE.heartLong, CORE.heart, state.kick);
       });
@@ -183,7 +190,7 @@ const _spun = new THREE.Quaternion();
 const _from = new THREE.Vector3();
 
 /** What she is doing, at rest: `act` how far open, `lean` her fins' (radians), `parted` her point; `guns`, how each looks (radians) and its kick; and what is lit, 0 to 1: `heat` and `jets` her fins', `bores` her guns', `peaks`, `spark` her point's; `engine`, how hard they burn, and `kick`, the core at their mouths. */
-const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0 });
+const restOf = () => ({ ...restState(), lean: 0, parted: 0, guns: GUNS.map(() => ({ yaw: 0, pitch: 0, kick: 0 })), heat: [0, 0, 0], jets: [0, 0, 0], bores: GUNS.map(() => 0), peaks: [0, 0], spark: 0, engine: 0.2, kick: 0, worn: 0 });
 
 /** Where the stump of part `p` of her plan is, open by `act`, into `out` (her own frame, the plan's units). */
 export function stumpAt(p, act, lean, out) {
@@ -207,7 +214,7 @@ export function createRogueCruiser() {
   const ship = assembleKitShip(fine, { palette: PALETTE, paints, radius: FLAME.radius, flame: FLAME.base }), { object, hull, moves } = ship;
   const parts = fine.parts.map((p) => p.name), lit = new Array(PARTS).fill(-1), hue = Array.from({ length: PARTS }, () => new THREE.Color(0, 0, 0)), u = hull.material.userData.u;
   lightParts(hull.material, {
-    uKeep: { value: new THREE.Vector3(-BEYOND, BEYOND, 0) }, uLit: { value: lit }, uHue: { value: hue }, uCold: { value: HOT.map((s) => HEATS[0][s].clone()) },
+    uKeep: { value: new THREE.Vector3(-BEYOND, BEYOND, 0) }, uWake: { value: 1 }, uLit: { value: lit }, uHue: { value: hue }, uCold: { value: HOT.map((s) => HEATS[0][s].clone()) },
     uRamp: { value: HEATS.flatMap((heat, step) => HOT.map((s, i) => heat[s].clone().multiplyScalar(step && (s !== 'primer' || step > 2) ? GIVES[i] : 0))) },
   });
   const partOf = (name) => { const i = parts.indexOf(name); if (i < 0) throw new Error(`no part ${name} on the rogues' cruiser`); return i; };

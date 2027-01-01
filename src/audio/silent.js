@@ -130,7 +130,6 @@ export const QUIET = Object.freeze({
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
   trailMend: WAKE, trailShake: WAKE,
   foundryIdle: SPOKEN, oldShipUses: SPOKEN, raiderPlateOff: SHOWN,
-  cruiserOut: CRUISERS,
   bothCrossed: 'your way through the clouds is heard (atmosphere)', squadAlone: SPOKEN, baseSpared: SPOKEN,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",

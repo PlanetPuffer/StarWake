@@ -52,7 +52,7 @@ for (const design of DESIGNS) {
   });
 }
 
-test('the Crescent, left by a charge with a planet between it and the ring it goes, comes round it and is back on its ring', () => {
+test('the Crescent, with a planet between it and the ring it goes, comes round it and is back on its ring', () => {
   let met = 0;
   for (let seed = 1; seed <= 12 && met < 3; seed++) {
     const sim = arena({}, {}, seed), planet = sim.bodies.find((b) => b.kind === 'planet' && b.pos.length() - b.radius > RING);
@@ -62,11 +62,10 @@ test('the Crescent, left by a charge with a planet between it and the ring it go
     while (c.arrival > 0) sim.step(DT, controls(sim));
     f.position.copy(planet.pos).setLength(planet.pos.length() + planet.radius + 320);
     f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), planet.pos.clone().negate().normalize());
-    c.charge.back = true;
     let still = 0, most = 0, back = false;
     for (let i = 0; i < 240 / DT && !back; i++) {
       was.copy(f.position);
-      sim.player.flight.position.set(0, 4000, 0); // too far off to charge at
+      sim.player.flight.position.set(0, 4000, 0); // too far off to burn
       sim.step(DT, controls(sim));
       sim.drainEvents();
       still = f.position.distanceTo(was) < 0.5 * DT ? still + DT : 0;

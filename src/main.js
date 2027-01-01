@@ -719,7 +719,9 @@ function route(ev, cleared, arrivals) {
     case 'sheath': hearSheath.told(ev, sim.time); break; // the rogues' cruiser (sim/roguecruiser.js)
     case 'lampBurn': hearSheath.burns(ev); break; // its lamp burning a missile; a navy's cruiser's is silent
     case 'cruiserDown': if (ev.design === 'sheath') hearSheath.down(ev.id); // what it was warning of dies with it
+      if (ev.design === 'crescent') audio.cut(`${ev.id}:beam`);
       if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+    case 'cruiserOut': audio.cut(`${ev.id}:beam`); break; // jumped away with it burning
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
@@ -800,8 +802,8 @@ function route(ev, cleared, arrivals) {
     case 'crescentIn': if (!ev.again) audio.crescentCalls(heard(ev.pos, FULL)); break;
     case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
     case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined && !ev.sat ? TELL : undefined)); break;
-    case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
-    case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
+    case 'crescentFires': audio.crescentFires(heard(ev.pos, { ...TELL, of: `${ev.id}:beam` })); break;
+    case 'crescentSpent': audio.cut(`${ev.id}:beam`); audio.crescentSpent(heard(ev.pos)); break; // (a horn lost ends its beam early)
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;
     case 'digger': hearDigger.told(ev); break;

@@ -12,7 +12,7 @@ import { DIGGER_COMES, diggerOf } from './digger.js';
 import { SKYGUARD_COMES, skyguardOf } from './skyguard.js';
 import { BELLS_MOST, POD_FLIGHT, POD_TIME, offSeat } from './podtime.js';
 import { LADEN } from './crescent.js';
-import { CHARGE } from './crescentcharge.js';
+import { BURNS } from './crescentbeam.js';
 
 /** s from where a pod sets out till it is in the planet's air, below and by itself: from the dark, and from its seat; so much of that is behind the first of them as you arrive. */
 export const POD_WAY = Object.freeze({ dark: POD_FLIGHT.dark, seat: offSeat(POD_FLIGHT.lane), begun: Object.freeze([0.25, 0.5]) });
@@ -68,7 +68,7 @@ export function beginPods(at) {
   return {
     each, total: waves.flat().length, fromDark: waves.reduce((n, lots, w) => n + (ship.includes(w) ? 0 : lots.length), 0), dark: 0,
     next: first.length, told: { w: 0, offShip: false, left: first }, // the number of the next pod that has none, and those of the wave that is told of, or on, that have not set out
-    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, yours: 0, parts: {}, out: 0, packs: 0, bears: null, charge: { next: LADEN.charges, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
+    ship: { at: 'due', seats: SEATS.map(() => 1), hull: 1, yours: 0, parts: {}, out: 0, packs: 0, bears: null, beam: { next: LADEN.beams, onSat: true }, wait: 0, horn: 0, idle: 0, place: null, went: null },
   };
 }
 
@@ -124,8 +124,8 @@ const flies = ({ at }) => at === 'due' || at === 'here';
 /** Whether its great ship is still to come, or there. */
 export const shipLeft = ({ pods }) => flies(pods.ship);
 export const seatsLeft = ({ pods: { ship } }) => (flies(ship) ? ship.seats.reduce((n, hull) => n + (hull > 0), 0) : 0);
-/** Its beams do your satellite harm: with a tip of its horns left. */
-export const hasPeak = ({ parts }) => PEAKS.some((name) => (parts[name] ?? 1) > 0);
+/** How many of its horns have their peak yet: with none it has no beam. */
+export const hornsOf = ({ parts }) => PEAKS.filter((name) => (parts[name] ?? 1) > 0).length;
 /** s a pod of the record takes to the planet's air, and is still off it. */
 export const wayOf = (d) => (d.dark ? POD_WAY.dark : POD_WAY.seat);
 export const stillOff = (d) => (1 - d.gone) * wayOf(d);
@@ -143,17 +143,17 @@ export function setsOut(both, room) {
 export const podsLeft = (both, loadLeft) => both.pods.fromDark - both.pods.dark + seatsLeft(both) + both.drops.reduce((n, d) => n + (d.at === 'seated' ? 0 : loadLeft(d)), 0);
 
 /**
- * While you are below its great ship goes round over the clouds, and charges by its clock: `dt` on; whether its beams are on your satellite now. It goes for that as it does above (crescentcharge.js satOf): one charge in two, once the first of its pods is away,
+ * While you are below its great ship goes round over the clouds, and has its beam by its clock: `dt` on; whether that is on your satellite now. It goes for that as it does above (crescentbeam.js satOf): one beam in two, once the first of its pods is away,
  * and only as it `owes` pods or has none `left` in its seats; else at a ship. Its brood's clock runs on, too. `held`: hurt by you so far, it lets its last pods go first.
  */
 export function shipAlone(both, dt, held, owes, left) {
-  const { ship } = both.pods, { charge } = ship;
+  const { ship } = both.pods, { beam } = ship;
   if (ship.at !== 'here') return false;
   if (ship.bears !== null) ship.bears -= dt;
-  charge.next -= dt;
-  if (held) charge.next = Math.max(charge.next, CHARGE.wind);
-  if (charge.next > 0) return false;
-  const atSat = charge.onSat && hasPeak(ship) && left < SEATS.length && (owes || left === 0);
-  Object.assign(charge, { next: charge.next + CHARGE.every, onSat: !atSat });
+  beam.next -= dt;
+  if (held) beam.next = Math.max(beam.next, BURNS.wind);
+  if (beam.next > 0) return false;
+  const atSat = beam.onSat && hornsOf(ship) > 0 && left < SEATS.length && (owes || left === 0);
+  Object.assign(beam, { next: beam.next + BURNS.every, onSat: !atSat });
   return atSat;
 }
