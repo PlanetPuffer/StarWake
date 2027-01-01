@@ -23,14 +23,14 @@ import { DT, arena, controls } from './simkit.js';
 /** A conductor and what it tells the game's sound: `look(sim, ...events)` is one frame of it and all it said in it, `at(sim)` one more and the scene it last asked for. */
 function follow() {
   let said = [], scene = null;
-  const audio = Object.fromEntries(['setScene', 'setHurt', 'setNear', 'drumFill', 'endMusic'].map((name) => [name, (...a) => { said.push([name, ...a]); if (name === 'setScene') [scene] = a; }]));
+  const audio = Object.fromEntries(['setScene', 'setHurt', 'setNear', 'setHeat', 'drumFill', 'endMusic'].map((name) => [name, (...a) => { said.push([name, ...a]); if (name === 'setScene') [scene] = a; }]));
   const conduct = createConductor(audio), look = (sim, ...events) => { said = []; conduct(events, sim); return said; };
   return { look, at: (sim) => { look(sim); return scene; } };
 }
 const only = (said, name) => said.filter(([what]) => what === name);
 const sector = (more) => ({
-  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], capitals: [], hurtYou: { by: -1 }, mission: null, territory: null, terrain: null, plan: { planets: [] }, deadShip: null,
-  ship: { side: 'compact' }, player: { alive: true, dmg: { hull: 100, hullMax: 100 }, flight: { position: new Vector3() } }, ...more });
+  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], lockingPlayer: [], ordnance: { homingOn: () => [] }, capitals: [], hurtYou: { by: -1 }, mission: null, territory: null, terrain: null, plan: { planets: [] }, deadShip: null,
+  ship: { side: 'compact' }, player: { alive: true, dmg: { shield: 0, shieldMax: 0, hull: 100, hullMax: 100 }, flight: { position: new Vector3() } }, ...more });
 const cap = (side, hp) => ({ side, battle: true, hullBar: { hp, max: 100 } });
 const war = (ours, theirs, more) => sector({ phase: 'battle', capitals: [cap('compact', ours), cap('hegemony', theirs)], ...more });
 const calm = { scene: 'sector', stage: SECTOR.calm };
@@ -294,6 +294,10 @@ test('your hull at a quarter is heard in a fight, and not between them', () => {
   assert.deepEqual(hull(26), []);
   assert.deepEqual(hull(25), [['setHurt', true]]);
   assert.deepEqual(hull(20), []);
+  assert.deepEqual(hull(35), [], 'it flickers at the edge');
+  assert.deepEqual(hull(36), [['setHurt', false]]);
+  assert.deepEqual(hull(30), []);
+  assert.deepEqual(hull(20), [['setHurt', true]]);
   sim.phase = 'breather';
   assert.deepEqual(hull(20), [['setHurt', false]]);
   for (const phase of ['wave', 'gate', 'surface']) { sim.phase = phase; assert.deepEqual(hull(20), [['setHurt', phase !== 'gate']], phase); }

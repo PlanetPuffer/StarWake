@@ -85,7 +85,8 @@ test('the tune comes in on a phrase\'s start whenever it is asked for, and every
   for (let i = 0; i < 16; i++) {
     const s = await play(at(30), (t, g) => { g.pack = t >= at(6.5); g.level = t >= at(8.2 + i * 0.53) ? 4 : 0; }), b = onset(s, 'fight:tune', 6);
     near((b - Math.round(b)) * BAR, 0, 0.0201, 'the bar');
-    assert.equal((Math.round(b) - s.fight.land()) % 8, 0, `asked ${i}: bar ${b}`);
+    assert.equal((Math.round(b) - s.fight.land()) % 4, 0, `asked ${i}: bar ${b}`);
+    assert.ok(b - (8.2 + i * 0.53) < 9, `asked ${i}: waited till bar ${b}`);
     for (const name of ['run', 'strings', 'soft', 'drums', 'brass']) { const c = onset(s, `fight:${name}`, 6); near((c - Math.round(c)) * BAR, 0, 0.0201, name); }
     whole(s, `asked ${i}`);
   }
@@ -116,6 +117,15 @@ test('hurt: from the next beat all is shut down over a bar, the heart and the lo
   }
   const s = await play(at(24), fightAt(4, (t, g) => { g.hurt = t >= at(18); })), high = heard(s, 22).tune;
   assert.ok(high === undefined || high > -40, 'and nothing of it stops');
+});
+
+test('hurt in the two upper levels the soft drums are out, so that no more than eight layers are heard; and back in the ones below', async () => {
+  for (const level of [3, 4]) {
+    const s = await play(at(34), fightAt(level, (t, g) => { g.hurt = t >= at(20); if (t >= at(25)) g.level = 2; })), shut = Object.keys(heard(s, 23.5));
+    assert.ok(shut.length <= 8 && shut.includes('heart') && shut.includes('drums') && !shut.includes('soft'), `level ${level}: ${shut}`);
+    assert.ok('soft' in heard(s, 33), `level ${level}: hurt, two levels down`);
+    whole(s, `level ${level}`);
+  }
 });
 
 test('paused: drums and tune are out in 0.4 s and the rest plays on; back over a bar; after a minute only the bed', async () => {

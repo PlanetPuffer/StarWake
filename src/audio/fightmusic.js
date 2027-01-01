@@ -12,9 +12,10 @@ const SURE = 1;       // what is known by then, a fight's first bar and a step i
 const RISE = 0.035;   // s a layer comes in over, whole on the bar
 const FALL = 2;       // bars it goes over,
 const SHAPE = [[0.25, 0.888], [0.5, 0.595], [0.75, 0.237], [0.9, 0.062], [1, 0]]; // slowly at first: what is left of it by that share of the time
+const PHRASE = 4;     // bars, and the next of the tune's phrases starts
 const STRUCK = 3;     // the first level whose drums are struck full: a fill runs into it and those above
 const SHUT = 900, OPEN = 5700; // Hz a fight is darkened down to when you are hurt, and the cents above it where nothing is cut
-const DIMS = { run: 0.5, brass: 0.5 }; // and how loud these are then
+const DIMS = { run: 0.5, brass: 0.5 }; // and how loud these are then; the soft drums are out while the full ones play
 const SUDDEN = 0.35;  // how loud the heart starts, of what it comes to in a bar
 const RESTS = ['soft', 'drums', 'tune', 'heart', 'lead', 'fill', 'big']; // silent in a pause,
 const RESTS_IN = 0.4, LONG = 60; // within so many s; and after so many only the bed is left
@@ -22,6 +23,7 @@ const ENDS = { soft: 0.5, drums: 0.5, brass: 0.5, tune: 0.5, strings: 1.5, heart
 const THREAD = 1.6, THREAD_HOLDS = 1, THREAD_FALLS = 3.5; // while the pulse carries over: how loud, and for how many bars
 const OUT = 5;        // bars till all of it is out
 const DROPPED = [[0.5, 0.5], [1, 0.25], [1.5, 0]]; // called off altogether: s, and what is left
+const PARTED = [[0.5, 0.7], [1, 0.4], [1.5, 0.15], [2, 0]]; // and with calm to follow: bars, so that it is heard till that comes
 const PUSHED = [[0.4, 0.25], [1, 0]];   // the last of a fight under the start of another: bars
 const SLIPPED = [[0.3, 0]]; // and what played when the clock jumped
 const gainOf = (dB) => 10 ** (dB / 20);
@@ -96,11 +98,12 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     }
     fight.level = level;
     fight.stepped = b;
+    if (fight.hurt) setAside(fight, timeOf(b), bars.bar);
   }
 
   const pieceAt = ({ pack, land }, name, b) => Math.floor(Math.max(0, b - land) % pack.layers[name].every / pack.piece);
   /** The first bar after `b` that the tune may come in on: its phrase is as long as the bed. */
-  const phraseAfter = ({ pack: { layers: { bed } }, land }, b) => land + (Math.floor((b - land) / bed.every) + 1) * bed.every;
+  const phraseAfter = ({ land }, b) => land + (Math.floor((b - land) / PHRASE) + 1) * PHRASE;
   const isReady = ({ buffer, failed }) => buffer || failed;
   /** Whether what `level` has more than the fight has now is there to come in on bar `b`. */
   const ready = (fight, level, b) => Object.keys(fight.pack.levels[level]).every((name) => name in (fight.pack.levels[fight.level] ?? {}) || isReady(soundOf(fight.pack, name, pieceAt(fight, name, b))));
@@ -222,9 +225,9 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
 
   /** What is aside in `fight` for a wound or a pause goes there from `t`, in `secs`, and what is not comes back. */
   function setAside(fight, t, secs) {
-    const { hurt, paused, long, parts } = fight;
+    const { hurt, paused, long, parts, level } = fight;
     for (const part of Object.values(parts)) {
-      const { name } = part, aim = (long && name !== 'bed') || (paused && RESTS.includes(name)) ? 0 : hurt ? DIMS[name] ?? 1 : 1;
+      const { name } = part, aim = (long && name !== 'bed') || (paused && RESTS.includes(name)) ? 0 : !hurt ? 1 : name === 'soft' && level >= STRUCK ? 0 : DIMS[name] ?? 1;
       if (aim === part.aim) continue;
       part.aim = aim;
       part.aside.go(t, [[t + secs, aim]]);
@@ -259,7 +262,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   }
 
   return {
-    /** What the fight is, any time and as often as wanted: its `pack`, or null for none (what plays is out within 1.5 s); its level, 0 to 4; whether you are `hurt`; whether the game is
+    /** What the fight is, any time and as often as wanted: its `pack`, or null for none (what plays is out within 1.5 s, or two bars with `over`); its level, 0 to 4; whether you are `hurt`; whether the game is
      *  paused (mix.js turns all music down then); whether the fight is `over`, which ends it on the next bar. */
     tell(pack, level = 0, hurt = false, paused = false, over = false) {
       told.pack = pack;
@@ -270,6 +273,8 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     },
     /** Whether what plays in calm space is to be gone at `clock`: from a fight's first note to just before its last chord. What is asked for after that comes a bar after the chord. */
     holds: (clock) => (now ? clock >= now.since : clock < holdsTill),
+    /** The seconds from `clock` till every fight left is silent. */
+    left: (clock) => leaving.reduce((most, { end }) => Math.max(most, end - clock), 0),
     /** Whether a fight's music cannot start: a sound it starts with would not be unpacked. */
     broken: () => Boolean(told.pack && !now && firstOf(told.pack).some((s) => s.failed)),
     /** Lays out and starts all that is due; asked every few ms, whatever plays, `clock` the context's time. */
@@ -278,7 +283,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       ranAt = clock;
       if (slept) cold = true;
       else if (!wanted && !now) cold = false;
-      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : DROPPED);
+      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : told.over ? PARTED.map(([n, left]) => [n * bars.bar, left]) : DROPPED);
       if (told.pack !== asked) {
         asked = told.pack;
         if (!now) tidy();

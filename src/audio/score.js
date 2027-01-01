@@ -13,6 +13,8 @@ export const MOODS = Object.freeze({
 
 /** The sector's own band: its stages. */
 export const SECTOR = Object.freeze({ calm: 0, first: 1, middle: 2, last: 3, gate: 4 });
+/** Whether `state` is an ordinary fight's, which the recorded music follows by how hot it is (heat.js). */
+export const ordinary = (state) => state?.scene === 'sector' && state.stage !== SECTOR.calm && state.stage !== SECTOR.gate;
 /** A big fight's last stage (a boss's last stand, a battle's kill, a raid's finisher). */
 export const LAST = 3;
 /** A duel's stages, and an incursion's. */
