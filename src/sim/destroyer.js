@@ -41,12 +41,16 @@ export const FALL = Object.freeze({
 export const LAST_BLAST = Object.freeze({ damage: 25, radius: 40 });
 
 // ---------- the plates ----------
-/** A plate's hull before the sector's scale; a blow of `heavy` or more blows it off and `through` of it reaches the hull; its `bare` place takes more. `at`: their middles along the flank, each `half` as long to either side, from `out` of the keel on. */
-export const PLATES = Object.freeze({ hull: 40, heavy: 12, through: 0.3, bare: 1.25, at: Object.freeze([7.5, 15.25, 23]), half: 3.9, out: 12 });
+/** A plate's hull before the sector's scale; a blow of `heavy` or more blows it off and `through` of it reaches the hull; its `bare` place takes more. `edges`: where along the flank each begins and the last ends, as they lap, at the keel's height; they lean ahead, `lean` for each unit up; from `out` of the keel on. */
+export const PLATES = Object.freeze({ hull: 40, heavy: 12, through: 0.3, bare: 1.25, edges: Object.freeze([3, 14.3, 21.8, 29.6]), lean: 0.4, out: 12 });
 /** One ship's plates, whole: three to starboard, three to port, named as they are drawn. */
-export const createPlates = (scale) => ['r', 'l'].flatMap((s) => PLATES.at.map((z, i) => ({ name: `plate-${s}${i + 1}`, side: s, z, left: PLATES.hull * scale, off: false })));
+export const createPlates = (scale) => ['r', 'l'].flatMap((s) => [1, 2, 3].map((n) => ({ name: `plate-${s}${n}`, side: s, left: PLATES.hull * scale, off: false })));
 /** The plate, standing or gone, over the place `at` of a flank, or null. */
-export const plateAt = (plates, at) => (Math.abs(at.x) < PLATES.out ? null : plates.find((p) => (p.side === 'r') === at.x > 0 && Math.abs(at.z - p.z) <= PLATES.half) ?? null);
+export function plateAt(plates, at) {
+  if (Math.abs(at.x) < PLATES.out) return null;
+  const along = at.z + at.y * PLATES.lean, n = PLATES.edges.findLastIndex((z) => along >= z); // (past the last edge there is none of that name)
+  return plates.find((p) => p.name === `plate-${at.x > 0 ? 'r' : 'l'}${n + 1}`) ?? null;
+}
 /** What the hull takes of a `blow` that got past the shield at `plate` (null: none there), which is worn or blown off by it. */
 export function throughPlate(plate, blow) {
   if (!plate) return blow;

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { get } from '../src/render/kitbuild.js';
+import { WHEN } from '../src/gen/warships/fittings.js';
 import { MUZZLES, DESTROYERS as DRAWN } from '../src/gen/shipkit/destroyers.js';
 import { BOXES, DESTROYERS, PARTS, PLATES, PORTS, TURN_GAP, bears, createPlates, createTurns, isBare, limping, plateAt, throughPlate } from '../src/sim/destroyer.js';
 
@@ -15,6 +16,47 @@ test('its plates and parts are where they are drawn, under the same names', () =
   }
   for (const p of PARTS.hegemony) assert.ok(V(...p.at).distanceTo(V(...FITTED.find((f) => f.name === p.name).at)) < p.r, p.name);
   for (const at of [[0, 15, 15], [18, 2, -20], [18, 2, 40]]) assert.equal(plateAt(createPlates(1), V(...at)), null, `no plate at ${at}`);
+});
+
+/** Its hull as it is drawn, `fine` or from afar, in units, with no wreckage; `of(i)` the fitting that corner `i` comes off with, or null. */
+function hull(fine) {
+  const { unit, far } = DRAWN.hegemony, geometry = get({ warship: fine ? DRAWN.hegemony : far }, true).geometry.clone().scale(unit, unit, unit), { act, position } = geometry.attributes;
+  const whole = [];
+  for (let i = 0; i < position.count; i++) if (act.getY(i) !== WHEN.gone) whole.push(i);
+  geometry.setIndex(whole);
+  return { mesh: new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide })), whole, of: (i) => (act.getY(i) === WHEN.whole ? FITTED[act.getX(i)].name : null) };
+}
+
+test('its gun and engines are drawn, near and far, where a shot takes them off', () => {
+  for (const fine of [true, false]) {
+    const { mesh, whole, of } = hull(fine), at = mesh.geometry.attributes.position;
+    for (const p of PARTS.hegemony) {
+      const mid = V(0, 0, 0), v = V(0, 0, 0), side = Math.sign(p.at[0]);
+      const its = whole.filter((i) => (p.does === 'gun' ? of(i) === 'gun' : v.fromBufferAttribute(at, i).z > 44 && v.x * side > 6));
+      for (const i of its) mid.add(v.fromBufferAttribute(at, i));
+      assert.ok(its.length > 0, `${p.name} is drawn`);
+      assert.ok(mid.divideScalar(its.length).distanceTo(V(...p.at)) < p.r, `${p.name}: drawn about ${mid.toArray().map((n) => n.toFixed(1))}`);
+    }
+  }
+});
+
+test('the plate a shot from the side meets is the plate that is drawn there, near and far', () => {
+  for (const fine of [true, false]) {
+    const { mesh, of } = hull(fine), plates = createPlates(1), eye = new Raycaster();
+    for (const s of [1, -1]) {
+      let seen = 0, its = 0, others = 0;
+      for (let y = -12; y <= 14; y += 2) for (let z = -4; z <= 36; z += 0.5) {
+        eye.set(V(60 * s, y, z), V(-s, 0, 0));
+        const met = eye.intersectObject(mesh)[0], name = met && of(met.face.a);
+        if (!name?.startsWith('plate')) continue;
+        const plate = plateAt(plates, met.point)?.name;
+        seen++;
+        if (plate === name) its++; else if (plate) others++;
+      }
+      assert.ok(seen > 200, `${seen} places on them`);
+      assert.ok(its / seen > 0.95 && others / seen < 0.04, `${its} its own, ${others} another's, of ${seen}`);
+    }
+  }
 });
 
 test('a heavy blow blows a plate off and 30% of it goes through, whatever was left of it', () => {

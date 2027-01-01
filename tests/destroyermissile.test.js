@@ -264,3 +264,23 @@ test('a step with one in the air, or its six, allocates next to nothing', () => 
   }
   assert.ok(each < 100, `${each} bytes a step`);
 });
+
+test('there is no safe place: a pilot who keeps still anywhere round it is shot at within 15 s, and hit in the end', () => {
+  const ways = [[0, 1, 0], [0, -1, 0]];
+  for (const up of [0, 50, -50]) for (let k = 0; k < 8; k++) ways.push(new Vector3(0, 0, -1).applyAxisAngle(new Vector3(1, 0, 0), up * Math.PI / 180).applyAxisAngle(new Vector3(0, 1, 0), k * Math.PI / 4).toArray());
+  for (const far of [300, 700, 1100]) for (const way of ways) {
+    const s = under(way.map((v) => v * far)), name = `${far} off at ${way.map((v) => v.toFixed(1))}`;
+    s.ship.small.left.fill(0);
+    s.held = false; // it flies and turns as it will
+    const shot = () => {
+      let any = s.big() || s.events.some((e) => e.type === 'destroyerSlug');
+      s.sim.projectiles.forEachActive((p) => { any ||= p.source === s.ship.id; });
+      return any;
+    };
+    let t = 0;
+    for (; !shot() && t < 15; t += DT) s.step(DT);
+    assert.ok(shot(), `${name}: not shot at in 15 s`);
+    for (; s.lost === 0 && t < 25; t += DT) s.step(DT);
+    assert.ok(s.lost > 0, `${name}: not hit in 25 s`);
+  }
+});
