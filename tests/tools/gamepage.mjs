@@ -616,6 +616,11 @@ export const SCENES = {
     e.attacks.rest = 0; const c = e.attacks.charge;
     for (let i = 0; i < 900 && !(c.phase === 'ring' && c.r >= 130); i++) sw.advance(1 / 60);
     if (c.phase !== 'ring') throw new Error('it let no ring go'); sw.view.redraw(); }`),
+  destroyersix: SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor; // the Hegemony's abeam of you, 500 off, its great missile just opened into six, each with its trail
+    s.killAllEnemies(); sw.advance(1); const e = s.spawnEnemy('destroyerhegemony', new V(-60, 60, -500).applyQuaternion(f.quaternion).add(f.position), f.quaternion.clone().multiply(f.quaternion.clone().setFromAxisAngle(new V(0, 1, 0), Math.PI / 2)), undefined, { side: 'hegemony' });
+    e.attacks.rest = 0; e.attacks.last = 'railgun'; let six = 0;
+    for (let i = 0; i < 1200 && six < 6; i++) { f.velocity.set(0, 0, 0); sw.advance(1 / 60); six = 0; s.ordnance.forEachActive((o) => { six += o.petal ? 1 : 0; }); }
+    if (six < 6) throw new Error('it never opened'); sw.advance(0.9); sw.view.redraw(); }`),
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
   beacon: BEACON(true),
