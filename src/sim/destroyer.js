@@ -55,7 +55,7 @@ export const isBare = (plates, side) => plates.filter((p) => p.side === side && 
 /** Its four small guns: a bolt's harm before the sector's scale, its speed and spread (radians), seconds between two of one gun, and how far off they fire. */
 export const SMALL = Object.freeze({ damage: 2, speed: 240, spread: (1.5 * Math.PI) / 180, every: 1.5, range: 500 });
 /** The ports they fire out of: either flank, above and below. Set so that one at least bears on any place. */
-export const PORTS = Object.freeze({ hegemony: Object.freeze([[20, 2, -18], [-20, 2, -18], [0, 19.5, 50], [0, -12, -12]].map(Object.freeze)) });
+export const PORTS = Object.freeze({ hegemony: Object.freeze([[20, 2, -18], [-20, 2, -18], [0, 19.5, 50], [0, -11.5, -38.2]].map(Object.freeze)) });
 /** Whether the way from port `from` to the place `to` is clear of the ship's own `boxes`. */
 export function bears(boxes, from, to) {
   const way = [to.x - from[0], to.y - from[1], to.z - from[2]];
