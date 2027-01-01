@@ -329,7 +329,7 @@ whole. Each tool's own header says more.
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the others are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
   what the music does (see that file).

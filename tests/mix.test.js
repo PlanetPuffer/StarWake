@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { comingIn } from '../src/audio/arrivals.js';
-import { mergeVolume } from '../src/audio/volume.js';
+import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
@@ -17,7 +17,7 @@ import { battleSector, fly, launched } from './battlekit.js';
 const ON = mergeVolume({ music: 1, effects: 1, off: false });
 
 /** The player's gains: the music's bus, and every other's. */
-const gains = (music, effects) => Object.fromEntries(Object.keys(BUSES).map((name) => [name, name === 'music' ? music : effects]));
+const gains = (music, effects) => Object.fromEntries(Object.keys(BUSES).map((name) => [name, KINDS.music.buses.includes(name) ? music : effects]));
 const mixed = () => {
   const fake = fakeContext(), ctx = new fake.Ctx(), mix = createMix(ctx, ctx.destination);
   return { ...fake, ctx, mix };
@@ -65,7 +65,7 @@ test('sounds from one place share its filter and panner', () => {
 });
 
 test('a bus has only so much room; a near sound may take a little more; a sound that has ended gives its place back', () => {
-  for (const [name, { cap }] of Object.entries(BUSES).filter(([n]) => n !== 'music')) {
+  for (const [name, { cap }] of Object.entries(BUSES).filter(([n]) => !KINDS.music.buses.includes(n))) {
     const { mix } = mixed();
     const fill = (near) => { let n = 0; while (n < 99 && mix.open(name, 0, 1, { near })) n++; return n; };
     assert.equal(fill(0.2), cap, name);
@@ -189,11 +189,11 @@ test("each slider turns its own; a menu hears its own sounds or the music, never
   const { mix } = mixed();
   const at = (name) => mix.bus(name).gain.events.at(-1)?.v ?? mix.bus(name).gain.value;
   mix.hear(gains(0.25, 0.5), 'play');
-  for (const [name, { level }] of Object.entries(BUSES)) assert.equal(at(name), level * (name === 'music' ? 0.25 : 0.5), name);
+  for (const [name, { level }] of Object.entries(BUSES)) assert.equal(at(name), level * (KINDS.music.buses.includes(name) ? 0.25 : 0.5), name);
   mix.hear(gains(0.25, 0.5), 'dock');
   for (const name of Object.keys(BUSES)) assert.equal(at(name) > 0, name === 'dock', name);
   mix.hear(gains(0.25, 0.5), 'music');
-  for (const name of Object.keys(BUSES)) assert.equal(at(name) > 0, name === 'music', name);
+  for (const name of Object.keys(BUSES)) assert.equal(at(name) > 0, KINDS.music.buses.includes(name), name);
   mix.hear(gains(0.25, 0.5), null);
   for (const name of Object.keys(BUSES)) assert.equal(at(name), 0, name);
   mix.hear(gains(1, 0), 'play');

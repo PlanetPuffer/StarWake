@@ -8,6 +8,7 @@ const SOON = 0.1;       // s from a piece being ready to its first note
 const SEAM = 0.02;      // s two pieces of a layer cross over in
 const AHEAD = 2;        // bars before it is heard that a piece is unpacked
 const WAITS = 11, YOUNG = 7; // bars into a bed: a swell may start over its end; before YOUNG it need not wait for that, the bed falls
+const QUIET = 0.25;     // how loud what leaves for a fight is (12 dB down) when the fight's music may come in
 const FALL = 2;         // bars anything leaving falls over
 const HORN = 16, BED = 18;   // bars from a swell's start to the horn, and to the next bed
 const RISE = [[4, 0.37], [12, 1]];                              // the tick's loudness by beats: as a piece starts,
@@ -145,29 +146,30 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       return !over;
     });
   }
-  function leave(piece, t, seconds) {
-    piece.all.go(t, [[t + seconds, 0]]);
-    leaving.push({ piece, end: t + seconds });
+  function leave(piece, t, way) {
+    piece.all.go(t, way);
+    leaving.push({ piece, end: way.at(-1)[0] });
   }
-  /** Whether what `pack` starts with is unpacked. */
-  function ready(pack) {
-    const sounds = ['air', 'tick', 'bed'].map((name) => soundOf(pack.layers[name], 0, name));
-    return sounds.every((s) => s.buffer || s.failed);
-  }
+  /** What `pack` starts with. */
+  const firstOf = (pack) => ['air', 'tick', 'bed'].map((name) => soundOf(pack.layers[name], 0, name));
 
   return {
     /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it; null, what plays falls at once. */
     play(pack) { wanted = pack; },
     /** Whether something great is near: the swell comes, when it may. */
     near(on) { near = on; },
+    /** Whether what is to play cannot: one of its first sounds would not be unpacked. */
+    broken: () => Boolean(wanted && wanted !== now?.pack && firstOf(wanted).some((s) => s.failed)),
+    /** Whether another music may come in at `clock`: nothing plays, or what does is leaving, and quiet. */
+    low: (clock) => !now && leaving.every(({ piece }) => piece.all.value(clock) <= QUIET),
     /** Lays out and starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
       if (origin !== null && !now && !leaving.length && !wanted) return;
       if (now && !wanted) {
-        leave(now, clock, bar);
+        leave(now, clock, [[clock + 0.4 * bar, QUIET], [clock + bar, 0]]);
         now = null;
       }
-      const coming = wanted && wanted !== now?.pack && ready(wanted);
+      const coming = wanted && wanted !== now?.pack && firstOf(wanted).every((s) => s.buffer);
       if (coming && origin === null) {
         bar = wanted.bar;
         origin = clock + SOON;
@@ -178,7 +180,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
       for (; planned < due; planned++) {
         const b = planned + 1;
         if (coming && now?.pack !== wanted) {
-          if (now) leave(now, timeOf(b), FALL * bar);
+          if (now) leave(now, timeOf(b), [[timeOf(b + FALL), 0]]);
           now = create(wanted);
           begin(now, b);
         }

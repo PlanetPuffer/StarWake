@@ -1,6 +1,7 @@
 // The mix: a bus for each kind of sound, what gives way to what, how many sounds of a kind play at once, the player's volume
 // for each, a room they all sit in, and a ceiling nothing passes. Nothing here knows the game: hearing.js says how near a
 // sound is and on which side.
+import { KINDS } from './volume.js';
 
 /**
  * The buses. `level`; `cap`: sounds at once (a louder one may take one of `LOUD_SPARE` more); `room`: the share of it
@@ -8,6 +9,7 @@
  */
 export const BUSES = Object.freeze({
   music: { level: 0.36, cap: Infinity, room: 0.22 },
+  recorded: { level: 1, cap: Infinity, room: 0 }, // the music that was played in a hall of its own (calm.js)
   yours: { level: 1, cap: 10, room: 0.05 },   // your guns, missiles, modules and abilities
   guns: { level: 1, cap: 9, room: 0.08 },     // everyone else's
   hits: { level: 1, cap: 8, room: 0.04 },
@@ -18,8 +20,10 @@ export const BUSES = Object.freeze({
 });
 const LOUD_SPARE = 2, LOUD = 0.6;
 
+/** Both kinds of music give way alike. */
+const bothMusics = (kinds) => Object.freeze(Object.fromEntries(Object.entries(kinds).map(([kind, turns]) => [kind, 'music' in turns ? { recorded: turns.music, ...turns } : turns])));
 /** What each kind of moment turns down, to what share, for how long after it ends. The deeper wins when two overlap. */
-export const DUCKS = Object.freeze({
+export const DUCKS = bothMusics({
   warn: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a lock or a missile on you, a boss's tell, your shield down
   alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold
   hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
@@ -288,7 +292,7 @@ export function createMix(ctx, destination) {
      */
     hear(volume, what, atOnce = false) {
       gains = volume;
-      const whole = what === 'play' || what === 'ending', open = { music: whole || what === 'music', dock: whole || what === 'dock' };
+      const whole = what === 'play' || what === 'ending', music = whole || what === 'music', open = { music, recorded: music, dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
         const heard = Array.isArray(what) ? what.includes(name) : open[name] ?? what === 'play'; // a list: an example's buses
         for (const [follows, input] of bus.inputs) {
@@ -301,8 +305,8 @@ export function createMix(ctx, destination) {
         }
       }
     },
-    /** Sounds playing at `t` on bus `name`, or over every bus but the music's. */
-    playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (bus === 'music' ? n : n + count(b, t)), 0)),
+    /** Sounds playing at `t` on bus `name`, or over every bus but the music's two. */
+    playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (KINDS.music.buses.includes(bus) ? n : n + count(b, t)), 0)),
     /**
      * Where what is held on bus `name` leads in: it is ducked, muffled and heard with its bus, and is as loud as the
      * player has level `follows`, another bus's name.
