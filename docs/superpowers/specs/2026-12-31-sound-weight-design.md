@@ -255,6 +255,111 @@ and the EMP. Clipping was not it.
 - `src/audio/rogueguns.js`: the Storm Fort's lightning in a hull, and four others.
 - `src/audio/groundwar.js`, an arc gun's horns filling: no splinters, but a sawtooth up to 1.5 kHz and hiss up to 5.2 kHz.
 
+# Second half: menus, messages, abilities and the rest
+
+The owner, told that these would stay as today: "Menus messages and abilities all need updating." So they change (*Ruling*). How, with what and in which order is a *Proposal*, all of it.
+Samples: on branch `sound-rest`, in `docs/mockups/soundrest/`. They were made before build 1 moved the makers to `src/audio/baked/`, and come in, moved to them, with the first build of this half. The owner has not heard them yet.
+
+## 11. The character
+
+One family for the whole cockpit.
+
+- **Menus:** heavy switches and good metal; no beeps, no chimes. The made sounds are 0.02 to 0.24 s long. Today's dock bus then adds its own room, which takes some past 0.3 s: menus get a bus without it.
+- **Messages:** a relay closes, the channel's air opens, a tone of each side's own, the key let go. They keep today's two notes a side.
+- **Warnings:** the same notes at the same moments, from a better horn. Never replaced by anything a player must learn again.
+- **Abilities:** a breath in, the act, a tail. The act comes at most 0.07 s after the key, but where today's has a wait of its own (phase blink 0.17 s, uncloaking 0.34 s, Starfall as long as it is held).
+
+**New to the game:** moving in a menu, choosing, going back, and a new objective have no sound today. Nor is there a hull-low warning; if one is wanted it is a design of its own, not a remake.
+
+## 12. Every sound that was to stay
+
+All 318 change; none needs nothing. 35 recipes: 16 of them sampled in whole or part (\*). *Today* after each name: t tone, n noise, b buzz, c clang, h a helper of its file. `!` turns others down.
+*First* as in section 2. *MB* is worked out from takes and lengths, not measured.
+
+| Build | Recipe | What it is | Takes | First | MB | Sounds, by file |
+|---|---|---|---|---|---|---|
+| 5 | seat\* | a small switch or catch (menuMove, menuChoose, menuBack) | 4 | 1 | 0.1 | sounds: `pickup` t, `lockTick` t; airfield: `airfieldScramble` tnc; swarm: `clampsBlink` t; weapons: `mineDrop` tnc, `wingsFold` nc, `wingsLock` tnc; dock: `fit` n; town: `garageGate` tn; organ: `shellDue` t |
+| 5 | lock\* | a part drawn in and locked, its level's note in the steel (levelUp) | 3 | 1 | 0.2 | dock: `levelUp` t, `buy` h, `arm` tc; sounds: `armsGear` tn |
+| 5 | stop\* | a bolt against its stop (refused) | 3 | 1 | 0.1 | dock: `refused` tn; sounds: `boostBroken` tn, `overcharged` t; crescent: `lineLost` tnb |
+| 5 | engine\* | clamps, then an engine catching (engineStart) | 2 | 1 | 1.1 | takeoff: `engineStart` tn, `liftOff` tn; dock: `shipBought` tnbc; swarm: `launchShipOut` c; arrivals: `departure` h; weapons: `overdrive` tnb |
+| 5 | rank | your side's tune, on the music's instruments over a drum | 1 | 2 | 0.6 | dock: `rankUp` t |
+| 5 | servo | arms and doors on motors, a clank at the end | 3 | 2 | 0.4 | dock: `order` tnc; weapons: `wingsOpen` nb, `droneLaunch` tnc; swarm: `rackDrops` tnc, `rackEmpties` tn; town: `garageLift` tn; groundwar: `railsRise` tn; silent: `doorsOpen` tnb; satellitesounds: `satAlert` h; walker: `walkerGunOut` tnc, `walkerHatches` nc |
+| 6 | missileWarn\* | the same fall, harder edge | 1 | 1 | 0.0 | sounds: `missileWarn`! t |
+| 6 | lockWarn | the same two notes, a reed; baked at four heights | 4 | 1 | 0.1 | sounds: `lockWarn`! t, `paint` t, `lockTone` h, `lockingUp` t |
+| 6 | horn\* | the same notes at the same moments, a horn (shieldDown) | 1 | 1 | 0.1 | sounds: `shieldDown`! t, `siren`! t; town: `townSiren` t; groundwar: `horn` nb, `waveEngines` nb; warden: `wardenLamps` tc |
+| 6 | hail\* | radio key, air, a tone a side (hailCompact, hailHegemony) | 4 | 2 | 0.5 | mix: `hail`! h; sounds: `recording` t; communion: `communionHint` h |
+| 6 | objective\* | your own channel | 2 | 2 | 0.2 | swarm: `swarmOrders` tn; walker: `walkerFinds`! t |
+| 6 | tell | the boss's tell: its own rhythm and notes, a horn with iron in it | 2 | 1 | 0.5 | fight: `tell`! h, `inbound`! h, `stand`! h, `snared`! h; sounds: `boostTell`! t, `sacTell`! tn; rogueguns: `rogueLamps`! h |
+| 6 | whistle | a shell or a great body falling, the air torn | 2 | 2 | 0.5 | sounds: `shellWarn` tn, `dropship` t; swarm: `streamDives`! tnb, `burstDives` tnc; devilfish: `rayDives`! tnb; bloomarmy: `podFalls` tn; takeoff: `intoCloud` tn |
+| 6 | chime | struck glass, the gate's four notes | 2 | 3 | 0.6 | sounds: `gateChime` t, `glassNote`! t, `crystals` tn, `facets` t; gate: `gateBreaks`! tnb; communion: `communionLight`! tn |
+| 7 | nova\* | the field lets go as one wall | 2 | 2 | 1.2 | weapons: `nova` tnc, `aegisbubble` tn, `armoursurge` tc; sounds: `shieldTears` nb; gate: `gateTears` tnb |
+| 7 | flares\* | six tubes, burning stars | 3 | 2 | 0.9 | weapons: `flares` tn; bulwark: `bulwarkFlares` tnb |
+| 7 | cloak\* | sinks, shuts, gone | 2 | 3 | 0.5 | weapons: `cloak` tn, `regrow` t; ghost: `ghostFades` nbc, `ghostPasses` nbc |
+| 7 | uncloak\* | drawn open, a snap | 2 | 3 | 0.4 | weapons: `uncloak` tn; arrivals: `dropOut` tn; ghost: `ghostBehind` tn; crescent: `raiderOut` tnb |
+| 7 | blink\* | sucked out, nothing, dropped in | 3 | 3 | 0.6 | weapons: `phaseblink` tn; arrivals: `jumpIn` tn, `jumpOut`! tn, `arrival`! h; swarm: `launchShipIn`! nc |
+| 7 | starfall\* | air drawn in, blows further apart | 1 | 3 | 0.5 | weapons: `starfall` tn; sounds: `furnaceRoar`! tn; crescent: `crescentWinds`! tnb |
+| 7 | starfallGo\* | all of it let go | 1 | 3 | 0.8 | weapons: `starfallGo` tn, `wakewreck` tnb |
+| 7 | repair\* | arms, three welds, a plate home | 2 | 2 | 1.2 | weapons: `repair` tnc, `siegelock` tc; dock: `mend` n |
+| 7 | glance | a bolt turned by a field | 3 | 2 | 0.2 | weapons: `refract` t, `barrier` tn; bulwark: `bulwarkHit` tn; storm: `wallBuzz` t; fight: `violetNears` tn |
+| 7 | drive | a kick of engine from behind | 2 | 2 | 0.4 | sounds: `boost` n, `jetLeap` tn; organ: `jetsCatch` n; rogueguns: `rogueRocketBurns` nb, `rogueEngines` nb; weapons: `launchrider` tn, `ramprow` tbc |
+| 7 | snare | cable paid out, caught, torn | 3 | 3 | 0.4 | weapons: `tractorclamp` nbc, `twinBlast` tn, `mineArm` t, `talons` nb; sounds: `snareTear` tn; crescent: `lineThrown` tn, `lineHeld` nbc; storm: `wireSnaps` nb |
+| 7 | growth | living gristle stretched and split | 3 | 3 | 0.5 | weapons: `callshoal` tn, `tendrilCreak` b, `gunGrown` tnc, `gunEaten` t, `shed` tn |
+| 8 | rising | coils filling, each boss at its own pitch and pace | 3 | 3 | 1.1 | rogueguns: `rogueBolt`! h, `rogueCharge`! t, `rogueVolley`! tnc, `rogueRockets`! tn; swarm: `spearDraws`! t, `cannonDraws`! tnbc; groundwar: `arcFills` tn; devilfish: `rayWhets`! tn, `rayTightens`! tn, `rayLights`! t; diver: `diverSwells`! nb; walker: `walkerCharges`! tb, `walkerSwells`! tn, `walkerWinds`! nbc; organ: `satelliteAims`! t; storm: `furnaceSwells` tn, `stormGathers`! tnb, `ballsOut` tn, `ringSpins`! tnb; sounds: `bowDraw` tn, `orbsDrawn` tn; bloomflyers: `shutterFills` t; gate: `gateSignFuses`! tn, `gateSignFilled`! nb; crescent: `crescentFires`! tnb; silent: `groundTell` tn, `boltTell` nb |
+| 8 | gears | great teeth turning, a stop | 3 | 3 | 0.7 | walker: `walkerLays`! t, `walkerRacks`! tc, `walkerRails`! tnbc, `walkerShutters`! nc; swarm: `drillTurns`! n, `drillWinds`! tnb, `wallLights`! tn, `burstLights` nb; digger: `diggerRolls` tnb, `diggerGrinds` tnb, `diggerDrills` tnb, `diggerThrown` tn; bulwark: `wallTreads` tn; town: `motorRolls` nb, `motorWakes` nb; organ: `railsRun` tn; gate: `gateSignWheel`! nb, `gateSignLid`! tc, `gateSignStones`! tn; storm: `fortWakes` tnb, `rodsOut` tnc, `gunGlints` tn; sounds: `beamLines` tn; bloomflyers: `gunnerLamps` t, `strikeLine` tn |
+| 8 | hinge | a great door or petal on dry hinges | 3 | 3 | 0.7 | devilfish: `rayOpens`! tnc, `rayShuts`! tnc, `rayWings`! tc, `rayRolls`! nb, `rayShears`! nb; diver: `diverOpens`! tnc, `diverDoors`! tnc, `diverShuts`! tnb, `diverTurns` tn; walker: `walkerOpens`! tnc, `walkerBelly`! nc, `walkerCrown`! tc, `walkerLifts`! nb, `walkerStops` t; organ: `keelOpens` tnb; bloomarmy: `podOpens` tn; bloomflyers: `shutterOpens` tn, `shutterRuns` t; gate: `gateOpenSide` t, `gateShuts` tn, `gateSignDoor`! t, `gateSignPetals`! t, `gateSignBlade`! tn, `gateSignWall`! nb, `gateUnfolds`! tn, `gateBares`! b; crescent: `crescentTurns` nb, `cradleShut` tnb; silent: `doorsJam` tbc; swarm: `cageCloses`! t |
+| 8 | voice | the living ones' calls: throat, chest and water, a pitch a boss | 4 | 3 | 1.5 | sounds: `groan`! t; devilfish: `rayCalls`! tnb, `rayEye`! t, `rayHolds`! nb, `rayCoils`! tn; crescent: `crescentCalls`! tnb, `broodStirs` tnb, `broodOut` tnb; communion: `communionOpens`! tn, `communionBreath` tn, `communionName` h; ghost: `ghostRises`! tb, `ghostGathers`! tn, `ghostForced` nc, `ghostCough` tn; diver: `diverPings` t, `diverWakes`! tnb; swarm: `swarmRallies`! tn; warden: `wardenRises` tnb; gate: `gateWakes`! n, `gateStands` t, `gateIsWhole`! tnb, `gateWreckAnswers` h, `gateSignWhole`! h, `gateSignWar`! t; walker: `walkerWakes`! nb; organ: `soundNears` t, `satelliteSeeks` b; bloomarmy: `packHum` tn, `podLetsGo` tn |
+| 8 | toll | one great struck thing, far down | 3 | 3 | 1.1 | walker: `walkerTolls`! tn; gate: `gateSignKnocks`! tn, `gateSignStar`! t, `gateSignHollow`! t, `gateSignRope`! tn, `gateSignThreads`! tnb, `gateSignLeap`! h, `gateStrayTurns`! nb, `gateLast`! t; organ: `guardRings` t, `hullRings`! t, `hornsSwell`! tnb; sounds: `bossSeal` tn |
+| 8 | hullGroan | metal under too much load | 2 | 3 | 0.7 | silent: `hullGroan` h, `tooDeep` tb, `lost` t; walker: `walkerVents` tn; gate: `gateWrings` tnb, `gateHusk` nb; storm: `coilFalls` b, `fortSpent` tbc, `rodBreaks` nbc; crescent: `crescentSpent` tnb; rogueguns: `rogueThrown` h; swarm: `clampsOff` nc, `swarmStops` t; groundwar: `arcDies` t; fight: `killed` h |
+| 8 | steam | pressure let out: gas, steam, spores | 3 | 3 | 0.7 | storm: `gasVents`! tnb, `gasLaid` tn, `gasFeels` tn; diver: `diverSteams` tnc, `diverBoils`! tn, `diverSpouts` tn, `diverLays`! tnb; gate: `gateSpouts` tn; walker: `walkerPours` tn; sounds: `spores` tn, `jetsTell` tn, `acidJets` tn, `acidGulp` h, `sacBurst` tn, `heatRoar` n; rogueguns: `rogueSpit`! h, `rogueSpits` h, `rogueThorns`! h, `rogueBurn` tn, `rogueLampsBurn` tnb; crescent: `thornsLit` tnb, `thornsThrown` tn; bloomarmy: `podOut` tn; ghost: `ghostWarms` t; devilfish: `rayBurns`! tn |
+| 8 | slash | a blade or lash through air and plate | 3 | 3 | 0.5 | gate: `gateSlash` tn, `gateBattery` tn; devilfish: `rayLash` tn; sounds: `bladeShriek` tn; swarm: `spearRoars`! tn, `droneRip` n, `droneTap` tn; walker: `walkerSweeps` tnb; digger: `diggerTears` tnb, `diggerBreaks` tn; storm: `ballCrackle` b, `dartIn` nbc; silent: `gustTell` n, `torpedoRun` tn; diver: `diverDives` tn, `diverRises` tn; airfield: `airfieldRun` tnb; crescent: `raiderClear` nb; rogueguns: `rogueBeamBurns` tnb; ghost: `ghostTears` tn |
+| 8 | bed | a hum that holds: a seamless 3 s loop, no longer a bare oscillator | 1 | 3 | 0.6 | devilfish: `rayWalls` tn; diver: `diverHouse` tnc; gate: `gateBed` tn; ghost: `ghostHum`! t, `ghostWall` tn; sounds: `beamsHum` tn; storm: `wallLive` tnb; swarm: `swarmHum` h |
+
+- **Shared is a start, not a promise.** `rising`, `gears`, `hinge`, `voice`, `toll`, `steam` and `slash` serve many names: each boss plays them at its own pitch, speed and level, and its own layers on top are chosen in its build.
+  A warning that `soundcheck --apart` finds nearer its neighbour than today's pair gets a recipe of its own. This is the weakest part of the plan, and the likeliest to grow.
+- **As long as the warning:** sounds that take `seconds` are baked at the lengths the game's numbers give (section 3, point 5). Lock warning and lock tick rise with progress: baked at four heights, the nearest played.
+- **The held sounds in `audio.js`** (engine, beam, charge) follow the ship's speed and power moment by moment, which a baked take cannot. They keep their live pitch and get a baked loop under them, in build 7.
+
+## 13. What it adds
+
+| | first half | second half | together |
+|---|---|---|---|
+| Sounds | 109 | 318 | 427 |
+| Recipes | 30 | 35 | 65 |
+| Samples if all were held, MB | about 30 | about 20 to 24 | 50 to 54 |
+| Always held (first 1 and 2), MB | about 14 | about 9 to 11 | 23 to 25 |
+| Baking, one worker | about 6 s | about 4 s | about 10 s |
+| Code, gzipped | 12 to 15 KB | 8 to 10 KB | 20 to 25 KB |
+
+Measured for the 19 sampled: 1.75 s in one worker's time, 10.2 MB. The rest is estimated from them.
+
+**All of it does not fit in 40 MB, so not all of it is held.** What gives, in order: recipes of first 3 are baked for the sector ahead and dropped after it (section 3, point 6), which leaves about 15 MB for a sector and its boss;
+then tails over 1.5 s go to a quarter rate; then the third take of any ability. Nothing of first 1 or 2 is dropped. The download limit of 25 KB is nearly used up: build 8 reports it before it starts.
+
+**Ready at once.** Sound may only start with the first key or click, and that first click is itself a menu sound. So the menu's four recipes (`seat`, `lock`, `stop`, and the warnings `missileWarn`, `lockWarn`, `horn` right behind) are baked first,
+ahead of the guns. They are short: the three menu recipes are a few hundredths of a second of work. Until they are there, today's sound plays, and where there is none today, nothing does. `engineStart` comes next, as launch is the first long one.
+
+## 14. In the mix
+
+In the 15 s stretch of play (all heavy guns, flares and nova in it) the missile warning stands 20.1 dB clear in its clearest third octave, its urgent form 24.2 and shield down 38.4; today 24.5, 22.4 and 56.9.
+Before the three mends of section 4 it was 14.2 dB: **they are needed**, and the samples' player has them, with a dip of 9 dB at 1.8 kHz. 20.1 is hardly over the limit.
+
+- Menus and messages never duck the game; a hail keeps its duck. No message starts while a missile warning sounds: it waits for a pause of 0.3 s, at most 1.5 s. New behaviour: today it does not wait.
+- Abilities are yours, so they give way to warnings as your guns do.
+
+## 15. Builds 5 on
+
+Each its own PR, after builds 1 and 2 (the engine and the blasts); 3 and 4 may come before or after. The gates of section 8 hold for all.
+
+5. **Menus and launch.** The bus without a room; move, choose and back wired to every screen, the keyboard too. Extra gate: forty moves in ten seconds never tire or pile up (at most one each 0.05 s); the first click is never late.
+6. **Messages and warnings.** Extra gate: each warning told from the others and from its old self's neighbours by `soundcheck --apart`; every one 20 dB clear, or as clear as today where that is less.
+7. **Abilities, modules, engine.** Extra gate: each told from the others with the eyes shut, in the film; the act no later after the key than today.
+8. **The bosses' voices, a boss or two a PR** (8a, 8b and on): the devilfish and walker; gate and organ; diver, digger and ghost; storm, rogues and swarm; the Bloom's and the town's. Extra gate: each boss's warnings apart; 40 MB held through a run.
+
+## 16. For the owner
+
+1. **Do menus need a sound for just moving over things?** Proposed: yes, very quiet, and a switch in Settings.
+2. **The bosses' voices as well (build 8)?** You named menus, messages and abilities. Proposed: yes, but last, and only if they sound thin beside the new ones.
+
 ## Built
 
 Build 1, the engine and your guns, with the three electric sounds of section 10.
