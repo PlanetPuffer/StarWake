@@ -3,6 +3,7 @@
 // One recording makes a section by being read in other places, by either microphone, a few cents and metres apart.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { RATE, biquad, bodied, chance, clamp, db, fft, hz, through } from './dsp.mjs';
+import { loudness } from './last.mjs';
 import { drums as codedDrums, metal as codedMetal } from './struck.mjs';
 
 const PITCH = [['SusNV_E0', 28], ['Tuba3_sus_D3', 62], ['ViolaEns_susvib_C2', 48], ['MOHorn_sus_A0', 33]]; // where an overtone was taken for the note
@@ -82,6 +83,10 @@ export function recorded(folder) {
       const filter = shaped((f) => { const g = f * ratio < hz(midi) * 0.7 ? 0 : along(down.tone, f * ratio) * (1 - k) + along(up.tone, f * ratio) * k - along(rec.tone, f); return clamp(g, -12, f > 5000 ? 4 : 9); });
       ears = rec.ears.map((b) => { const y = bodied(b, filter); return y.subarray(512); });
     }
+    if (kit.match) ears = ears.map((b) => { // each microphone and each body as loud to the ear, or one note of a tune stands out from the next
+      const steps = loudness(b.slice(rec.hold, rec.done)).sort((a, b) => a - b), even = rec.level / Math.sqrt(steps[Math.floor(steps.length * 0.6)]);
+      return b.map((x) => x * even);
+    });
     made.set(id, ears);
     return ears;
   };
@@ -117,12 +122,14 @@ export function recorded(folder) {
       const joined = k > 0 && x.at - phrase[k - 1].to < 0.03, joins = k + 1 < phrase.length && phrase[k + 1].at - x.to < 0.03, soft = kit.soft && Math.max(x.v, x.w) < 0.4, from = soft ? { ...kit, ...kit.soft, name: `${kit.name} soft` } : kit;
       const fit = near(from, x.midi), rec = fit[n % fit.length], inside = joined || kit.inside, ratio = 2 ** ((x.midi - rec.midi) / 12), rise = joined ? slur : kit.rise, late = joined ? rnd.normal() * 0.008 - slur / 2 : rnd.normal() * kit.late + (inside ? -rise * 0.5 : -rec.lead * 0.8 / RATE);
       const start = Math.floor(Math.max(0, x.at + late) * RATE), held = Math.floor((x.to - x.at - late + (joins ? slur / 2 : 0)) * RATE), total = held + Math.floor((joins ? 0 : kit.fall * 4) * RATE), own = (0.92 + 0.16 * rnd());
-      const src = spin(from, rec, x.midi, Math.ceil(total * ratio * 1.01) + 64, rnd, n, inside), open = opened(kit);
+      const glide = joined && x.slide ? phrase[k - 1].midi - x.midi : 0; // a slide starts on the note before
+      const src = spin(from, rec, x.midi, Math.ceil((total + (glide > 0 ? x.slide * RATE * (2 ** (glide / 12) - 1) : 0)) * ratio * 1.01) + 64, rnd, n, inside), open = opened(kit);
       let p = TAPS;
       for (let i = 0; i < total && start + i < buf.length; i++) {
         if (i % 64 === 0) wander += (rnd.noise() - wander) * 0.02;
-        p += ratio * 2 ** ((tune + wander * 25) / 1200);
-        const t = i / RATE, loud = x.v + (x.w - x.v) * Math.min(1, i / held), up = t < rise ? Math.sin(Math.PI / 2 * t / rise) : 1, left = held - i;
+        const t = i / RATE, still = glide && t < x.slide ? glide * (0.5 + 0.5 * Math.cos(Math.PI * t / x.slide)) : 0;
+        p += ratio * 2 ** ((tune + wander * 25) / 1200 + still / 12);
+        const loud = x.v + (x.w - x.v) * Math.min(1, i / held), up = t < rise ? Math.sin(Math.PI / 2 * t / rise) : 1, left = held - i;
         const down = joins ? (left < slur * RATE ? Math.sin(Math.PI / 2 * Math.max(0, left) / (slur * RATE)) : 1) : left < 0 ? Math.exp(left / (kit.fall * RATE)) * Math.min(1, (total - i) / 960) : 1;
         buf[start + i] += open(read(src, p), loud) * loud ** kit.power * up * down * own;
       }

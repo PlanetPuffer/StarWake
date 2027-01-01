@@ -1,4 +1,11 @@
 // How a part is written out over chords `[beat, tones, low, name]` and a clock: what the piece and its loops share.
+/** Seconds at beat `b` of a piece whose speed, beats a minute, goes through `[beat, speed]`; the first beat is at `lead` s. */
+export function clock(SPEED, lead = 0) {
+  const speedAt = (b) => { const i = Math.max(1, SPEED.findIndex(([x]) => x >= b)), [x0, y0] = SPEED[i - 1], [x1, y1] = SPEED[i]; return y0 + (y1 - y0) * (b - x0) / (x1 - x0); };
+  const CLOCK = [lead];
+  for (let n = 0; n < SPEED.at(-1)[0] * 48; n++) CLOCK.push(CLOCK[n] + 60 / speedAt((n + 0.5) / 48) / 48);
+  return (b) => { const i = Math.floor(b * 48), f = b * 48 - i; return CLOCK[i] + (CLOCK[i + 1] - CLOCK[i]) * f; };
+}
 /** The writers over `CHORDS`, the last of which ends at beat `last`; `time` gives the seconds at a beat. */
 export function hand(time, CHORDS, last) {
   const chordAt = (b) => CHORDS.findLast(([at]) => at <= b + 1e-6);

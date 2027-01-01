@@ -3,13 +3,13 @@
 import { RATE, biquad, chance, clamp, hz, through } from './dsp.mjs';
 
 /**
- * One player's pitch and loudness through a `phrase` of notes `{ at, to, midi, v, w }`: slides where two notes touch,
- * a breath where they do not. Calls `each(i, hz, loud, since)`, since: seconds from the last tongued start.
+ * One player's pitch and loudness through a `phrase` of notes `{ at, to, midi, v, w }`: slides where two notes touch
+ * (`slide`, in seconds, may be a note's own), a breath where they do not. Calls `each(i, hz, loud, since)`, since: seconds from the last tongued start.
  */
 export function play(phrase, length, rnd, { cents, late, rise, fall, vibrato, rate, slide = 0.05, scoop = 0 }, each) {
   const first = phrase[0], last = phrase.at(-1), tune = rnd.normal() * cents, start = Math.max(0, first.at + Math.abs(rnd.normal()) * late);
   const own = phrase.map(() => rnd.normal() * late * 0.6), speed = rate * (1 + 0.07 * rnd.normal()), deep = vibrato * (0.75 + 0.5 * rnd());
-  const end = last.to + rnd.normal() * late + fall * 4, ease = 1 - Math.exp(-1 / (slide * 0.4 * RATE)), up = 1 - Math.exp(-1 / (rise * RATE)), down = 1 - Math.exp(-1 / (fall * RATE));
+  const end = last.to + rnd.normal() * late + fall * 4, ease = phrase.map((x) => 1 - Math.exp(-1 / ((x.slide ?? slide) * 0.4 * RATE))), up = 1 - Math.exp(-1 / (rise * RATE)), down = 1 - Math.exp(-1 / (fall * RATE));
   let k = 0, pitch = first.midi, loud = 0, tongued = start, turn = rnd() * 6, drift = 0, wander = 0, shake = 0;
   for (let i = Math.floor(start * RATE), stop = Math.min(length, Math.floor(end * RATE)); i < stop; i++) {
     const t = i / RATE;
@@ -20,7 +20,7 @@ export function play(phrase, length, rnd, { cents, late, rise, fall, vibrato, ra
     const note = phrase[k], since = t - tongued, inNote = clamp((t - note.at) / (note.to - note.at), 0, 1);
     const want = t < note.to ? note.v + (note.w - note.v) * inNote : 0;
     loud += (want - loud) * (want > loud ? up : down);
-    pitch += (note.midi - pitch) * ease;
+    pitch += (note.midi - pitch) * ease[k];
     if (i % 32 === 0) { wander += (rnd.noise() - wander) * 0.012; drift += (rnd.noise() - drift) * 0.1; }
     shake = clamp((t - note.at - 0.35) / 0.7, 0, 1);
     turn += 2 * Math.PI * speed * (1 + wander) / RATE;
@@ -63,11 +63,11 @@ export const tubas = brass({ seats: [[4.4, 15], [5.8, 15.2]], soft: 0.25, hard: 
 
 const VOWELS = { ah: [[640, 7, 1], [1080, 9, 0.5], [2650, 12, 0.2], [3300, 12, 0.11]], oh: [[430, 7, 1], [800, 9, 0.35], [2500, 12, 0.05], [3200, 12, 0.02]] };
 /** A choir far back: six groups, each a few throats sharing a mouth, opening from `oh` to `ah` as they swell. */
-export const choir = (phrases, length) => Array.from({ length: 6 }, (_, n) => {
+const singers = (how) => (phrases, length) => Array.from({ length: 6 }, (_, n) => {
   const rnd = chance(900 + n * 17), raw = new Float32Array(length), open = new Float32Array(length), groups = 4;
   for (const phrase of phrases) for (let voice = 0; voice < groups; voice++) {
     let p = rnd(), low = 0, low2 = 0;
-    play(phrase, length, rnd, { cents: 11, late: 0.05, rise: 0.16, fall: 0.16, vibrato: 32, rate: 5.4, slide: 0.11, scoop: 60 }, (i, f, loud) => {
+    play(phrase, length, rnd, how, (i, f, loud) => {
       p += f / RATE * (1 + 0.006 * rnd.noise());
       if (p >= 1) p -= 1;
       const pulse = p < 0.62 ? Math.sin(Math.PI * p / 0.62) ** 2 * (1 - 0.5 * p) * 2.2 - 0.75 : -0.75, k = 0.12 + 0.3 * loud;
@@ -86,3 +86,6 @@ export const choir = (phrases, length) => Array.from({ length: 6 }, (_, n) => {
   }
   return { x: -7.5 + n * 3, z: 17.5 + (n % 2), buf };
 });
+export const choir = singers({ cents: 11, late: 0.05, rise: 0.16, fall: 0.16, vibrato: 32, rate: 5.4, slide: 0.11, scoop: 60 });
+/** The Bloom's: nobody is late, nobody breathes, and all slide from note to note as one; hardly a tremble. */
+export const voices = singers({ cents: 7, late: 0.004, rise: 0.3, fall: 0.45, vibrato: 9, rate: 3.6, slide: 0.3 });

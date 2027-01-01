@@ -1,25 +1,14 @@
 """What can be measured of a mix in place of hearing it: check.py <out.png> <name=a.wav> [name=b.wav ...]. Needs numpy, scipy, matplotlib and ffmpeg."""
-import re, subprocess, sys
+import sys
 import numpy as np
 from scipy import signal
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from check_io import RATE, load, loud
 
-RATE, PARTS = 48000, [0, 14.75, 29.71, 47.64, 48.95, 62.13, 74]
+PARTS = [0, 14.75, 29.71, 47.64, 48.95, 62.13, 74]
 BANDS = [(20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]
-
-
-def load(path):
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(RATE), '-'], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(float)
-
-
-def loud(path):
-    said = subprocess.run(['ffmpeg', '-nostdin', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
-    last = said[said.rindex('Summary'):]
-    return [float(re.search(p, last).group(1)) for p in (r'I:\s+(\S+) LUFS', r'LRA:\s+(\S+) LU', r'Peak:\s+(\S+) dBFS')], np.array([float(x) for x in re.findall(r' S:\s*(-?\d+\.\d+|-120\.7)', said)])
-
 
 files = [a.split('=', 1) for a in sys.argv[2:]]
 fig, ax = plt.subplots(3, len(files), figsize=(7.5 * len(files), 9), squeeze=False, height_ratios=[2, 1, 1])

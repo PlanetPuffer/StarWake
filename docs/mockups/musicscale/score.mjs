@@ -2,16 +2,13 @@
 // over a tune of our own for the player's side (candidates.mjs), at half its speed.
 import { CANDIDATES, semis } from './candidates.mjs';
 import { chance } from './dsp.mjs';
-import { hand } from './hand.mjs';
+import { clock, hand } from './hand.mjs';
 
 // Beats each part starts on, and the speed (beats a minute) the players lean through.
 export const AT = { quiet: 0, pulse: 20, turn: 44, silence: 76, last: 78, end: 98 };
 const SPEED = [[0, 78], [6, 82], [14, 84], [19, 76], [20, 92], [30, 96], [42, 99], [44, 103], [58, 107], [70, 111], [75.9, 106], [76, 90], [78, 94], [88, 97], [93, 92], [97, 74], [98, 72], [140, 72]];
-const speedAt = (b) => { const i = Math.max(1, SPEED.findIndex(([x]) => x >= b)), [x0, y0] = SPEED[i - 1], [x1, y1] = SPEED[i]; return y0 + (y1 - y0) * (b - x0) / (x1 - x0); };
-const CLOCK = [0];
-for (let n = 0; n < 140 * 48; n++) CLOCK.push(CLOCK[n] + 60 / speedAt((n + 0.5) / 48) / 48);
 /** Seconds at beat `b`. */
-export const time = (b) => { const i = Math.floor(b * 48), f = b * 48 - i; return CLOCK[i] + (CLOCK[i + 1] - CLOCK[i]) * f; };
+export const time = clock(SPEED);
 
 // Chords as semitones over D; `low` the bass under them. Each `[beat, tones, low, name]`.
 const Dm = [0, 3, 7], Bb = [8, 0, 3], C = [10, 2, 5], F = [3, 7, 10], Gm = [5, 8, 0], Eb = [1, 5, 8], A = [7, 11, 2], Asus = [7, 0, 2];

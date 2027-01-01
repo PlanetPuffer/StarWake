@@ -12,6 +12,9 @@ export const CANDIDATES = {
   // one great leap, lost by thirds, and the climb back
   3: [[0, -3, 3], [3, 2, 3], [6, 0, 2], [8, -2, 4], [12, -1, 4], [16, 2, 3], [19, 3, 1], [20, 4, 4], [24, 3, 8]],
 };
+/** The Bloom's own, new: long notes that climb, each dipping lower under itself, so that every reach is wider than the last,
+ *  to the octave; then it sinks home. It starts on the G where tune 2 stops, and ends on the F where tune 2 starts. */
+export const BLOOM = [[0, 3, 6], [6, 2, 2], [8, 4, 6], [14, 0, 2], [16, 6, 6], [22, 0, 2], [24, 7, 3], [27, 6, 1], [28, 2, 4]];
 export const semis = (degree) => MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7);
 
 // Outlines from memory, in semitones over each theme's own root, with lengths where the rhythm is what one knows it by.
@@ -36,9 +39,9 @@ function alike(ours, theirs) {
   return { run, lead, apart: d.reduce((s, x) => s + Math.abs(x - middle), 0) / d.length };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const ours = { 'now in the game': TUNES.compact, ...CANDIDATES, hegemony: TUNES.hegemony, rogue: TUNES.rogue };
+  const ours = { 'now in the game': TUNES.compact, ...CANDIDATES, 'bloom, new': BLOOM, hegemony: TUNES.hegemony, rogue: TUNES.rogue };
   const list = Object.entries(ours).map(([n, t]) => [n, t.map(([, d]) => semis(d)), t.map(([, , l]) => l)]);
-  list.push(['bloom', TUNES.bloom.flatMap(([, a, , b]) => [a, b]), []]);
+  list.push(['bloom, in the game', TUNES.bloom.flatMap(([, a, , b]) => [a, b]), []]);
   for (const [name, notes, long] of list) {
     console.log(`\n${name}: ${notes.join(' ')}   lengths ${long.join(' ')}`);
     const all = Object.entries(KNOWN).map(([k, [n]]) => ({ k, ...alike(notes, n) }));
