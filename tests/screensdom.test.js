@@ -426,6 +426,31 @@ test('the settings page opens over a covered screen or the run-over screen, and 
   assert.equal(screens.back(), false);
 });
 
+test('while the page is open nothing under it takes the keys; what was inert before stays so after', (t) => {
+  const root = screenMarkup(), dock = new FakeElement('div'), shut = new FakeElement('div');
+  shut.setAttribute('inert', '');
+  for (const e of [dock, root, shut]) document.body.appendChild(e);
+  t.after(() => { for (const e of [dock, root, shut]) e.remove(); });
+  const screens = createScreens(root, {});
+  const under = [dock, shut, ...root.children.filter((c) => c.id !== 'settings')];
+  const inert = () => under.map((e) => e.hasAttribute('inert'));
+  const before = inert();
+  const ways = [
+    () => screens.back(),
+    () => root.querySelector('.set-back').click(),
+    () => screens.hide(),
+    () => screens.showPause(4248),
+  ];
+  for (const leave of ways) {
+    screens.hide();
+    screens.openSettings(dock);
+    assert.deepEqual(inert(), under.map(() => true), 'open');
+    assert.equal(root.querySelector('#settings').closest('[inert]'), null, 'the page itself');
+    leave();
+    assert.deepEqual(inert(), before, String(leave));
+  }
+});
+
 test('inside the settings page only Escape leaves, or a pause key the page has no use of its own for', () => {
   assert.ok(leavesSettings('Escape', 'pause'));
   assert.ok(leavesSettings('KeyP', 'pause'));

@@ -121,17 +121,35 @@ export function createSettings(root, on, keys = window) {
     stops[(stops.indexOf(e.target) + step + stops.length) % stops.length].focus();
   });
 
+  // Everything the page covers, made inert while it is open: else Tab walks on into it and Enter presses what is unseen.
+  let covered = [];
+  const cover = () => {
+    for (let n = root; n !== document.body && n.parentElement; n = n.parentElement) {
+      for (const other of n.parentElement.children) {
+        if (other === n || other.hasAttribute('inert')) continue;
+        other.setAttribute('inert', '');
+        covered.push(other);
+      }
+    }
+  };
+  const uncover = () => {
+    for (const e of covered) e.removeAttribute('inert');
+    covered = [];
+  };
+
   return {
     get isOpen() { return !root.hidden; },
     /** Open on the Sound tab, the focus on it. */
     open() {
       root.hidden = false;
+      cover();
       select('sound');
       tabs[0].focus();
     },
     close() {
       controls.close();
       root.hidden = true;
+      uncover();
     },
     /** The sliders and the switch as `volume` (volume.js) now has them; the switch's line names the bound sound key. */
     setVolume(volume) {
