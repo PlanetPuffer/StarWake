@@ -1,6 +1,9 @@
 // A pilot who answers the rogues' cruiser: flies on straight, or holds one steady turn, and does one thing 0.45 s after the
 // first warning that lies still, the time a hand of average speed takes, till the attack is over. Ends in `.js`, so not a test.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { sample } from './sample.js';
 import { arena, controls, DT, openSpace } from './simkit.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { FRESH } from '../src/sim/roguecruiserback.js';
@@ -65,3 +68,30 @@ export function answered({ flies, does = null, left, opens = false, seed, sector
 }
 /** What share of `tries` it came through clean. */
 export const clean = (tries) => tries.filter(([, took]) => took <= GRAZE).length / tries.length;
+
+export const ASIDE = 'breaks aside, boosting', UP = 'breaks up, boosting', ROUND = 'turns back on round, boosting', BOTH = [ASIDE, UP];
+/** Battles each way of flying is flown for an answer: with a dozen, an attack that is got clear of five times in six still fell under nine in twelve one time in fourteen. */
+const ASKED = 48;
+/**
+ * Asks it of a file's attacks: `answers` has two answers or more for each, done after the first warning that lies still by
+ * who flew straight on or held a turn, and each clears it nine times in twelve; and whoever does nothing, over `few`
+ * battles, is hit. `how` is what `answered` takes, `all` every answer named. Returns what it did to whoever did nothing.
+ */
+export function asks(name, answers, how, few, all) {
+  const flown = (what, does, n) => {
+    const keys = Object.keys(FLIES).flatMap((flies) => Array.from({ length: n }, (_, i) => ({ flies, seed: i + 1 })));
+    const runs = sample(`${name}, ${what}`, keys, (key) => answered({ ...key, ...how, does }));
+    return () => runs().flat();
+  };
+  const none = flown('nothing', null, few), by = Object.fromEntries(all.map((does) => [does, flown(does, does, ASKED)]));
+  for (const [key, named] of Object.entries(answers)) test(`${key}, ${name}: whoever changes how they fly as the warning shows is clear of it nine times in twelve, each of ${named.length} ways`, () => {
+    assert.ok(named.length >= 2 && named.every((a) => a in ANSWERS));
+    const got = named.map((does) => by[does]().filter(([k]) => k === key)), says = named.map((does, i) => `${does}: ${Math.round(clean(got[i]) * got[i].length)} of ${got[i].length}`).join('; ');
+    assert.ok(got.every((tries) => tries.length >= ASKED && clean(tries) >= 9 / 12), says);
+  });
+  test(`${name}, they hit whoever holds one turn as they do whoever flies straight on: two times in three at least`, () => {
+    const tries = none();
+    assert.ok(tries.length >= 60 && clean(tries) <= 1 / 3, `${clean(tries)} of ${tries.length} clean`);
+  });
+  return none;
+}
