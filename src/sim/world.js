@@ -89,7 +89,7 @@ import { raidersOf } from './baseroster.js';
 import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
 import { FIGHT_START, createBaseFight, towerFire } from './basefight.js';
-import { RAIDER_FIRE } from './baseraiders.js';
+import { RAIDER_FIRE, bringsDestroyer } from './baseraiders.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
@@ -115,9 +115,9 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { BOXES, LAST_BLAST, SMALL, bears, createPlates, createTurns, dishStands, plateAt, throughPlate } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, plateAt, throughPlate, REACH } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
-import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
+import { RAILGUN, createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { DRONES, dropDrones, stepRacks } from './deckdrones.js';
@@ -166,7 +166,7 @@ import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_PAY, SHORE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_PAY, SHORE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, WAVE_WEIGHT, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -216,12 +216,12 @@ import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
-  BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
+  BATTLE_APART, BATTLE_BESIDE, DESTROYERS_AT, DESTROYER_WEIGHT, destroyersOf, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
   OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
 } from './battle.js';
 import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, createStrike, enemySquadron, strikeQuarry } from './enemysquad.js';
 import {
-  FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
+  FLEET_OUT, FLEET_OUT_MOST, HEAVY, makeRoom, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
 import { WAVE_BEHIND, WAVE_HULL, WAVE_OVER, WAVE_SPREAD, calls, pierce, waveFor } from './extrawave.js';
 import { LOOK_EVERY, THINK_EVERY, TURNING_POINT, broke, createCommander, order, viewOf, watch } from './commander.js';
@@ -409,6 +409,8 @@ export const POINTS = Object.freeze({
 export const BOSS_DELAY = 4;
 /** On a surface in a run, destroying every ground target pays this × the sector. */
 export const SURFACE_BONUS = 400;
+/** What a part shot off a standing destroyer pays, by what it does (the others nothing), flat: no combo, and it raises none. */
+const PART_POINTS = Object.freeze({ dish: 60, rack: 30, plate: 20 });
 /** The most ground targets a surface has. */
 export const MAX_TARGETS = 6;
 /** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
@@ -547,6 +549,8 @@ const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HAULER_BLAST = 60;   // the rogues' hauler goes up no bigger than this, long as it is
+const ROOM_TO_JUMP = 180;   // between a destroyer that jumps in and any ship, middle to middle; with no room it tries so far about, and on
+const ABOUT = Object.freeze([-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => new Vector3(x, y, z)))).filter((v) => v.lengthSq() > 0).map((v) => v.normalize()));
 const OWN_NAVY = 0.5;       // of what a destroyer of your own side does to others, to you in its way
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
@@ -1359,6 +1363,7 @@ export function createSim({
   let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
+  const destroyerRng = createRng(seed).fork('destroyers'); // the destroyers' looks and their attacks' draws: they shift no other
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const squadronRng = createRng(seed).fork('battle squadron'); // who flies the rival's named squadron in a battle
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
@@ -1531,6 +1536,7 @@ export function createSim({
     rogueCruiserEnd: null, // how its meeting here ended, or stands while it is off and far from you: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
+    destroyersDue: battleRival && sector.battle.destroyers ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [], // whose destroyers its fleet battle brings, or the attack over your base, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
@@ -2982,9 +2988,16 @@ export function createSim({
 
   /** …fought in space, over it (see basespace.js). */
   function placeBaseSpace() {
-    const { by, base, size, quiet } = attack, both = bothOf();
+    const { by, base, size, quiet } = attack, both = bothOf(), made = bothSides(createRng(seed).fork('base looks'));
     return createBaseSpace({
-      sim, emit, ...bothSides(createRng(seed).fork('base looks')),
+      sim, emit, ...made,
+      /** Their destroyer jumps in at `far`, its nose your way, or stands as it was `kept` (baseboth.js destroyerKept), or about there; null with the field full. */
+      destroyer(far, kept = null) {
+        const at = clearAbout(kept ? new Vector3(...kept.place) : far), turn = kept ? new Quaternion(...kept.turn) : lookRotation(at, player.flight.position, new Quaternion());
+        const e = sim.spawnEnemy(`destroyer${by}`, at, turn, destroyerRng.int(0, 0xffffffff), { side: by });
+        if (e && !kept) warpIn(e);
+        return e && made.theirs(e);
+      },
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
       crescent: (from, laden) => callCrescent(from, null, 0, laden), crescentKept: (c) => crescents.kept(c), crescentLeaves: () => crescents.leave(),
       satellite: { // your satellite over it (see satellite.js): its body, solid and yours, and what it fires, your side's
@@ -2998,7 +3011,7 @@ export function createSim({
           emit({ type: 'missile', owner: 'wing', id: body.id, pos: from.clone(), mouths: [from.clone()], count: 1, homing: true, friendly: true });
         },
       },
-    }, { seed, sector: curve, by, base, size, quiet, both });
+    }, { seed, sector: curve, by, base, size, quiet, both, destroyer: bringsDestroyer(attack, curve) });
   }
 
   /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
@@ -6969,8 +6982,8 @@ const at = new Vector3(), turn = new Quaternion();
       return;
     }
     if (ship.role === 'clamp') amount *= clampTakes(ship);
-    const finisher = isFinisherPart(ship);
-    if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
+    const finisher = isFinisherPart(ship), striker = battle?.ships.get(source);
+    if (ship.mount?.host.battle && by !== 'player' && (finisher || (!striker?.bomber && !(weighty && striker?.attacks && strikesPart(striker, ship)) && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
@@ -6980,7 +6993,7 @@ const at = new Vector3(), turn = new Quaternion();
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
     if (task) {
       const shooter = by === 'player' ? player : shipOf(source);
-      if (shooter?.task) amount *= FLEET_FIRE;
+      if (shooter?.task || battle?.ships.has(shooter?.of)) amount *= FLEET_FIRE;
       if (shooter) wasHit(task, shooter);
     }
     if (ship.ai?.hitBy !== undefined) ship.ai.hitBy = by === 'player' ? player.id : source; // an attacker's vehicle turns on a gun that hits it, and a rocket rack on you (see vehicles.js)
@@ -7040,7 +7053,7 @@ const at = new Vector3(), turn = new Quaternion();
     const whole = dealt > 0 && kind && ROLE_STATS[ship.role]?.whole === kind ? ship.dmg.hullMax * 10 : dealt; // (one of this kind is enough for it)
     const passed = pastShield ? whole : soakBubble(ship, whole, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos, by) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;
@@ -7052,7 +7065,9 @@ const at = new Vector3(), turn = new Quaternion();
       const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by, source);
       if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
     }
-    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
+    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by, source, fleetShot);
+    if (_shorn) emit({ type: 'pieceOff', id: ship.id, piece: _shorn.name, does: 'plate', points: r.destroyed ? 0 : payPart(ship, 'plate', by, source, fleetShot), pos: hitPos.clone(), by });
+    _shorn = null;
     const works = by === 'player' || by === 'wing' ? ship.stoodOn ?? ship.ai?.holds : null; // what stands on a gas giant's works, or guards it
     if (works) hurtOn(works, by === 'player' ? player.id : source, sim.time);
     if (ship.pair && ourFire(by)) Object.assign(ship.pair, { by: by === 'player' ? player.id : source, at: sim.time }); // whom the rest of a prison barge's elites turn on
@@ -7129,7 +7144,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (hunter) noteKill(hunter, sim);
       if (by === 'wing') sim.guardHelp?.killed(source);
       if (mate) sim.pilotLog[mate.id].kills++;
-      fleetKill = fleetShot || Boolean(hunter?.brood); // a brood's kill pays in full, as a squadron's
+      fleetKill = paysWhole(source, fleetShot);
       if (ship !== player && !ship.wing && !ship.friendly) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
       // Who did it, for a named pilot's deeds (memory.js): the other side's named pilot, or you; a turret or a rock, nobody.
       const who = !ship.pilot ? null : ship.mate ? pilotShips.get(source)?.id : by === 'player' ? 'you' : mate?.id;
@@ -7140,21 +7155,22 @@ const at = new Vector3(), turn = new Quaternion();
   }
   const _pieceFrom = new Vector3();
   /** A shot from `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
-  function losePiece(ship, amount, from, at, by) {
+  function losePiece(ship, amount, from, at, by, source, fleetShot) {
     const off = from && hurtPiece(ship, amount, from, at);
     const jammed = sim.snow === ship;
     if (off?.does === 'dish') { sim.ordnance.blind(ship.id, SALVO.blind); jams(); } // (it steered them, and jammed your radar)
-    if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
+    if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, points: payPart(ship, off.does, by, source, fleetShot), pos: hullPoint(ship, off.at, new Vector3()), by });
     if (jammed && !sim.snow) snowSaid(ship, false);
   }
-  /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off. */
-  const platesMeet = (ship, at, by) => (blow) => {
+  /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off (`_shorn`). */
+  const platesMeet = (ship, at) => (blow) => {
     const plate = plateAt(ship.plates, _plateAt.copy(at).sub(ship.flight.position).applyQuaternion(_plateTurn.copy(ship.flight.quaternion).invert())), stood = plate && !plate.off;
     const through = throughPlate(plate, blow);
-    if (stood && plate.off) emit({ type: 'pieceOff', id: ship.id, piece: plate.name, does: 'plate', pos: at.clone(), by });
+    if (stood && plate.off) _shorn = plate;
     return through;
   };
   const _plateAt = new Vector3(), _plateTurn = new Quaternion();
+  let _shorn = null;
   let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
 
   /**
@@ -7348,6 +7364,17 @@ const at = new Vector3(), turn = new Quaternion();
     sim.score += points;
     sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
+  }
+
+  /** Whether your side's shot from `source` pays in full where the wing's pays its share: your fleet's in a battle, and a brood's, as a squadron's. */
+  const paysWhole = (source, fleetShot) => fleetShot || Boolean(sim.lead && sim.wing.find((w) => w.id === source)?.brood);
+  /** A part that does `does` comes off `ship`, which still stands: what it pays, as a kill of `by`'s would but for the combo (PART_POINTS). */
+  function payPart(ship, does, by, source, fleetShot) {
+    if (ship.friendly || (by !== 'player' && by !== 'wing')) return 0;
+    const points = Math.round((PART_POINTS[does] ?? 0) * (ship.raider?.paysShare ?? 1) * (by === 'player' || winged || paysWhole(source, fleetShot) ? 1 : WING_SHARE));
+    sim.score += points;
+    sim.killScore += points;
+    return points;
   }
 
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
@@ -7568,7 +7595,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
   const notStructure = (a) => !a.structure;
   /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
-  const _hatch = new Vector3();
+  const _hatch = new Vector3(), _met = new Vector3();
   const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false, jammed: false, clear: false, drones: false }; // (`told`: what has been said of the Compact's destroyers this fight)
   /** Who sent missile `o`, if it is one `ship`'s dish may turn: one its small guns may fire at, big or small, still alive; no part of a ship, nothing on the ground, no post's gun, not the boss, nothing of the Bloom's. Else null. */
   function senderFor(ship, o) {
@@ -7581,13 +7608,22 @@ const at = new Vector3(), turn = new Quaternion();
     const off = o.pos.distanceTo(turning.ship.flight.position);
     if (off <= turning.range && o.turnRate > 0 && !o.rack && !o.turned && senderFor(turning.ship, o)) { turning.range = off; turning.best = o; }
   };
+  /** Whether nothing stops `ship`'s fire from `from` short of `mark` at `to`: the hull a part sits on, close by it, does not. */
+  const comesTo = (ship, from, to, mark) => !lineStops(from, to, _met, notStructure, ship) || Boolean(mark?.mount && _met.distanceTo(to) <= shotRadius(mark) * HIT_SCALE);
+  const seesPart = (ship, part) => comesTo(ship, ship.flight.position, part.flight.position, part);
   const railIo = {
     time: () => sim.time, sector: () => sim.sector ?? 1, scale: damageScale, cuts: cutRocks,
     stops: (from, to, out, ship) => lineStops(from, to, out, notStructure, ship),
+    reaches: (ship, from, to) => comesTo(ship, from, to, ship.ai.quarry),
     meets: (who, from, to, width) => shipHit(who, from, to, width, HIT_SCALE),
     warns: (ship, lane, lasts) => emit({ type: 'destroyerRail', id: ship.id, friendly: ship.friendly, pos: lane.from.clone(), lasts }),
-    fires: (ship, lane) => emit({ type: 'destroyerSlug', id: ship.id, friendly: ship.friendly, pos: lane.from.clone(), to: lane.to.clone() }),
-    ships(each) {
+    fires(ship, lane) {
+      emit({ type: 'destroyerSlug', id: ship.id, friendly: ship.friendly, pos: lane.from.clone(), to: lane.to.clone() });
+      const sat = ship.raider && sim.baseFight?.solid[0]; // (your satellite stops it, and is hurt by it as by any shot of theirs)
+      if (sat && capitalEntry(lane.from, _met.copy(lane.to).addScaledVector(lane.dir, 1), 0)?.cap === sat) sat.struck({ owner: 'enemy', damage: RAILGUN.damage * lane.scale });
+    },
+    ships(each, ship) {
+      if (ship?.attacks.part?.alive) each(ship.attacks.part);
       if (player.alive) each(player);
       for (const w of sim.wing) if (w.alive) each(w);
       for (const f of sim.freighters) if (f.alive && !arriving(f)) each(f);
@@ -7595,7 +7631,10 @@ const at = new Vector3(), turn = new Quaternion();
       const cruiser = struckCruiser();
       if (cruiser?.alive && !arriving(cruiser)) each(cruiser);
     },
-    hurt: (who, amount, at, back, ship) => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id),
+    hurt(who, amount, at, back, ship) {
+      const lands = () => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id);
+      if (who.mount) heavily(lands); else lands(); // (a capital's part takes its great attacks only: see hurt)
+    },
     friend: (ship) => (ship.friendly && player.alive ? player : null), against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,
     rocks: (at, reach, out) => obstacleGrid.query(at, reach, out), breaks: (a) => { if (a.hp !== Infinity && !a.structure) crumble(a); },
     rolls: (ship, charge, lasts, first) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts, first }),
@@ -7619,6 +7658,7 @@ const at = new Vector3(), turn = new Quaternion();
       const prey = preyShip(ship, sim), from = ship.flight.position;
       out.length = 0;
       if (prey?.alive) out.push(prey);
+      if (prey?.mount) return -1; // a part: all of them go for it
       for (const o of smallMarks(ship)) if (o !== prey && o.alive && !o.hidden && !o.unseen && !o.mount && o.flight.position.distanceTo(from) <= range) out.push(o);
       return out.indexOf(player);
     },
@@ -7670,7 +7710,7 @@ const at = new Vector3(), turn = new Quaternion();
   };
   /** What its drones need besides (deckdrones.js). */
   Object.assign(railIo, {
-    draw: () => rng.next(), leads: leadTarget,
+    draw: () => destroyerRng.next(), leads: leadTarget,
     close(ship, range) {
       for (const o of smallMarks(ship)) if (drawsFire(o) && o.flight.position.distanceTo(ship.flight.position) <= range) return true;
       return false;
@@ -7686,9 +7726,11 @@ const at = new Vector3(), turn = new Quaternion();
     clear: (ship, from, to) => bears(BOXES.compact, _droneFrom.copy(from).sub(ship.flight.position).applyQuaternion(_droneTurn.copy(ship.flight.quaternion).invert()).toArray(_dronePort), _droneTo.copy(to).sub(ship.flight.position).applyQuaternion(_droneTurn)),
     glows: (ship, at, lasts) => emit({ type: 'destroyerRack', id: ship.id, friendly: ship.friendly, pos: at.clone(), lasts }),
     drone(ship, at, turn) {
-      const e = addEnemy('deckdrone', at.clone(), turn.clone(), rng.int(0, 0xffffffff), { side: ship.side, fenced: ship.fenced, radius: DRONES.radius });
+      const e = addEnemy('deckdrone', at.clone(), turn.clone(), destroyerRng.int(0, 0xffffffff), { side: ship.side, fenced: ship.fenced, radius: DRONES.radius });
       e.friendly = ship.friendly;
       e.of = ship.id;
+      if (ship.raider) e.ai.power = ship.ai.power; // (they fire as hard as it does)
+      if (ship.task) battle.ships.set(e.id, e); // a fleet's: known to the battle's rules as its ship is (see hurt)
       return e;
     },
     leaves(ship, opened) {
@@ -8222,7 +8264,7 @@ const at = new Vector3(), turn = new Quaternion();
    */
   function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
-      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, called: false, due: null, out: 0,
+      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, called: false, due: null, destroyers: [], out: 0,
       bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part })),
     };
     fleets.push(fleet);
@@ -8462,6 +8504,7 @@ const at = new Vector3(), turn = new Quaternion();
     lookAcross();
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
+    for (const fleet of [battle.ours, battle.theirs]) laterDestroyersFor(fleet);
     squadronArrival(MAX_WING, false); // where you came in, before you are aboard
     sim.home = berthAt(ours, battle.ours); // and it takes them in from then on
     boardForOpening(ours, theirs);
@@ -8896,18 +8939,22 @@ const at = new Vector3(), turn = new Quaternion();
     battle.ships.set(e.id, e);
     e.berth = s;
     e.task = createTask(s.kind, home, foe);
-    e.post = postOf(battle.war, home, s.kind);
+    e.post = postOf(battle.war, home, s.kind, s.place);
     e.ai.quarry = null;
     if (e.role === 'dart') e.ai.flank = s.flank; // the flank it flies on the ship it screens (see ai.js escort)
     if (HEAVY.has(s.kind)) e.bomber = foe;
     if (s.elite) makeElite(e);
-    const k = perkHull(e.role, perks, s.lead && !s.elite, s.kind === 'escort');
+    const k = perkHull(e.role, perks, s.lead && !s.elite, s.job === 'escort');
     if (k !== 1) toughen(e, k);
   };
 
-  /** `fleet`'s escort (see battle.js BATTLE_ESCORT) jumps in off its capital's flank toward `foe`, spread along it. */
+  /** `fleet`'s first destroyer, where it has one, and its escort (see battle.js BATTLE_ESCORT) jump in, the escort off its capital's flank toward `foe`, spread along it: the rival's destroyer comes in its escort's place. */
   function escortFor(fleet, foe) {
     const cap = fleet.cap, pos = cap.flight.position;
+    if (destroyersFor(fleet) > 0) {
+      bringDestroyer(fleet, 0);
+      if (fleet !== battle.ours) return;
+    }
     const toward = foe.flight.position.clone().sub(pos).normalize(), along = forwardOf(cap.flight.quaternion, new Vector3());
     const roles = BATTLE_ESCORT.flatMap((g) => Array.from({ length: g.count }, () => g.role));
     roles.forEach((role, i) => {
@@ -8919,6 +8966,43 @@ const at = new Vector3(), turn = new Quaternion();
       fleet.fit(e, { role, kind: 'escort', job: 'escort', lead: i === 0, elite: false, look: e.look });
       warpIn(e);
     });
+  }
+
+  /** How many of its navy's destroyers fly with `fleet` (see battle.js destroyersOf): none unless the sector says so. */
+  const destroyersFor = (fleet) => (sector.battle?.destroyers ? destroyersOf(fleet.cap.side, sim.sector ?? 1, fleet === battle.ours) : 0);
+
+  /** The `place`th of them jumps in at its station (see battle.js stationOf), or the nearest clear spot about it, its nose to the middle ground. */
+  function bringDestroyer(fleet, place) {
+    const cap = fleet.cap, role = `destroyer${cap.side}`, at = clearAbout(postOf(battle.war, cap, 'destroyer', place).position);
+    const e = sim.spawnEnemy(role, at, lookRotation(at, battle.war.middle.position, new Quaternion()), destroyerRng.int(0, 0xffffffff), { side: cap.side });
+    if (!e) return;
+    e.carrier = cap.id;
+    e.elite = false;
+    fleet.fit(e, { role, kind: 'destroyer', place, job: 'escort', lead: true, elite: false, look: e.look });
+    warpIn(e);
+  }
+
+  /** `spot`, or one of those about it, the nearest first, with room for a destroyer: no rock, body, hull or ship there, and inside the arena. */
+  function clearAbout(spot) {
+    const at = new Vector3(), ships = [player, ...sim.wing, ...sim.enemies].filter((e) => e.alive && !e.mount);
+    const free = () => isClearSpawn(at, REACH) && sim.solidHulls.every((h) => hullGap(h, at) > REACH + 20) && ships.every((e) => e.flight.position.distanceTo(at) > ROOM_TO_JUMP);
+    for (let off = 0; off <= 4 * ROOM_TO_JUMP; off += ROOM_TO_JUMP) for (const way of ABOUT) if (at.copy(spot).addScaledVector(way, off) && free()) return at;
+    return at.copy(spot);
+  }
+
+  /** Those of `fleet` after the first come each at its time, in place of ships of its reserve (a Compact one's drones take no room: see freeEnemies). */
+  function laterDestroyersFor(fleet) {
+    fleet.destroyers = DESTROYERS_AT.slice(1, destroyersFor(fleet));
+    const takes = DESTROYER_WEIGHT[fleet === battle.ours ? 'ours' : 'theirs'];
+    fleet.destroyers.forEach(() => makeRoom(fleet.hangar, takes, (role) => WAVE_WEIGHT[role] ?? 1));
+  }
+  const destroyerDue = (fleet) => (sim.time >= fleet.destroyers[0] ? 1 : 0);
+
+  /** The next of them, once due, when the field has room: it is kept for it, as for an extra wave. */
+  function bringLater(fleet) {
+    if (!destroyerDue(fleet) || fieldRoomLeft() < 0) return;
+    bringDestroyer(fleet, destroyersFor(fleet) - fleet.destroyers.length);
+    fleet.destroyers.shift();
   }
 
   /**
@@ -8982,12 +9066,14 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
     if (fight && !battle.over) {
+      bringLater(battle.ours);
+      bringLater(battle.theirs);
       callWave(battle.ours, b);
       callWave(battle.theirs, a);
-    } else battle.ours.due = battle.theirs.due = null; // decided: no room is kept for a wave that has not come
+    } else for (const fleet of [battle.ours, battle.theirs]) { fleet.due = null; fleet.destroyers.length = 0; } // decided: no room is kept for a wave, or a destroyer, that has not come
     cruisers.step(dt);
     muster();
-    stepTasks(battle.war, sim.time, player, openPart);
+    stepTasks(battle.war, sim.time, player, openPart, seesPart);
     stepRivals(dt);
     if (sim.time >= battle.look) lookAcross();
     if (b.hullBar.hp <= 0) sim.battleLeft ??= brokenBy(a); // as the rival falls, whoever finishes it and when
@@ -9219,7 +9305,7 @@ const at = new Vector3(), turn = new Quaternion();
       fleet.out = 0;
       for (const e of sim.enemies) {
         if (!e.alive || e.carrier !== cap.id) continue;
-        if (!e.lift) dockFighter(fleet, e);
+        if (!e.lift && !e.turns) dockFighter(fleet, e); // (a destroyer goes into no bay)
         if (e.alive && !e.bought) fleet.out++;
         if (fleet === raid && e.role === 'minelayer') haunt(fleet, e);
       }
@@ -9360,7 +9446,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** The ships of `fleet`'s group leaving now that are still in its bay: the field keeps room for them. */
   const leaving = (fleet) => fleet.leaving?.ships.length ?? 0;
   /** How many more ships a battle's field holds, room kept for those leaving a bay and for an extra wave that is due. */
-  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f) + (f.due?.length ?? 0), 0);
+  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f) + (f.due?.length ?? 0) + destroyerDue(f), 0);
 
   /**
    * Fighter `ship` of `fleet`'s (its `role` and `look`, and in a battle its job's: see fleetjobs.js JOBS) leaves bay part

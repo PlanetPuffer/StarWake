@@ -86,6 +86,15 @@ export function hurtPiece(ship, amount, from, at) {
   return p;
 }
 
+/** What has been done to `ship`'s pieces, plain, for one that is made anew; and `ship`, made anew, with them so. */
+export const piecesKept = (ship) => ship.pieces.list.map(({ hurt, off }) => ({ hurt, off }));
+export function piecesAgain(ship, kept) {
+  const { pieces } = ship;
+  kept.forEach((p, i) => Object.assign(pieces.list[i], p));
+  pieces.lost = kept.filter((p) => p.off).length;
+  if (pieces.list.some((p) => p.off && p.does === 'engine')) pieces.flight = limping(ship);
+}
+
 /** The flight figures of `ship` with an engine gone: half its turn; with both, a third of its speed too. */
 function limping(ship) {
   const f = ROLE_STATS[ship.role].flight, { limps } = PIECES[ship.role];

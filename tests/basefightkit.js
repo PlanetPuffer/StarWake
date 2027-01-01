@@ -32,10 +32,10 @@ export const withPosts = (base, sides = ['west', 'north', 'east', 'south'], leve
 
 /** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `posts`: the outposts it goes for, in turn (baseattack.js drawPosts). `quiet`: nothing comes: the test brings it. `kind`: 'ground', 'space', or 'both': on the ground, or with `above` over it, their cruiser over it. `land`: whose space the base is in (the run's territory: 'open', or 'rival', the attacker's own). */
 export function baseSim({ above = false, ...o } = {}) {
-  const leg = above || o.kind === 'space' ? 'space' : 'surface', { by, base, size, posts, quiet, kind } = withDefaults(o);
-  return simOf(runOf(o, leg), o, { by, base, size, posts, quiet, kind });
+  const leg = above || o.kind === 'space' ? 'space' : 'surface', { by, base, size, posts, quiet, kind, destroyers } = withDefaults(o);
+  return simOf(runOf(o, leg), o, { by, base, size, posts, quiet, kind, destroyers });
 }
-const withDefaults = (o) => ({ seed: 1, sector: 8, side: 'compact', by: 'hegemony', base: BASE_STATES.fight, size: 'assault', posts: null, kind: 'ground', land: 'open', invincible: true, quiet: false, ship: {}, loadout: null, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) });
+const withDefaults = (o) => ({ seed: 1, sector: 8, side: 'compact', by: 'hegemony', base: BASE_STATES.fight, size: 'assault', posts: null, kind: 'ground', land: 'open', invincible: true, quiet: false, destroyers: false, ship: {}, loadout: null, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) });
 function runOf(o, leg) {
   const { seed, sector, side, by, base, size, kind, posts, land } = withDefaults(o);
   return { ...createRun(seed, [], Object.keys(SHIPS)[0], side), sector, planet: true, leg, twist: null, boss: null, territory: { kind: land, sides: [by] }, mix: { kind: 'solo' }, fight: { by, size, kind, posts }, base };
