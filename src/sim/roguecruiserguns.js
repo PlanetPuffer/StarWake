@@ -31,8 +31,8 @@ export const VOLLEY = Object.freeze([0, 1, 2, 3].map((k) => Object.freeze({ foll
 export const LANES = Object.freeze([[3, 0, -3], [1, 0, 3], [3, 1, -1], [1, 1, 1]].map(([gun, barrel, aside]) => Object.freeze({ gun, barrel, aside })));
 /** `half` a gap between two lanes where the mark comes to be; a gun `swings` that long from its first to its second; no lane lights within `room` of where the mark is. */
 export const FAN = Object.freeze({ half: 14, swings: 0.34, room: 6.5 });
-/** Where the fan's middle lies, in half gaps from where its mark will be: so that one lane of it lies on that; or, if none can, with that between the two in the middle. The first that may be laid. */
-const SHIFTS = Object.freeze([1, -1, 0]);
+/** Where the fan's middle lies, in half gaps from where its mark will be: so that one lane of it lies on that, one of the two in the middle first; or, if none can, with that between those two. The first that may be laid. */
+const SHIFTS = Object.freeze([1, -1, 3, -3, 0]);
 /**
  * One of them's two great rockets: both muzzles glow for `light` s, then one leaves each, out to either side by `wide` of its way for `out`, and comes in after its
  * mark, `turn` radians a second at most; `skin`: what it takes to shoot one down. `life` s at `speed` is `reach`.
@@ -67,6 +67,8 @@ export const stageOf = (c) => Math.max(opensIn(c.back), STAGES.findIndex((s) => 
 /** You have at least this long from the end of one at you to the next one's warning, whatever it did to a squadmate between; and so long it rests in the last stage with no two left to go together. */
 export const FLOOR = 2.5;
 const FIRST = 2, LOOKS = 0.25, LATE = 0.3, NEAR = 900, AHEAD = Math.cos(0.7); // s of a glide before its first; s till it looks again with nobody to fire at; s the second of two may begin late, its way not clear before; how far off, and how far off its prow, it goes for anybody
+/** How often the way a slug has to go is asked again of where its mark will be by then. */
+const MEETS = 2;
 /** How much of its mark's way ahead a row may be begun at, the whole of it first: a shorter lead than none. */
 const LEADS = Object.freeze([1, 0.75, 0.5, 0.25, 0]);
 
@@ -224,10 +226,11 @@ export function createRogueGuns(world) {
     /** Where `mark` will be when a line of `spec` at it lies still and burns; whether gun `i`, at nothing else, can fire there and at where it is; whether it, or the nose, can fire at `at`. */
     led: (c, i, mark, spec) => io.meets(c, i, mark.flight, spec, spec.follow + spec.hold, _led),
     reaches: (c, i, mark, spec) => !c.arms.guns[i].on && io.clear(c, i, mark.flight.position) && io.clear(c, i, io.led(c, i, mark, spec)),
-    /** Where what gun `i` fires by `spec` in `t` s meets whoever flies `f`, along the turn they are in: there and then, or for a slug as it has come so far. Into `out`. */
+    /** Where what gun `i` fires by `spec` in `t` s meets whoever flies `f`, along the turn they are in: there and then, or for a slug as it has come so far from where the gun will be by then. Into `out`. */
     meets(c, i, f, spec, t, out) {
       fore.at(f, t, out);
-      return spec.speed ? fore.at(f, t + out.distanceTo(io.muzzle(c, i, out, _from)) / spec.speed, out) : out;
+      if (spec.speed) for (let n = 0; n < MEETS; n++) fore.at(f, t + out.distanceTo(io.muzzle(c, i, out, _from).addScaledVector(c.flight.velocity, t)) / spec.speed, out);
+      return out;
     },
     clear: (c, i, at) => clear(i, inHers(c, at, _to), c.arms.pose),
     nose: (c, at) => noseClear(inHers(c, at, _to), c.arms.pose),
@@ -374,7 +377,7 @@ export function createRogueGuns(world) {
       const { fan, guns } = c.arms, { position: p } = mark.flight, may = (i) => !c.gone.has(GUNS[i].name) && !guns[i].on && !taken.includes(i);
       const one = may(1), three = may(3);
       for (let n = 0; n < SHIFTS.length; n++) {
-        const s = SHIFTS[n], on = s > 0 ? 2 : 3; // (the lane that then lies on where it will be, and so when)
+        const s = SHIFTS[n], on = s === 0 ? 3 : LANES.findIndex((l) => l.aside === -s); // (the lane that then lies on where it will be, and so when)
         io.meets(c, LANES[on].gun, mark.flight, VOLLEY[on], VOLLEY[on].hold, _side);
         io.across(c, _side, _led);
         let clear = 0, free = true;
