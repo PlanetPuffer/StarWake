@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { DT, arena, controls, openSpace } from './simkit.js';
-import { TURN_GAP } from '../src/sim/destroyer.js';
+import { REACH, TURN_GAP } from '../src/sim/destroyer.js';
 
 /** One in open space, `off` units from you at rest, on your `way`; you cannot die. */
 function facing(off, way = [0, 0, -1]) {
@@ -80,6 +80,32 @@ test('two that come together at you keep clear of each other', () => {
   let least = Infinity;
   fly(s, 60, () => { least = Math.min(least, other.flight.position.distanceTo(f.position)); });
   assert.ok(least > 50, `${least.toFixed(0)} between their middles`);
+});
+/** The least room between a rock of `radius` at `at` and its middle, and how far off you it ends, over `seconds` with you still. */
+function past(s, at, radius, seconds) {
+  for (const a of s.sim.asteroids) a.alive = false;
+  const rock = s.sim.asteroids[0];
+  rock.alive = true; rock.pos.set(...at); rock.radius = radius; rock.hp = rock.hpMax = 1e9; rock.velocity?.set(0, 0, 0);
+  s.sim.obstacleGrid.clear();
+  s.sim.obstacleGrid.insert(rock, rock.pos, radius);
+  let least = Infinity;
+  fly(s, seconds, () => { least = Math.min(least, s.ship.flight.position.distanceTo(rock.pos) - radius); });
+  return { least, off: s.ship.flight.position.distanceTo(s.at) };
+}
+test('a rock in its way it goes round, never nearer than its own length reaches, and still comes to where it holds', () => {
+  for (const radius of [30, 60, 150]) {
+    const s = facing(1100), { least, off } = past(s, [s.at.x + 4, s.at.y, s.at.z - 700], radius, 75);
+    assert.ok(least > REACH, `radius ${radius}: ${least.toFixed(0)} from its middle`);
+    assert.ok(off <= 600, `radius ${radius}: ended ${off.toFixed(0)} off`);
+  }
+});
+test('driven towards a rock while it turns, it stops short of it', () => {
+  const s = facing(1000), { ship } = s;
+  ship.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2); // (its nose to -x)
+  ship.flight.velocity.set(-36, 0, 0);
+  const at = ship.flight.position;
+  const { least } = past(s, [at.x - 190, at.y, at.z], 60, 30);
+  assert.ok(least > REACH, `${least.toFixed(0)} from its middle`);
 });
 test('dying it gives up its turn, hangs together a while, then breaks in two with a blast that hurts whatever is near', () => {
   const s = facing(450), { sim, ship } = s, other = sim.spawnEnemy('destroyerhegemony', new Vector3(0, 900, 0), new Quaternion(), { side: 'hegemony' });

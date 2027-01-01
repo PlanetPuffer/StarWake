@@ -928,16 +928,18 @@ const curveAt = (targetPos, targetVel, w, t, out) =>
 const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out, carried) =>
   curveAt(targetPos, targetVel, w, t, out).addScaledVector(carried, -t).distanceTo(shooterPos) - speed * t;
 
-/** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
-export function steerToward(flight, worldDir) {
+/** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn; into `out`. */
+export function steerToward(flight, worldDir, out = {}) {
   _inv.copy(flight.quaternion).invert();
   _local.copy(worldDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * STEER_GAIN);
   const pitch = clamp1(Math.atan2(_local.y, hypot2(_local.x, ahead)) * STEER_GAIN);
   const rightY = rightOf(flight.quaternion, _right).y;
-  const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
-  return { pitch, yaw, roll };
+  out.pitch = pitch;
+  out.yaw = yaw;
+  out.roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
+  return out;
 }
 
 /** Pitch, yaw and roll that turn `flight` to lie just as `q` does, its roll and all. */
@@ -2973,7 +2975,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, steerToward, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, warden: (ship, sim, dt) => warden(ship, sim, dt, HELM, quarry(ship, sim)), aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
