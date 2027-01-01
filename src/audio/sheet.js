@@ -23,8 +23,8 @@ export const SHEET = Object.freeze({
   scatter: [0.938, 0.884],
   rail: [0.814, 0.759],
   needle: [1.16, 1.01],
-  arc: [1.65, 0.929],
-  arcLeap: 0.9,
+  arc: [0.566, 0.588],
+  arcLeap: 0.411,
   ricochetFire: [1.15, 0.885],
   ricochet: 1,
   massdriver: [0.865, 0.76],
@@ -37,7 +37,7 @@ export const SHEET = Object.freeze({
   flak: [0.926, 0.857],
   mineDrop: [1.15, 1.06],
   mineArm: 1.15,
-  emp: [0.655, 0.767],
+  emp: [0.583, 0.687],
   mortar: [0.643, 0.776],
   pod: [1.21, 0.991],
   closeCall: 1.6,
@@ -55,7 +55,7 @@ export const SHEET = Object.freeze({
   refract: 1.05,
   starfall: 0.8,
   starfallGo: 0.65,
-  arcburst: 0.855,
+  arcburst: 0.839,
   phaseblink: 0.873,
   beamsurge: 1.16,
   aegisbubble: 0.596,
@@ -445,7 +445,34 @@ export const SHEET = Object.freeze({
 });
 /** The held sounds that change with a weapon's level: the beam carbine's hum (the lance's charge is at the lance's). */
 export const BEAM_CARBINE = Object.freeze([0.498, 0.456]);
-/** A number, or a pair's at level `x` (0 to 1). */
+/** How loud a baked sound (baked/users.js) plays: as loud as the plain one beside it, by `node tests/tools/bakedlevels.mjs --write`, never by hand. */
+export const BAKED_SHEET = Object.freeze({
+  blaster: [0.11, 0.147],
+  turretShot: 0.161,
+  twinShot: [0.0989, 0.111],
+  scatter: [0.348, 0.453],
+  rail: [0.336, 0.435],
+  needle: [0.0783, 0.103],
+  spray: [0.1, 0.118],
+  seeker: [0.185, 0.23],
+  penetrator: [0.154, 0.206],
+  swarm: [0.101, 0.0959],
+  pod: [0.258, 0.284],
+  massdriver: [0.225, 0.301],
+  ricochetFire: [0.33, 0.437],
+  flak: [0.377, 0.634],
+  stolenShot: [0.077, 0.171],
+  mortar: [0.403, 0.644],
+  mortarstrike: 0.459,
+  beam: [0.502, 0.787],
+  beamsurge: 0.297,
+  arc: [0.133, 0.174],
+  arcburst: 0.514,
+  emp: [0.509, 0.661],
+  acidspit: 0.454,
+  tendril: 0.141,
+});
+/** A number, or a pair's at level `x` (0 to 1, or whether it is the heavy one). */
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));
