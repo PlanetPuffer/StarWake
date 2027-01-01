@@ -61,6 +61,8 @@ import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
 
 const SHEATH_PARTS = PARTS.filter((p) => p.off);
+/** The engines it takes off it to keep it from leaving (it leaves on ENGINES of them). */
+const PINNED = SHEATH_PARTS.filter((p) => p.kind === 'engine').length - ENGINES + 1;
 const share = (x) => `${Math.round(x * 100)}%`;
 
 /** A count as the prose writes it. */
@@ -495,8 +497,8 @@ const ENTRIES = {
   gear: { name: 'Gear', description: "An exposed gear on the Ironmaw's flank, driving a blade launcher or its jaws. Nothing breaks it: shoot it through and it jams what it drives, stopped, for a few seconds, taking no more damage until it runs again." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
   sheath: {
-    name: 'Rogue cruiser', description: `The rogues' one big ship. Open, it glides round you, prow on you, pushed by jets from its three fins, and fires what it stole from three navies and the lightning from its own nose; shut, it is a red blade as fast as you. Above ${share(STAGES[0].above)} of its hull it makes one attack at a time, below that it attacks oftener and pairs them, and under ${share(STAGES[1].above)} it only pairs them. Shoot off a fin and it loses that push and has to run sooner; a gun, and its attacks go with it; a peak, and the charge has one beam and no point where two meet; the point, and the lightning is over; an engine, and it runs slower.`,
-    tip: `It leaves below ${share(LEAVES)} of its hull: with ${countWords(ENGINES)} engines shot off it cannot. One that got away comes back whole and tougher: a stripe on its fin for each escape, plates against the weapon that hurt it most, cages round its engines and a bigger bounty; it starts in its second stage, and after three escapes only pairs its attacks. Hit the neck while it is open, and the engines from behind.`,
+    name: 'Rogue cruiser', description: `The rogues' one big ship. Open, it glides round you, prow on you, pushed by jets from its three fins, and fires what it stole from three navies and the lightning from its own nose; shut, it is a red blade as fast as your boost. Above ${share(STAGES[0].above)} of its hull it makes one attack at a time. From there to ${share(STAGES[1].above)} it attacks oftener, every second time two together, and under ${share(STAGES[1].above)} it only combines them. Shoot off a fin and it loses that push and has to run sooner; a gun, and its attacks go with it; a peak, and the charge has one beam and no point where two meet; the point, and the lightning is over; an engine, and it runs slower.`,
+    tip: `It leaves below ${share(LEAVES)} of its hull: with ${countWords(PINNED)} engines shot off it cannot. One that got away comes back whole, with signs to see: a stripe on its fin for each escape, plates against the kind of weapon that hurt it most, cages round its engines and a bigger bounty. It starts in its second stage, and after three escapes only combines its attacks. Hit the neck while it is open, and the engines from behind.`,
   },
   reaver: {
     name: 'Reaver', description: `The rogues' own frigate: a stolen Compact frigate, its shield ring broken off and Hegemony armour bolted round it. It jumps in with a rogue raid and two rogue fighters beside a wreck or a derelict hulk, strips them, bolting each one's plating onto its hull (up to ${countWords(ROLE_STATS.reaver.plating.most)}), and fires one stolen turret whose damage is the last wreck's side's: energy from the Compact's, kinetic from the Hegemony's. Its escorts and its turret turn on any hostile ship that comes within ${ESCORT_REACH} of it, and on whoever hurts it. It never runs, and it carries a big bounty.`,

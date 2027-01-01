@@ -181,10 +181,10 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   else if (sat) sim.showSatellite(sat.design, { pos: new Vector3(0, 0, -SAT_AT * sat.length), quaternion: new Quaternion().setFromEuler(new Euler(0.2, Math.PI, 0)) });
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
-  const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
+  // A cruiser's hull is a ship of it too, though not one of the sim's list.
+  const staged = { ships: [...sim.enemies.filter((e) => e.alive), ...(sim.waveCruiser ? [sim.waveCruiser] : [])], structures: [...sim.structures], rocks: [...sim.asteroids] };
   sim.player.dmg.floor = FLOOR;
   for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
-  if (sim.waveCruiser) sim.waveCruiser.dmg.floor = FLOOR; // no ship of the list
   for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
 
   const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);
