@@ -137,13 +137,14 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 2. **The worker.** The game is one HTML file, so `build.mjs` bundles the baker by itself and puts it in as text; the page starts it from a Blob. Two workers (one where
    the computer has four cores or fewer), started with the first key or click, which is when sound may start at all. Each sends its samples over without a copy and is ended when the list is empty.
 3. **The order.** Pulse, hull and shield hits, you are hit, small blast, foe bolt and slug, then the rest of 1 and 2 in the table. Your own ship's guns jump the queue when it is chosen.
-   The sector's 3s are asked for when the route is picked, so the jump covers them; a boss's before its sector's others.
+   The sector's 3s are asked for when the route is picked, so the jump covers them.
 4. **Not ready yet: today's sound plays**, at once, at today's level. Never silence, and never a late sound. A run of rapid fire changes over only at a pause of 0.3 s, so a burst never changes voice midway.
    The same holds for good if a worker cannot start or a recipe throws: it is logged once and the game goes on.
    The price: today's makers of the changed sounds stay in the code as the stand-in.
 5. **Lengths.** A charge as long as its warning (`seconds`) is baked at the lengths the game's numbers give, and the length is part of its name.
-6. **Keeping and dropping.** Recipes of order 1 and 2 are kept for as long as the page is open. Those of order 3 are kept until the limit is reached, then the one longest unheard goes, never one this sector can play.
-   **The limit: 40 MB** of samples. By the samples' sizes all 30 recipes come to about 30 MB (an estimate: 12 of them are not made yet), so dropping should be rare; it is there so that later additions cannot grow without end.
+6. **Keeping and dropping.** Recipes of order 1 and 2 are kept for as long as the page is open. Those of order 3 go by sector: as the next one is made, what it cannot play is let go, and what both want stays
+   (an attack on your base fought in two places keeps what either can play for as long as both stand). One played where it was not foreseen is made when first heard and goes with the next sector too.
+   **The limit: 40 MB** of samples, the backstop behind that: over it, the one of order 3 longest unheard goes. By the samples' sizes all 30 recipes come to about 30 MB (an estimate: 12 of them are not made yet), so that should be rare; it is there so that later additions cannot grow without end.
    Tails are already at half the rate. If room is needed, takes with nothing over 10 kHz can go to half rate too.
 7. **Not saved in the browser's store.** Reading back is quick, but the whole set is about 6 s of one worker's time and 3.5 s of two (worked out from section 1, not measured), in the background, while the menu is up.
    Saving would add versions, a full or forbidden store, and a file opened from disk, to win a few seconds nobody waits for. Looked at again if a slow computer needs over 10 s for orders 1 and 2.
@@ -455,12 +456,13 @@ Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the 
     a lock begun 9.4, 12.4; half on 14.2, 19.0.
   - The same at the density **counted in the game** (fleet battle, sector 8, each side, two seeds, the busiest 6 s: others' energy bolts 5 to 7 a second, autocannon 3 to 4, launches 3 or fewer, allies' shots 8 to 15;
     no rogue rockets): against the Hegemony a lock begun 10.9, 11.1, all else 15.4 or more; against the Compact a lock begun 10.8, 10.5, all else 15.9 or more. The lowest is 10.5. Measured before the three recipes below.
-- **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `jawsShut`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
+- **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
   lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.
   `quake` is one blow and the ground rolling: `walkerStamps`, `walkerStep`, `walkerKnee`, `podLands`, `diggerLands`. Nothing in them is small or bright.
   - As loud as the plain ones within 0.1 dB near by (`bakedlevels.mjs`, several takes averaged); one take of each from further off (0.6) came out 0 to 2 dB under, `walkerStamps` the most.
-  - `jawsShut` loses the half second of its motor before the jaws meet: they meet at once.
-  - Made only for the sectors that need them (`sectorSounds`): at most 27.2 MB in all, a ground battle with a Keep.
+  - `jawsShut` has a recipe of its own, `berth`: main's half second of motor, as loud beside the jaws as there (8.1 dB under them through the mix), heavier, and two pairs of `jaws` at main's instants, 0.48 and 0.56 s.
+  - Made only for the sectors that need them (`sectorSounds`): at most 27.6 MB in all, an attack on your base; a ground battle with a Keep 27.2. What a sector can play is read off the fight, and
+    `tests/baked.test.js` goes through every line of the game that plays one of them: a fight that plays what its sector does not load fails.
 
 Build 6, messages and warnings:
 

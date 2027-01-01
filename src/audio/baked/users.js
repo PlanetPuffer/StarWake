@@ -128,7 +128,7 @@ export const USERS = Object.freeze({
   greatStrike: use('lightning', 0.62),
   raySnaps: use('jaws'), // great blades, lances and weight from here
   cageShuts: use('jaws', 0.86),
-  jawsShut: use('jaws', 0.94, 0, { n: 2, gap: 0.08, hold: 0.9 }),
+  jawsShut: use('berth'),
   clampTakes: use('jaws', 1.3, 0, { n: 1, gap: 0, hold: 0.26 }),
   wallCracks: use('jaws', 1.1, 0, { n: 1, gap: 0, hold: 0.2 }),
   bladeClack: use('jaws', 1.45, 0, { n: 1, gap: 0, hold: 0.13 }),
@@ -170,7 +170,7 @@ const ROLES = { warden: ['wardenLamps'], striker: ['broadside'], shutter: ['broa
 const WALKERS = { keep: ['walkerFinds.keep'] };
 const FIGHTS = [
   [(sim) => sim.voyage, ['recording']],
-  [(sim) => sim.baseFight, ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
+  [(sim) => sim.baseFight, ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
   [(sim) => sim.front, ['horn.ours', 'horn.theirs', 'boltStrike']],
   [(sim) => sim.walker, ['broadside', 'walkerStamps']],
   [(sim) => sim.fort, ['walkerFinds.fort', 'broadside']],

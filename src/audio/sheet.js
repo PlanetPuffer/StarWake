@@ -555,7 +555,7 @@ export const BAKED_SHEET = Object.freeze({
   greatStrike: 0.925,
   raySnaps: 0.829,
   cageShuts: 0.438,
-  jawsShut: 0.14,
+  jawsShut: 0.164,
   clampTakes: 0.338,
   wallCracks: 0.338,
   bladeClack: 0.126,

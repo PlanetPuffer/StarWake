@@ -178,8 +178,8 @@ const SECTORS = {
   'a sky fortress over a city': [() => overGround('city'), ['walkerFinds.fort', 'broadside']],
   'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'broadside', 'boltStrike']],
   'a diving warship': [() => sea(), ['broadside']],
-  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
-  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
+  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
+  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
   'a fleet battle': [() => battleSector(), ['broadside']],
   'a Storm Fort': [() => inSector('stormfort'), ['zapped', 'boltStrike']],
   'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance']],
@@ -310,7 +310,8 @@ const WIRED = {
   launch: [['rogueRocketsAway', 3], ['walkerRocket'], ['walkerSends'], ['bulwarkMissile'], ['greatRocket'], ['diverSends']],
   zap: [['boltStrikes', true], ['zapped'], ['ballCrackle'], ['chainRuns'], ['rogueShock']],
   lightning: [['boltStrikes', false], ['rogueBoltStrikes'], ['arcStrikes'], ['thunderClaps'], ['boltStrike'], ['surgeGoes'], ['bubbleBursts'], ['greatStrike']],
-  jaws: [['raySnaps'], ['cageShuts'], ['jawsShut'], ['clampTakes'], ['wallCracks'], ['bladeClack'], ['droneSnap']],
+  jaws: [['raySnaps'], ['cageShuts'], ['clampTakes'], ['wallCracks'], ['bladeClack'], ['droneSnap']],
+  berth: [['jawsShut']],
   foeLance: [['rayLance'], ['rayTight'], ['glassShot', true], ['glassShot', false], ['cannonThrows']],
   quake: [['walkerStamps'], ['walkerStep'], ['walkerKnee'], ['podLands'], ['diggerLands']],
 };
@@ -475,9 +476,25 @@ const HITS = {
   zap: ['37ea6d196763', '93df976f0a12', '30c2026da075', '6d31716b86c9', 'a179dda967e3', '3911911e5061'],
   lightning: ['002d0974abcd', 'b16b551fbb91', 'bf47eca9cf99', '1e4607119601', '79303221f4b5'],
   jaws: ['5c363893ab38', '82fd7a5684b2', '25fca240113b', '858aa621c886', 'b9f6d70c00df'],
+  berth: ['fa9c4095aeb6', '1ea18603cc56', 'b35baed29112', '364db5ca8848', 'aaeb28c8ae7a'],
   foeLance: ['e5b56d478578', '5e6ba290e514', '79e9c57796cf', '4a0150d05190', '72cf2f722222'],
   quake: ['b126897a8558', '48f7fafedc9b', '3c7ed72a3c3e', '620796fdf9c7', '748603dc3311'],
 };
+
+test("a berth's motor runs for half a second and then its jaws meet, at the same instants and as loud beside them as in the plain sound", () => {
+  const MEET = [0.48, 0.56], UNDER = 8.8; // s, and dB from the jaws to the motor in the dry take: through the game's mix, its room's answer with it, 8.1, which is the plain one's
+  const { recipe, rate, run } = USERS.jawsShut, under = [];
+  assert.ok(rate === 1 && !run, 'as it is baked');
+  for (const x of bake(recipe).takes) {
+    const part = (a, b) => x.slice(a * 48000, b * 48000), top = peakOf(x);
+    const blow = x.findIndex((v) => Math.abs(v) > top / 2) / 48000;
+    assert.ok(blow >= MEET[0] && blow < MEET[0] + 0.012, `they meet at ${blow.toFixed(3)} s`);
+    assert.ok(loudest([part(MEET[1], MEET[1] + 0.02)], 0.02) > loudest([part(MEET[1] - 0.02, MEET[1])], 0.02) + 1, 'and the second pair a moment later');
+    under.push(loudest([x], 0.4) - loudest([part(0, 0.47)], 0.4));
+    for (let at = 0.05; at < 0.45; at += 0.05) assert.ok(loudest([part(at, at + 0.05)], 0.05) > loudest([x], 0.4) - 24, `nothing at ${at.toFixed(2)} s`);
+  }
+  assert.ok(under.every((by) => Math.abs(by - UNDER) < 1.5), `its motor lies ${under.map((by) => by.toFixed(1))} dB under them`);
+});
 
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {
   const voices = createVoices({}, {}, {}, () => 0.5);

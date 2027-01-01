@@ -33,6 +33,12 @@ const clap = (r, t, top) => even(mix(0.07, [even(filter(put(blank(0.07), shock(t
 const roll = (r, s, from, to, over, t60, a, hz) => even(times(shape(filter(filter(noise(s, r), 'low', falls(from, to, over), 0.7), 'low', falls(from * 1.5, to * 1.5, over), 0.6), soft(a, t60)), boil(s, r, hz, 0.35)));
 /** The charge in it: a low chord, a fifth and an octave, sagging as it dies. */
 const hum = (r, s, f, t60, sag = 0.8, a = 0.006) => even(mix(s, ...[[1, 1], [1.5, 0.7], [2, 0.5], [3, 0.3]].map(([k, g]) => [glide(s, falls(f * k, f * k * sag, t60), soft(a, t60 / k ** 0.5), { phase: r() * 6 }), g])));
+/** Two great blades meeting, struck at `at` Hz: both rung, the second a moment on the first, and the two ground together as they stop. */
+const blades = (r, at = 88) => {
+  const s = 0.95, f = at * r.about(0.05), blade = (k, hard) => even(drive(even(ring(s, strike(hard, r, 0.7), plate(r, f * k, { top: 2300, t60: 0.5, damp: 0.7, most: 60 }))), 3));
+  const ground = groan(r, 0.4, (t) => 70 - 90 * t, plate(r, f * 2.1, { top: 1600, t60: 0.12, most: 30 }), dies(0.3, 0.02));
+  return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
+};
 
 /**
  * Each: `takes`; `room` and how loud it answers (`wet`, dB beside the dry sound); `low` the share of its power under 110 Hz, `air` that over 1 kHz; `tail` seconds of that kept;
@@ -151,10 +157,13 @@ export const RECIPES = {
     return held(x, 0.5);
   } },
   // Great blows and shots of others' bodies: two blades of a boss or a cage meeting, a lance that tears, and weight come down on the ground.
-  jaws: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make(r) { // both blades rung, the second a moment on the first, and the two ground together as they stop
-    const s = 0.95, f = 88 * r.about(0.05), blade = (k, hard) => even(drive(even(ring(s, strike(hard, r, 0.7), plate(r, f * k, { top: 2300, t60: 0.5, damp: 0.7, most: 60 }))), 3));
-    const ground = groan(r, 0.4, (t) => 70 - 90 * t, plate(r, f * 2.1, { top: 1600, t60: 0.12, most: 30 }), dies(0.3, 0.02));
-    return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
+  jaws: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make: (r) => blades(r) },
+  // Your satellite's jaws on a ship: a motor that labours down for half a second, and two pairs of them home.
+  berth: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make(r) {
+    const s = 1.5, run = 0.5, turn = r.about(0.03), hz = falls(150 * turn, 96 * turn, run);
+    const servo = times(even(drive(mix(run, ...[[1, 1], [2, 0.6], [3, 0.4], [5, 0.2]].map(([k, g]) => [glide(run, (t) => hz(t) * k, () => 1, { phase: r() * 6 }), g])), 2)), boil(run, r, 24, 0.4));
+    const motion = shape(even(mix(run, [servo, 1], [even(motor(r, run, 0.08)), 0.3])), (t) => soft(0.08, 1.1)(t) * min(1, (run - t) / 0.03));
+    return mix(s, [motion, 0.44], [blades(r, 83), 1, 0.48], [blades(r, 83), 0.9, 0.56]);
   } },
   foeLance: { takes: 3, room: 'open', wet: -9, low: 0.34, air: 0.05, tail: 1.5, make(r) { // your lance torn slower, its top taken off, a longer hull behind it
     const s = 1, torn = even(times(puff(r, s, 'band', falls(2100, 330, 0.55), 0.6, 0.95, 0.008), boil(s, r, 70, 0.75))), hull = groan(r, s, (t) => 52 - 20 * t, plate(r, 94 * r.about(0.05), { top: 1500, t60: 0.34, most: 40 }));
