@@ -47,7 +47,7 @@ for (const [recipe, [yours, rules]] of Object.entries(YOURS)) test(`${recipe}: b
 });
 
 /** Weapons by their names: what is fired, launched, thrown, dropped or strikes. These are not, though named so: a digger thrown out of its hole, a cable thrown to a wreck. */
-const WEAPON = /(Shot|Guns?|Cannon|Missile|Rockets?|RocketsAway|RocketBurns|Fires|Hit|Strikes?|Thrown|Throws|Sends|Flares|Clack|Volley|Burns?|Bursts?|Blast|railsRun)$/, NOT = ['diggerThrown', 'lineThrown'];
+const WEAPON = /(Shot|Guns?|Cannon|Missile|Rockets?|RocketsAway|RocketBurns|Fires|Hit|Strikes?|Thrown|Throws|Sends|Flares|Clack|Volley|Burns?|Bursts?|Blast|Flak|Slug|railsRun)$/, NOT = ['diggerThrown', 'lineThrown'];
 /** …and these are blows that no weapon deals: a satellite's jaws mended, a walker's foot set down, a digger landing. */
 const MOVES = ['jawsShut', 'walkerStep', 'diggerLands'];
 test('every weapon is on a bus that gives way to a warning, and gives up its narrow piece to a lock', () => {

@@ -7,6 +7,7 @@ import { FIGHT, FIGHT_LONG } from '../docs/mockups/soundweight/items.js';
 import { differ, frames, measure, over, thirds } from '../docs/mockups/soundweight/measure.js';
 import { blank, loudest, RATE } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
+import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
 import { baked, clearOf, fight, plain, THICK, WARNINGS } from './warnfight.js';
 
@@ -28,6 +29,12 @@ const OVER_HITS = {
   'a missile': [CLEAR, 20], 'a missile, urgent': [CLEAR, 20], 'your shield down': [CLEAR, 20], 'your hull low': [CLEAR, 20],
   "an enemy's lock begun": [20, 14], "an enemy's lock a third on": [20, 20], "an enemy's lock half on": [20, 20], "an enemy's lock all but on": [20, 20],
 };
+test('the fight of these measures holds no more at once than the game does', () => {
+  const burst = (n, near) => loudest([fight(Array.from({ length: n }, () => [0, 'hullLight', { near }]), 1)[1][0]]), { cap } = BUSES.hits;
+  assert.equal(burst(30, 0.5), burst(cap, 0.5));
+  assert.equal(burst(30, 1), burst(cap + LOUD_SPARE, 1));
+  assert.notEqual(burst(cap, 0.5), burst(cap - 1, 0.5));
+});
 for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => {
   const by = clearOf(WARNINGS[name], where);
   assert.ok(by >= least[i], `${name}: ${by.toFixed(1)} dB`);

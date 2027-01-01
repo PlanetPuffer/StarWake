@@ -456,6 +456,12 @@ Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the 
     a lock begun 9.4, 12.4; half on 14.2, 19.0.
   - The same at the density **counted in the game** (fleet battle, sector 8, each side, two seeds, the busiest 6 s: others' energy bolts 5 to 7 a second, autocannon 3 to 4, launches 3 or fewer, allies' shots 8 to 15;
     no rogue rockets): against the Hegemony a lock begun 10.9, 11.1, all else 15.4 or more; against the Compact a lock begun 10.8, 10.5, all else 15.9 or more. The lowest is 10.5. Measured before the three recipes below.
+  - **Again with the three recipes below**, over hits and blasts as thick as the loudest three seconds the game gave (`THICK`: in the battle 8.7 hits a second with your own, before 6; `fight` there now keeps to the mix's cap).
+    Through the real mix, the middle of three takes: dogfight, a lock begun 18.2, all else 21.4 or more; fleet battle 11.3, 15.8 or more; against the Hegemony 10.6, 15.7 or more; against the Compact 10.3 (main's sounds in the
+    same fight 10.8), 14.9 or more. The lowest is 10.3.
+  - In plain maths the thicker dogfight left a lock begun at 19.8 dB, under its floor of 20. What covers it is the rush of something passing close, on `yours`, which gave way to a lock by 2 dB where all else gives 3. It gives 3 now
+    (`DUCKS.lock`): 20.4. So your own guns too are 1.2 dB lower while a lock is on you. That is one draw of takes: over eight draws it is 19.0 to 20.6, and 13.3 to 16.6 in the battle (floor 14).
+  - **The Bloom's sky guard** keeps the sounds it came with, as all the Bloom's acid guns do. Its two shots moved from `ships` to `guns`, so that they give way to a warning, each as loud as before within 0.1 dB.
 - **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
   lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.
   `quake` is one blow and the ground rolling: `walkerStamps`, `walkerStep`, `walkerKnee`, `podLands`, `diggerLands`. Nothing in them is small or bright.
