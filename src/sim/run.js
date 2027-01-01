@@ -923,7 +923,7 @@ export function planWaves(rng, s, environment = null, {
     const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), sheath ? SHEATH_RAID : RAID_SIZE);
     waves[Math.floor(total / 2)].push(...raid.map((g, i) => ({ ...g, side: 'rogue', raid: true, ...(sheath && i === 0 && { sheath }) })));
   }
-  return destroyers && territory ? withDestroyers(rng.fork('destroyers'), s, waves, { sides: territory.sides.filter((side) => side !== you), ...destroyers }) : waves; // last
+  return destroyers && territory ? withDestroyers(rng.fork('destroyers'), s, waves, { sides: territory.sides.filter((side) => side !== you), weights: WAVE_WEIGHT, ...destroyers }) : waves; // last
 }
 
 /**
