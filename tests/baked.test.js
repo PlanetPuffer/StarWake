@@ -3,6 +3,7 @@ import { yourSounds } from '../src/audio/weapons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { loudest, peakOf } from '../src/audio/baked/dsp.js';
@@ -12,6 +13,8 @@ import { FINDS, ORDER, USERS, sectorSounds, soundOf, userOf } from '../src/audio
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
 import { createSim } from '../src/sim/world.js';
+import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
+import { satSize } from '../src/sim/rivalsat.js';
 import { ATTACKS } from '../src/sim/fortattacks.js';
 import { KEEP } from '../src/sim/walkerkeep.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
@@ -22,6 +25,8 @@ import { baseSim } from './basefightkit.js';
 import { battleSector } from './battlekit.js';
 import { sea } from './diverkit.js';
 import { warSim } from './groundwarkit.js';
+import { starwakeSim } from './starwakekit.js';
+import { sectorOf } from './storykit.js';
 import { walkerGround } from './walkerkit.js';
 import { wardenSim } from './wardenkit.js';
 
@@ -166,6 +171,7 @@ test("a sector's own are asked for before what every sector needs, and once the 
 /** Real sectors, each with what only it can play. */
 const inSector = (boss, more = {}) => createSim({ seed: 3, sector: { number: 8, curve: 8, boss, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } });
 const overGround = (biome) => createSim({ seed: 3, surface: { biome, walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } });
+const underSatellite = () => createSim({ seed: 3, surface: { biome: 'rocky' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, below: { design: RIVAL_SATS.hegemony[satSize(8)].design, state: 'whole' } } });
 const SECTORS = {
   'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'broadside', 'walkerStamps', 'boltStrike']],
   'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'broadside', 'walkerStamps']],
@@ -180,15 +186,61 @@ const SECTORS = {
   'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts']],
   'a Prism': [() => inSector('prism'), ['rayLance']],
   'a prison barge': [() => inSector('barge'), ['cageShuts', 'rayLance']],
-  'a drone swarm': [() => inSector('droneswarm'), ['cageShuts', 'rayLance']],
+  'a drone swarm': [() => inSector('droneswarm'), ['broadside', 'cageShuts', 'rayLance']],
+  'two warships nose to nose': [() => sectorOf({ chapter: 3, side: 'compact', number: 6, seed: 7 }), ['broadside']],
+  'the ground under their satellite': [() => underSatellite(), ['broadside', 'wardenLamps']],
+  'the last duel': [() => starwakeSim(), ['broadside']],
   'a warden': [() => wardenSim().sim, ['wardenLamps']],
   'another boss': [() => inSector('dreadnought'), []],
 };
+/** Every line of the game that plays what only some sectors bake, by its file and, in main.js, by its event; and the sectors it is played in: where a line is not here yet, say in which it can be. */
+const PLAYED = {
+  'main.js strike': ['strikers in a wave'], 'main.js throwBack': ['shutters in a wave'], 'main.js wardenLamps': ['a warden'], 'main.js recording': ['a voyage'],
+  'main.js broadside': ['a fleet battle', 'two warships nose to nose', "a navy's cruiser"], 'main.js cruiserAbove': ['an attack on your base', 'the same, above it'],
+  'main.js satBelow': ['the ground under their satellite'], 'main.js prismLance': ['a Prism'], 'main.js boost': ['a Prism'], 'main.js bladeThrow': ['an Ironmaw'],
+  'main.js placeTaken': ['a ground battle with a Keep'], 'main.js warArc': ['a ground battle with a Keep'], 'main.js yourSat': ['an attack on your base', 'the same, above it'],
+  'main.js bolt': ['a sky fortress over a gas giant'], 'main.js townSirens': ['an attack on your base', 'the same, above it'],
+  'audio/roadear.js': ['the last duel'], 'audio/fortear.js': ['a sky fortress over a city', 'a sky fortress over a gas giant'], 'audio/bargeear.js': ['a prison barge'], 'audio/stormear.js': ['a Storm Fort'],
+  'audio/swarmear.js': ['a drone swarm'], 'audio/diggerear.js': ['an attack on your base', 'the same, above it'], 'audio/walkerear.js': ['a Keep that walks', 'a ground battle with a Keep'],
+  'audio/sheathear.js': ["the rogues' cruiser"], 'audio/diverear.js': ['a diving warship'],
+};
+test('whatever a fight can play is baked with its sector: its first shot is the heavy one', () => {
+  const quiet = { enemies: [], waves: [] }, made = {
+    ...Object.fromEntries(Object.entries(SECTORS).map(([name, [make]]) => [name, make])), 'a voyage': () => ({ ...quiet, voyage: {} }),
+    "a navy's cruiser": () => ({ ...quiet, cruiserDue: 'crescent' }), "the rogues' cruiser": () => ({ ...quiet, rogueCruiserDue: 'edge' }),
+    'strikers in a wave': () => ({ ...quiet, waves: [[{ role: 'striker' }]] }), 'shutters in a wave': () => ({ ...quiet, waves: [[{ role: 'shutter' }]] }),
+  };
+  const always = new Set([...ORDER, ...Object.entries(USERS).slice(0, Object.keys(USERS).indexOf('hit.shield')).map(([, { recipe }]) => recipe)]); // everyone's, and your guns'
+  const near = Object.keys(USERS).filter((user) => !always.has(USERS[user].recipe)), line = new RegExp(`\\baudio\\.(${[...new Set(near.map(soundOf))].join('|')})\\b`, 'g');
+  const root = new URL('../src/', import.meta.url), seen = {}, wrong = [];
+  for (const file of ['main.js', ...readdirSync(new URL('audio/', root)).filter((f) => f.endsWith('ear.js')).map((f) => `audio/${f}`)]) {
+    let event = '';
+    for (const text of readFileSync(new URL(file, root), 'utf8').split('\n')) {
+      event = text.match(/^ +case '(\w+)'/)?.[1] ?? text.match(/^(?:const|function) (\w+)/)?.[1] ?? event;
+      for (const [, name] of text.matchAll(line)) (seen[file === 'main.js' ? `${file} ${event}` : file] ??= new Set()).add(name);
+    }
+  }
+  assert.deepEqual(Object.keys(seen).sort(), Object.keys(PLAYED).sort());
+  const loads = Object.fromEntries([...new Set(Object.values(PLAYED).flat())].map((name) => [name, new Set(sectorSounds(made[name]()).map((user) => USERS[user].recipe))]));
+  for (const [where, names] of Object.entries(seen)) for (const sector of PLAYED[where]) for (const name of names) {
+    const wants = near.filter((user) => soundOf(user) === name).map((user) => USERS[user].recipe), has = (recipe) => loads[sector].has(recipe);
+    if (!(name === 'walkerFinds' ? wants.some(has) : wants.every(has))) wrong.push(`${sector}: ${name} (${where})`); // (that one is of the Keep or of the fort)
+  }
+  assert.deepEqual(wrong, []);
+});
 test('the game says itself what of a place a sector has, whoever made it', () => {
-  for (const [name, [make, sounds]] of Object.entries(SECTORS)) assert.deepEqual(sectorSounds(make()), sounds, name);
+  for (const [name, [make, sounds]] of Object.entries(SECTORS)) assert.deepEqual(sectorSounds(make()).sort(), [...sounds].sort(), name);
   const quiet = { enemies: [], waves: [] };
   for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['broadside', 'cageShuts', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['broadside']]])
-    assert.deepEqual(sectorSounds({ ...quiet, ...due }), sounds);
+    assert.deepEqual(sectorSounds({ ...quiet, ...due }).sort(), [...sounds].sort());
+});
+
+test('while both places of an attack on your base stand, what either can play is kept', () => {
+  const below = { enemies: [{ role: 'warden' }], waves: [], baseFight: {} }, above = { enemies: [], waves: [], baseFight: {}, rogueCruiserDue: 'raid' }, both = sectorSounds(above, below);
+  for (const user of [...sectorSounds(above), ...sectorSounds(below)]) assert.ok(both.includes(user), user);
+  assert.equal(new Set(both).size, both.length);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), calls = [...main.matchAll(/audio\.expect\((.*)\);/g)].map((m) => m[1]);
+  assert.deepEqual(calls, ['sectorSounds(...[sim, other?.sim].filter(Boolean))', 'sectorSounds(...[next, beside].filter(Boolean))'], 'the one shown with the one kept; the one made with the one you are in');
 });
 
 test("a sector's samples, with every gun of yours beside them, stay well under what the shelf may hold", () => {

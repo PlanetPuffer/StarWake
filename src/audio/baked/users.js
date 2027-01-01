@@ -164,22 +164,25 @@ const KINDS = {
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
-/**
- * The entries of `USERS` that only some sectors can play, so made ahead there and let go after: of what `sim` was made with, the recording you are sent for, the siren
- * of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps; the great guns of a
- * capital, a cruiser, a walker, a diving warship, a sky fortress, and the Bloom's strikers and shutters; lightning, small and great, of a Storm Fort, the rogues' cruiser, an arc
- * gun and a gas giant's sky; the blades of a boss, a cruiser's skin and a satellite's jaws; a boss's lance; and the ground under a walker and the Bloom's landings. One entry is enough for its recipe.
- */
-export const sectorSounds = ({ voyage, baseFight, front, walker, fort, diver, enemies, waves, cruiserDue, rogueCruiserDue, bossDue, hazards }) => {
-  const storm = bossDue === 'stormfort' || rogueCruiserDue;
-  return [
-    voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
-    enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
-    (baseFight || walker || fort || diver || cruiserDue || rogueCruiserDue || bossDue === 'carrier' || waves.flat().some(({ role }) => role === 'striker' || role === 'shutter')) && 'broadside',
-    (baseFight || rogueCruiserDue || ['devilfish', 'droneswarm', 'ironmaw', 'barge'].includes(bossDue)) && 'cageShuts',
-    ['devilfish', 'droneswarm', 'prism', 'barge'].includes(bossDue) && 'rayLance', (baseFight || walker) && 'walkerStamps',
-    storm && 'zapped', (storm || front || hazards?.kind === 'lightning') && 'boltStrike',
-  ].filter(Boolean);
-};
+/** Each fight, by what a sim says of it, that plays what only some sectors bake: its entries of `USERS`, one for a recipe. A new line that plays one is held to this by tests/baked.test.js. */
+const BOSSES = { carrier: ['broadside'], stormfort: ['zapped', 'boltStrike'], devilfish: ['cageShuts', 'rayLance'], ironmaw: ['cageShuts'], prism: ['rayLance'], barge: ['cageShuts', 'rayLance'], droneswarm: ['broadside', 'cageShuts', 'rayLance'] };
+const ROLES = { warden: ['wardenLamps'], striker: ['broadside'], shutter: ['broadside'] };
+const WALKERS = { keep: ['walkerFinds.keep'] };
+const FIGHTS = [
+  [(sim) => sim.voyage, ['recording']],
+  [(sim) => sim.baseFight, ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
+  [(sim) => sim.front, ['horn.ours', 'horn.theirs', 'boltStrike']],
+  [(sim) => sim.walker, ['broadside', 'walkerStamps']],
+  [(sim) => sim.fort, ['walkerFinds.fort', 'broadside']],
+  [(sim) => sim.diver || sim.satBelow || sim.cruiserDue, ['broadside']],
+  [(sim) => sim.mission?.kind === 'standoff' || sim.mission?.kind === 'starwake', ['broadside']], // (the last duel's window has a Dreadnought)
+  [(sim) => sim.rogueCruiserDue, ['broadside', 'cageShuts', 'zapped', 'boltStrike']],
+  [(sim) => sim.hazards?.kind === 'lightning', ['boltStrike']],
+];
+/** The entries of `USERS` that only some sectors can play and these can, sims made or being made: made ahead for them and let go after. Two stand at once in an attack fought in two places. */
+export const sectorSounds = (...sims) => [...new Set(sims.flatMap((sim) => [
+  ...FIGHTS.flatMap(([has, sounds]) => (has(sim) ? sounds : [])), ...(WALKERS[sim.walker?.id] ?? []), ...(BOSSES[sim.bossDue] ?? []),
+  ...[...sim.enemies, ...sim.waves.flat()].flatMap(({ role }) => ROLES[role] ?? []),
+]))];
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];
