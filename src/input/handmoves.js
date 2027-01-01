@@ -9,7 +9,8 @@
 const FAST = 15;       // px a ms: 15,000 px a second, half as fast again as the quickest flick
 const SHORTEST = 8;    // ms: pieces may be stamped closer than the mouse sent them, so none is read as quicker than this
 const LONGEST = 16.7;  // ms: nor any as slower, as a hand on the move sends one at least this often
-const REST = 50;       // ms without a move: the hand was still, and sets off slower than it flicks
+const REST = 50;       // ms without a move: the hand was still, and its first piece is no quicker than
+const FLICK = 10;      // px a ms, the quickest flick
 const LOOK = FAST * SHORTEST; // 120 px: no event this small holds a false jump to be told from a flick
 const SETTLE_MS = 150; // after a lock lands
 const SETTLE_PX = 40;  // the most one piece may move in that time
@@ -17,7 +18,6 @@ const HANG_MS = 50;    // a frame this long, and HANG_TIMES the usual one, is a 
 const HANG_TIMES = 3;
 const KEEP_MS = 100;   // of a lump, what the hand did this long before the hang's end
 const HAND_RATE = 5;   // px a ms: a lump is given out no faster than this quick hand, half a degree a ms as the mouse is set
-const MOST_OWED = HAND_RATE * KEEP_MS; // so that it is over in about KEEP_MS
 
 const KEPT = 30;       // odd moves remembered
 
@@ -27,7 +27,7 @@ const px = (v) => Math.round(v * 10) / 10;
 
 /**
  * The pieces of `move` as the pointer event before it tells them, without those that stand still. The whole move is
- * the one piece where the browser tells none, or tells of some other movement than the event's own.
+ * the one piece (`whole`) where the browser tells none, or tells of some other movement than the event's own.
  */
 function piecesOf(move, pointer) {
   const list = pointer?.getCoalescedEvents?.() ?? [];
@@ -39,7 +39,7 @@ function piecesOf(move, pointer) {
     if (e.movementX || e.movementY) pieces.push({ x: e.movementX, y: e.movementY, t: e.timeStamp });
   }
   if (pieces.length && Math.hypot(x, y) <= Math.max(2, Math.hypot(move.movementX, move.movementY) / 10)) return pieces;
-  return [{ x: move.movementX, y: move.movementY, t: move.timeStamp }];
+  return [{ x: move.movementX, y: move.movementY, t: move.timeStamp, whole: true }];
 }
 
 /**
@@ -63,7 +63,8 @@ export function createHandMoves({ turn, onOdd = () => {} }) {
   const began = (hung) => (hung ? Math.max(prev.t, frame) : prev.t); // when the piece after `prev` did
   const tooFast = (p, hung) => {
     const ms = p.t - began(hung);
-    return Math.hypot(p.x, p.y) > FAST * (hung ? Math.max(SHORTEST, ms) : ms > REST ? SHORTEST : Math.min(LONGEST, Math.max(SHORTEST, ms)));
+    const most = hung && p.whole ? FAST * Math.max(SHORTEST, ms) : ms > REST ? FLICK * LONGEST : FAST * Math.min(LONGEST, Math.max(SHORTEST, ms));
+    return Math.hypot(p.x, p.y) > most;
   };
 
   return {
@@ -107,7 +108,7 @@ export function createHandMoves({ turn, onOdd = () => {} }) {
         if (p === before) odd('jump', 'given', p, now);
         if (hung) {
           const from = began(true);
-          const share = p.t > from ? Math.min(1, Math.max(0, (p.t - Math.max(from, now - KEEP_MS)) / (p.t - from))) : Number(p.t >= now - KEEP_MS);
+          const share = p.whole && p.t > from ? Math.max(0, (p.t - Math.max(from, now - KEEP_MS)) / (p.t - from)) : Number(p.t >= now - KEEP_MS);
           keptX += p.x * share;
           keptY += p.y * share;
         }
@@ -119,11 +120,6 @@ export function createHandMoves({ turn, onOdd = () => {} }) {
       }
       owedX += keptX;
       owedY += keptY;
-      const owed = Math.hypot(owedX, owedY);
-      if (owed > MOST_OWED) {
-        owedX *= MOST_OWED / owed;
-        owedY *= MOST_OWED / owed;
-      }
       if (Math.hypot(x, y) > LOOK) odd('hang', 'eased', { x, y, t: e.timeStamp }, now, { kept: px(Math.hypot(owedX, owedY)) }, last);
     },
     /** A frame begins, after the moves it shows: what was held with no move to speak for it goes, and a part of a lump is given. */

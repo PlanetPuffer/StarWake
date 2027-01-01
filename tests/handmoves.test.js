@@ -184,20 +184,34 @@ function hang(p, ms, speed) {
 
 test('after a hang the last 100 ms of the hand come over the next frames, no faster than a quick hand, and the rest is dropped', () => {
   const p = page();
+  p.frame(p.t, [[p.t - 2, 1]]);
   const { gave, total } = hang(p, 304, 2);
   assert.ok(total > 180 && total < 220, `gave ${total} of 608 px`);
   assert.ok(Math.max(...gave) <= 90, `a frame of ${Math.max(...gave)} px`);
   assert.ok(gave[0] > 50, 'nothing in the first frame');
   assert.equal(p.odd.length, 1);
   assert.deepEqual([p.odd[0].why, p.odd[0].did, p.odd[0].x], ['hang', 'eased', 608]);
-  assert.ok(p.odd[0].since > 300 || p.odd[0].since === null);
+  assert.equal(p.odd[0].since, 306);
   assert.ok(Math.abs(p.odd[0].frame - 304) < 20 && Math.abs(p.odd[0].kept - total) < 1);
 });
 
-test('a hang in the middle of the fastest flick is over in about 100 ms, and never whips', () => {
+test('a hang in the middle of the fastest flick keeps its last 100 ms, is over in about 200, and never whips', () => {
   const { gave, total } = hang(page(), 400, 10);
-  assert.ok(total <= 501 && Math.max(...gave) <= 90, `${total} px, ${Math.max(...gave)} in a frame`);
-  assert.ok(gave.slice(8).every((v) => v === 0));
+  assert.ok(total >= 950 && total <= 1041 && Math.max(...gave) <= 90, `${total} px, ${Math.max(...gave)} in a frame`);
+  assert.ok(gave.slice(14).every((v) => v === 0));
+});
+
+test('a false jump just after a short hang is dropped, not eased', () => {
+  const p = page();
+  p.frame(p.t + 70, [[p.t + 69, 600]]);
+  for (let i = 1; i < 10; i++) p.frame(p.t + 70 + 16 * i);
+  assert.deepEqual(p.turned, []);
+});
+
+test('a flick that is over in one event of a slow mouse passes at once, from rest', () => {
+  const p = page();
+  p.frame(p.t + 16, [[p.t + 16, 160]]);
+  assert.deepEqual(p.turned, [[160, 0]]);
 });
 
 test('where the browser tells no pieces, a lump keeps its last 100 ms too', () => {
@@ -211,7 +225,7 @@ test("a false jump inside a lump is dropped, and the hand's own beside it eased"
   const p = page();
   p.frame(p.t + 200, [[p.t + 150, 16], [p.t + 158, 16], [p.t + 160, -700], [p.t + 166, 16], [p.t + 174, 16]]);
   for (let i = 1; i < 10; i++) p.frame(p.t + 200 + 16 * i);
-  assert.ok(p.sum()[0] > 48 && p.sum()[0] <= 64, `${p.sum()[0]} of the hand's 64 px`); // the first is only in part of the last 100 ms
+  assert.deepEqual(p.sum(), [64, 0]);
 });
 
 test('a slow machine, every frame of it long, has no hangs: after a moment each frame\'s movement comes whole', () => {
