@@ -15,7 +15,7 @@ export const CANDIDATES = {
 export const semis = (degree) => MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7);
 
 // Outlines from memory, in semitones over each theme's own root, with lengths where the rhythm is what one knows it by.
-const KNOWN = {
+export const KNOWN = {
   'Star Wars, the Force': [[-5, 0, 2, 3, 2, 3], [1, 3, 1, 3, 1, 1]], 'Star Wars, main': [[0, 7, 5, 4, 2, 12, 7], [6, 6, 1, 1, 1, 6, 3]], 'Star Wars, Imperial March': [[0, 0, 0, -4, 3, 0], [4, 4, 4, 3, 1, 4]],
   'Star Wars, Leia': [[-5, 4, 2, 1, 2], [1, 3, 3]], 'Star Wars, Across the Stars': [[-5, 0, 2, 3, 7], [1, 1, 1, 3]], 'Duel of the Fates': [[0, 2, 3, 2, 0], [1, 1, 1, 1, 2]], 'Mandalorian': [[0, 7, 0, 5, 7]],
   'Star Trek, first series': [[-5, 0, 5, 4, 0, -3]], 'Star Trek, films': [[-5, 0, 2, 7, 4, 0]], 'Interstellar': [[0, 7, 0, 7, 8]], 'Dark Knight': [[0, 3]], 'Man of Steel': [[0, 7, 5, 0, 7]], 'Inception, Time': [[0, -1, 0, 4, 3]],
@@ -27,7 +27,7 @@ const KNOWN = {
 };
 const moves = (a) => a.slice(1).map((x, i) => x - a[i]);
 /** The longest run of the same intervals anywhere in both; then how many of the first four agree; then how far apart the first five notes lie, laid on each other as well as they go. */
-function alike(ours, theirs) {
+export function alike(ours, theirs) {
   const a = moves(ours), b = moves(theirs);
   let run = 0;
   for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { let n = 0; while (i + n < a.length && a[i + n] === b[j + n]) n++; run = Math.max(run, n); }
