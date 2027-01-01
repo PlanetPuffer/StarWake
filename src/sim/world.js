@@ -1538,7 +1538,7 @@ export function createSim({
     rogueCruiserEnd: null, // how its meeting here ended, or stands while it is off and far from you: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
-    destroyersDue: battleRival && sector.battle.destroyers ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [], // whose destroyers its fleet battle brings, or the attack over your base, to be made ready; read only
+    destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [], // whose destroyers its fleet battle brings, or the attack over your base, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
@@ -8971,8 +8971,8 @@ const at = new Vector3(), turn = new Quaternion();
     });
   }
 
-  /** How many of its navy's destroyers fly with `fleet` (see battle.js destroyersOf): none unless the sector says so. */
-  const destroyersFor = (fleet) => (sector.battle?.destroyers ? destroyersOf(fleet.cap.side, sim.sector ?? 1, fleet === battle.ours) : 0);
+  /** How many of its navy's destroyers fly with `fleet` (see battle.js destroyersOf); `destroyers: false` is for the tests and tools that fly it without, to compare. */
+  const destroyersFor = (fleet) => (sector.battle.destroyers !== false ? destroyersOf(fleet.cap.side, sim.sector ?? 1, fleet === battle.ours) : 0);
 
   /** The `place`th of them jumps in at its station (see battle.js stationOf), or the nearest clear spot about it, its nose to the middle ground. */
   function bringDestroyer(fleet, place) {

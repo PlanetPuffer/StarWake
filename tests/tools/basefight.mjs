@@ -7,7 +7,7 @@
 //
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
 // `--by bloom`: the Bloom's attack in place of the other navy's (src/sim/basepods.js: a raid anywhere, an assault or a siege on the ground or in space), its pods counted as dropships are.
-// `--destroyers`: a navy's attack over the planet brings its destroyer from sector 7 (baseraiders.js BIG).
+// `--without-destroyers`: a navy's attack over the planet leaves its destroyer at home, which comes from sector 7 (baseraiders.js BIG), to compare.
 // `--kind space`: the attack fought in space over the base (src/sim/basespace.js), its dropships `opened` once through to the planet, a line for its cruiser (the Crescent's shots are its beams at your satellite). `both`: on the ground with their cruiser over it (src/sim/cruiserabove.js), a line for its markers: how many came, whose fire stopped them.
 // `--way`: where he is through a `both`, a row for each (tests/basepilots.js WAYS_FLOWN): he stays on the ground, or above, or goes to and fro as the game takes him (src/sim/baseboth.js).
 // `shipward`: in space, an average hand that shoots at nothing but their cruiser from the moment it is there till it is broken. `podward`, `bellward`, `gunsonly`: average hands that shoot at nothing but the Bloom's pods (in space till the last is settled), or on the ground at its soldiers, or fire no missile. `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
@@ -39,7 +39,8 @@ const KNOWN = {
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (['--each', '--wing', '--stays', '--raided', '--guards', '--takes', '--destroyers'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
+  if (['--each', '--wing', '--stays', '--raided', '--guards', '--takes'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
+  if (args[i] === '--without-destroyers') { opts.destroyers = false; continue; }
   const name = args[i].slice(2), value = args[++i];
   if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
   opts[name] = value;

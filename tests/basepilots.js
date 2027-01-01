@@ -232,7 +232,7 @@ function countUp(up, sim) {
 }
 
 /** The attack flyBaseFight flies (by the other navy, or `comes`), before its first step: `sim`, who comes (`by`), and `fly(sim)`, the controls of its `hands`. */
-export function pilotIn({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, destroyers = false, invincible = false, above = false, comes = null }) {
+export function pilotIn({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, destroyers = true, invincible = false, above = false, comes = null }) {
   const pilots = PILOTS.filter(([s]) => s === null || s !== comes), [side, navy] = pilots[seed % pilots.length], by = comes ?? navy, item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
@@ -270,7 +270,7 @@ function goesOver(sim) {
  * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land. With outposts at `base` the attack goes for
  * one of them as often as one does, or with `raided` always; `kind`: fought on the 'ground' or in 'space' (basespace.js; `cruiser`: its shots, those spoiled, whether it is left) or 'both' (on the ground, their cruiser over it: cruiserabove.js; `marks`: its markers that `came`, its shots that `landed` or that `domes` took, and who shot the others' markers down); `way`: where he is through one of those (WAYS_FLOWN), `legs`: what broke in each stay before the last; `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
  */
-export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, destroyers = false, way = 'ground', comes = null, watch = null, ...others }) {
+export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, destroyers = true, way = 'ground', comes = null, watch = null, ...others }) {
   assert.deepEqual(others, {}, 'no such thing to fly by'); // (`by` for `comes`: a navy flew three files of the Bloom's bands)
   const made = pilotIn({ base, hands, sector, seed, hull, gun, level, size, kind, stays, raided, guards, takes, destroyers, invincible: hands === 'away', above: way === 'above' || way === 'up', comes }), { by, fly, o } = made, trip = { since: 0, trips: 0, going: false };
   let { sim } = made, { baseFight: fight, player: p } = sim;

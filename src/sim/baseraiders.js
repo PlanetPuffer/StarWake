@@ -25,11 +25,12 @@ export const RAIDER_PAY = 0.15;
 /** So many of those that leave you alone go for your satellite, while it stands. */
 export const ON_SAT = 2;
 /**
- * A navy's destroyer among them (the destroyers design, §3), in an attack that says `destroyers`: one, from sector `from`, `after` so many s, in place of its heavies and the room
+ * A navy's destroyer among them (the destroyers design, §3): one, from sector `from`, `after` so many s, in place of its heavies and the room
  * of `room` raiders. While it waits nobody else is sent till there is so much. It comes in `far` out, `high` over the planet and `aside`, and fights up there only: it never goes down after you.
  */
 export const BIG = Object.freeze({ from: 7, after: 45, room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
-export const bringsDestroyer = ({ by, destroyers = false }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
+/** Whether the attack brings it. `destroyers: false` is for the tests and tools that fly it without, to compare. */
+export const bringsDestroyer = ({ by, destroyers = true }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
 const NOBODY = Object.freeze([]);
 const LOOKS = 0.5;              // s between two looks at who those are
 const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after you arrive; and from a group till the next, or from when there is room

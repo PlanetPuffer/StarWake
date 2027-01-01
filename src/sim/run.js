@@ -1362,7 +1362,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.sheath.escapes > 0 && { sheath: run.sheath }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
       ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
-      destroyers: true, // the navies' in its waves (see destroyerwaves.js); a fleet battle's and a base attack's have switches of their own
+      destroyers: true, // the navies' in its waves (see destroyerwaves.js); a fleet battle and an attack on the base bring theirs unasked
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),

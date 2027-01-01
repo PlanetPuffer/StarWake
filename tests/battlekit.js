@@ -20,7 +20,7 @@ export function flying(side, rank = 0) {
  * A fleet battle sector `number` of `seed`, in the battle arena, you flying for `side` (at `rank`) against `rival`:
  * as a run would build it (see run.js sectorOptions), your `squadron` (handskit.js matesAt) with you and `hires` (the same)
  * to hire, invincible unless `mortal`; `repairs`, the battle's own terms for them (see battlerepairs.js REPAIR_TERMS);
- * `broken`, the parts of your capital that are, and `levels`, those improved (see capitalstate.js), `own`, the upgrades only it has; `foes`, what is known of the rival's (capitalstate.js foesOf); `destroyers`, whether the navies bring theirs; `loadout`, what you fly with.
+ * `broken`, the parts of your capital that are, and `levels`, those improved (see capitalstate.js), `own`, the upgrades only it has; `foes`, what is known of the rival's (capitalstate.js foesOf); `destroyers: false`, the navies leave theirs at home; `loadout`, what you fly with.
  */
 export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [], hires = [], repairs, broken = [], levels = {}, own = [], foes = null, destroyers, loadout = mergeLoadout({}) } = {}) {
   const sim = createSim({

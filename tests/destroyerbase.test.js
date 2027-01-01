@@ -11,7 +11,7 @@ import { madeBy } from './madekit.js';
 import { DT, controls } from './simkit.js';
 
 const over = (opts = {}) => {
-  const sim = baseSim({ kind: 'space', base: BASES.full, sector: 8, destroyers: true, ...opts }), seen = [];
+  const sim = baseSim({ kind: 'space', base: BASES.full, sector: 8, ...opts }), seen = [];
   return { sim, seen, go: goes(sim, seen), of: (type) => seen.filter((e) => e.type === type) };
 };
 const goes = (sim, seen = []) => (seconds, each = null) => { for (let t = 0; t < seconds - 1e-9; t += DT) { each?.(); sim.step(DT, controls(sim)); seen.push(...sim.drainEvents()); } };
@@ -35,8 +35,8 @@ test('a navy brings one from sector 7, after a while, and only where the attack 
     go(25, clear);
     assert.equal(bigs(sim).length, 0, 'no second one');
   }
-  assert.ok(!bringsDestroyer({ by: 'bloom', destroyers: true }, 12) && !bringsDestroyer({ by: 'rogues', destroyers: true }, 12), 'the navies only');
-  assert.ok(!bringsDestroyer({ by: 'hegemony', destroyers: true }, 6) && bringsDestroyer({ by: 'hegemony', destroyers: true }, 7));
+  assert.ok(!bringsDestroyer({ by: 'bloom' }, 12) && !bringsDestroyer({ by: 'rogues' }, 12), 'the navies only');
+  assert.ok(!bringsDestroyer({ by: 'hegemony' }, 6) && bringsDestroyer({ by: 'hegemony' }, 7));
   assert.equal(comes({ sector: 6 }).big, undefined);
   assert.equal(comes({ destroyers: false }).big, undefined);
 });
@@ -93,7 +93,7 @@ test('it keeps out of the planet\'s air, whoever it is after', () => {
 });
 
 test('fought below too, it stays up there as you left it, and never comes down', () => {
-  const o = { kind: 'both', base: BASES.full, sector: 8, destroyers: true };
+  const o = { kind: 'both', base: BASES.full, sector: 8 };
   assert.equal('destroyer' in baseSim({ ...o, destroyers: false }).baseFight.handBack(), false, 'nothing of it without the option');
   let sim = crossed(baseSim(o), o), clear = alone(sim);
   goes(sim)(BIG.after + 40, () => { if (bigs(sim).length === 0) clear(); });
