@@ -1,138 +1,150 @@
-// The rogues' cruiser as the game flies it (Tab+Space; docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md), alone with you: it runs you
-// down shut, opens, glides round you on its jets (from outside and from your seat), shuts and launches; a fin and a gun are shot off it by your
-// own guns; badly hurt it leaves; another is broken. Everything is the sim's: only where you hang, when it shuts or is hurt and how much a
-// part has left to take are set here.
+// The rogues' cruiser as the game flies it (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md), in three parts: it comes with a
+// rogue raid, opens and glides round you with single attacks; under 40% it attacks in pairs, and at 15% it runs; back after three escapes,
+// it wears its stripes, plates and cages and pairs its attacks from the start. You weave and shoot, as a player does. The sim flies and
+// fights: only where you start, how much hull it has left and where the camera stands are set here.
 //
-//   npm run film -- rogue-cruiser <out> [--stills] --sound --ratio 1.5 --mb 11
+//   npm run film -- rogue-cruiser <out> [--stills] --sound --ratio 1.5
 import { f, sector, sim, steer, sw, v } from '../kit.js';
 
-const HUD_WORDS = 84, ROAM_OFF = 330, LEFT = 17, FAR_BEHIND = 1300;
-let c, stand, t, shots, words, eye, at, pan, done, opening;
+const HUD_WORDS = 84, ROAM_OFF = 250;
+let c, t, done, words, eye, at, off, shot, UP, mates;
 
-const to = (p) => f.quaternion.clone().setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, p, v(0, 1, 0)));
-/** Nothing else flies. */
-const alone = () => { for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false; };
-/** A sector's empty space, you still in it, and the cruiser called. */
-function begin() {
-  sector(9, { sectorSeed: 7, mix: { kind: 'solo', wing: 0 } });
+const once = (what) => !done.has(what) && Boolean(done.add(what));
+const nose = () => v(0, 0, -1).applyQuaternion(c.flight.quaternion);
+
+/** A sector's empty space, you in it with nothing to lose, and the cruiser come: `raid` rogue ships with it; `sheath` what it remembers of you. */
+function begin({ raid = 0, sheath } = {}) {
+  sector(9, { sectorSeed: 7, mix: { kind: 'solo', wing: 0 }, ...(sheath && { sheath }) });
   sim.spawnTimer = Infinity;
   sim.killAllEnemies();
-  c = sim.callRogueCruiser(9);
+  sim.invincible = true;
+  let from;
+  mates = [];
+  if (raid) {
+    const ahead = v(0, 0, -700).applyQuaternion(f.quaternion).add(f.position);
+    mates = Array.from({ length: raid }, () => sim.spawnGroup('gunboat', ahead, 1, undefined, undefined, { side: 'rogue' })[0]);
+    from = mates[0].flight.position;
+  }
+  c = sim.callRogueCruiser(9, from ? { from } : {});
   if (!c) throw new Error('the cruiser did not come');
-  stand = f.position.clone(); t = 0; done = new Set(); opening = 0; eye = v(0, 0, 0); at = v(0, 0, 0); pan = 1;
+  t = 0; done = new Set(); UP = v(0, 1, 0); eye = v(0, 0, 0); at = v(0, 0, 0); off = null; shot = 'side';
   words = [...document.body.children].find((e) => e.style.zIndex === '99');
 }
-/** You hang where you `stand`, your nose on `on`; nothing else flies. */
-function hold(on = c.flight.position, ease = 1) {
-  alone();
-  f.position.copy(stand); f.velocity.set(0, 0, 0);
-  if (ease < 1) steer(on, ease); else { f.quaternion.copy(to(on)); sw.aim.reset(f.quaternion); }
+
+/** The raid's ships in company beside it, going its way. */
+function company() {
+  const places = [[-140, 240, -5], [-250, 180, 55], [-150, 150, -15], [-270, 250, 10]]; // between it and the camera
+  mates.slice(0, places.length).forEach((mate, i) => {
+    const [ahead, aside, up] = places[i];
+    const ship = mate.flight, n = nose(), across = n.clone().cross(UP).normalize();
+    ship.position.copy(c.flight.position).addScaledVector(n, ahead).addScaledVector(across, aside).addScaledVector(UP, up);
+    ship.quaternion.copy(c.flight.quaternion);
+    ship.velocity.copy(c.flight.velocity);
+  });
 }
-/** You fly, weaving: your nose swings to one side of it and the other, and up and down, and you keep about `ROAM_OFF` from it. */
-function roam() {
-  alone();
-  const to = c.flight.position.clone().sub(f.position), away = to.length();
-  to.normalize().applyAxisAngle(v(0, 1, 0), 0.5 * Math.sin((2 * Math.PI * t) / 5));
-  to.y += 0.18 * Math.sin((2 * Math.PI * t) / 3.3);
-  steer(to.add(f.position), 0.1);
-  f.throttle = Math.max(0.15, Math.min(1, 0.55 + (away - ROAM_OFF) / 250));
+/** You, as a player flies: your nose on it a little ahead of where it is, weaving, about `ROAM_OFF` from it, firing in bursts. */
+function play(shooting = true) {
+  const p = c.flight.position, lead = p.clone().addScaledVector(c.flight.velocity, p.distanceTo(f.position) / 420);
+  const to = lead.sub(f.position), away = to.length();
+  to.normalize().applyAxisAngle(UP, 0.14 * Math.sin((2 * Math.PI * t) / 4.3));
+  to.y += 0.07 * Math.sin((2 * Math.PI * t) / 2.9);
+  steer(to.add(f.position), 0.12);
+  f.throttle = Math.max(0.1, Math.min(1, 0.5 + (away - ROAM_OFF) / 200));
+  sw.input.fire = shooting && away < 600 && t % 2.6 < 1.7;
 }
-/** On till `until()`, unfilmed; it throws if that never comes. */
-const warm = (until) => {
+/** Its hull held between the two shares, and no part shot off it. */
+function held(low, high) {
+  const m = c.dmg.hullMax;
+  c.dmg.hull = Math.min(high * m, Math.max(low * m, c.dmg.hull));
+  for (const p of c.parts) if (p.alive) p.dmg.hull = Math.max(p.dmg.hull, 0.5 * p.dmg.hullMax);
+}
+/** On, played and unfilmed, till `until()`; it throws if that never comes. */
+function warm(until, low, high) {
   for (let i = 0; !until(); i++) {
-    if (i === 7200) throw new Error('it never did that');
-    hold(); sw.advance(1 / 60);
+    if (i === 3600) throw new Error(`it never did that: ${c.fly.state}`);
+    held(low, high); play(false); sw.advance(1 / 60); t += 1 / 60;
   }
+  t = 0;
+}
+
+/**
+ * Where the camera stands, from now: `seat`, your own; `side`, off to one side of you and it, both in view; `close`, so far from it
+ * (`out` of its nose, side and up), turning slowly round it. Never farther than keeps it large.
+ */
+const views = {
+  side() {
+    const line = f.position.clone().sub(c.flight.position), near = Math.min(line.length(), 320);
+    line.normalize();
+    const mid = c.flight.position.clone().addScaledVector(line, 0.3 * near);
+    const across = line.clone().cross(UP).normalize();
+    return { at: mid, off: across.multiplyScalar(330 + 0.35 * near).addScaledVector(UP, 110) };
+  },
+  close({ out: [ahead, aside, up], turn }) {
+    const n = nose(), across = n.clone().cross(UP).normalize();
+    const way = n.multiplyScalar(ahead).addScaledVector(across, aside).addScaledVector(UP, up);
+    return { at: c.flight.position.clone(), off: way.applyAxisAngle(UP, turn) };
+  },
 };
-const once = (what) => !done.has(what) && Boolean(done.add(what));
-/** From now on seen from a place standing still in space, `from` away (in its own frame) from where it will be `lead` seconds on; the camera
- * turns after it by `follows` of its way. */
-function beside(from, lead, follows) {
-  const flight = c.flight, mid = flight.position.clone().addScaledVector(flight.velocity, lead);
-  eye.set(...from).applyQuaternion(flight.quaternion).add(mid);
-  at.copy(mid); pan = follows;
+function look(how, how2) {
+  if (how === 'seat') return;
+  const got = views[how](how2);
+  off = off ? off.lerp(got.off, 0.04) : got.off;
+  at.copy(got.at); eye.copy(got.at).add(off);
 }
-/** The camera drawn after it, to `from` of it: it may run ahead, never out of sight. */
-function keepBy(from) {
-  eye.lerp(v(...from).applyQuaternion(c.flight.quaternion).add(c.flight.position), 0.025);
-  pan += (1 - pan) * 0.05;
-}
-const aimed = () => at.clone().lerp(c.flight.position, pan);
-/** Words and view: from your seat (the game's camera, its HUD on) or from outside. */
-function view(scene, seat, say) {
-  scene.seat = seat;
-  document.body.dataset.film = seat ? 'on' : '';
-  Object.assign(words.style, seat ? { top: `${HUD_WORDS}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' });
+/** From now on seen as `how` (see views), with `say` on the picture. */
+function view(scene, how, say, more) {
+  shot = how; scene.more = more; off = null;
+  scene.seat = how === 'seat';
+  document.body.dataset.film = scene.seat ? 'on' : '';
+  Object.assign(words.style, scene.seat ? { top: `${HUD_WORDS}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' });
   words.textContent = say;
 }
-/** A scene of `seconds` whose `shots` are [from what second, what is done once then]. */
-const scene = (seconds, set, list, each) => ({
+/** A part of `seconds`: `set` first, then `list`, [from what second, what is done once then]; `each` frame, then the camera. */
+const part = (seconds, set, list, each) => ({
   seconds, fov: 50, rigid: true, seat: false,
-  set() { set(); shots = list; },
+  set() { set(); this.list = list; },
   fly() {
-    shots.forEach(([from, does], i) => { if (t >= from && once(i)) does(this); });
+    this.list.forEach(([from, does], i) => { if (t >= from && once(i)) does(this); });
     each.call(this);
+    look(shot, this.more);
     t += 1 / 60;
   },
-  eye: () => eye, at: aimed,
+  eye: () => eye, at: () => at,
 });
 
-/** Your guns on part `p` till it is gone. */
-function fire(p) {
-  const lead = p.flight.position.clone().addScaledVector(p.flight.velocity, p.flight.position.distanceTo(f.position) / 420);
-  hold(lead, 0.35);
-  sw.input.fire = p.alive;
-}
-let fin, gun;
-const FAR_OFF = 360;
-/** Where to hang to have part `p` clear of the hull: out on its side of it, and ahead. */
-function clearOf(p) {
-  const nose = v(0, 0, -1).applyQuaternion(c.flight.quaternion), out = p.flight.position.clone().sub(c.flight.position);
-  return out.addScaledVector(nose, -out.dot(nose)).normalize().add(nose).setLength(FAR_OFF).add(c.flight.position);
-}
-
 export const SCENES = {
-  // One piece of the fight, uncut in the sim: only the camera changes.
-  hunts: scene(29, () => { begin(); warm(() => c.flight.position.distanceTo(f.position) < 1000); }, [
-    [0, (s) => { view(s, false, "The rogues' cruiser. Shut, it runs you down"); beside([-250, 50, -330], 1.7, 0.85); }],
-    [4.2, (s) => { view(s, false, 'It brakes, turns its prow on you and opens'); beside([-270, 90, -200], 1.6, 0.7); }],
-    [8.8, (s) => { view(s, false, 'Open, it glides round you. Its fins push it'); beside([-280, 120, -200], 2.2, 0.6); }],
-    [14, (s) => { view(s, true, 'From your seat'); }],
-    [LEFT, (s) => {
-      f.position.sub(c.flight.position).setLength(FAR_BEHIND).add(c.flight.position);
-      view(s, false, 'Left behind, it shuts and launches after you'); beside([-330, 50, -60], 1.3, 0.8);
-    }],
-  ], function () {
-    if (t < 8.8) { hold(); return; }
-    roam();
-    if (t < LEFT && c.fly.state === 'glide') c.fly.since = Math.min(c.fly.since, 5); // (not off before you have left it behind)
-    else if (t > LEFT && c.fly.state === 'opens') opening += 1 / 60;
-    if (t >= LEFT && !done.has('again')) keepBy([-330, 50, -60]);
-    if (opening > 1.6 && once('again')) view(this, true, 'It opens again, near you');
-    if (t > 28.9 && !done.has('again')) throw new Error(`it did not open again: ${c.fly.state}`);
-  }),
-  shot: scene(12.5, () => {
-    begin();
-    warm(() => c.fly.state === 'glide' && c.fly.act === 1);
-    fin = c.parts.find((p) => p.of === 'fin 1'); gun = null;
-    stand.copy(clearOf(fin));
-    hold(fin.flight.position);
+  raid: part(26, () => {
+    begin({ raid: 4 });
+    warm(() => c.flight.position.distanceTo(f.position) < 1500, 0.9, 1);
+    company();
   }, [
-    [0, (s) => { view(s, true, 'Shoot off a fin, and it loses that push'); fin.dmg.hull = 28; }],
-    [3.6, (s) => { view(s, true, 'And its guns (it fires none yet)'); gun = c.parts.find((p) => p.of === 'gun 4'); gun.dmg.hull = 25; }],
-    [6.4, (s) => { c.dmg.hull = 0.14 * c.dmg.hullMax; view(s, false, 'Badly hurt, it shuts and leaves'); beside([-370, 150, -330], 2.2, 0.75); }],
+    [0, (s) => view(s, 'close', 'It joins a rogue raid', { out: [-330, 330, 110], turn: 0 })],
+    [5, (s) => view(s, 'side', 'It opens, and glides round you on the jets of its fins')],
+    [11, (s) => view(s, 'seat', 'Its nose stays on you')],
+    [17, (s) => view(s, 'side', 'One attack at a time')],
+    [22, (s) => view(s, 'seat', 'One attack at a time')],
+  ], function () { held(0.85, 1); play(); if (t < 5) company(); }),
+  pairs: part(24, () => {
+    begin();
+    warm(() => c.fly.state === 'glide' && c.fly.act === 1, 0.36, 0.38);
+  }, [
+    [0, (s) => view(s, 'seat', 'Under 40% hull: only in pairs')],
+    [7, (s) => view(s, 'side', 'Under 40% hull: only in pairs')],
+    [12, (s) => view(s, 'seat', 'Two attacks together')],
+    [17, (s) => view(s, 'close', 'At 15% it runs', { out: [-120, 400, 120], turn: 0 })],
   ], function () {
-    if (t < 6.4) c.fly.since = Math.min(c.fly.since, 1.4); // (kept from shutting and running off while you shoot)
-    const p = t >= 6.4 ? null : gun ? gun.alive && gun : fin.alive && fin;
-    sw.input.fire = false;
-    if (p) { stand.lerp(clearOf(p), 0.05); fire(p); } else hold();
-    if (t >= 6.4 && once('off') && (fin.alive || gun.alive)) throw new Error(`still on: ${[fin, gun].filter((q) => q.alive).map((q) => `${q.of} hull ${q.dmg.hull.toFixed(1)} off ${q.flight.position.distanceTo(f.position).toFixed(0)} main ${c.dmg.hull.toFixed(0)}/${c.dmg.hullMax}`)}`);
+    if (t < 17) held(0.3, 0.38); else held(0.13, 0.14);
+    play();
+    if (t < 16) c.fly.since = Math.min(c.fly.since, 6);
+    if (t > 20 && once('left') && !c.fly.leaving) throw new Error(`it did not leave: ${c.fly.state}`);
   }),
-  breaks: scene(6.5, () => { begin(); warm(() => c.fly.state === 'glide' && c.fly.act === 1); hold(); for (let i = 0; i < 90; i++) { hold(); sw.advance(1 / 60); } }, [
-    [0, (s) => { view(s, false, 'Another, broken up. No weapons yet: Tab+Space calls it'); beside([-260, 70, -200], 1.5, 0.6); }],
-    [1.1, () => {
-      const way = v(0, 1, 0).applyQuaternion(c.flight.quaternion);
-      sim.projectiles.spawn({ pos: c.flight.position.clone().addScaledVector(way, 60), vel: way.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-    }],
-  ], () => hold()),
+  back: part(20, () => {
+    begin({ sheath: { escapes: 3, plated: 'energy' } });
+    warm(() => c.fly.state === 'glide' && c.fly.act === 1, 0.9, 1);
+  }, [
+    [0, (s) => view(s, 'close', 'Back after three escapes: a stripe for each', { out: [40, 330, 150], turn: 0 })],
+    [4.5, (s) => view(s, 'close', 'Plates against what hurt it most, cages round its engines', { out: [-300, 210, 110], turn: 0 })],
+    [9, (s) => view(s, 'seat', 'Paired attacks from the start')],
+    [15, (s) => view(s, 'side', 'Paired attacks from the start')],
+  ], function () { held(0.75, 1); play(); c.fly.since = Math.min(c.fly.since, 6); }),
 };
