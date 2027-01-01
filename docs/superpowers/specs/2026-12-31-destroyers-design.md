@@ -505,7 +505,7 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 **The curve bands do not all hold with it on** (`npm run bands`), and need a ruling. With destroyers taken out of the plans and the same seeds, the two files with the most failures (`curve`, `curvesquad-hegemony-capital`) pass whole, 383 of 383.
 
-- **Borders with the Bloom:** "sector 8: a wall", 8 to 16% up from sector 7 where 8% is the limit. The factors are one figure a navy, set in that navy's own space. In a border with the Bloom the ships it replaces are lighter, so there the same figure makes a boss-less sector 15 to 16% dearer at 8 and 7% at 7; in a navy's own space it is 2 to 3%.
+- **Borders with the Bloom:** "sector 8: a wall", 8 to 16% up from sector 7 where 8% is the limit. The factors are one figure a navy, set in that navy's own space. In a border with the Bloom the ships it replaces are lighter, so there the same figure makes a boss-less sector 15 to 16% dearer at 8 and 7% at 7; in the Hegemony's own space it is 2 to 3%.
 - **Flying for the Hegemony in a squadron sector with the bastion:** "a boss-less sector's waves less work than its boss sector's", at 12 and 14. Why was not found.
 - **No single pair of figures mends both:** one asks for less and the other for more. What would: the model taking a destroyer for the very ships it replaced, wave by wave. That is the same rule (never cheaper than what it replaces) held in every kind of sector, but it makes the bands say the same with destroyers as without.
 
@@ -514,10 +514,10 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | An assault in space on a full base, average hand | Band | In the test | 64 fights, sector 8 / 12 | Without, 64 fights |
 |---|---|---|---|---|
 | won | 0.9 | 21 of 24 (0.88) | 97% / 98% | 100% / 100% |
-| fights with a heavy raider | 0.7 | 0.68 | 64% / 65% | 95% / 96% |
+| time with a heavy raider up | 0.7 | 0.68 | 64% / 65% | 95% / 96% |
 
 - The first is chance. The second is not: the destroyer comes in place of the heavies, and the band does not count it as one.
-- **Four places and not three was tried:** 74% and 72%, but the raiders up fall to 4.0, the band's least, and in a raid, where only 4 may be up, it then waits until every other raider is dead. In 2 of 8 raids flown by someone who stays away it never came. So it stays at three.
+- **Four places and not three was tried:** 74% and 72%, with 4.0 raiders up, the band's least (4.7 without a destroyer). But in a raid, where only 4 may be up, it then waits until every other raider is dead. In 2 of 8 raids flown by someone who stays away it never came. So it stays at three.
 
 **Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
 
