@@ -18,7 +18,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Guards', ids: ['fork', 'anvil'] }, // an Organ's, and a gas giant's works'
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'barge', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw', 'greatgate'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
-  { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard'] },
+  { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard', 'sheath'] },
 ]);
 
 export const ENCOUNTER_IDS = Object.freeze(ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
