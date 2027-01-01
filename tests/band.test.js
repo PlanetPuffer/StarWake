@@ -80,6 +80,18 @@ test('from one scene to the next the old one is left to ring and fade at its own
   assert.ok(starts(fake, up.at - 1e-6)[0] <= up.at + 1e-6, 'and plays on that very beat');
 });
 
+test('called in over other music, the drums are there at once and the notes come as that goes out; alone, all of it is there at once', () => {
+  for (const over of [0, 4]) {
+    const { ctx, band, moves } = playing(null), { layers } = partOf(boss(2)), up = (name) => [0, 1].flatMap((i) => moves(name, i)).filter((e) => e.v > 0).map((e) => e.at)[0] ?? 0;
+    band.set(boss(2), over);
+    for (; ctx.currentTime < 1; ctx.currentTime += 0.025) band.run(ctx.currentTime + 0.12, ctx.currentTime);
+    const drums = ['kick', 'taiko', 'tick'].filter((name) => layers[name]), notes = ['strings', 'bass', 'brass', 'tune'].filter((name) => layers[name]);
+    assert.ok(drums.length && notes.length);
+    for (const name of drums) assert.ok(up(name) < 0.3, `${name} at ${up(name)}`);
+    for (const name of notes) assert.ok(over ? up(name) > 1 : up(name) < 0.3, `${name} at ${up(name)}, over ${over}`);
+  }
+});
+
 test('the drums fill from the next beat to the bar line and strike on it', () => {
   const { fake, band, go } = playing(CALM); // no drums of its own
   go(0.7);

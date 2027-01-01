@@ -1,0 +1,20 @@
+// Whose turn it is: the calm pieces, and the bag they are drawn from (the music design, §5).
+
+/** The calm pieces: each one's pack in `music/`, and how many of the bag's cards are its. */
+export const CALM = Object.freeze([
+  { name: 'bloom-calm', file: 'bloom-calm.4d0f4a59.pack', cards: 2 },
+  { name: 'synth-calm', file: 'synth-calm.a643ee4b.pack', cards: 1 },
+  { name: 'piano-calm', file: 'piano-calm.e02cb734.pack', cards: 1 },
+  { name: 'title-calm', file: 'title-calm.5b74a01d.pack', cards: 1 },
+]);
+
+/** `draw()`, the next of `pieces`: a bag of their cards, shuffled by `rng` (core/rng.js) so that none comes twice running, while there is another. */
+export function createTurns(pieces, rng) {
+  const cards = pieces.flatMap((p) => Array(p.cards).fill(p));
+  let bag = [], last = null;
+  const twice = (order) => pieces.length > 1 && order.some((p, i) => p === (i ? order[i - 1] : last));
+  return () => {
+    if (!bag.length) do bag = cards.map((p) => [rng.next(), p]).sort(([a], [b]) => a - b).map(([, p]) => p); while (twice(bag));
+    return (last = bag.shift());
+  };
+}

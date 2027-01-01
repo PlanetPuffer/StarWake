@@ -219,11 +219,12 @@ test('a run lost: its ending is heard out on the summary with the sounds of what
   assert.equal(timer.due.length, 1);
   assert.ok(Math.abs(timer.due[0].ms - left) < 1, 'as long as it was');
   timer.pass();
+  timer.pass(); // and the fade it sleeps after
   await heardFrom();
   assert.equal(ctx.state, 'suspended');
 });
 
-test('a run ended with nothing left to hear sleeps at once, and so does a pause in the middle of an ending', async () => {
+test('a run ended with nothing left to hear sleeps after a short fade, and so does one left in the middle of an ending', async () => {
   for (const ended of [false, true]) {
     const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
     audio.setMusic(3, 'belt');
@@ -233,6 +234,8 @@ test('a run ended with nothing left to hear sleeps at once, and so does a pause 
     playFor(fake, timer, 1);
     if (ended) audio.suspend();
     else audio.finish();
+    assert.deepEqual(timer.due.map((d) => d.ms), [300], 'not after its fade alone');
+    timer.pass();
     await heardFrom();
     assert.equal(fake.clock().state, 'suspended');
   }
@@ -378,8 +381,9 @@ test('turning sound off closes the AudioContext and its music timer; on again bu
   audio.setMusic(3, 'belt');
   assert.equal(timer.timers.length, 1);
   audio.setVolume(OFF);
-  assert.equal(fake.contexts[0].state, 'closed');
   assert.equal(timer.timers.length, 0, 'the music timer outlived its context');
+  timer.pass(); // its fade
+  assert.equal(fake.contexts[0].state, 'closed');
   fake.log.length = 0;
   audio.blaster();
   audio.setMusic(4, 'corona');
@@ -402,6 +406,7 @@ test('both sliders at nothing is off: no context, no timer', () => {
   const audio = live(fake.Ctx, timer);
   audio.setMusic(3, 'belt');
   audio.setVolume(mergeVolume({ music: 0, effects: 0, off: false }));
+  timer.pass(); // its fade
   assert.equal(fake.contexts[0].state, 'closed');
   assert.equal(timer.timers.length, 0);
 });
@@ -426,9 +431,10 @@ test('on a hidden tab nothing runs, whatever the screen; in sight again it plays
   const audio = live(fake.Ctx, timer); // the route screen: a sector's music, and no pause
   audio.setMusic(3, 'belt');
   audio.setHidden(true);
+  assert.equal(timer.timers.length, 0);
+  timer.pass(); // its fade
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended');
-  assert.equal(timer.timers.length, 0);
   fake.log.length = 0;
   audio.blaster();
   audio.resume();
@@ -457,6 +463,7 @@ test("a menu's own sound wakes it, with no music, and it is asleep again 2 s aft
   audio.pickup('hull');
   assert.equal(timer.due.length, 1, 'the last sound alone is waited for');
   timer.pass();
+  timer.pass(); // its fade
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended');
   audio.pickup('hull');
@@ -493,6 +500,52 @@ test('a slider dragged is not a sound a step', () => {
   assert.equal(fake.log.filter((l) => l === 'osc:triangle').length - heldTriangles(), 2, 'one pickup is two notes');
 });
 
+test('paused, the music alone goes on, 9 dB down and dark in 0.4 s, and comes back as it was', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.resume();
+  playFor(fake, timer, 2);
+  const walls = () => fake.nodes.filter((n) => n.kind === 'filter' && n.frequency.value === 20000), loud = (wall) => wall.to[0].gain.events.at(-1);
+  audio.pause();
+  await heardFrom();
+  assert.equal(fake.clock().state, 'running');
+  assert.equal(timer.timers.length, 1);
+  assert.equal(walls().length, 2, "the band's and the recorded");
+  for (const wall of walls()) {
+    const { v, over } = loud(wall);
+    assert.ok(Math.abs(20 * Math.log10(v) + 9) < 0.1 && 4 * over <= 0.4);
+    assert.ok(wall.frequency.events.at(-1).v < 1500);
+  }
+  const began = fake.starts.length;
+  audio.blaster();
+  assert.equal(fake.starts.length, began, 'the fight is heard');
+  audio.pickup('hull'); // a button of the pause screen
+  timer.pass();
+  timer.pass();
+  await heardFrom();
+  assert.equal(fake.clock().state, 'running', 'the music ends with it');
+  audio.resume();
+  for (const wall of walls()) assert.equal(loud(wall).v, 1);
+
+  audio.pause();
+  audio.setVolume(mergeVolume({ music: 0, effects: 1, off: false }));
+  timer.pass();
+  await heardFrom();
+  assert.equal(fake.clock().state, 'suspended', 'paused with no music, nothing runs');
+});
+
+test('what wakes it in the middle of its fade goes on, and nothing puts it to sleep after', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+  audio.resume();
+  audio.setHidden(true);
+  audio.setHidden(false);
+  timer.pass();
+  await heardFrom();
+  assert.equal(fake.clock().state, 'running');
+  const trim = fake.nodes.find((n) => n.kind === 'comp').to[0];
+  assert.deepEqual(trim.gain.events.map((e) => e.v), [0, trim.gain.value]);
+});
+
 /** The triangle notes a sound is built with, before it has played anything. */
 function heldTriangles() {
   const fake = fakeContext();
@@ -507,6 +560,7 @@ test('the page opened over a game in play quiets it where it stands, plays its e
   audio.resume(); // aboard, in the warp, on your base after a landing: in play all the while
   audio.setEngine(1, true);
   audio.setPage(true);
+  timer.pass(); // its fade
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended', 'what was in flight runs on under the page');
   assert.equal(timer.timers.length, 0, 'the music plays on');
@@ -538,6 +592,7 @@ test('on the run-over screen every example is heard over the ending, and the end
   playFor(fake, timer, 2);
   audio.finish();
   audio.setPage(true);
+  timer.pass(); // its fade
   await heardFrom();
   assert.equal(fake.contexts[0].state, 'suspended');
   for (const id of ['yours', 'guns', 'hits', 'ships', 'warn', 'menus']) {

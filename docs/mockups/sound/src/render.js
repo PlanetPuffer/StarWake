@@ -13,16 +13,17 @@ export const createRender = (items, createHost) => async (id, which, options = {
   if (only) for (const [name, gains] of Object.entries(host.fresh.band.layers)) if (name !== only) for (const g of gains) g.disconnect(); // one layer of the band alone
   const cues = piece.cues.map(([at, fn]) => [at + SETTLE, fn]).sort((a, b) => a[0] - b[0]), fresh = which !== 'now' && host.fresh;
   let most = 0, planMs = 0;
-  const plan = (t) => { // everything due in the next CHUNK, as the game queues it: a little ahead, never the whole piece
+  const plan = async (t) => { // everything due in the next CHUNK, as the game queues it: a little ahead, never the whole piece
     const t0 = performance.now();
     while (cues.length && cues[0][0] < t + CHUNK) { const [at, fn] = cues.shift(); fn(at); }
-    piece.run?.(t + CHUNK, t);
+    const ready = piece.run?.(t + CHUNK, t);
     if (fresh) most = Math.max(most, fresh.mix.playing(t));
     planMs += performance.now() - t0;
+    await ready; // recorded music unpacked
   };
-  plan(0);
+  await plan(0);
   // A fault in a sound ends the render: unhandled, it would be left asleep for ever.
-  const faults = Array.from({ length: Math.ceil(ask / CHUNK) - 1 }, (_, i) => off.suspend((i + 1) * CHUNK).then(() => { plan((i + 1) * CHUNK); off.resume(); }));
+  const faults = Array.from({ length: Math.ceil(ask / CHUNK) - 1 }, (_, i) => off.suspend((i + 1) * CHUNK).then(async () => { await plan((i + 1) * CHUNK); off.resume(); }));
   const t1 = performance.now(), buf = await Promise.race([off.startRendering(), Promise.all(faults).then(() => new Promise(() => {}))]);
   const from = Math.floor(SETTLE * rate);
   return { seconds: long, rate, data: [buf.getChannelData(0).subarray(from), buf.getChannelData(1).subarray(from)], planMs, renderMs: performance.now() - t1 - planMs, made: fresh ? { ...fresh.kit.made } : null, most };

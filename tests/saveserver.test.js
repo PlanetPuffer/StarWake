@@ -1,4 +1,4 @@
-// serve.mjs's save slots: started for real on a port of its own, with a temp saves folder and a stand-in page.
+// serve.mjs's save slots, and the packs of music it gives: started for real on a port of its own, with a temp saves folder and a stand-in page.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -25,6 +25,10 @@ const list = async () => (await (await fetch(`${base}/saves`)).json()).saves;
 
 before(async () => {
   writeFileSync(page, '<main id="game">stand-in</main>');
+  mkdirSync(join(dir, 'music'));
+  writeFileSync(join(dir, 'music', 'a-calm.0123abcd.pack'), Buffer.from([0, 255, 7]));
+  for (const name of ['a-calm.pack', 'notes.json']) writeFileSync(join(dir, 'music', name), 'not for the page');
+  writeFileSync(join(dir, 'out.0123abcd.pack'), 'outside');
   ({ child: server, port } = await startServe({ env: { STARWAKE_SAVE_DIR: saves, STARWAKE_PAGE: page } }));
   base = `http://127.0.0.1:${port}`;
 });
@@ -145,4 +149,19 @@ test('other paths are still 404', async () => {
   assert.equal((await fetch(`${base}/anything`)).status, 404);
   assert.equal((await fetch(`${base}/saves/first.json`)).status, 400);
   assert.equal((await fetch(`${base}/saves/first/extra`)).status, 404);
+});
+
+test('a pack of music is given as it is, to be kept, for its name never comes again with other bytes', async () => {
+  const r = await fetch(`${base}/music/a-calm.0123abcd.pack`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('cache-control'), /immutable/);
+  assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [0, 255, 7]);
+});
+
+test('nothing but a pack by its whole name is given from the music folder', async () => {
+  for (const path of ['/music', '/music/', '/music/gone.0123abcd.pack', '/music/a-calm.pack', '/music/notes.json', '/music/../out.0123abcd.pack',
+    '/music/..%2fout.0123abcd.pack', '/music/%2e%2e/out.0123abcd.pack', '/music/a-calm.0123abcd.pack/', '/music/A-CALM.0123ABCD.PACK', '/music/%00.0123abcd.pack']) {
+    assert.equal(await raw('GET', path), 404, path);
+  }
+  assert.equal(await raw('PUT', '/music/a-calm.0123abcd.pack'), 405);
 });

@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "music": "node scripts/music/make.mjs",
     "build": "node build.mjs",
     "test": "node --max-old-space-size=8192 --test \"tests/!(*?perf).test.js\" && node --max-old-space-size=8192 --test --test-concurrency=1 \"tests/*?perf.test.js\"",
     "t": "node scripts/test-queue.mjs --t",

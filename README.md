@@ -2,8 +2,8 @@
 
 ![Starwake title screen: an asteroid field, a ringed blue planet and the game's controls](docs/screenshots/title.jpg)
 
-**A roguelike space shooter in one HTML file. Every ship, rock, planet, city
-and sound in it is made by code while you play.**
+**A roguelike space shooter in one HTML page. Every ship, rock, planet and
+city in it is made by code while you play, and every sound but the calm music.**
 
 You launch from a dock with whatever you can afford, warp from sector to
 sector, and fight your way through raiders, space creatures and bosses that
@@ -32,18 +32,21 @@ Starwake is an original game inspired by Star Wars, not a Star Wars game. It
 is not affiliated with or endorsed by Lucasfilm or Disney, and uses none of
 their names, characters, art or sound.
 
-## One file, no assets
+## One page, and its music
 
-- **The whole game is a single HTML page.** Serve `dist/starwake.html` from any
+- **The whole game is a single HTML page**, `dist/starwake.html`, with the
+  recorded music beside it in `dist/music/`. Serve the `dist` folder from any
   static web server and play it in a desktop browser (`npm run serve` also
   keeps save files on disk).
 - **About 2 MB, around 750 KB gzipped.** The first design budgeted 250 KB
   and the game has grown well past that, but all of it is still code: the game
-  loads no art, mesh or audio file.
+  loads no art and no mesh. The calm music's recordings (1.4 MB a piece) are
+  fetched while you play, if the music is on; without them the game plays
+  music of its own making.
 - **Built on [Three.js](https://threejs.org/)**, loaded from a pinned CDN
   version (0.170.0), so the page needs an internet connection to start.
   Everything else (generation, simulation, HUD, menus and the synthesized
-  sound) is inside the file.
+  sound) is inside the page.
 - **Deterministic.** The world comes from seeded random streams, so a seed
   rebuilds the same sector, and the simulation runs in Node with no browser at
   all. That is how the test suite flies bot pilots through whole fights.
@@ -145,11 +148,18 @@ skew them. A full run takes about 12 minutes.
 | `src/render` | The Three.js view, which mirrors the simulation. |
 | `src/input`, `src/audio`, `src/ui` | Mouse and keyboard, synthesized sound, HUD, screens and tuning panel. |
 | `src/main.js` | Wires everything to the fixed-step game loop. |
-| `build.mjs` | Bundles `src/main.js` into `dist/starwake.html`. |
+| `build.mjs` | Bundles `src/main.js` into `dist/starwake.html`, and puts the music beside it. |
+| `music/`, `scripts/music/` | The packs of recorded music, and what makes them. |
 | `scripts/shot.mjs` | The screenshot tool. |
 | `docs/` | The [design](docs/2026-11-17-space-game-design.md), specs, the [roadmap](docs/roadmap-status.md) and the backlog. |
 
 What changed and when is in the [changelog](CHANGELOG.md).
+
+## Credits
+
+The recorded music is played on the notes of
+[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian
+Studios, public domain (CC0 1.0).
 
 ## License
 
