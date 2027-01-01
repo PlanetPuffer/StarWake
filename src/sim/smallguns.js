@@ -9,18 +9,18 @@ const _turn = new Quaternion(), _local = new Vector3(), _from = new Vector3(), _
 /** One ship's four, each `left` seconds from its next shot: they do not fire as one. */
 export const createSmallGuns = () => ({ left: [0, 1, 2, 3].map((i) => (i * SMALL.every) / 4) });
 
-/** `ship`'s guns over `dt` at `you` (your flight, or null when there is nobody to see) and at `others` (ships); `fire(ship, from, dir)` sends a bolt. Nothing is made but the bolts. */
-export function stepSmallGuns(ship, you, others, dt, fire, navy = 'hegemony') {
+/** `ship`'s guns over `dt`. `foes(ship)`: whom its fire is for, asked only as a gun is due; `fire(ship, from, dir)` sends a bolt. One it cannot see is no mark, nor a part of a great ship (§7). Nothing is made but the bolts. */
+export function stepSmallGuns(ship, foes, dt, fire, navy = 'hegemony') {
   const { left } = ship.small, f = ship.flight;
-  _turn.copy(f.quaternion).invert();
+  let marks = null;
   for (let i = 0; i < left.length; i++) {
     if ((left[i] -= dt) > 0) continue;
     left[i] = 0;
+    if (!marks) { marks = foes(ship); _turn.copy(f.quaternion).invert(); }
     const port = PORTS[navy][i];
     let mark = null, near = SMALL.range;
-    if (you) { const d = reach(f, you, port, navy); if (d < near) { mark = you; near = d; } }
-    for (const o of others) {
-      if (!o.alive || o.hidden) continue;
+    for (const o of marks) {
+      if (o.hidden || o.unseen || o.mount) continue;
       const d = reach(f, o.flight, port, navy);
       if (d < near) { mark = o.flight; near = d; }
     }

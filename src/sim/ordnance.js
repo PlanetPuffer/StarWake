@@ -91,7 +91,7 @@ export function createOrdnance(max = 160) {
       return;
     }
     s.steers -= dt;
-    if (s.air > 0 && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+    if (s.skin > 0 && !s.opens && passed(s, t)) { // turned inside, it flies on; close by, it goes off
       if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
       s.target = null;
       return;

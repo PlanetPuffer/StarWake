@@ -138,6 +138,9 @@ test('your own side\'s does you half', () => {
   s.ship.side = s.me.side; s.ship.friendly = true;
   const foe = s.put('strafer', 0, 0, 0, 'hegemony'), follow = () => { if (s.charge.phase === null) foe.e.flight.position.copy(s.home).add(new Vector3(60, 0, 150)); };
   follow();
+  s.at.y += 300; // (out of its way, or it lets none go)
+  s.until('roll');
+  s.at.y -= 300;
   s.step(6, follow);
   near(s.lost, 13.5 * scale, 0.01, 'harm');
 });
@@ -192,6 +195,29 @@ test('a freighter and a cruiser are cut by it in the world, where it meets them,
   assert.ok(lost[1] > 10 * scale, `the cruiser lost ${lost[1]}`);
   assert.equal(JSON.stringify(capital.hullBar), whole, 'the capital ship');
   assert.ok(!s.charge.met.has(capital.id) && s.charge.met.has(cruiser.id));
+});
+test('its own side\'s ships in its ring do not hold it back, and are cut in full', () => {
+  const rolled = (friend) => {
+    const s = behind(), { e, took } = s.put('strafer', 0, 0), place = () => { if (s.charge.phase === null) e.flight.position.copy(s.home).add(new Vector3(200, friend ? 0 : 900, 0)); e.flight.velocity.set(0, 0, 0); };
+    place();
+    let t = 0;
+    for (; s.charge.phase === null && t < 10; t += DT) s.step(DT, place);
+    s.step(6, place);
+    return { t, took: took() / s.sim.difficulty.damage };
+  };
+  const alone = rolled(false), { t, took } = rolled(true);
+  assert.equal(t, alone.t);
+  near(took, SEISMIC.damage, 0.01, 'harm');
+});
+test('one of your own side lets none go while its ring would cut you', () => {
+  const s = behind([200, 0, 0], 'compact');
+  s.ship.side = s.me.side; s.ship.friendly = true;
+  const foe = s.put('strafer', 0, 0, 0, 'hegemony'), follow = () => { if (s.charge.phase === null) foe.e.flight.position.copy(s.home).add(new Vector3(60, 0, 150)); };
+  follow();
+  s.step(10, () => { follow(); assert.equal(s.charge.phase, null); });
+  s.at.y += 300;
+  s.step(1, follow);
+  assert.equal(s.charge.phase, 'roll');
 });
 test('never the same attack twice running while another fits, and its charge before its railgun', () => {
   const made = (last, behindIt, ahead) => {

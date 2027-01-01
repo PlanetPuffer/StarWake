@@ -91,6 +91,9 @@ function crosses(b, from, to) {
   return near < far;
 }
 
+/** How far off your course you may come, of the way you fly: what one of your own side allows you before it looses its slug or its ring (§6). */
+export const SWAY = 0.25;
+
 // ---------- whose turn ----------
 /** Seconds from the end of one's attack to its next warning, in sector `s`; and from the end of one's harm to the next destroyer's warning. */
 export const restOf = (s) => (s < 7 ? 7 : s < 10 ? 6 : 5);

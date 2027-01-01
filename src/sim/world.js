@@ -2233,11 +2233,11 @@ export function createSim({
    * is fired passes through it. The wing's, the cover's and the enemies' are a list of their own each call, so one
    * held while ships are hurt never changes under its holder; the player's is the enemies' own list, or a list of its
    * own while one of them is still jumping in or is your side's, a wingman is turned, or a cruiser leads the wave, whose
-   * hull your side's fire wears down too.
+   * hull your side's fire wears down too. Any but the enemies' own goes onto `out`, if given.
    */
-  function foesOf(owner, side = null) {
+  function foesOf(owner, side = null, out = []) {
     if (owner === 'player' && !struckCruiser()?.alive && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
-    const foes = foesBefore(owner, side, []);
+    const foes = foesBefore(owner, side, out);
     for (const e of sim.enemies) if (enemyFoe(owner, side, e)) foes.push(e);
     return foesAfter(owner, foes);
   }
@@ -4734,8 +4734,8 @@ export function createSim({
    * break it free, as a leech is shaken off). The hold ends (`why`) when the Tether is stunned (`'stun'`), an arm
    * falls (`'arm'`), the ship it holds is gone (`'gone'`), breaks free (`'strain'`), is out of reach (`'far'`) or can
    * no longer be held (`'lost'`, see holdBar), or its `hold` runs out (`'time'`); else that ship is reeled toward its
-   * hold point before the Tether's nose (see abilities.js reelIn). A Tether destroyed lets go as it dies (`'down'`, see
-   * destroy).
+   * hold point before the Tether's nose (see abilities.js reelIn). A Tether that leaves the field lets go as it does (`'down'`, see
+   * letsGo).
    */
   function stepTethers(dt) {
     for (const e of sim.enemies) {
@@ -5097,6 +5097,7 @@ export function createSim({
   /** Rival ship `e` jumps out of the fight, unscored. */
   function jumpOut(e) {
     e.alive = false;
+    letsGo(e);
     settled(e.pilot.id);
     emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
@@ -5605,6 +5606,14 @@ export function createSim({
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 
+  /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
+  function letsGo(ship) {
+    if (ship.attacks) dropAttacks(ship);
+    ship.turns?.end(ship.id, sim.time);
+    if (ship.ai?.held) tractorLetGo(ship, 'down');
+    if (ship.role === 'rider' && ship.latch) release(ship);
+  }
+
   /** Enemy `e` jumps away for good, what is mounted on it too, unpaid for. */
   function flee(e) {
     for (const part of e.parts ?? []) {
@@ -5613,6 +5622,7 @@ export function createSim({
       emit({ type: 'despawn', id: part.id });
     }
     e.alive = false;
+    letsGo(e);
     emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
   }
@@ -6295,10 +6305,7 @@ export function createSim({
       mini().down(ship, by);
       return;
     }
-    if (ship.attacks) dropAttacks(ship);
-    ship.turns?.end(ship.id, sim.time); // another destroyer may attack
-    if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
-    if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
+    letsGo(ship);
     if (sim.ship.rack) rack.died(ship);
     const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
@@ -7563,7 +7570,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (cruiser?.alive && !arriving(cruiser)) each(cruiser);
     },
     hurt: (who, amount, at, back, ship) => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id),
-    against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,
+    friend: (ship) => (ship.friendly && player.alive ? player : null), against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,
     rocks: (at, reach, out) => obstacleGrid.query(at, reach, out), breaks: (a) => { if (a.hp !== Infinity && !a.structure) crumble(a); },
     rolls: (ship, charge, lasts, first) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts, first }),
     hushes: (ship, charge) => emit({ type: 'destroyerHush', id: ship.id, friendly: ship.friendly, pos: charge.at.clone() }),
@@ -9776,6 +9783,9 @@ const at = new Vector3(), turn = new Quaternion();
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
   });
+  const marked = [];
+  /** Whom the small guns of `ship` are for, in a list used again for the next. */
+  const smallMarks = (ship) => { marked.length = 0; return foesOf('enemy', firesFor(ship), marked); };
   /** A bolt of a destroyer's small gun (smallguns.js). */
   const smallShot = (ship, from, dir) => {
     spreadDirection(dir, SMALL.spread, ship.draws ?? rng, dir);
@@ -14256,7 +14266,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {
       if (anchored(e)) return;
-      if (e.small && e.stun <= 0 && !arriving(e)) stepSmallGuns(e, !e.friendly && player.alive && !player.unseen ? player.flight : null, e.friendly ? sim.enemies : sim.wing, dt, smallShot);
+      if (e.small && e.stun <= 0 && !arriving(e)) stepSmallGuns(e, smallMarks, dt, smallShot);
       const fly = terrain && !e.stats.creature && !e.stats.hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
       if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
       else if (e.role === 'greatgate' && !arriving(e)) flyGate(e, e.ai.at, dt); // …and so does this

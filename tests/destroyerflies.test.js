@@ -8,6 +8,7 @@ import { ROLE_STATS, avoidance, steerToward } from '../src/sim/ai.js';
 import { flyDestroyer } from '../src/sim/destroyerhegemony.js';
 import { throttleFor } from '../src/sim/flight.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { DESTROYERS, REACH, TURN_GAP } from '../src/sim/destroyer.js';
 
 /** One in open space, `off` units from you at rest, on your `way`; you cannot die. */
@@ -178,4 +179,36 @@ test('a body that burns it keeps out of, by the heat and not the size, and still
   const off = s.ship.flight.position.distanceTo(s.at);
   assert.ok(least > REACH, `${least.toFixed(0)} from its heat`);
   assert.ok(off <= 600, `ended ${off.toFixed(0)} off`);
+});
+
+/** Ships held where they stand, their attacks kept back but for their small guns, over `seconds`: what each has `lost`, and the first one's `shots`. */
+function stood(own, places, seconds) {
+  const sim = openSpace(arena({}, {}, 5, { ship: shipStats({ ...startingProgress(1), side: own }) })), at = sim.player.flight.position.clone();
+  const ships = places.map(([role, side, ...off]) => {
+    const e = sim.spawnEnemy(role, at.clone().add(new Vector3(...off)), new Quaternion(), 1, { side });
+    if (e.attacks) e.attacks.rest = Infinity;
+    else e.stun = 99;
+    return { e, pos: e.flight.position.clone(), whole: e.dmg.hull + e.dmg.shield };
+  });
+  let lost = ships.map(() => 0), shots = 0;
+  for (let t = 0; t < seconds; t += DT) {
+    for (const s of ships) { s.e.flight.position.copy(s.pos); s.e.flight.velocity.set(0, 0, 0); }
+    sim.player.flight.position.copy(at); sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    shots += sim.drainEvents().filter((e) => e.type === 'shot' && e.id === ships[0].e.id).length;
+    lost = lost.map((w, i) => Math.max(w, ships[i].whole - ships[i].e.dmg.hull - ships[i].e.dmg.shield));
+  }
+  return { ships: ships.map((s) => s.e), lost, shots };
+}
+test('the small guns of two of your side go for the rogue near them, never for each other', () => {
+  const two = [['destroyerhegemony', 'hegemony', 0, 0, -2000], ['destroyerhegemony', 'hegemony', 200, 0, -2000]], { ships, lost, shots } = stood('hegemony', [...two, ['gunboat', 'rogue', 100, 0, -2300]], 4);
+  assert.ok(ships[0].friendly && ships[1].friendly);
+  assert.ok(lost[2] > 0, 'the rogue is shot at');
+  assert.ok(shots > 0);
+  assert.equal(stood('hegemony', two, 4).shots, 0, 'with no rogue there, nothing to shoot at');
+});
+test('a hostile one\'s small guns go for a rogue as for you, and not for its own side', () => {
+  const { lost } = stood('compact', [['destroyerhegemony', 'hegemony', 0, 0, -2000], ['gunboat', 'rogue', 0, 0, -2300], ['gunboat', 'hegemony', 150, 0, -2000]], 4);
+  assert.ok(lost[1] > 0, 'the rogue is shot at');
+  assert.equal(lost[2], 0);
 });

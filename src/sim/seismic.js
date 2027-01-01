@@ -2,6 +2,7 @@
 // moment, and one flat ring goes out in the plane the ship lay in as it rolled, cutting whatever part of a ship lies near that plane, friends and all.
 // Nothing sets it off but its fuse, and nothing stops it: not the death of its ship either. Nothing is made a step.
 import { Quaternion, Vector3 } from 'three';
+import { SWAY } from './destroyer.js';
 
 /** Who brings it: one `near` to `far` behind the ship, within `cone` (a cosine) of straight astern, for `dwell` s. Then `fuse` and `hush` (s), the ring's `speed` and `reach`, how far off its plane it cuts (`half`), its harm, how fast the charge leaves its ship astern (`rolls`) and how fast it still goes once it has slowed (`drifts`), and where it leaves (`from`, the ship's own frame). */
 export const SEISMIC = Object.freeze({
@@ -40,6 +41,21 @@ export function rollCharge(charge, io) {
   charge.gone = SEISMIC.rolls;
   io.rolls(ship, charge, SEISMIC.fuse, !charge.told);
   charge.told = true;
+}
+
+const GOES = SEISMIC.fuse + SEISMIC.hush; // seconds from the chute to the ring
+const _would = { at: new Vector3(), up: new Vector3(), r: SEISMIC.reach }, _way = new Vector3();
+/** Whether the ring of a charge `ship` let go now would catch `you`, flying on as you do or a little off that. */
+export function ringCatches(ship, you, io) {
+  const f = ship.flight, { position, velocity } = you.flight, { at, up } = _would;
+  up.set(0, 1, 0).applyQuaternion(f.quaternion);
+  at.fromArray(SEISMIC.from).applyQuaternion(f.quaternion).add(f.position).addScaledVector(f.velocity, GOES).addScaledVector(up, -GOES * f.velocity.dot(up));
+  at.addScaledVector(_way.set(0, 0, 1).applyQuaternion(f.quaternion), SEISMIC.drifts * GOES + (SEISMIC.rolls - SEISMIC.drifts) * (1 - Math.exp(-SLOWS * GOES)) / SLOWS);
+  let t = GOES;
+  for (let i = 0; i < 3; i++) t = GOES + Math.min(SEISMIC.reach, _way.copy(position).addScaledVector(velocity, t).distanceTo(at)) / SEISMIC.speed; // as the edge comes to you
+  at.addScaledVector(velocity, -t); // (as it would lie to where you are now)
+  _c = _would; _from = 0;
+  return meetsBall(position, io.size(you) + velocity.length() * t * SWAY);
 }
 
 /** It over `dt`, its ship alive or not; true when it is over. */
