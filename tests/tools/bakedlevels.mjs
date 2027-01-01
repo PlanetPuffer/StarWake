@@ -29,7 +29,7 @@ async function play(name, x, baked, level, seed) {
   if (baked) {
     const { takes, tail } = (kept[recipe] ??= bake(recipe)), voices = createVoices(ctx, mix, { want() {}, ready: () => ({ takes: takes.map((t) => buffer([t], FULL)), tail: buffer(tail, TAIL_RATE), rapid: RECIPES[recipe].rapid }) }, rnd);
     const voice = voices.of(name, Infinity), rate = voices.rate(voice, x);
-    voices.play(voice, START, rate, mix.open(own.bus, START, voice.take.duration / rate, { level }), own.bus, level);
+    voices.play(voice, START, rate, x, mix.open(own.bus, START, voices.long(voice, rate, x), { level }), own.bus, level);
   } else own.play(createKit(ctx, rnd), START, mix.open(own.bus, START, long, { level }), x);
   const b = await ctx.startRendering();
   return loudest([0, 1].map((e) => b.getChannelData(e).slice((START - 0.05) * RATE)));

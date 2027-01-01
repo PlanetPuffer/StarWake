@@ -435,14 +435,14 @@ function buildSound(ctx, every, shelf) {
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
-      const voice = voices.of(name, t - (last[name] ?? -Infinity)), rate = voice ? voices.rate(voice, a) : 1, dur = voice ? voice.take.duration / rate : long;
+      const voice = voices.of(name, t - (last[name] ?? -Infinity)), rate = voice ? voices.rate(voice, a) : 1, dur = voice ? voices.long(voice, rate, a) : long;
       const level = (voice ? at(BAKED_SHEET[name], a) : levelOf(name, a, b)) * (place?.level ?? 1);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
-      if (voice) voices.play(voice, t, rate, out, bus, level, place ?? {});
+      if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
       else recipe.play(kit, t, out, a, b);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */

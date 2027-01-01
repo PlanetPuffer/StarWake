@@ -35,7 +35,7 @@ code with no browser in it, and a worker runs it as it stands.
 
 ## 2. What changes, and what stays
 
-The game has 427 sounds (`SOUNDS`). **109 change, 318 stay** (146 of those are on the warnings' bus). The 109 are made from 30 recipes, 18 of them the samples'.
+The game has 427 sounds (`SOUNDS`). **107 change, 320 stay** (146 of those are on the warnings' bus). The 107 are made from 30 recipes, 18 of them the samples'.
 
 The samples alone would come to some 140 MB if each changed sound had its own. Instead a **recipe** is shared: the same baked takes serve
 several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at their own level. A sound that turns out too like its neighbour gets its own recipe in its build.
@@ -48,12 +48,12 @@ several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at the
 | 1 | pulse\* | wire bolt | 5 | 1 | weapons: `blaster`, `turretShot`, `twinShot` | tone, noise, buzz |
 | 1 | scatter\* | shock, barrel, breech | 4 | 2 | weapons: `scatter` | tone, noise, clang |
 | 1 | rail\* | snap, rails, wake | 5 | 2 | weapons: `rail` | tone, noise, clang |
-| 1 | needle\* | dry clack | 8 | 2 | weapons: `needle`, `needles`, `spray` | tone, noise |
+| 1 | needle\* | dry clack | 8 | 2 | weapons: `needle`, `spray` | tone, noise |
 | 1 | launch\* | clamp and motor | 3 | 2 | weapons: `seeker`, `penetrator`, `swarm`, `pod` | tone, noise, clang |
-| 1 | cannon | short heavy gun | 4 | 3 | weapons: `massdriver`, `ricochetFire`, `flak`, `stolenShot` | tone, noise, buzz, clang |
-| 1 | mortar | tube cough, low blow | 3 | 3 | weapons: `mortar`, `mortarstrike` | tone, noise |
+| 1 | cannon | hard crack, breech slammed | 4 | 3 | weapons: `massdriver`, `ricochetFire`, `flak`, `stolenShot` | tone, noise, buzz, clang |
+| 1 | mortar | lobbed thump, long hollow tail | 3 | 3 | weapons: `mortar`, `mortarstrike` | tone, noise |
 | 1 | lance | torn air, held hull | 3 | 3 | devilfishear: `beam`; weapons: `beamsurge` | tone, noise, buzz |
-| 1 | arc | hard sparks | 4 | 3 | weapons: `arc`, `arcburst`, `emp`; sounds: `arcLeap` | tone, buzz, noise |
+| 1 | arc | hard sparks | 4 | 3 | weapons: `arc`, `arcburst`, `emp` | tone, buzz, noise |
 | 1 | wet | thick, wet slap | 4 | 3 | weapons: `acidspit`, `tendril` | tone, noise |
 | 2 | shield\* | drum skin and sparks | 4 | 1 | fight: `hit` (shield), `hitYou` (shield) | a helper of its file |
 | 2 | hullLight\* | struck plate | 5 | 1 | fight: `hit` (light), `plateHit`, `dropOnPlate`; sounds: `ricochet` | tone, noise, clang |
@@ -77,13 +77,17 @@ several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at the
 | 4 | wave | wall of air through you | 2 | 3 | swarm: `shockBursts`; storm: `surgeGoes`, `pulseGoes`, `bubbleBursts`; gate: `gateRush`; rogueguns: `rogueShock` | tone, noise, buzz |
 | 4 | wreck | a great hull coming apart | 2 | 3 | silent: `capitalBreaks`, `arsenalEnds`; walker: `walkerFalls`; gate: `gateShipDies`, `gateDies`; diver: `diverSinks`; ghost: `ghostEnds`; digger: `diggerDies`; satellitesounds: `satFalls`; communion: `communionTears` | tone, noise, buzz, clang |
 
+`needles` is a soft chime and `arcLeap` a tick, not shots: both stay as they are. What is many shots or one long burst today is a **run** of takes, no two in a row the same:
+`swarm` 6 to 12, each let go after 0.2 s; `emp` 5 to 7 and `arcburst` 3, each a little softer. They last as long as today's.
+
 One name, several sounds: `hit` goes by shield, light or strong; `hitYou` by shield or hull; `foe` by energy or kinetic; `explosion` by size.
 `explosion` knows only a size (the samples' missile hit is today's at size 7), so a missile's hit cannot be told from a small ship's end: it gets an argument for what blew up.
 
 **To mend in the samples before they are used**
 
 - Rail gun and missile hit are too alike. The rail loses its fire layer and some low (30% to 20%) and keeps the long falling wire; the missile hit keeps the
-  fire and gains struck hull. Gate: `soundcheck --apart` finds them no more alike than the pulse and the scatter.
+  fire and gains struck hull (build 2). Gates, in the distance of `measure.js` between dry first takes: your guns at least 10 dB apart from each other; rail and missile hit, until build 2,
+  no nearer than the nearest pair of guns less 1 dB.
 - More takes: needle 5 to 8, rail 3 to 5, foe bolt and slug 4 to 6, the great gun's charge 1 to 3, its shot 2 to 3.
 - "You are hit" and the light hull hit have little above 200 Hz: more weight at 200 to 1000 Hz. Gate: with everything under 200 Hz cut,
   as on a laptop, each loses at most 6 dB of loudness.
@@ -114,14 +118,14 @@ also stay at first, as each is that boss's own voice; build 4 listens to each be
 | rogueguns | rogueLamps!, rogueBolt!, rogueThorns!, rogueSpit!, rogueVolley!, rogueRockets!, rogueCharge!, rogueRocketBurns, rogueEngines, rogueBeamBurns, rogueThrown, rogueLampsBurn, rogueSpits, rogueBurn |
 | satellitesounds | satAlert |
 | silent | lost, gustTell, boltTell, tooDeep, groundTell, doorsOpen, torpedoRun, doorsJam, hullGroan |
-| sounds | overcharged, boost, sacBurst, acidGulp, acidJets, armsGear, orbsDrawn, beamLines, beamsHum, spores, bossSeal, lockTick, lockTone, lockWarn!, missileWarn!, paint, shieldDown!, shellWarn, sacTell!, groan!, siren!, recording, gateChime, dropship, shieldTears, jetsTell, jetLeap, snareTear, heatRoar, bladeShriek, bowDraw, furnaceRoar!, facets, crystals, glassNote!, boostTell!, boostBroken, lockingUp, pickup |
+| sounds | arcLeap, overcharged, boost, sacBurst, acidGulp, acidJets, armsGear, orbsDrawn, beamLines, beamsHum, spores, bossSeal, lockTick, lockTone, lockWarn!, missileWarn!, paint, shieldDown!, shellWarn, sacTell!, groan!, siren!, recording, gateChime, dropship, shieldTears, jetsTell, jetLeap, snareTear, heatRoar, bladeShriek, bowDraw, furnaceRoar!, facets, crystals, glassNote!, boostTell!, boostBroken, lockingUp, pickup |
 | storm | gasLaid, gasFeels, gunGlints, dartIn, wireSnaps, ballsOut, ballCrackle, rodsOut, wallLive, wallBuzz, rodBreaks, ringSpins!, furnaceSwells, gasVents!, stormGathers!, fortSpent, fortWakes, coilFalls |
 | swarm | swarmHum, swarmOrders, wallLights!, droneTap, streamDives!, rackDrops, spearDraws!, spearRoars!, cageCloses!, drillWinds!, cannonDraws!, drillTurns!, clampsBlink, clampsOff, swarmRallies!, droneRip, burstLights, burstDives, swarmStops, launchShipIn!, rackEmpties, launchShipOut |
 | takeoff | engineStart, liftOff, intoCloud |
 | town | townSiren, motorWakes, motorRolls, garageLift, garageGate |
 | walker | walkerWakes!, walkerLays!, walkerStops, walkerShutters!, walkerTolls!, walkerFinds!, walkerCrown!, walkerWinds!, walkerRails!, walkerCharges!, walkerSweeps, walkerBelly!, walkerPours, walkerRacks!, walkerGunOut, walkerLifts!, walkerHatches, walkerSwells!, walkerVents, walkerOpens! |
 | warden | wardenRises, wardenLamps |
-| weapons | cloak, uncloak, wingsFold, wingsOpen, wingsLock, repair, overdrive, droneLaunch, flares, nova, refract, starfall, starfallGo, phaseblink, aegisbubble, barrier, tractorclamp, armoursurge, ramprow, talons, siegelock, launchrider, wakewreck, callshoal, regrow, tendrilCreak, gunGrown, gunEaten, shed, mineDrop, mineArm, twinBlast |
+| weapons | needles, cloak, uncloak, wingsFold, wingsOpen, wingsLock, repair, overdrive, droneLaunch, flares, nova, refract, starfall, starfallGo, phaseblink, aegisbubble, barrier, tractorclamp, armoursurge, ramprow, talons, siegelock, launchrider, wakewreck, callshoal, regrow, tendrilCreak, gunGrown, gunEaten, shed, mineDrop, mineArm, twinBlast |
 
 The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start and end taking the `lance` recipe.
 
@@ -156,7 +160,8 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 2. The `warn` duck also turns `yours` down, to 0.7. Today it does not touch your own guns, and they are now the densest thing there.
 3. Tails fall to half under any warning; the blow itself keeps its level.
 
-Not by making the warning louder. The boss's tell, the lock warning and shield down are measured the same way, each against its figure today: none may lose more than 3 dB, and none may fall under 15 dB or today's figure, whichever is lower.
+Not by making the warning louder. One rule for all of them: the missile warning, a boss's tell and a great gun's charge each stand at least 20 dB clear. Measured in the real mix in
+build 1: 22.6, 23.2 and 30.2 dB. They stood higher over today's sounds (the charge by 61 dB), and that is not the measure: heavier sounds fill more of the range.
 
 ## 5. What it costs
 

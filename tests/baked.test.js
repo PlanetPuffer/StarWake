@@ -94,6 +94,19 @@ test('the first shot is the plain one; the baked takes over at a pause, never in
   assert.deepEqual(shots(), [0, 2]);
 });
 
+test('what is many shots or a long burst is as many takes, and as long, as the plain one', () => {
+  const { Ctx, nodes } = fakeContext(), ctx = new Ctx(), takes = [0, 1, 2].map(() => ({ duration: 0.2 })), shelf = { want() {}, ready: () => ({ takes, tail: { duration: 1 }, rapid: false }) };
+  const voices = createVoices(ctx, { tail: () => null }, shelf, () => 0.5);
+  for (const [name, x, count] of [['swarm', 0, 6], ['swarm', 1, 12], ['emp', 0, 5], ['emp', 1, 7], ['arcburst', undefined, 3], ['blaster', 1, 1]]) {
+    const voice = voices.of(name, Infinity), rate = voices.rate(voice, x), from = nodes.length, { dur } = SOUNDS[name];
+    voices.play(voice, 1, rate, x, ctx.destination, 'yours', 1);
+    const played = nodes.slice(from).filter((n) => n.playbackRate);
+    assert.equal(played.length, count, name);
+    assert.ok(played.every((n, i) => i === 0 || n.buffer !== played[i - 1].buffer), `${name}: the same twice running`);
+    if (voice.run) assert.ok(Math.abs(voices.long(voice, rate, x) - (typeof dur === 'function' ? dur(x) : dur)) < 0.1, `${name}: ${voices.long(voice, rate, x)} s`);
+  }
+});
+
 test('a recipe not baked for everyone is asked for the first time a sound wants it, once, before those waiting', () => {
   const { workers, start } = hands(), shelf = createShelf({ start, hands: 1 }), voices = createVoices(null, null, shelf);
   shelf.want(['pulse', 'scatter'], buffers);
