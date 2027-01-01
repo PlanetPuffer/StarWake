@@ -323,6 +323,20 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - A great missile's way is judged from the point where it turns in, not from the ship's middle. This holds for a lone one too.
 - No Bloom fleet battle exists to bring one to. Its count is 0.
 
+**Measured** (`destroyerwar.mjs`, an average hand, 48 seeds a row)
+
+| Sector, you fly for | Won with / without | Minutes with / without | Your harm a minute, with / without | Theirs of your harm / the ships' / the parts' | Yours lived (s, mean) | The rival's lived (s, mean) |
+|---|---|---|---|---|---|---|
+| 8, Compact | 17 / 22 of 48 | 6.9 / 6.9 | 82 / 83 | 2.7% / 9.7% / 0.4% | 391 | 24, 16 |
+| 8, Hegemony | 26 / 30 | 7.3 / 7.3 | 135 / 119 | 6.5% / 8.1% / 0.3% | 100 | 37, 87 |
+| 10, Compact | 25 / 19 | 6.5 / 6.7 | 105 / 105 | 3.2% / 16.7% / 0.6% | 379, 341 | 27, 19, 38 |
+| 10, Hegemony | 10 / 22 | 6.8 / 7.4 | 228 / 169 | 8.4% / 12.6% / 0.7% | 102, 130 | 37, 99, 99 |
+
+**What stands out** (no figure was changed for it)
+- **Flying for the Hegemony in sector 10 gets harder:** 10 won of 48 against 22, none won only with them and 12 only without, and a third more harm to you. To settle before the switch goes on.
+- **The rival's die fast,** its Hegemony ones in 16 to 38 s, its first Compact one in 37: you, your squad and your own destroyer all go for them (six battles in sector 10 looked at by who did the harm). Yours have no pilot and squad on them, and a Compact one outlives some 94 in 100 battles. Build 5 raises both hulls anyway.
+- **They hardly touch the capitals:** 46 to 113 of harm to parts a battle. The great missile seldom arrives: the cruisers burn most of them down.
+
 ## 11. Doubts about the drawing
 
 - **The folded fan stands like a glasshouse from the side.** Build 1 lowers it: the drum under it 25% flatter, no lit panes on it when shut. If its approved outline from above changes at all, it goes back to the owner.
