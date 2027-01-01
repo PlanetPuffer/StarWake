@@ -122,7 +122,7 @@ export function createOffline(rate) {
     return own;
   };
   /** Every sound that plays now or is to, and how loud it is heard. */
-  ctx.playing = () => [...live].map((s) => ({ name: s.buffer.name, loud: loudness(s) }));
+  ctx.playing = () => [...live].map((s) => ({ name: s.buffer.name, buffer: s.buffer, loud: loudness(s) }));
 
   /** Plays on to `end`, into `left` and `right` from their start; whoever drives it has been asked first. */
   ctx.playTo = (end, left, right) => {

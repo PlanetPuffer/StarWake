@@ -31,8 +31,11 @@ test('all four calm pieces come, none twice running, and the Bloom\'s the common
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
 async function player(unpack = async () => ({})) {
   const starts = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
-  const calm = createCalm({ createGain: node, createBufferSource: () => { const own = { ...node(), start: (t) => { starts.push(t); sounds.push([own.buffer.of, t]); }, stop: () => stops.push([own.buffer.of, t]) }; return own; } }, {}, createRng(5), unpack);
-  const sounds = [], stops = []; // `[its sound, when]` of each source started, and stopped
+  const calm = createCalm({ createGain: node, createBufferSource: () => {
+    const own = { ...node(), start: (at) => { starts.push(at); sounds.push([own.buffer.of, at]); own.end = at + own.buffer.duration; }, stop: () => { if (!(t >= own.end)) stops.push([own.buffer.of, t]); } };
+    return own;
+  } }, {}, createRng(5), unpack);
+  const sounds = [], stops = []; // `[its sound, when]` of each source started, and stopped before its end
   let t = 0;
   const to = async (end) => { for (; t < end; t += 0.1) { calm.run(t); await null; } };
   return { calm, pack: readPack(bytesOf(CALM[0])), starts, sounds, stops, to };
@@ -113,9 +116,14 @@ test('a piece whose tick lies in its bed plays, its horn and its next bed where 
 const PACKS = CALM.map((piece) => readPack(bytesOf(piece)));
 /** Whose the packed `bytes` are, by their place in PACKS. */
 const ownerOf = (bytes) => PACKS.findIndex(({ layers }) => Object.values(layers).some(({ pieces }) => pieces.includes(bytes)));
+/** What they unpack to: whose it is, and its seconds, a layer's last piece as long as what is left of it. */
+const unpacked = async (bytes) => {
+  const of = ownerOf(bytes), { layers, piece, bar, spare } = PACKS[of], { bars, pieces } = Object.values(layers).find((layer) => layer.pieces.includes(bytes));
+  return { of, duration: Math.min(piece, bars - pieces.indexOf(bytes) * piece) * bar + 2 * spare };
+};
 
 test('of five sectors\' pieces only the one that plays stays unpacked, with what still falls; one that comes back plays again', async () => {
-  const { calm, sounds, stops, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), bar = Math.max(...PACKS.map((p) => p.bar));
+  const { calm, sounds, stops, to } = await player(unpacked), bar = Math.max(...PACKS.map((p) => p.bar));
   for (const [sector, n] of [0, 1, 2, 3, 0].entries()) {
     const from = sector * 60;
     calm.play(PACKS[n]);
@@ -130,7 +138,7 @@ test('of five sectors\' pieces only the one that plays stays unpacked, with what
 });
 
 test('a sector left within the second: what played falls out whole, and only the last sector\'s piece is kept', async () => {
-  const { calm, sounds, stops, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), { bar } = PACKS[0];
+  const { calm, sounds, stops, to } = await player(unpacked), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(30);
   calm.play(PACKS[1]);
@@ -145,7 +153,7 @@ test('a sector left within the second: what played falls out whole, and only the
 });
 
 test('of a piece called away for a fight nothing stays unpacked once it is out; asked for again it starts on the next bar, however slow to unpack', async () => {
-  const { calm, sounds, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), { bar } = PACKS[0];
+  const { calm, sounds, to } = await player(unpacked), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(20);
   calm.leave(20, 2);

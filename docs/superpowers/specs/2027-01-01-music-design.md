@@ -390,7 +390,7 @@ pitch and lose their beat while the drums never do. At the end the two tunes fit
 | `music/`, all packs | 24 MB |
 | First fetched, title and hangar | 2 MB; nothing at all while the sound is off |
 | Fetched before a sector | 5 MB, during the jump; one pack at a time |
-| Unpacked music in memory | 40 MB in a fight (`tests/fightplayer.test.js`), 48 MB also in a join of others; packed bytes kept 8 MB, longest unheard goes first |
+| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB, longest unheard goes first |
 | Layers sounding at once | 8 in a place, 14 in a join |
 | Main thread | 0.1 ms a frame on average, 1 ms at most; no work for layers that do not change |
 | Audio thread | 1.5% of a core over the same scene without music; a live room only in Communion, 6 s at a time |

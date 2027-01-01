@@ -35,7 +35,7 @@ export const cutOf = (dip, q = DIP.q) => ({ take: 1 - 10 ** (-dip / 20), Q: q * 
 /** How fast a bus is turned down: the time constant, seconds. */
 export const TURNS = 0.01;
 
-/** Both kinds of music give way alike. */
+/** The recorded music gives way as the band does, but where it has a share of its own. */
 const bothMusics = (kinds) => Object.freeze(Object.fromEntries(Object.entries(kinds).map(([kind, turns]) => [kind, 'music' in turns ? { recorded: turns.music, ...turns } : turns])));
 /** Time constants till a cut given back is under a thousandth, and out of the way. */
 const GONE = 7;

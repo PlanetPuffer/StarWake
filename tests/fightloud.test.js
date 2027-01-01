@@ -7,9 +7,10 @@ import { LOUD } from '../src/audio/turns.js';
 import { fakeContext } from './audiokit.js';
 
 // LUFS, as tests/tools/soundrecord.mjs --balance measured them before either kind of music was given its LOUD: each calm piece alone over 50 s of flight, the fight's music alone at levels 3
-// and 4, and all the other sounds then. LOST is what the narrow cut takes of the fight music's loudness, in dB, for as long as it is in.
+// and 4, and all the other sounds then. LOST is what the narrow cut, as MEASURED, takes of the fight
+// music's loudness, in dB, for as long as it is in. New music files ask for all of it to be measured again: this test does not hear them.
 const CALM = { 'piano-calm': -25, 'bloom-calm': -31.8, 'synth-calm': -25.7, 'title-calm': -23.9 }, FIGHT = { 3: -21.2, 4: -21.3 };
-const ENGINE = -32, BATTLE = { 3: -26.5, 4: -29.1 }, LOST = 2.4;
+const ENGINE = -32, BATTLE = { 3: -26.5, 4: -29.1 }, LOST = 2.4, MEASURED = { dip: 24, q: 3.6, beside: [0.9, 1, 1.11] };
 const db = (power) => 10 * Math.log10(power), power = (lufs) => 10 ** (lufs / 10);
 
 /** Where a parameter told by setTargetAtTime stands, every 10 ms from `from` to `until`. */
@@ -32,7 +33,8 @@ function left() {
 }
 
 test('a hot fight is louder than calm flight, whichever piece that plays: level 4 by 2 dB at least, level 3 never under it', () => {
-  const kept = left();
+  const kept = left(), { dip, q, beside } = MUSIC_DIP;
+  assert.deepEqual({ dip, q, beside }, MEASURED, 'the cut is another one: measure LOST again');
   for (const [name, alone] of Object.entries(CALM)) {
     const calm = db(power(alone) * LOUD.calm ** 2 + power(ENGINE)), at = (level) => db(power(FIGHT[level]) * LOUD.fight ** 2 * kept + power(BATTLE[level]));
     assert.ok(at(4) >= calm + 2, `level 4 ${at(4).toFixed(1)} LUFS, ${name} ${calm.toFixed(1)}`);

@@ -3,7 +3,7 @@
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
-//                                    [--film] [--gain 6] [--only music|rest|warn] [--seed 10] [--calm piano] [--balance]
+//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--balance]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
@@ -12,7 +12,7 @@
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
-// --only: the music alone, all but the music, or the warnings alone, of the same fight. --calm: this piece in calm flight. --balance: no file, but the same flight recorded five times over,
+// --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --balance: no file, but the same flight recorded five times over,
 // whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -94,13 +94,13 @@ const FIGHTS = {
     cues: Array.from({ length: 800 }, (_, i) => [i / 10, `sw.letUp(); const { sim } = sw, me = sim.player.dmg, set = (share, why) => { Object.assign(me, { shield: 0, hull: share * me.hullMax }); if (why) sw.say(why + ', hull set to ' + Math.round(100 * share) + ' %'); };
       ${i < 90 ? "sim.invincible = true; if (sim.phase !== 'wave') sim.phaseTimer = 3;" : ''}
       ${i === 90 ? "sim.invincible = false; sim.phase = 'breather'; sim.waveIndex = sim.waveTotal - 2; sim.phaseTimer = 0; sw.say('the last wave is called');" : ''}
-      ${i > 90 && i < 520 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
-      ${i === 520 ? "for (const k of ['hull', 'hullMax']) me[k] *= 3; set(0.2, 'badly hurt');" : i > 520 && i < 590 ? 'if (me.hull < 0.15 * me.hullMax || me.hull > 0.24 * me.hullMax) set(0.2);' : ''}
-      ${i === 590 ? "set(0.8, 'mended');" : i > 590 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
-      ${i === 660 ? `const at = sim.player.flight.position, left = sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(at) - b.flight.position.distanceTo(at));
+      ${i > 90 && i < 550 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
+      ${i === 550 ? "for (const k of ['hull', 'hullMax']) me[k] *= 3; set(0.2, 'badly hurt');" : i > 550 && i < 615 ? 'if (me.hull < 0.15 * me.hullMax || me.hull > 0.24 * me.hullMax) set(0.2);' : ''}
+      ${i === 615 ? "set(0.8, 'mended');" : i > 615 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
+      ${i === 675 ? `const at = sim.player.flight.position, left = sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(at) - b.flight.position.distanceTo(at));
         for (const e of left.slice(2)) e.flight.position.set(0, 0, 9e4).add(at); // no row of great blasts: only two are near enough to hear
         sw.say(left.length + ' left, shot down, the nearest two in hearing'); sw.ended = true; sim.skipWave();` : ''}
-      ${i > 660 ? 'if (sim.gate) sim.gate.radius = 0; /* no jump: calm to the end */' : ''}`]),
+      ${i > 675 ? 'if (sim.gate) sim.gate.radius = 0; /* no jump: calm to the end */' : ''}`]),
   },
   calmturns: { // five sectors by the real way out and its jump, no jump trap on the way, each with its piece of the calm music: a fight of 15 s in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
     seconds: 280, fade: 3,

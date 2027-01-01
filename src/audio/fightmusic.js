@@ -3,7 +3,7 @@
 // falls and is never stopped while it is heard. Up a level a bar, down one every two; into the upper two with a run on the drums, and into the top one, where the tune is, only as its phrase
 // starts, to play one whole at least. A change is settled just before its bar, from what is asked for then, so a change of mind before it leaves nothing behind.
 import { unpackSound } from './pack.js';
-import { SEAM, SOON, createRecorded, wayOf } from './recorded.js';
+import { SEAM, createRecorded, wayOf } from './recorded.js';
 
 const NOTICE = 0.14;  // s from now to the earliest sound: one played once draws breath 0.1 before its bar
 const LEAST = 0.13;   // s before a bar at which what starts there can still be settled,
@@ -30,7 +30,7 @@ const gainOf = (dB) => 10 ** (dB / 20);
 
 /** The player on `ctx`, out to `out`, on the clock `bars` (recorded.js). `unpack(bytes, rate)` gives a promise of a piece's sound. */
 export function createFight(ctx, out, bars, unpack = unpackSound) {
-  const { lane, soundOf, take, feed, letGo, held, count } = createRecorded(ctx, bars, unpack, () => true, true);
+  const { lane, soundOf, take, feed, forgo, letGo, held, count } = createRecorded(ctx, bars, unpack, () => true, true);
   const told = { pack: null, level: 0, hurt: false, paused: false, over: false };
   let now = null;           // the fight playing
   let cold = true;          // nothing was playing that it could follow
@@ -223,11 +223,13 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     if (fight.hurt) dark.go(timeOf(b), [[timeOf(b + 1), OPEN]]);
     once(fight, 'end', b);
     once(fight, 'hold', b);
-    holdsTill = timeOf(b) - SOON + 0.001; // a calm piece asked for then starts a bar after the chord
+    holdsTill = timeOf(b) + 2 * pack.spare; // a calm piece asked for then starts a bar after the chord, and is unpacked as the pieces that end under it are let go
     leave(fight, timeOf(b + OUT));
   }
   function leave(fight, end) {
     leaving.push({ fight, end });
+    for (const one of fight.takes) one.out = Math.min(one.out, bars.at(end));
+    forgo(fight.takes);
     now = null;
     tidy();
   }
@@ -241,7 +243,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   /** What has left is silent: nothing of it stays. */
   function clear(i) {
     const [{ fight }] = leaving.splice(i, 1);
-    for (const one of fight.takes) for (const s of one.sources) s.stop();
+    for (const one of fight.takes) for (const s of one.sources.keys()) s.stop();
     fight.all.node.disconnect();
     if (!now) tidy();
   }

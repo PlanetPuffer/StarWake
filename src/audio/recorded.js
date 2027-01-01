@@ -45,6 +45,7 @@ export function wayOf(param, at) {
  *  next piece is not there in time falls, and comes back with it. */
 export function createRecorded(ctx, bars, unpack, lasting, live = false) {
   const kept = new Map(); // by pack: its sounds that are kept, by their packed bytes
+  const sounding = new Map(); // by their packed bytes: the sounds still in a source, which are in memory whether kept or not, and in how many
 
   /** A gain into `to`, and its way. */
   function lane(to, at = 1) {
@@ -54,10 +55,10 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
   }
   /** Piece `n` of layer `name` of `pack`, unpacked or on its way to be. */
   function soundOf(pack, name, n) {
-    const { pieces, rate } = pack.layers[name], bytes = pieces[n], known = kept.get(pack)?.get(bytes);
+    const { pieces, rate } = pack.layers[name], bytes = pieces[n], known = kept.get(pack)?.get(bytes), again = sounding.get(bytes)?.sound;
     if (known) return known;
-    const sound = { buffer: null, failed: false };
-    unpack(bytes, rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
+    const sound = again ?? { buffer: null, failed: false };
+    if (!again) unpack(bytes, rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
     if (lasting(name, n)) {
       if (!kept.has(pack)) kept.set(pack, new Map());
       kept.get(pack).set(bytes, sound);
@@ -67,20 +68,24 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
   /** Layer `name` of `pack` from bar `b`, `at` loud, into `to`. `round`: again and again, till its `out` is set. */
   function take(pack, name, b, to, at = 1, round = false) {
     const layer = pack.layers[name];
-    return { name, layer, start: b, out: round ? Infinity : b + layer.bars, round, from: null, to: lane(to, at), next: 0, sound: null, edge: null, sources: new Set() };
+    return { name, layer, start: b, out: round ? Infinity : b + layer.bars, round, from: null, to: lane(to, at), next: 0, sound: null, edge: null, sources: new Map() };
   }
-  /** `buffer`, whose bar is at `begin`, is heard in `one` from `t`, whole after `rise`, to `end`. */
-  function start(one, buffer, t, rise, begin, end, spare) {
+  /** `sound`, unpacked from `bytes`, whose bar is at `begin`, is heard in `one` from `t`, whole after `rise`, to `end`. */
+  function start(one, bytes, sound, t, rise, begin, end, spare) {
     const source = ctx.createBufferSource(), edge = lane(one.to.node, 0);
-    source.buffer = buffer;
+    source.buffer = sound.buffer;
+    const held = sounding.get(bytes) ?? { sound, sources: 0 };
+    held.sources++;
+    sounding.set(bytes, held);
     source.connect(edge.node);
     edge.go(t, [[t + rise, 1], [end - SEAM / 2, 1], [end + SEAM / 2, 0]]);
     source.start(t, Math.max(0, t - begin + spare)); // from its very first sound the sum may come out a hair under 0, which a browser refuses
     source.onended = () => {
       edge.node.disconnect();
       one.sources.delete(source);
+      if (!--held.sources) sounding.delete(bytes);
     };
-    one.sources.add(source);
+    one.sources.set(source, begin);
     one.edge = edge;
   }
   /** The pieces of `one` that are due are unpacked, and started as they come. Its `from`, where the first starts if that is not on its bar. */
@@ -102,7 +107,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
       // late: the rest of it, from the next bar
       const from = clock + (live ? SEAM : SOON + spare) < due ? due : bars.timeOf(Math.max(b, Math.ceil(bars.at(clock + SOON)))), late = from > due;
       const lead = late || breath ? 0 : SEAM / 2;
-      if (buffer && from < end) start(one, buffer, from - lead, late ? LATE : SEAM, begin, end, spare);
+      if (buffer && from < end) start(one, pieces[n], one.sound, from - lead, late ? LATE : SEAM, begin, end, spare);
       one.sound = one.from = null;
       one.next++;
     }
@@ -115,8 +120,13 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
       for (let i = takes.length - 1; i >= 0; i--) {
         if (clock <= bars.timeOf(takes[i].out) + 1) continue;
         takes[i].to.node.disconnect();
+        for (const source of takes[i].sources.keys()) source.stop(); // it would hold its sound to the end of it
         takes.splice(i, 1);
       }
+    },
+    /** What of `takes` would begin after its `out` stays away, and its sounds are not held for it. */
+    forgo(takes) {
+      for (const { out, sources } of takes) for (const [source, begin] of sources) if (begin >= bars.timeOf(out) + SEAM) source.stop();
     },
     /** Of what is kept, only the packs go on that are `wanted(pack)`, and of those the sounds that are `needed(bytes)`. */
     letGo(wanted, needed = null) {

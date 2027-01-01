@@ -164,7 +164,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
         const { piece, end } = leaving[i];
         if (clock <= end) feed(piece.takes, piece.pack, clock);
         else {
-          for (const one of piece.takes) for (const s of one.sources) s.stop();
+          for (const one of piece.takes) for (const s of one.sources.keys()) s.stop();
           piece.all.node.disconnect();
           leaving.splice(i, 1);
           letGo();

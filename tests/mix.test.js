@@ -309,7 +309,7 @@ test('a hit on you and your kill are heard though the hits are full', () => {
 test('the band and the recorded calm music meet: the band up by 5 dB at most, the recordings down by 4 at most, the calm pieces by 2 more, that a fight is louder', () => {
   const db = (share) => 20 * Math.log10(share);
   assert.ok(db(BUSES.music.level / 0.36) <= 5.01 && db(BUSES.recorded.level) >= -4, `${BUSES.music.level}, ${BUSES.recorded.level}`);
-  assert.ok(db(LOUD.calm) >= -2 && db(LOUD.fight) <= 2.01, `${LOUD.calm}, ${LOUD.fight}`);
+  assert.ok(db(LOUD.calm) >= -2 && db(LOUD.fight) <= 2, `${LOUD.calm}, ${LOUD.fight}`);
   assert.ok(db(BUSES.music.level / 0.36) - db(BUSES.recorded.level) >= 8, 'a fight falls away from the swell before it');
 });
 
