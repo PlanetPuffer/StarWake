@@ -115,6 +115,7 @@ import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
+import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
@@ -310,7 +311,7 @@ export const EVENT_TYPES = [
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
@@ -7567,6 +7568,17 @@ const at = new Vector3(), turn = new Quaternion();
     rolls: (ship, charge, lasts, first) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts, first }),
     hushes: (ship, charge) => emit({ type: 'destroyerHush', id: ship.id, friendly: ship.friendly, pos: charge.at.clone() }),
     rings: (ship, charge) => emit({ type: 'destroyerRing', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), up: charge.up.clone() }),
+    lights: (ship, at, lasts) => emit({ type: 'destroyerCradle', id: ship.id, friendly: ship.friendly, pos: at.clone(), lasts }),
+    launches(ship, pos, vel, via) {
+      const prey = preyShip(ship, sim), { speed, turnRate, skin, life, damage, size } = GREAT_MISSILE;
+      const o = prey?.alive ? sim.ordnance.spawn({
+        kind: 'missile', big: true, opens: OPENS, pos, vel, via, speed, turnRate, skin, life, size, damage: damage * damageScale(ship),
+        target: prey, targetId: prey.id, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
+      }) : null;
+      if (o) emit({ type: 'missile', big: true, pos: o.pos.clone(), mouths: [o.pos.clone()], count: 1, homing: true, owner: 'enemy', friendly: ship.friendly });
+      return o !== null;
+    },
+    comes: (ship) => sim.ordnance.comesFrom(ship.id),
   };
   /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */
   function stepRails(dt) {
@@ -14459,6 +14471,7 @@ const at = new Vector3(), turn = new Quaternion();
     else sim.rogueCruiserDue = 'raid'; // it comes back, or there is no clear place for it to lie: it comes with the raid instead
   }
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing
+  sim.ordnance.onOpen = (o) => emit({ type: 'missileOpens', pos: o.pos.clone(), dir: o.vel.clone().normalize(), friendly: !against(o.side) });
   sim.ordnance.onDown = (o, chained) => {
     if (chained) emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
     const boss = sim.boss, share = o.torpedo && boss?.alive && boss.id === o.source ? torpedoTears(boss, o) : 0;

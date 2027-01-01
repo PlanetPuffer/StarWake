@@ -15,6 +15,8 @@ export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of 
 
 const _want = new Vector3();
 const _line = new Vector3();
+const _ahead = new Vector3(), _out = new Vector3(), _side = new Vector3(), _at = new Vector3();
+const _part = { kind: 'missile', petal: true, salvo: true, vel: new Vector3() }; // one of what a great missile opens into, filled in as it does
 
 /**
  * Seconds until something at `pos` moving at `vel` reaches a target at `at` moving at `atVel`: the distance over the
@@ -59,6 +61,9 @@ export function createOrdnance(max = 160) {
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     bomb: false, // one that falls from a ship: drawn dark, with no tracer
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
+    steers: Infinity, // seconds it still turns after its mark; then it flies straight on
+    opens: null, half: 0, // what it opens into on its way (bigmissile.js OPENS), and how far from its mark that is; null: it stays whole
+    big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -80,13 +85,23 @@ export function createOrdnance(max = 160) {
       if (s.pos.distanceTo(s.via) < VIA_NEAR) s.climb = 0;
       return;
     }
-    if (s.skin > 0 && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+    if (s.steers <= 0) { // it flies straight on, a threat until it is past
+      if (_line.copy(t.flight.position).sub(s.pos).dot(s.vel) < 0) s.target = null;
+      return;
+    }
+    s.steers -= dt;
+    if (s.air > 0 && passed(s, t)) { // turned inside, it flies on; close by, it goes off
       if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
       s.target = null;
       return;
     }
+    turnFor(s, meets(s, t), dt);
+  }
+
+  /** Where `s` makes for to meet `t`, in scratch. */
+  function meets(s, t) {
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
-    turnFor(s, _want, dt);
+    return _want;
   }
 
   /** Whether great rocket `s`, having once come at `t`, is past it. */
@@ -99,6 +114,33 @@ export function createOrdnance(max = 160) {
   /** `s` turns its velocity toward the point `at` by at most turnRate·dt, at its speed. */
   function turnFor(s, at, dt) {
     turnToward(s.vel, s.pos, at, s.turnRate * dt, s.speed);
+  }
+
+  /** Whether `s`, one that opens, does now: out from under its ship, near enough its mark and pointed to meet it. */
+  function due(s) {
+    const t = s.target;
+    if (!t || t.id !== s.targetId || s.climb > 0) return false;
+    if (s.pos.distanceTo(t.flight.position) > s.half) return false;
+    const way = _line.copy(meets(s, t)).sub(s.pos);
+    return way.dot(s.vel) >= s.opens.faces * way.length() * s.speed;
+  }
+
+  /** `s` opens: what comes out of it, evenly round its way, takes its mark, its side and its harm in even shares. */
+  function open(s) {
+    const { count, cone, each } = s.opens;
+    api.onOpen?.(s);
+    _ahead.copy(s.vel).normalize();
+    _out.set(0, 1, 0).addScaledVector(_ahead, -_ahead.y);
+    if (_out.lengthSq() < 0.01) _out.set(1, 0, 0).addScaledVector(_ahead, -_ahead.x);
+    _out.normalize();
+    _side.crossVectors(_ahead, _out);
+    Object.assign(_part, each, { pos: _at.copy(s.pos), damage: s.damage / count, target: s.target, targetId: s.targetId, owner: s.owner, source: s.source, side: s.side, damageKind: s.damageKind });
+    api.kill(s);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * 2 * Math.PI;
+      _part.vel.copy(_ahead).multiplyScalar(Math.cos(cone)).addScaledVector(_out, Math.sin(cone) * Math.cos(a)).addScaledVector(_side, Math.sin(cone) * Math.sin(a)).multiplyScalar(each.speed);
+      api.spawn(_part);
+    }
   }
 
   const api = {
@@ -159,6 +201,11 @@ export function createOrdnance(max = 160) {
       s.skin = spec.skin ?? 0;
       s.air = spec.air ?? 0;
       s.met = false;
+      s.steers = spec.steers ?? Infinity;
+      s.opens = spec.opens ?? null;
+      s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
+      s.big = spec.big ?? false;
+      s.petal = spec.petal ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;
@@ -174,6 +221,8 @@ export function createOrdnance(max = 160) {
     },
     /** Told of each missile shot down, and whether another's blast set it off (the world's). */
     onDown: null,
+    /** Told of each missile that opens, as it does (the world's). */
+    onOpen: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a rack's rocket on its way to the ground too).
@@ -189,6 +238,7 @@ export function createOrdnance(max = 160) {
     },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
     step(dt, onExpire) {
+      for (const s of slots) if (s.active && s.opens && due(s)) open(s);
       for (const s of slots) {
         if (!s.active) continue;
         s.life -= dt;
@@ -220,6 +270,11 @@ export function createOrdnance(max = 160) {
       out.length = 0;
       for (const s of slots) if (s.active && (s.kind === 'missile' || s.kind === 'mine') && s.target === ship && s.targetId === ship.id) out.push(s);
       return out;
+    },
+    /** Whether a missile of ship `source`'s still comes at someone. */
+    comesFrom(source) {
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source && s.target !== null) return true;
+      return false;
     },
     /** Live slots of `kind` (and of `owner`, when given). */
     countKind(kind, owner) {

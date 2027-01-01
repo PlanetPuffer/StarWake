@@ -16,7 +16,11 @@ function facing(frame = null) {
   const sim = openSpace(arena()), me = sim.player, at = me.flight.position.clone();
   if (frame) sim.changeShip(shipStats(startingProgress(3), frame), sim.loadout, []);
   sim.invincible = false;
-  const call = (off) => sim.spawnEnemy('destroyerhegemony', at.clone().add(new Vector3(...off)), new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(...off).negate().normalize()), { side: 'hegemony' });
+  const call = (off) => {
+    const e = sim.spawnEnemy('destroyerhegemony', at.clone().add(new Vector3(...off)), new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(...off).negate().normalize()), { side: 'hegemony' });
+    e.attacks.able = ['charge', 'railgun']; // (its great missile has a test of its own)
+    return e;
+  };
   const ship = call([0, 0, -450]);
   ship.small.left.fill(Infinity);
   const s = { sim, ship, me, at, call, lane: ship.attacks.lane, lost: 0, events: [], vel: new Vector3(),

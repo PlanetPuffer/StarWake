@@ -1,7 +1,8 @@
 // The attacks of the Hegemony's destroyer (the destroyers' design, §5), one at a time, in the turns of its side's (destroyer.js createTurns). Its railgun: a
-// lane that follows its nose, then lies still; the slug down it at once, through every ship and rock; then the line of it burns. Its seismic charge: seismic.js. Nothing is made a step.
+// lane that follows its nose, then lies still; the slug down it at once, through every ship and rock; then the line of it burns. Its seismic charge: seismic.js; its great missile: bigmissile.js. Nothing is made a step.
 import { Vector3 } from 'three';
 import { TURN_GAP, restOf } from './destroyer.js';
+import { cradleFits, createCradle, lightCradle, stepCradle } from './bigmissile.js';
 import { SEISMIC, createCharge, rollCharge, stepCharge, watchAstern } from './seismic.js';
 
 /** Its railgun: its mark within `range` and `cone` (a cosine) of its nose; seconds the lane follows and lies still; the slug, and how fast it throws the ship back; then from `wait` after it the line burns `burn` seconds, `ember` each `every` in it, `most` times a ship. `lay`: how far off its nose (a cosine) the gun itself is laid. */
@@ -12,9 +13,9 @@ export const RAILGUN = Object.freeze({
 const OVER = 1e-9;
 const _to = new Vector3(), _nose = new Vector3(), _at = new Vector3(), _back = new Vector3();
 
-/** One ship's: seconds to its next warning, the attack it is at and the last it made, its charge, and its lane (`phase`: null, 'follow', 'hold', 'wait' or 'burn', `t` seconds left of it). */
+/** One ship's: the attacks it is `able` to make, in the order they are chosen, seconds to its next warning, the attack it is at and the last it made, its charge, its cradle, and its lane (`phase`: null, 'follow', 'hold', 'wait' or 'burn', `t` seconds left of it). */
 export const createAttacks = (ship) => ({
-  rest: TURN_GAP, now: null, last: null, charge: createCharge(ship),
+  able: ORDER, rest: TURN_GAP, now: null, last: null, charge: createCharge(ship), cradle: createCradle(),
   lane: { ship, phase: null, t: 0, scale: 1, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), met: new Map(), next: new Map() },
 });
 
@@ -41,6 +42,11 @@ const ATTACKS = Object.freeze({
     },
     step: stepRail,
   }),
+  missile: Object.freeze({
+    fits: cradleFits,
+    starts: (ship, mark, io) => lightCradle(ship, io),
+    step: (ship, mark, dt, io) => stepCradle(ship, dt, io),
+  }),
 });
 const ORDER = Object.freeze(Object.keys(ATTACKS));
 const gunStands = (ship) => !ship.pieces.list.some((p) => p.does === 'gun' && p.off);
@@ -53,15 +59,16 @@ export function leadOf(lane, mark, out) {
 
 /** The first that fits and is not the last it made; that one only if nothing else does. */
 function choose(ship, mark, io) {
-  const { last } = ship.attacks;
-  for (let i = 0; i < ORDER.length; i++) if (ORDER[i] !== last && ATTACKS[ORDER[i]].fits(ship, mark, io)) return ORDER[i];
+  const { last, able } = ship.attacks;
+  for (let i = 0; i < able.length; i++) if (able[i] !== last && ATTACKS[able[i]].fits(ship, mark, io)) return able[i];
   return last !== null && ATTACKS[last].fits(ship, mark, io) ? last : null;
 }
 
 /**
  * `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none. `io`: `time()`, `sector()`, `scale(ship)` (of its harm), `stops(from, to, out, ship)` (a
  * planet, a moon or a great hull on a line, with where), `cuts(from, to, width)` (rocks), `warns(ship, lane, seconds)`, `fires(ship, lane)`, `ships(each)`, `meets(who, from, to, width)` (how far along, or null) and `hurt(who, amount, at, back, ship)`;
- * for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`.
+ * for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`;
+ * for its great missile `lights(ship, at, seconds)`, `launches(ship, from, vel, via)` (whether one left) and `comes(ship)` (whether any of it still comes at someone).
  */
 export function stepAttacks(ship, mark, dt, io, able = true) {
   const a = ship.attacks;
@@ -88,10 +95,11 @@ export function stepLeft(ship, dt, io) {
   return !stepCharge(charge, dt, io) || lane.phase !== null;
 }
 
-/** Called as `ship` dies: a lane not fired yet is gone. Its line, once lit, burns out, and its charge goes off (`stepLeft`). */
+/** Called as `ship` dies: a lane not fired yet is gone, and a missile still in its cradle. Its line, once lit, burns out, and its charge goes off (`stepLeft`). */
 export function dropAttacks(ship) {
-  const { lane } = ship.attacks;
+  const { lane, cradle } = ship.attacks;
   if (lane.phase === 'follow' || lane.phase === 'hold') lane.phase = null;
+  cradle.phase = null;
 }
 
 /** The lane from the muzzle along the nose, the gun laid in it on where the mark will be if that is as good as ahead. */

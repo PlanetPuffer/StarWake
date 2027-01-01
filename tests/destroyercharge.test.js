@@ -10,7 +10,7 @@ import { DT, arena, controls, openSpace } from './simkit.js';
 function behind(off = [0, 0, 200], side = 'hegemony', options = {}) {
   const sim = openSpace(arena({}, {}, 5, options)), me = sim.player, home = me.flight.position.clone();
   sim.invincible = false;
-  const call = (to, turn = new Quaternion()) => { const e = sim.spawnEnemy('destroyerhegemony', home.clone().add(new Vector3(...to)), turn, { side }); e.small.left.fill(Infinity); e.attacks.rest = 0; return e; };
+  const call = (to, turn = new Quaternion()) => { const e = sim.spawnEnemy('destroyerhegemony', home.clone().add(new Vector3(...to)), turn, { side }); e.small.left.fill(Infinity); e.attacks.rest = 0; e.attacks.able = ['charge', 'railgun']; return e; }; // (its great missile has a test of its own)
   const ship = call([0, 0, 0]), s = { sim, me, home, ship, call, at: home.clone().add(new Vector3(...off)), charge: ship.attacks.charge, lost: 0, events: [],
     step(seconds, each = () => {}) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -192,9 +192,9 @@ test('a freighter and a cruiser are cut by it in the world, where it meets them,
 });
 test('never the same attack twice running while another fits, and its charge before its railgun', () => {
   const made = (last, behindIt, ahead) => {
-    const s = behind(ahead ? [0, 0, -300] : [0, 0, 200]), { attacks } = s.ship;
+    const s = behind(ahead ? [0, 0, -290] : [0, 0, 200]), { attacks } = s.ship;
     if (behindIt && ahead) s.put('strafer', 0, 0, 0, s.me.side).e.flight.position.copy(s.home).add(new Vector3(0, 0, 200));
-    attacks.rest = 9;
+    attacks.rest = 9; attacks.able = ['charge', 'railgun', 'missile'];
     s.step(0.1);
     attacks.charge.behind = behindIt ? 5 : 0; attacks.last = last; attacks.rest = 0;
     s.step(DT);
