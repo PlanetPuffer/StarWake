@@ -1,5 +1,5 @@
 // What the rogues' cruiser fights with (src/sim/roguecruiserguns.js; docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md, section 4).
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PEAKS, PEAK_SWINGS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, peakClear, prongEnd } from '../src/gen/roguecruiserplan.js';
