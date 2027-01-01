@@ -56,7 +56,7 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
  * nearer than `speed` takes that long). `spread`: how much harder they leave to either side than they would to get there straight.
  */
 export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, radius: 1 });
-/** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where they are (so whoever moves across it is missed), `wild` radians off at most. */
+/** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where it meets them as they turn then (so whoever keeps changing that is missed), `wild` radians off at most. */
 export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, radius: 0.6, wild: 0.02, look: 0.25 });
 /** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
 export const STAGES = Object.freeze([
@@ -109,11 +109,11 @@ export function attacks(io) {
     lightning: {
       tell: BOLT.parts + BOLT.follow + BOLT.hold, lasts: FLASH, shuts: [], when: glides,
       can: (c) => !c.gone.has('prow'),
-      at: (c, mark, _, __, lies) => io.nose(c, mark.flight.position) && io.nose(c, lies ? io.besides(c, mark.flight, io.led(c, -1, mark, THREAD)) : io.led(c, -1, mark, BOLT)) && io.finds(c, mark),
+      at: (c, mark, _, __, lies) => io.nose(c, mark.flight.position) && io.nose(c, lies ? io.besides(c, mark.flight, io.led(c, -1, mark, THREAD)) : io.led(c, -1, mark, BOLT)) && io.finds(c, mark.flight.position) && io.finds(c, io.then(mark.flight, FEELS), FEELS),
       begin(c, a) { a.t = BOLT.parts; io.aims(c, -1, a.mark.flight.position); },
       step(c, a, dt) {
         if (a.t > 0) {
-          if (!a.mark.alive || !io.finds(c, a.mark)) return false;
+          if (!a.mark.alive || !io.finds(c, a.mark.flight.position)) return false;
           io.aims(c, -1, a.mark.flight.position);
           if ((a.t -= dt) <= 1e-9) a.lines.push(io.line(c, a, -1, a.lies ? THREAD : BOLT));
           return true;
@@ -176,15 +176,15 @@ export function attacks(io) {
     spit: {
       tell: SPIT.light, lasts: SPIT.time, shuts: [], when: glides, loose: true, shares: GREENS,
       can: (c) => io.any(c, GREENS),
-      at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.nearest(c, i) !== null) >= 0,
-      begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.nearest(c, i) !== null); a.look = a.next = 0; },
+      at: (c, mark, taken) => io.free(c, GREENS, taken, (i) => io.nearest(c, i, SPIT.light) !== null) >= 0,
+      begin(c, a) { a.gun = io.free(c, GREENS, [], (i) => io.nearest(c, i, SPIT.light) !== null); a.look = a.next = 0; },
       step(c, a, dt) {
         const gun = c.arms.guns[a.gun];
         if (c.gone.has(GUNS[a.gun].name)) return false;
         a.t += dt;
         gun.lit = Math.min(1, a.t / SPIT.light);
-        if ((a.look -= dt) <= 1e-9) { a.look = SPIT.look; a.who = io.nearest(c, a.gun, SPIT.light - a.t); }
-        if (a.who?.alive) io.meets(c, a.gun, a.who.flight, SPIT, Math.max(0, SPIT.light - a.t), gun.to);
+        if ((a.look -= dt) <= 1e-9) { a.look = SPIT.look; a.who = io.nearest(c, a.gun); }
+        if (a.who?.alive) io.sprays(c, a.gun, a.who.flight, Math.max(0, SPIT.light - a.t));
         if (a.t < SPIT.light - 1e-9) return true;
         if ((a.next -= dt) <= 1e-9) { a.next += SPIT.every; io.spits(c, a); }
         return a.t < SPIT.light + SPIT.time;
@@ -243,8 +243,10 @@ export function createRogueGuns(world) {
       else inWorld(c, gun.to.copy(gun.own));
       return gun.to;
     },
-    /** Whether the lightning finds `mark`, or feels past where it is. */
-    finds: (c, mark) => mark.flight.position.distanceTo(c.flight.position) < BOLT.reach,
+    /** Where whoever flies `f` will be in `s` s. */
+    then: (f, s) => fore.at(f, s, _led),
+    /** Whether the lightning finds whoever is at `at`, or feels past there: now, or in `wait` s, as the ship flies on. */
+    finds: (c, at, wait = 0) => _then.copy(c.flight.position).addScaledVector(c.flight.velocity, wait).distanceTo(at) < BOLT.reach,
     /** Where the fire of gun `i` leaves it, laid on `at`, by its barrel `m`, into `out`. */
     muzzle: (c, i, at, out, m = 0) => inWorld(c, muzzleAt(i, m, c.fly.act, aimOf(i, inHers(c, at, _to), c.fly.act, _aim), out)),
     /** The first of guns `list` that is doing nothing, is not in `taken` and that `may(i)`: put in there; -1 for none. */
@@ -350,12 +352,14 @@ export function createRogueGuns(world) {
     },
     /** A shot from it, the Bloom's or that of the `navy` whose gun it is. */
     fires: (c, pos, vel, { navy = 'bloom', ...shot }) => sim.projectiles.spawn({ pos, vel, owner: 'enemy', damageKind: fireKind(navy), source: c.id, side: c.side, clearOf: c, ...shot, damage: shot.damage * sim.difficulty.damage }),
-    /** Whoever that it may hurt is nearest to it and within reach of gun `i`'s spit, its way there and to where they will be in `wait` s clear; null for nobody. */
-    nearest(c, i, wait = SPIT.light) {
+    /** Gun `i` laid on where its spit, loosed in `wait` s, meets whoever flies `f`; or, its way there not clear, on where they are. */
+    sprays(c, i, f, wait) { const { to } = c.arms.guns[i]; if (!io.clear(c, i, io.meets(c, i, f, SPIT, wait, to))) to.copy(f.position); },
+    /** Whoever that it may hurt is nearest to it and within reach of gun `i`'s spit, its way there clear, and with `wait` the way to where it would meet them so long from now; null for nobody. */
+    nearest(c, i, wait = null) {
       let who = null, near = SPIT.reach;
       const look = (e) => {
         const d = e.flight.position.distanceTo(c.flight.position);
-        if (d < near && io.clear(c, i, e.flight.position) && io.clear(c, i, io.meets(c, i, e.flight, SPIT, Math.max(0, wait), _side))) [who, near] = [e, d];
+        if (d < near && io.clear(c, i, e.flight.position) && (wait === null || io.clear(c, i, io.meets(c, i, e.flight, SPIT, wait, _side)))) [who, near] = [e, d];
       };
       if (sim.player.alive && world.sees(c)) look(sim.player);
       for (const w of sim.wing) if (w.alive) look(w);
@@ -458,7 +462,7 @@ export function createRogueGuns(world) {
           if (thread) a.strays = !io.sure(c, i, io.besides(c, f, out));
           return out.copy(io.aims(c, i, out, thread ? 0 : t));
         },
-        ok: fixed ? () => io.sure(c, i, fixed) : () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, a.mark)) : thread ? !a.strays : io.sure(c, i, gun.to)),
+        ok: fixed ? () => io.sure(c, i, fixed) : () => (shot?.phase === 'follow' ? c.fly.act >= 1 && a.mark.alive && (!bolt || io.finds(c, f.position)) : thread ? !a.strays : io.sure(c, i, gun.to)),
         fires: () => { a.struck = true; if (spec.speed) io.slug(c, shot, spec); emit({ type: 'sheath', what: 'strikes', attack: a.name, id: c.id, gun: i, time: Math.max(spec.burn, FLASH), pos: shot.from.clone(), ...whose(a) }); },
         hit: bolt ? (who) => shocked(who, c) : null,
       });
