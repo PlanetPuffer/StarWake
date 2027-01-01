@@ -1,8 +1,6 @@
 // The diving warship in the picture (src/render/diverview.js): stood where the sim has it, its warnings on it, and its end drawn as it happens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { Scene, Vector3 } from 'three';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
@@ -23,9 +21,8 @@ const { ATTACKS } = await import('../src/sim/diverattacks.js');
 const { SINKS } = await import('../src/sim/diverfight.js');
 const { beside, emptySea, strike, until } = await import('./diverkit.js');
 const { DT, controls } = await import('./simkit.js');
+const { madeBy } = await import('./madekit.js');
 
-setFlagsFromString('--expose_gc');
-const gc = runInNewContext('gc');
 const SUN = new Vector3(300, 800, 200), eye = new Vector3();
 
 /** The picture of `sim`, drawn as the game does: `step()` a step and its frame. */
@@ -152,16 +149,8 @@ test('drawn each frame it makes next to no garbage', () => {
   until(sim, () => sim.diver.attacks.spouts.length > 0, at);
   const far = eye.clone();
   for (let i = 0; i < 2000; i++) draw();
-  for (let i = 0; i < 6000; i++) view.sync(DT, sim.time, 'high', far); // until it is compiled at its best: some 930 bytes then, 1,600 before
-  let each = Infinity;
-  for (let k = 0; k < 12 && each >= 1500; k++) {
-    for (let i = 0; i < 300; i++) view.sync(DT, sim.time, 'high', far);
-    gc();
-    const was = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 200; i++) view.sync(DT, sim.time, 'high', far);
-    each = Math.min(each, (process.memoryUsage().heapUsed - was) / 200);
-  }
-  assert.ok(each < 1500, `${Math.round(each)} bytes a frame`);
+  const made = madeBy(() => view.sync(DT, sim.time, 'high', far));
+  assert.ok(made < 0.5, `${made} made a frame`);
   view.dispose();
 });
 
