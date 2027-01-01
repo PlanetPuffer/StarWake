@@ -120,6 +120,21 @@ test('it wears by the hull of that meeting: under fire for as long, one of half 
   HULLS.forEach((hull, i) => assert.ok(Math.abs(fought[i] * hull - fought[0]) < 1e-9 && fought[0] > UNDER_FIRE / 2 - 0.1, `${fought}`));
 });
 
+test('time under the kind its plates are against wears it by as much as they let through, till it is hit with another', () => {
+  const wears = (memory, ...kinds) => {
+    const { sim, c } = called(memory);
+    return kinds.map((kind) => {
+      assert.ok(shoot(sim, c, kind, behind(c)) > 0, 'it is hit');
+      const was = c.fly.fought;
+      run(sim, UNDER_FIRE / 2);
+      return c.fly.fought - was;
+    });
+  };
+  const [bare] = wears(back(2), 'energy'), [same, other, again] = wears(back(2, 'energy'), 'energy', 'kinetic', 'energy');
+  assert.ok(bare > UNDER_FIRE / 2 - 0.1, `${bare}`);
+  for (const [n, share] of [[same, PLATED], [other, 1], [again, PLATED]]) assert.ok(Math.abs(n / bare - share) < 0.01, `${n} of ${bare}, not ${share}`);
+});
+
 test('destroyed, it is done with, and its bounty grows by half of it for each escape, its parts paying what they did', () => {
   for (const [escapes, credits] of [[0, 240], [1, 360], [2, 480], [3, 600]]) {
     const { sim, c } = called(back(escapes)), told = [], was = sim.bounty;

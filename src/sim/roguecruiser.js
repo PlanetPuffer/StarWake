@@ -142,7 +142,7 @@ export function createRogueCruisers(world) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone, sector, payScale: 1,
-      ai: {}, harm: new Map(), back, hurtBy: { player: {}, wing: {} }, mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `hurtBy`: your side's harm to it, by kind; `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
+      ai: {}, harm: new Map(), back, hurtBy: { player: {}, wing: {}, last: null }, mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `hurtBy`: your side's harm to it, by kind, and the kind of the `last` hit; `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
       dmg: createDamageable({ hull: HULL * HULLS[back.escapes] * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -316,7 +316,7 @@ export function createRogueCruisers(world) {
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     fly.hurt = c.dmg.hull < TIRED * c.dmg.hullMax;
-    if (underFire(c)) tire(fly, dt, HULLS[c.back.escapes]);
+    if (underFire(c)) tire(fly, dt * plates(c, c.hurtBy.last), HULLS[c.back.escapes]); // time under what its plates are against wears it by what they let through
     stepFlight(fly, target, dt, around);
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another
