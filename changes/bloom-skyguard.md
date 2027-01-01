@@ -12,3 +12,5 @@
 
 - **The Bloom's soldiers get stuck behind a bulwark that walks, or are thrown aside by it, far less often.** They go round it by
   where it will be.
+- **What fights on the ground at your base no longer drives through each other.** The Bloom's soldiers, diggers and sky guards go round
+  your rocket carriers and repair rigs, wherever those have parked. A carrier or a rig brakes for whoever is on its way, and takes another way if he stays; of two that meet head on, one pulls aside.

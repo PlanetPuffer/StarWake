@@ -274,3 +274,21 @@ test('one who stands by the wall beside the gap is sent to a place he can walk s
   assert.ok(way.x.length > 0 && way.ends, 'there is a way round');
   for (let k = 0; k <= 20; k++) assert.ok(free(pack, p.x + ((out.x - p.x) * k) / 20, p.z + ((out.z - p.z) * k) / 20), `${k} of 20 on to ${out.x}, ${out.z}`);
 });
+
+test('they go round one of the base\'s that drives where it has parked across their way, and all get by', () => {
+  for (const [role, seed] of [['rocketcarrier', 1], ['repairrig', 1], ['rocketcarrier', 4]]) {
+    const sim = baseSim({ by: 'bloom', size: 'assault', base: BASES.full, sector: 5, seed }), still = () => { for (const e of sim.enemies) { if (!e.ofLanding && !e.grounded && !e.friendly) e.alive = false; if (e.friendly && e.grounded) e.stun = Infinity; } sim.step(DT, controls(sim)); sim.drainEvents(); };
+    const pack = () => sim.baseFight.packs.find((p) => p.all && p.far > 5 && p.end - p.far > 90 && p.bells.every((b) => b.climbs <= 0) && p.bells.filter((b) => b.ship.alive && !b.bulwark).length > 2);
+    for (let i = 0; i < 200 / DT && !pack(); i++) still();
+    const p = pack(), car = sim.enemies.find((e) => e.alive && e.friendly && e.role === role), { points, went } = p.way, i = went.findIndex((w) => w > p.far + 45);
+    assert.ok(p && car && i > 0);
+    const { x, z } = points[i], bells = p.bells.filter((b) => !b.bulwark && b.ship.alive);
+    for (const b of bells) b.ship.dmg.hull = b.ship.dmg.hullMax = 1e5;
+    car.flight.position.set(x, sim.terrain.surfaceAt(x, z) + car.plan.foot, z);
+    car.ai.drive.way.length = 0;
+    let near = Infinity;
+    for (let n = 0; n < 16 / DT; n++) { still(); for (const b of bells) near = Math.min(near, Math.hypot(b.ship.flight.position.x - x, b.ship.flight.position.z - z)); }
+    assert.ok(near > car.radius, `${role}, seed ${seed}: one came within ${near.toFixed(1)}`);
+    for (const b of bells) assert.ok(b.short < 14, `${role}, seed ${seed}: one is left ${b.short.toFixed(0)} behind`);
+  }
+});

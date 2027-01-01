@@ -282,15 +282,15 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         laid: [...laid.slice(0, first), ...runs.map((r) => la + ((lb - la) * r) / (off || 1)), ...laid.slice(then)],
       };
     },
-    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be, and how fast it turns (`turn`, radians a second, from x to z). */
+    /** Another step: where each body lies, one that comes out of its pod where it comes down, how far on one that walks is taken to be (but one that `yields`: that stops for whoever is before it), and how fast it turns (`turn`, radians a second, from x to z). */
     step(dt) {
       left = PLANS;
       for (let i = 0; i < solid.length; i++) {
-        const { ship, climbs, to, yaw, body } = solid[i], { position: p, velocity: v } = ship.flight, down = climbs > 0 && ship.alive ? to : p;
+        const { ship, climbs, to, yaw, body, yields } = solid[i], { position: p, velocity: v } = ship.flight, down = climbs > 0 && ship.alive ? to : p;
         body.comes = climbs > 0 && ship.alive; body.x = down.x; body.z = down.z;
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
         body.turn = dt > 0 ? (body.fx * fz - body.fz * fx) / dt : 0; body.fx = fx; body.fz = fz;
-        const goes = ship.alive && climbs === 0 ? v.x * body.fx + v.z * body.fz : 0;
+        const goes = ship.alive && climbs === 0 && !yields ? v.x * body.fx + v.z * body.fz : 0;
         body.goes = goes > STANDS ? goes : 0;
         body.nose = body.front + COMING * body.goes;
       }

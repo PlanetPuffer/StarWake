@@ -711,3 +711,7 @@ Weak pilots so win 77 in 100 assaults (74 on main) and 49 in 100 sieges (50 on m
 | main, without the guard | 71 | 64 | 33 | 46 |
 | with it, **as it is now** | 71 | 64 | 35 | 52 |
 
+**What drives for the base** (a rocket carrier, a repair rig) is a body the Bloom's ground units go round, as a bulwark is: where it stands, and where it is going to
+once it drives (as one that is still coming down), a square of 0.6 of its radius to each side; on its own spot it is none, since nobody comes there. It is never taken to be farther on than it is, as a
+bulwark that walks is, because it makes way: it brakes for whoever is across its way, 4 units short of him, and after 2 s lays another; of two that wait for each other the later one pulls aside at once
+(`givesWay`, `src/sim/groundcrew.js`; `crew`, `src/sim/packs.js`). Over 180 battles, before: seeds 51 and 167 had a digger in one; after: none stands in another.

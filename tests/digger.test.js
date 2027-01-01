@@ -300,6 +300,51 @@ test('it never stands in anything that stands, nor in another, a parked ship or 
   assert.ok(did.drills > 500 && did.out > 300 && did.inside > 500, JSON.stringify(did));
 });
 
+/** `role` of the base's, put at (x, z) as if it had driven there, for good. */
+function parked(sim, role, x, z) {
+  const e = sim.enemies.find((o) => o.alive && o.friendly && o.role === role);
+  e.flight.position.set(x, sim.terrain.surfaceAt(x, z) + e.plan.foot, z);
+  e.stun = Infinity;
+  e.ai.drive.way.length = 0;
+  e.dmg.hull = e.dmg.hullMax = 1e5;
+  return e;
+}
+
+test('it goes round what drives for the base where that has parked across its way, and does not come up under it', () => {
+  for (const role of ['rocketcarrier', 'repairrig']) {
+    const sim = assault({ seed: 1, base: BASES.full }), b = first(sim, 'rolls'), { points, went } = b.pack.lane, i = went.findIndex((w) => w > b.far + 20);
+    alone(sim, b);
+    b.ship.dmg.hull = b.ship.dmg.hullMax = 1e5;
+    const car = parked(sim, role, points[i].x, points[i].z);
+    let near = Infinity, past = false;
+    fly(sim, 9, () => { if (b.phase !== 'thrown') near = Math.min(near, flat(at(b), car.flight.position)); past ||= b.far > went[i] + 12 || b.phase === 'under'; return b.ship.under; });
+    assert.ok(near > car.radius && past, `${role}: ${near.toFixed(1)} off it, ${b.phase}`);
+  }
+  const base = baseWith({ i6: 'repairrig' }, { free: false }), then = assault({ seed: 1, base }), { x, z } = at(first(then, 'rises'));
+  const sim = assault({ seed: 1, base }), b = first(sim, 'under'), { flight: { position: on }, radius } = parked(sim, 'repairrig', x, z);
+  fly(sim, 30, () => b.phase === 'rises');
+  assert.ok(b.phase === 'rises' && flat(at(b), on) > radius + DIGGER.radius, `up ${flat(at(b), on).toFixed(1)} off it`);
+});
+
+test('a rig of the base that drives at one that stands still stops, and gets by it', () => {
+  const sim = assault({ seed: 1, base: BASES.full }), b = first(sim, 'goes'), p = at(b).clone(), rig = sim.enemies.find((e) => e.alive && e.friendly && e.role === 'repairrig');
+  alone(sim, b);
+  b.ship.stun = Infinity;
+  b.ship.dmg.hull = b.ship.dmg.hullMax = 1e5;
+  let from = null;
+  for (let k = 0; k < 16 && !from; k++) { const a = (k * Math.PI) / 8, free = [-40, -30, -20, -10, 10, 20].every((d) => sim.terrain.open(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 5)); if (free) from = a; }
+  assert.ok(from !== null, 'there is room for it');
+  const x = p.x - Math.sin(from) * 40, z = p.z - Math.cos(from) * 40;
+  rig.flight.position.set(x, sim.terrain.surfaceAt(x, z) + rig.plan.foot, z);
+  Object.assign(rig.ai, { mode: 'go', patient: sim.standing.find((s) => s.stand.kind === 'tower') });
+  rig.ai.patient.dmg.hull *= 0.5;
+  rig.ai.drive.way.push({ x: p.x + Math.sin(from) * 20, z: p.z + Math.cos(from) * 20 });
+  let near = Infinity, fast = 0;
+  fly(sim, 8, () => { near = Math.min(near, flat(at(b), rig.flight.position)); fast = Math.max(fast, rig.flight.velocity.length()); });
+  assert.ok(fast > 15 && near > 0.75 * (rig.plan.radius + b.ship.plan.radius), `${near.toFixed(1)} off it, ${fast}`);
+  assert.ok(flat(rig.flight.position, { x, z }) > 15 || rig.ai.drive.way.length === 0, 'it does not stand before it for good');
+});
+
 test('what it does a second is what three soldiers do, and no building that stood whole falls to it within six', () => {
   const [a, z] = BELL_FIRE.every, three = (3 * BELL_FIRE.damage) / ((a + z) / 2);
   assert.ok(DIGGER.harm <= three * 1.02 && DIGGER.harm > three * 0.9, `${DIGGER.harm} to ${three}`);

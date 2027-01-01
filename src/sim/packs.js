@@ -3,11 +3,12 @@
 // wall in its way down, goes in, and goes for what its job is; whoever hurts it from within reach is turned on, and whoever
 // flies too near. basepods.js sets them down; the lanes, the jobs and what there is to shoot at are basevehicles.js's.
 import { Vector3 } from 'three';
-import { offWall } from '../gen/baseplan.js';
+import { SPOTS, offWall } from '../gen/baseplan.js';
 import { shipGap } from './boss.js';
 import { openAt } from './basevehicles.js';
 import { DIGGER, createDiggers } from './digger.js';
 import { BULWARK, LOST, RACKS_OF, VOLLEY, createBulwarks, outOf } from './bulwark.js';
+import { footOf } from './groundcrew.js';
 import { hypot2 } from './hypot.js';
 import { CLEAR, clearAt, createWays, noWay, onto } from './packway.js';
 import { SKYGUARD, createSkyguards } from './skyguard.js';
@@ -44,6 +45,21 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   const packs = [], list = [], wrecks = [], solid = [], { marks, closes, lane: laneOf } = ground;
   const garage = Boolean(ground.ways[0].garage), high = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (pack) => pack.section?.alive ? pack.section : null;
+  /** What drives for the base, each a body as broad as it is long that makes way for others (`yields`): where it stands, and where it is going to. `cars`: those there are to go round now; on its own spot one is not, nobody comes there. */
+  const crew = marks.filter(({ e }) => e.ai?.drive).map(({ e, at }) => {
+    const r = footOf(e), body = () => ({ x: 0, z: 0, fx: 0, fz: -1, half: r, front: r, stern: r, nose: r, goes: 0, turn: 0, comes: false });
+    return { spot: SPOTS.find((o) => o.id === at), stands: { ship: e, climbs: 0, to: null, yaw: 0, yields: true, body: body() }, comes: { ship: e, climbs: 1, to: { x: 0, z: 0 }, yaw: 0, yields: true, body: body() } };
+  });
+  const cars = [];
+  function carsNow() {
+    cars.length = 0;
+    for (let i = 0; i < crew.length; i++) {
+      const { spot, stands, comes } = crew[i], { way } = stands.ship.ai.drive, p = stands.ship.flight.position, to = way.at(-1);
+      if (!stands.ship.alive) continue;
+      if (!spot || to || hypot2(p.x - spot.x, p.z - spot.z) > 1) cars.push(stands);
+      if (to) { comes.to.x = to.x; comes.to.z = to.z; cars.push(comes); }
+    }
+  }
 
   /** The place `far` along `lane` from its start, near its point `i`, into `_p`, and the way across it there. */
   function along(lane, far, i) {
@@ -60,7 +76,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   const haltsAt = ({ way, lane, halt }) => onto(way.laid, way.went, lane.went[lane.breach]) - halt;
   const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
   const bulwarks = createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole });
-  const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, lane: along, whole, ways, rng: rng.fork('diggers') });
+  const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, cars, lane: along, whole, ways, rng: rng.fork('diggers') });
   const skyguards = createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */
   const leadOf = (pack) => pack.bells.find((b) => b.bulwark && b.ship.alive && !b.off) ?? null;
@@ -99,7 +115,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   function skirts(pack) {
     pack.looks = sim.time + LOOK;
     if (whole(pack)) return;
-    const stands = [...wrecks, ...list.filter((b) => b.bulwark && b.climbs === 0).map((b) => bulwarks.standOf(b)).filter(Boolean)];
+    const stands = [...wrecks, ...cars, ...list.filter((b) => b.bulwark && b.climbs === 0).map((b) => bulwarks.standOf(b)).filter(Boolean)];
     const front = pack.bells.reduce((most, b) => (b.bulwark || b.digger || b.skyguard || !b.ship.alive ? most : Math.max(most, aheadOf(pack, b))), 0);
     const way = stands.length > 0 ? ways.skirts(pack, pack.way, pack.far, front, (far) => along(pack.way, far, 0), stands) : null;
     if (way) {
@@ -341,9 +357,11 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { const [b] = list.splice(i, 1); if (b.skyguard) skyguards.dies(b); if (b.bulwark || b.skyguard) { Object.assign(b, { lost: sim.time, lies: inOpen(b) ? LOST.lies : LOST.short }); wrecks.push(b); } else if (b.digger) diggers.dies(b); }
       for (let i = wrecks.length - 1; i >= 0; i--) if (sim.time - wrecks[i].lost > wrecks[i].lies + 0.7 * LOST.sinks) wrecks.splice(i, 1);
-      solid.length = 0; // (the bulwarks and sky guards there are to go round)
+      solid.length = 0; // (the bulwarks, the sky guards and what drives for the base: there are those to go round)
       for (const b of list) if (b.bulwark || b.skyguard) solid.push(b);
       for (const b of wrecks) solid.push(b);
+      carsNow();
+      for (const b of cars) solid.push(b);
       ways.step(dt);
       for (const pack of packs) {
         drive(pack, dt);
