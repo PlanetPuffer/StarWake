@@ -371,9 +371,9 @@ export function createMix(ctx, destination) {
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
      * alone, or in an `ending` or a `pause` the music's and the dock's; for an example on the settings page the `music`'s alone, or a
-     * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
+     * list of buses; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard. `over`: the time constant of the turn.
      */
-    hear(volume, what, atOnce = false) {
+    hear(volume, what, atOnce = false, over = TURN) {
       gains = volume;
       const whole = ['play', 'ending', 'pause'].includes(what), music = whole || what === 'music', open = { music, recorded: music, dock: whole || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
@@ -383,11 +383,13 @@ export function createMix(ctx, destination) {
           if (atOnce) {
             input.gain.cancelScheduledValues(0);
             input.gain.setValueAtTime(to, ctx.currentTime);
-          } else if (to !== (bus.set.get(input) ?? BUSES[name].level)) input.gain.setTargetAtTime(to, ctx.currentTime, TURN);
+          } else if (to !== (bus.set.get(input) ?? BUSES[name].level)) input.gain.setTargetAtTime(to, ctx.currentTime, over);
           bus.set.set(input, to);
         }
       }
     },
+    /** Every bus down to nothing, `over` its time constant; what is heard after it (`hear`) comes up again, and the rest sinks on. */
+    sink(over) { this.hear(gains, null, false, over); },
     /** Sounds playing at `t` on bus `name`, or over every bus but the music's two. */
     playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (KINDS.music.buses.includes(bus) ? n : n + count(b, t)), 0)),
     /**

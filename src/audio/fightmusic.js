@@ -206,6 +206,8 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     leaving.push({ fight, end });
     now = null;
   }
+  /** How a fight called off goes out: s, and what is left. */
+  const wayOut = () => (told.over ? PARTED.map(([n, left]) => [n * bars.bar, left]) : DROPPED);
   /** The fight playing falls from `t` by `way`. */
   function drop(t, way) {
     now.all.sink(t, way.map(([s, left]) => [t + s, left]));
@@ -273,8 +275,8 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     },
     /** Whether what plays in calm space is to be gone at `clock`: from a fight's first note to just before its last chord. What is asked for after that comes a bar after the chord. */
     holds: (clock) => (now ? clock >= now.since : clock < holdsTill),
-    /** The seconds from `clock` till every fight left is silent. */
-    left: (clock) => leaving.reduce((most, { end }) => Math.max(most, end - clock), 0),
+    /** The seconds from `clock` till every fight left is silent, or called off. */
+    left: (clock) => leaving.reduce((most, { end }) => Math.max(most, end - clock), now && !told.pack ? SEAM + wayOut().at(-1)[0] : 0),
     /** Whether a fight's music cannot start: a sound it starts with would not be unpacked. */
     broken: () => Boolean(told.pack && !now && firstOf(told.pack).some((s) => s.failed)),
     /** Lays out and starts all that is due; asked every few ms, whatever plays, `clock` the context's time. */
@@ -283,7 +285,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       ranAt = clock;
       if (slept) cold = true;
       else if (!wanted && !now) cold = false;
-      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : told.over ? PARTED.map(([n, left]) => [n * bars.bar, left]) : DROPPED);
+      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : wayOut());
       if (told.pack !== asked) {
         asked = told.pack;
         if (!now) tidy();

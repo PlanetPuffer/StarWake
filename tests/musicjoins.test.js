@@ -309,6 +309,39 @@ test('a run left from its pause: the music sinks over a second and a half, then 
   assert.ok(game.calm(from + 11) > 0.1);
 });
 
+test('a dock\'s sound as a run is left from its pause: the music sinks on under it, with no cut, and the sound sleeps after both', async (t) => {
+  for (const wait of [0, 0.1, 0.4, 1]) {
+    const game = await fighting(t), { audio, to, ctx, fight, timer } = game, was = `${wait} s in`;
+    audio.pause();
+    await to(48);
+    audio.suspend();
+    if (wait) await to(48 + wait);
+    audio.buy();
+    await to(49.7);
+    const left = Array.from({ length: 33 }, (_, i) => fight(48 + i * 0.05));
+    assert.ok(left[10] > 0.05 * left[0] && left.at(-1) < 0.01 * left[0], `${was}: ${left}`);
+    assert.ok(left.every((v, i) => !i || (v <= left[i - 1] + 1e-9 && left[i - 1] - v < 0.25 * left[0])), `${was}: cut, or up again: ${left}`);
+    timer.pass();
+    await to(50);
+    timer.pass();
+    await new Promise(setImmediate);
+    assert.equal(ctx.state, 'suspended', was);
+    assert.equal(timer.timers.length, 0, `${was}: the music's timer runs on`);
+  }
+});
+
+test('an attack on your base keeps the band: its waves play no recorded fight, and its last breath no chord of one', async (t) => {
+  const game = await flown(t, { fights: true }), { audio, to, fight, band, chords } = game;
+  await to(20);
+  audio.setScene({ ...WAVE, base: true });
+  await to(45);
+  for (let at = 21; at < 45; at += 0.5) assert.ok(fight(at) === 0, `the recorded fight at ${at}`);
+  assert.ok(Array.from({ length: 40 }, (_, i) => band(30 + i / 10)).some((v) => v > 0), 'nothing played');
+  audio.setScene(CALMLY);
+  await to(70);
+  assert.deepEqual(chords(), []);
+});
+
 test('the fight\'s pack not there as a fight starts, or its sounds not to be unpacked: the band plays all of that fight', async (t) => {
   let come;
   const late = await flown(t, { answer: (file) => (file === FIGHT.file ? new Promise((r) => { come = () => r(there(file)); }) : there(file)) });

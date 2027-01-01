@@ -81,6 +81,18 @@ test('up a level a bar, a fill running into the upper two, the top one with its 
   whole(s, 'up and down');
 });
 
+test('called off, a fight says at once how long it still takes to go out, before it is next laid out: what comes in another key waits for it', async () => {
+  for (const over of [false, true]) {
+    const { fight } = await play(at(20), fightAt(3)), clock = at(20);
+    assert.equal(fight.left(clock), 0);
+    fight.tell(null, 0, false, false, over);
+    const said = fight.left(clock);
+    near(said, over ? 2 * BAR : 1.5, 0.1, `over: ${over}`);
+    fight.run(clock);
+    near(fight.left(clock), said, 0.001, 'and it is so');
+  }
+});
+
 test('the tune comes in on a phrase\'s start whenever it is asked for, and every layer on a bar', async () => {
   for (let i = 0; i < 16; i++) {
     const s = await play(at(30), (t, g) => { g.pack = t >= at(6.5); g.level = t >= at(8.2 + i * 0.53) ? 4 : 0; }), b = onset(s, 'fight:tune', 6);

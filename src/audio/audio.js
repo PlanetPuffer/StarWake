@@ -26,7 +26,7 @@ import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { createPacks } from './packs.js';
 import { createBars } from './recorded.js';
-import { SECTOR, ordinary, partOf } from './score.js';
+import { SECTOR, calmly, ordinary, partOf } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { CALM, FIGHT, createTurns } from './turns.js';
@@ -104,7 +104,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     const wakes = Boolean(sound && heard && !hidden), leaves = awake !== null && !wakes;
     if (!leaves) sound?.hear(gains, heard, wakes && awake === null); // what was heard falls asleep as it was
     if (wakes) {
-      if (awake === null) sound.setScene(scene); // forgotten where it sank
+      if (heard !== 'dock' && (awake === null || awake === 'dock')) sound.setScene(scene); // forgotten where it sank, and no menu's sound brings it back
       sound.dim(heard === 'pause');
       sound.wake(gains.music > 0 && (heard === 'play' || heard === 'pause'));
     } else sound?.sleep(leaves, awake === 'pause' && !hidden && !paged && gains.music > 0);
@@ -305,7 +305,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
   let since = null, rested = Infinity; // from when its pack has been waited for; the seconds flown since the last fight was heard
   let paused = false, taken = 0;       // whether the game stands still; when this was last settled
   let heat = 0, hurt = false;          // how hot the fight is (heat.js), and whether your hull is nearly gone
-  const isQuiet = () => asked?.scene === 'sector' && !ordinary(asked);
+  const isQuiet = () => calmly(asked);
   const settleBattle = (to) => { [battle, won] = [to, false]; };
   /** Whether the recorded fight has what is asked for: an ordinary fight, and the breaths between its waves. Won, or after longer, it ends on its chord. */
   function fightHasIt(clock) {
@@ -362,7 +362,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
     else if (stretch === 'pack' && band.resting(clock)) calm.play(packs.of(music.piece));
     calm.run(clock);
   };
-  let stopTicking = null, falling = null; // cancels the music's timer; and the sleep that follows a fade, kept till it wakes
+  let stopTicking = null, falling = null, sinking = null; // cancels the music's timer; the sleep that follows a fade, till it sleeps or wakes; and the end of music left to sink, whatever wakes the rest
 
   // What is held leads through here to your bus, as loud as the level it `follows` (volume.js: the bus of that kind).
   const helds = new Map();
@@ -623,12 +623,12 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
     else recipe.play(kit, t, out, a, b);
   }
   return {
-    /** What is heard (mix.js `hear`). */
+    /** What is heard (mix.js `hear`): `atOnce`, waking, if it slept and was not still on its way there. */
     hear(gains, what, atOnce) {
       const on = BAKED_BUSES.some((bus) => gains[bus] > 0);
       if (on && !effects) shelf.want([...new Set([...carried, ...expected, ...ORDER])]);
       effects = on;
-      mix.hear(gains, what, atOnce);
+      mix.hear(gains, what, atOnce && !falling);
     },
     carry(recipes) {
       carried = recipes;
@@ -655,18 +655,23 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
       falling?.();
       falling = null;
       ctx.resume().catch(NOOP);
-      if (plays && music) stopTicking ??= every(queue, MUSIC_TICK);
-      else this.still();
+      if (plays && music) {
+        sinking?.();
+        sinking = null;
+        stopTicking ??= every(queue, MUSIC_TICK);
+      } else if (!sinking) this.still();
     },
     /** Suspended, `heard` till now once it has faded. Asked whatever the context says it is: one just made is not yet running, but will be. */
     sleep(heard = false, sinks = false) {
-      const suspend = () => { this.still(); ctx.suspend().catch(NOOP); };
+      const suspend = () => { falling = null; this.still(); ctx.suspend().catch(NOOP); };
       if (heard && sinks) { // the music goes as where nothing is asked for, under a slow fade
         asked = null;
-        mix.fade(ctx.currentTime, SINKS);
+        mix.sink(SINKS);
+        sinking = later(() => { sinking = null; this.still(); }, SINK);
         falling = later(suspend, SINK);
       } else if (heard) {
         this.fade(FALL_ASLEEP);
+        mix.sink(FALL_ASLEEP); // and its buses, so that what wakes it on its way finds them falling
         falling = later(suspend, SLEEP_AFTER);
       } else if (!falling) suspend();
     },

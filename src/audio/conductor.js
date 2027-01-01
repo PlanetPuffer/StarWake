@@ -3,7 +3,7 @@
 import { TURNING_POINT } from '../sim/commander.js';
 import { bloomHeld } from '../sim/territory.js';
 import { createHeat } from './heat.js';
-import { BOSS_SCENES, DUEL, INCURSION, LAST, SECTOR, ordinary } from './score.js';
+import { BOSS_SCENES, DUEL, INCURSION, LAST, SECTOR, calmly, ordinary } from './score.js';
 
 const CLASH = 60;               // s into a fleet battle that its lines have met (the fleet war design, §3)
 const AHEAD = 0.2, LEVEL = 0.1; // of a hull bar: the capitals this far apart, one is winning; back within this, neither is
@@ -19,8 +19,6 @@ const hullUnder = ({ hull, hullMax, flesh = 0, fleshMax = 0 }, part) => hull + f
 /** Whether `state`, in `phase`, is a fight's, not the calm between them or the open gate. */
 const fought = (state, phase) => state !== null && (state.scene !== 'sector' || FIGHTS.includes(phase));
 
-/** Whether `state` is calm flight's, where the music has time for what is near. */
-const calmly = (state) => state?.scene === 'sector' && (state.stage === SECTOR.calm || state.stage === SECTOR.gate);
 const shipWithin = ({ flight, radius }, at, within) => flight.position.distanceTo(at) - radius <= within;
 /** Whether you are `within` so far of something great: a planet, the dead ship or a capital. On a planet's ground nothing is. */
 function byGreat({ plan, terrain, deadShip, capitals, player }, within) {
@@ -101,8 +99,8 @@ export function createConductor(audio) {
     }
     if (phase === 'formup' || (phase === 'duel' && !sim.duel.over)) return duel(sim);
     if (phase === 'wave' && bloomHeld(sim.territory)) return incursion(sim);
-    const stage = sectorStage(sim);
-    return state?.scene === 'sector' && state.stage === stage ? state : { scene: 'sector', stage };
+    const stage = sectorStage(sim), base = Boolean(sim.baseFight);
+    return state?.scene === 'sector' && state.stage === stage && Boolean(state.base) === base ? state : { scene: 'sector', stage, ...(base && { base }) };
   }
   /** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
   const winner = (sim, was) => was.theirs ?? m.sides.get(sim.hurtYou.by) ?? null;

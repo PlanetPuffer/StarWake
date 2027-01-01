@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createConductor } from '../src/audio/conductor.js';
-import { DUEL, INCURSION, LAST, SECTOR } from '../src/audio/score.js';
+import { DUEL, INCURSION, LAST, SECTOR, ordinary } from '../src/audio/score.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
 import { sectionOf } from '../src/sim/capitalraid.js';
@@ -41,6 +41,17 @@ test("a sector's own band follows its waves, and is calm between them", () => {
   assert.equal(stage({ waveTotal: 1 }), SECTOR.last);
   for (const phase of ['arrive', 'breather', 'boss', 'surface', 'warped', 'free']) assert.equal(stage({ phase }), SECTOR.calm, phase);
   assert.equal(stage({ phase: 'gate' }), SECTOR.gate);
+});
+
+test('an attack on your own base is no ordinary fight, in space or on its ground: the band has it, and its heat is not asked for', () => {
+  const baseFight = { over: null }, there = [{ id: 3, alive: true, side: 'rogue', attacker: true }];
+  for (const more of [{}, { phase: 'defend', waveIndex: 1, enemies: there }]) {
+    const own = follow(), { look } = follow();
+    assert.ok(ordinary(own.at(sector(more))));
+    const said = look(sector({ ...more, baseFight })), [[, state]] = only(said, 'setScene');
+    assert.ok(!ordinary(state) && state.stage === SECTOR.first, JSON.stringify(state));
+  }
+  assert.equal(follow().at(sector({ phase: 'breather', baseFight })).stage, SECTOR.calm);
 });
 
 test('something great near in calm flight is told once, and a flight along its edge does not flicker', () => {
