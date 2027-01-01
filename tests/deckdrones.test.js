@@ -1,8 +1,10 @@
 // The drones of the Compact's destroyer (docs/superpowers/specs/2026-12-31-destroyers-design.md, §5, C5): out of the racks, in their places, their fire, the racks filling.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
-import { DRONES, createRacks, risen } from '../src/sim/deckdrones.js';
+import { DRONES, createRacks, letsOut, risen, stepRacks } from '../src/sim/deckdrones.js';
 import { BOXES } from '../src/sim/destroyer.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -197,5 +199,57 @@ test('six are drawn in the racks and as many when three are out, none in an empt
   assert.equal(hulls(), 7, 'dark and adrift');
   view.off(of, 'rack-l');
   assert.equal(hulls(), 7, 'its rack torn off, they go along');
+  view.dispose();
+});
+
+/** The least bytes a go `each()` leaves on the heap, warmed up. */
+function bytes(each, goes = 4000) {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  for (let i = 0; i < 3 * goes; i++) each();
+  let least = Infinity;
+  for (let k = 0; k < 8; k++) {
+    gc();
+    const was = process.memoryUsage().heapUsed;
+    for (let i = 0; i < goes; i++) each();
+    least = Math.min(least, (process.memoryUsage().heapUsed - was) / goes);
+  }
+  return least;
+}
+/** What one drone may leave a go: the numbers three hands back (16 bytes each), and less than one new Vector3 (96). */
+const NUMBERS = 90;
+/** A ship and its racks by themselves, all six let out at someone 260 off. */
+function sixOut() {
+  const flight = () => ({ position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }), mark = flight();
+  mark.position.set(0, 60, 260);
+  const ship = { id: 1, side: 'compact', flight: flight(), pieces: { list: [] }, plates: [], attacks: { racks: createRacks() } };
+  for (const name of ['rack-r', 'rack-l']) ship.pieces.list.push({ name, off: false });
+  const io = {
+    shots: 0, draw: () => 0.5, close: () => true, glows() {}, leaves() {}, nearest: () => mark, clear: () => true, shoots() { io.shots++; },
+    leads: (from, at, vel, speed, out) => out.copy(at), drone: (of, at, q) => ({ alive: true, stun: 0, flight: { position: at.clone(), quaternion: q.clone(), velocity: new Vector3() } }),
+  };
+  for (let i = 0; i < 2; i++) { letsOut.starts(ship, mark, io); while (!letsOut.step(ship, mark, DT, io)); }
+  return { ship, io, out: ship.attacks.racks.list.flatMap((r) => r.out) };
+}
+
+test('a step of the racks with all six out, flying, aiming and firing, makes nothing new', () => {
+  const { ship, io, out } = sixOut();
+  assert.equal(out.length, 6);
+  const each = bytes(() => stepRacks(ship, DT, io));
+  assert.ok(out.every((e) => e.deck.there) && io.shots > 100, 'they fired');
+  assert.ok(each < 6 * NUMBERS, `${each} bytes a step`);
+});
+
+test('a frame of their picture, three hung, three out and one adrift, makes nothing new', () => {
+  const view = createDestroyers(new Object3D(), new Vector3(1, 0, 0)), eye = new Vector3(0, 0, 200), { ship, io, out } = sixOut();
+  ship.attacks.racks.list[1].full = true;
+  view.stand(ship);
+  const poses = out.slice(0, 4).map((e) => view.drone(e)), racks = () => view.drones.update(1e-6, eye);
+  view.droneEnds(poses[3], false);
+  stepRacks(ship, DT, io);
+  racks();
+  assert.equal(view.drones.drawn, 7);
+  const each = bytes(racks);
+  assert.ok(each < 7 * NUMBERS, `${each} bytes a frame`);
   view.dispose();
 });

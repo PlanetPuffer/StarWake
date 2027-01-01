@@ -9,6 +9,7 @@ import { WRECK_LIFE, droneLights, hullMaterial, lightsMaterial } from './swarmlo
 
 const MOST = 36;         // drawn at once: six of a ship, and what is adrift of the ones before
 const NEAR = 400;        // the nearest of them closer than this, they are drawn whole (the hull's own, farther out, is always plain by then)
+const FLASH = 0.9;       // how wide the light at its muzzle grows as it is about to fire (a Swarm drone's is 1.7: six of these hang side by side)
 const RISE = 9;          // how far inside the hull a new one starts
 const LAMPS = { idle: 0.35, warns: 0.8, warms: 2 }; // how lit its gun is, how long before a shot it brightens (s), and how fast a new one's light (a second)
 const ADRIFT = { lasts: 16, fades: 2, spin: 0.35 }; // one gone dead tumbles so long (s), shrinking over its last
@@ -34,8 +35,8 @@ export function createDeckDrones(root) {
       for (const [name, a] of Object.entries(built.geometry.attributes)) g.setAttribute(name, a);
       return g.setIndex(built.geometry.index).setAttribute('light', light).setAttribute('broken', broken);
     });
-    const points = droneLights().setAttribute('light', light);
-    const hulls = new THREE.InstancedMesh(shapes[0], hullMaterial(DECK_PAINTS, DECK_PAINTS.lamp), MOST), lights = new THREE.InstancedMesh(points, lightsMaterial(DECK_PAINTS.fire, DECK_PAINTS.lamp), MOST);
+    const points = droneLights(FLASH).setAttribute('light', light);
+    const hulls = new THREE.InstancedMesh(shapes[0], hullMaterial(DECK_PAINTS, DECK_PAINTS.lamp), MOST), lights = new THREE.InstancedMesh(points, lightsMaterial(DECK_PAINTS.fire, DECK_PAINTS.lamp, LAMPS.idle), MOST);
     lights.instanceMatrix = hulls.instanceMatrix;
     hulls.name = 'deck drones';
     lights.name = 'deck drone lights';
@@ -69,8 +70,9 @@ export function createDeckDrones(root) {
     if (h.up <= 0) return;
     const shrunk = object.scale.x / h.size;
     _q.copy(object.quaternion).multiply(OUT[h.r]);
-    for (const [x, y, z] of DRONES.cells) {
-      _at.set((x - RISE * (1 - h.up)) * SIDES[h.r], y, z).sub(h.from).multiplyScalar(shrunk).applyQuaternion(object.quaternion).add(object.position);
+    for (let i = 0; i < DRONES.cells.length; i++) { // (by number: taken apart in a `for of` each leaves its iterators behind)
+      const cell = DRONES.cells[i];
+      _at.set((cell[0] - RISE * (1 - h.up)) * SIDES[h.r], cell[1], cell[2]).sub(h.from).multiplyScalar(shrunk).applyQuaternion(object.quaternion).add(object.position);
       put(_at, _q, shrunk, h.lit, 0, h.lit / LAMPS.idle > 1 ? 1 : h.lit / LAMPS.idle, 0, 0, eye);
     }
   }

@@ -3567,12 +3567,12 @@ const DESTROYER_SHOT = (name, ships, [eye, at, fov = 40], { beside = null, quali
   return '${name}';
 })()` }, { shot: name }];
 /**
- * A navy's destroyer as its debug `key` brings it into a fight (the Hegemony's by Tab+F2, the Compact's by Tab+F4), flown by the sim round you, who stand where you are put: moments of what it does,
+ * A navy's destroyer as its debug `key` brings it into a fight (the Hegemony's by Tab+F2, the Compact's by Tab+F4) in a sector of `star`, flown by the sim round you, who stand where you are put: moments of what it does,
  * each `[name, page code done first, seconds stepped (or 'until ...', page code), eye, at, fov]`, seen from your seat (`eye` null) or from `eye`, both in its own frame.
  * In the page code `c` is the sim's ship, `put(x, y, z)` stands you there off it in its frame, `hit(at, out, damage)` a shot of yours landing at `at` of its hull from `out`, and `still` true holds it in place as it is.
  */
-const DESTROYER_FLIES = (moments, key = 'Tab+F2') => [
-  { call: JUMP(6, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
+const DESTROYER_FLIES = (moments, key = 'Tab+F2', star = 'corona') => [
+  { call: JUMP(6, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(star, 4242) }), '!starwake.sim.home') },
   { call: `(() => { const sim = starwake.sim; sim.invincible = true; sim.killAllEnemies(); starwake.advance(1); document.getElementById('hud').style.display = 'none'; return 'alone'; })()` },
   { key, until: "starwake.sim.enemies.some((e) => e.role.startsWith('destroyer')) || new Promise((ok) => setTimeout(() => ok(starwake.sim.enemies.some((e) => e.role.startsWith('destroyer'))), 4000))", max: 3 },
   { call: `(() => {
@@ -3580,7 +3580,7 @@ const DESTROYER_FLIES = (moments, key = 'Tab+F2') => [
     const c = sim.enemies.find((e) => e.role.startsWith('destroyer')); if (!c) return 'FAIL: it did not come';
     window.__d = { c, stood, V,
       step() {
-        for (const e of sim.enemies) if (e.alive && e !== c && e !== this.friend) e.alive = false;
+        for (const e of sim.enemies) if (e.alive && e !== c && e !== this.friend && e.role !== 'deckdrone') e.alive = false;
         if (this.flee) { const side = new V(1, 0, 0).applyQuaternion(c.flight.quaternion); stood.addScaledVector(side, this.flee / 60); }
         if (this.met) this.inTheWay();
         f.velocity.set(0, 0, 0); f.position.copy(stood); f.quaternion.setFromRotationMatrix(new M().lookAt(stood, c.flight.position, up)); sw.aim.reset(f.quaternion);
@@ -3603,6 +3603,12 @@ const DESTROYER_FLIES = (moments, key = 'Tab+F2') => [
         const to = new V(...at).applyQuaternion(c.flight.quaternion).add(c.flight.position), way = new V(...out).applyQuaternion(c.flight.quaternion);
         c.dmg.shield = 0; c.dmg.hull = damage > 1e4 ? c.dmg.hull : c.dmg.hullMax;
         sim.projectiles.spawn({ pos: to.addScaledVector(way, 30), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+      },
+      /** The Compact's drones that are out, and a shot of yours into each. */
+      drones: () => sim.enemies.filter((e) => e.alive && e.role === 'deckdrone'),
+      downs() {
+        for (const { flight } of this.drones()) sim.projectiles.spawn({ pos: flight.position.clone().add(new V(0, 20, 0)), vel: new V(0, -900, 0).add(flight.velocity), damage: 99, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id });
+        return !this.drones().length;
       },
       look(eye, at, fov) {
         if (!eye) return;
@@ -5464,6 +5470,29 @@ export const SCENARIOS = {
       ...RADAR('02-radar-jammed', 3000), ...RADAR('03-radar-jammed-half-a-second-on', 3500), SMALL,
       ...SHOTS(['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 4]),
       ...RADAR('05-radar-clear', 0), SMALL];
+    },
+  },
+  'destroyer-drones': {
+    describe: "the Compact's destroyer's drones (add --gpu --sheet): hung in their racks, a rack warning, three on their way out, six at their places, one near by from its side and its front, one firing at you from your seat, the racks empty, the new ones coming up, and the ship dead with its drones dark and adrift",
+    steps: () => {
+      const RACK = [[74, 14, -8], [26, -1, 11], 38], DRONE = '__d.frame = { position: __d.one.flight.position, quaternion: __d.one.flight.quaternion, up: new V(0, 1, 0) }';
+      return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([
+        ['01-racks-full', 'c.attacks.rest = 999; put(0, 60, -900)', 4, ...RACK],
+        ['02-warns', 'c.attacks.rest = 0; c.attacks.turnback.wait = 999; put(230, 40, -60)', 'c.attacks.racks.at >= 0 && c.attacks.racks.t < 0.05', ...RACK],
+        ['03-leaves', '', '__d.drones().length && __d.drones()[0].deck.way > 30', ...RACK],
+        ['04-on-their-way', '', '__d.drones()[0].deck.way > 52', [95, 45, 75], [40, 0, 11]],
+        ['05-six-at-their-places', '', '__d.drones().filter((e) => e.deck.there).length === 6', [190, 130, 250], [0, 0, 0], 62],
+        ['06-one-from-its-side', `__d.one = __d.drones()[0]; ${DRONE}`, '__d.one.deck.next > 1 && __d.one.deck.next < 1.5', [13, 4, -3], [0, 0, 0]],
+        ['07-one-from-its-front', '', 0.02, [4, 3, -13], [0, 0, 0]],
+        ['08-fires-at-you', "__d.frame = null; { const at = __d.one.deck.place.clone().applyQuaternion(c.flight.quaternion.clone().invert()).multiplyScalar(1.5); put(at.x, at.y, at.z); } document.getElementById('hud').style.display = ''", '__d.one.deck.next > 2.9 && __d.one.deck.next < 3.1'],
+        ['09-racks-empty', "document.getElementById('hud').style.display = 'none'", 0.02, ...RACK],
+        // All six shot down; you away, so that the new ones stay in.
+        ['10-new-ones-start', 'put(0, 60, -900)', '__d.downs() && c.attacks.racks.list[0].t > 17.5', ...RACK],
+        ['11-new-ones-half-up', '', 'c.attacks.racks.list[0].t > 18.5', ...RACK],
+        ['12-they-sit', '', 'c.attacks.racks.list[0].full', ...RACK],
+        ['13-ship-dead', 'put(230, 40, -60)', "(__d.died ||= __d.drones().length >= 3 && __d.drones().every((e) => e.deck.there) && (hit([0, 0, 0], [1, 0, 0], 1e6), true)) && !c.alive && (__d.out = (__d.out ?? 0) + 1) > 60", [190, 90, 170], [30, 0, 0], 55],
+        ['14-adrift', '', 3, [190, 90, 170], [30, 0, 0], 55],
+      ], 'Tab+F4', 'belt')];
     },
   },
   'destroyer-salvo': {

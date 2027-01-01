@@ -107,13 +107,13 @@ function lightsOf(lights) {
   return g;
 }
 const pods = ({ x, y, z, r }, wide, long) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([a, b]) => [[STREAK, [a * x, b * y, z - 0.1], r * 0.9, long], [GLOW, [a * x, b * y, z], r * wide]]);
-/** A drone's lights: its four engines and its gun. */
-export const droneLights = () => lightsOf([...pods(DRONE_POD, 2.4, 6), [HOT, [0, 0, -DRONE_GUN], 1.7]]);
+/** A drone's lights: its four engines and its gun, `gun` across as it fires. */
+export const droneLights = (gun = 1.7) => lightsOf([...pods(DRONE_POD, 2.4, 6), [HOT, [0, 0, -DRONE_GUN], gun]]);
 /** A command drone's: its engines, and its lantern. */
 export const commandLights = () => lightsOf([...pods(COMMAND_POD, 1.7, 11), [CORE, [0, 0, 0], 5.2]]);
 
-/** Every machine's lights, its engines' in `tone`, its guns' in `tell`. `uPixel`: the world's units to a pixel, one unit off (see `pixelAt`). */
-export function lightsMaterial(tone, tell = TELL) {
+/** Every machine's lights, its engines' in `tone`, its guns' in `tell`, which show only as they are lit past `idle`. `uPixel`: the world's units to a pixel, one unit off (see `pixelAt`). */
+export function lightsMaterial(tone, tell = TELL, idle = 0) {
   return new THREE.ShaderMaterial({
     uniforms: { uTone: { value: color(tone).lerp(color(0xffffff), 0.35) }, uTell: { value: color(tell) }, uPixel: { value: 0.002 }, uLantern: { value: 0 }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
@@ -149,7 +149,7 @@ export function lightsMaterial(tone, tell = TELL) {
           vStreak = 1.0; vAt = vec2(position.x, t);
           vTone = vec4(tone * (0.5 + 0.5 * light.z), 0.35) * light.w * smoothstep(0.05, 0.3, burn) * min(1.0, slant * 3.0) * mix(0.12, 0.8, near);
         } else if (kind.x < 2.5) { // its gun lighting: the brightest thing on it
-          float tell = light.x, r = max(size * (0.25 + 0.75 * tell), pixel * (1.0 + 2.6 * tell));
+          float tell = max(0.0, light.x - ${idle.toFixed(3)}) * ${(1 / (1 - idle)).toFixed(3)}, r = max(size * (0.25 + 0.75 * tell), pixel * (1.0 + 2.6 * tell));
           c.xy += position.xy * r;
           c.z += unit * 1.2;
           vTone = vec4(mix(uTell, vec3(1.0, 0.75, 0.45), 0.35 * tell) * 2.6, 0.95) * smoothstep(0.0, 0.35, tell);
