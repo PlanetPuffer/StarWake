@@ -5,7 +5,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS, avoidance, steerToward } from '../src/sim/ai.js';
-import { flyDestroyer } from '../src/sim/destroyerhegemony.js';
+import { flyHegemony } from '../src/sim/destroyerhegemony.js';
 import { throttleFor } from '../src/sim/flight.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -133,7 +133,7 @@ test('flying it allocates next to nothing, round a rock too', () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), s = facing(1100), helm = { ROLE_STATS, avoidance, steerToward, throttleFor };
   past(s, [[[s.at.x + 4, s.at.y, s.at.z - 900], 60]], 2);
-  const step = () => flyDestroyer(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
+  const step = () => flyHegemony(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
   for (let i = 0; i < 20000; i++) step();
   let each = Infinity;
   for (let k = 0; k < 12 && each >= 1000; k++) { // (the grid's query and its list make a few hundred bytes, as for every ship)

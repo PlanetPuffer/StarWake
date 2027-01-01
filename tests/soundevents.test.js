@@ -130,3 +130,12 @@ test('what main.js’s route calls on is there to be called: a name it has not g
   assert.ok(used.has('audio') && used.size > 5);
   assert.deepEqual([...used].filter((name) => !has(name)), []);
 });
+
+test('no shot of an enemy\'s is sent without the kind it is heard as', () => {
+  const sims = new URL('../src/sim/', import.meta.url), shots = [];
+  for (const name of readdirSync(sims).filter((file) => file.endsWith('.js'))) {
+    for (const [line] of readFileSync(new URL(name, sims), 'utf8').matchAll(/emit\(\{ type: 'shot', owner(?:: 'enemy')?, .*/g)) shots.push([name, line]);
+  }
+  assert.ok(shots.length >= 10, `${shots.length} found`);
+  assert.deepEqual(shots.filter(([, line]) => !/\bkind\b/.test(line)), []);
+});
