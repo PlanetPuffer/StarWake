@@ -1,12 +1,12 @@
 // The great missile of the Hegemony's destroyer (the destroyers' design, §5, H3): its cradle under the hull lights, it drops out ahead and below, comes
-// round at its mark, and half way there opens into six, which follow for a moment and then fly straight on. It flies and opens in the pool of every
+// round at its mark, and half way there, or 7 s old, opens into six, which follow for a moment and then fly straight on. It flies and opens in the pool of every
 // missile (ordnance.js), which knows nothing of its ship: it goes on after that ship's death. Nothing is made a step.
 import { Vector3 } from 'three';
 
 /** Each of the six: how fast it flies, how fast it turns and for how long (`steers`, s), its life, its harm, and its `size` to a shot. */
 export const PETAL = Object.freeze({ speed: 110, turnRate: 0.6, steers: 1.2, life: 8, damage: 4.5, size: 1.4 });
-/** What one of the pool opens into: `count` of `each`, evenly round a cone `cone` radians off its way, `near` from its mark or half way to it, whichever comes first, once it heads within `faces` (a cosine) of where it meets it. */
-export const OPENS = Object.freeze({ count: 6, cone: (12 * Math.PI) / 180, near: 250, faces: Math.cos(0.35), each: PETAL });
+/** What one of the pool opens into: `count` of `each`, evenly round a cone `cone` radians off its way, `near` from its mark or half way to it, whichever comes first, once it heads within `faces` (a cosine) of where it meets it; or, if nothing else has opened it, `by` s old. */
+export const OPENS = Object.freeze({ count: 6, cone: (12 * Math.PI) / 180, near: 250, by: 7, faces: Math.cos(0.35), each: PETAL });
 /**
  * Its mark `near` to `far` off as the cradle lights, `light` s before it leaves; then its flight, what a shot must do to bring it down (`skin`) and its harm
  * whole, the six's together. In its ship's frame: `from` where its middle lies as it leaves, and `via` what it makes for first, out from under the hull.

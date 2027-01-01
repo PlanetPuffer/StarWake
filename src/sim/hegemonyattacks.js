@@ -13,9 +13,9 @@ export const RAILGUN = Object.freeze({
 const OVER = 1e-9;
 const _to = new Vector3(), _nose = new Vector3(), _at = new Vector3(), _back = new Vector3();
 
-/** One ship's: the attacks it is `able` to make, in the order they are chosen, seconds to its next warning, the attack it is at and the last it made, its charge, its cradle, and its lane (`phase`: null, 'follow', 'hold', 'wait' or 'burn', `t` seconds left of it). */
+/** One ship's: seconds to its next warning, the attack it is at and the last it made, its charge, its cradle, and its lane (`phase`: null, 'follow', 'hold', 'wait' or 'burn', `t` seconds left of it). */
 export const createAttacks = (ship) => ({
-  able: ORDER, rest: TURN_GAP, now: null, last: null, charge: createCharge(ship), cradle: createCradle(),
+  rest: TURN_GAP, now: null, last: null, charge: createCharge(ship), cradle: createCradle(),
   lane: { ship, phase: null, t: 0, scale: 1, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), met: new Map(), next: new Map() },
 });
 
@@ -59,8 +59,8 @@ export function leadOf(lane, mark, out) {
 
 /** The first that fits and is not the last it made; that one only if nothing else does. */
 function choose(ship, mark, io) {
-  const { last, able } = ship.attacks;
-  for (let i = 0; i < able.length; i++) if (able[i] !== last && ATTACKS[able[i]].fits(ship, mark, io)) return able[i];
+  const { last } = ship.attacks;
+  for (let i = 0; i < ORDER.length; i++) if (ORDER[i] !== last && ATTACKS[ORDER[i]].fits(ship, mark, io)) return ORDER[i];
   return last !== null && ATTACKS[last].fits(ship, mark, io) ? last : null;
 }
 

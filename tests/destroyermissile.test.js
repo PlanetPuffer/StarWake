@@ -78,13 +78,25 @@ test('it leaves clear of its own hull, whatever side its mark is on', () => {
   }
 });
 test('it opens half way to its mark, or 250 from it if that comes first', () => {
-  for (const [far, at] of [[400, 250], [900, 450], [1500, 750]]) {
+  for (const [far, at] of [[400, 250], [900, 450], [1200, 600]]) {
     const s = fired(ahead(far));
     s.until(() => s.big());
     s.until(() => s.petals().length);
     const from = s.events.find((e) => e.type === 'missileOpens').pos.distanceTo(s.at);
     assert.ok(Math.abs(from - at) < 20, `${far}: opened ${from.toFixed(0)} from it, not ${at}`); // (its cradle is 30 nearer than its middle)
     assert.equal(s.big(), undefined);
+  }
+});
+test('it opens when 7 s old if nothing else has opened it, and not before', () => {
+  for (const [far, reaches] of [[1400, false], [1100, true]]) { // (crossing at full speed far off: at 1,400 it is never half way, nor 250 from it, in its 10 s)
+    const s = fired(ahead(far));
+    s.vel.set(60, 0, 0);
+    s.until(() => s.big());
+    const age = s.until(() => s.petals().length, 11);
+    assert.ok(Math.abs(age - OPENS.by) < 0.05, `${far}: ${age}`);
+    assert.ok(s.events.find((e) => e.type === 'missileOpens').pos.distanceTo(s.at) > far / 2);
+    s.step(8);
+    assert.equal(s.hits >= 4, reaches, `${far}: ${s.hits}`);
   }
 });
 test('it opens into six, evenly round a cone of 12 degrees about its way', () => {

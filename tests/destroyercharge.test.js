@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { GREAT_MISSILE } from '../src/sim/bigmissile.js';
 import { SEISMIC, createCharge, stepCharge } from '../src/sim/seismic.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
@@ -10,7 +11,7 @@ import { DT, arena, controls, openSpace } from './simkit.js';
 function behind(off = [0, 0, 200], side = 'hegemony', options = {}) {
   const sim = openSpace(arena({}, {}, 5, options)), me = sim.player, home = me.flight.position.clone();
   sim.invincible = false;
-  const call = (to, turn = new Quaternion()) => { const e = sim.spawnEnemy('destroyerhegemony', home.clone().add(new Vector3(...to)), turn, { side }); e.small.left.fill(Infinity); e.attacks.rest = 0; e.attacks.able = ['charge', 'railgun']; return e; }; // (its great missile has a test of its own)
+  const call = (to, turn = new Quaternion()) => { const e = sim.spawnEnemy('destroyerhegemony', home.clone().add(new Vector3(...to)), turn, { side }); e.small.left.fill(Infinity); e.attacks.rest = 0; e.attacks.last = 'missile'; return e; };
   const ship = call([0, 0, 0]), s = { sim, me, home, ship, call, at: home.clone().add(new Vector3(...off)), charge: ship.attacks.charge, lost: 0, events: [],
     step(seconds, each = () => {}) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -42,6 +43,7 @@ const slant = (deg, far) => [far * Math.sin((deg * Math.PI) / 180), 0, far * Mat
 test('it drops when someone has been 80 to 400 behind it, within 50 degrees of its stern, for a second, and not else', () => {
   for (const [off, drops] of [[[0, 0, 200], true], [[0, 0, 90], true], [[0, 0, 390], true], [slant(45, 200), true], [[0, 0, 70], false], [[0, 0, 410], false], [slant(55, 200), false], [[0, 0, -200], false]]) {
     const s = behind(off);
+    if (Math.hypot(...off) >= GREAT_MISSILE.near) s.ship.attacks.rest = 1; // (or its great missile goes meanwhile)
     s.step(0.9);
     assert.equal(s.charge.phase, null, `${off}: not before a second`);
     s.step(0.3);
@@ -134,8 +136,9 @@ test('its ship dead, it goes off all the same', () => {
 test('your own side\'s does you half', () => {
   const s = behind([0, 0, 200], 'compact'), scale = s.sim.difficulty.damage;
   s.ship.side = s.me.side; s.ship.friendly = true;
-  const foe = s.put('strafer', 0, 0, 0, 'hegemony');
-  s.step(6, () => { if (s.charge.phase === null) foe.e.flight.position.copy(s.home).add(new Vector3(60, 0, 150)); });
+  const foe = s.put('strafer', 0, 0, 0, 'hegemony'), follow = () => { if (s.charge.phase === null) foe.e.flight.position.copy(s.home).add(new Vector3(60, 0, 150)); };
+  follow();
+  s.step(6, follow);
   near(s.lost, 13.5 * scale, 0.01, 'harm');
 });
 test('a great hull is cut where the ring meets it, not as a ball', () => {
@@ -194,7 +197,7 @@ test('never the same attack twice running while another fits, and its charge bef
   const made = (last, behindIt, ahead) => {
     const s = behind(ahead ? [0, 0, -290] : [0, 0, 200]), { attacks } = s.ship;
     if (behindIt && ahead) s.put('strafer', 0, 0, 0, s.me.side).e.flight.position.copy(s.home).add(new Vector3(0, 0, 200));
-    attacks.rest = 9; attacks.able = ['charge', 'railgun', 'missile'];
+    attacks.rest = 9;
     s.step(0.1);
     attacks.charge.behind = behindIt ? 5 : 0; attacks.last = last; attacks.rest = 0;
     s.step(DT);

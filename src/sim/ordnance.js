@@ -62,7 +62,7 @@ export function createOrdnance(max = 160) {
     bomb: false, // one that falls from a ship: drawn dark, with no tracer
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
     steers: Infinity, // seconds it still turns after its mark; then it flies straight on
-    opens: null, half: 0, // what it opens into on its way (bigmissile.js OPENS), and how far from its mark that is; null: it stays whole
+    opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -116,8 +116,9 @@ export function createOrdnance(max = 160) {
     turnToward(s.vel, s.pos, at, s.turnRate * dt, s.speed);
   }
 
-  /** Whether `s`, one that opens, does now: out from under its ship, near enough its mark and pointed to meet it. */
+  /** Whether `s`, one that opens, does now: out from under its ship, near enough its mark and pointed to meet it, or too old to wait for that. */
   function due(s) {
+    if (s.life <= s.late) return true;
     const t = s.target;
     if (!t || t.id !== s.targetId || s.climb > 0) return false;
     if (s.pos.distanceTo(t.flight.position) > s.half) return false;
@@ -204,6 +205,7 @@ export function createOrdnance(max = 160) {
       s.steers = spec.steers ?? Infinity;
       s.opens = spec.opens ?? null;
       s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
+      s.late = s.opens ? s.life - s.opens.by : 0;
       s.big = spec.big ?? false;
       s.petal = spec.petal ?? false;
       s.reach = spec.reach ?? 0;

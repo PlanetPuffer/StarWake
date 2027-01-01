@@ -18,7 +18,7 @@ function facing(frame = null) {
   sim.invincible = false;
   const call = (off) => {
     const e = sim.spawnEnemy('destroyerhegemony', at.clone().add(new Vector3(...off)), new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(...off).negate().normalize()), { side: 'hegemony' });
-    e.attacks.able = ['charge', 'railgun']; // (its great missile has a test of its own)
+    e.attacks.last = 'missile'; // (the railgun first)
     return e;
   };
   const ship = call([0, 0, -450]);
@@ -125,7 +125,7 @@ test('it rests between two, and two of a side take turns', () => {
   const s = facing(), other = s.call([450, 0, 0]);
   other.small.left.fill(Infinity);
   const warns = [];
-  s.step(24, () => { for (const e of s.events.splice(0)) if (e.type === 'destroyerRail') warns.push([e.id, s.sim.time]); });
+  s.step(24, () => { s.ship.attacks.last = other.attacks.last = 'missile'; for (const e of s.events.splice(0)) if (e.type === 'destroyerRail') warns.push([e.id, s.sim.time]); });
   assert.ok(warns.length >= 3, `${warns.length}`);
   assert.notEqual(warns[0][0], warns[1][0]);
   const whole = WARNING + RAILGUN.wait + RAILGUN.burn;
