@@ -8,7 +8,7 @@ const EARLY = 0.14; // s
 /** A seat's answer, `{ x, z }` metres to the right and ahead: the straight sound `dry` loud, and some 60 echoes. */
 function seatAnswer({ x, z }, dry, seed) {
   const rnd = chance(seed), n = Math.ceil(EARLY * RATE) + 64, ears = [new Float64Array(n), new Float64Array(n)], first = Math.hypot(x, z);
-  const soft = [new Float64Array(n), new Float64Array(n)], angle = Math.max(-1, Math.min(1, Math.atan2(x, z) / 0.95));
+  const soft = [new Float64Array(n), new Float64Array(n)], angle = Math.max(-1, Math.min(1, Math.atan2(x, z) / 1.45));
   for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
     const walls = Math.abs(i) + Math.abs(j) + Math.abs(k);
     const px = i === 0 ? x : i * 2 * WIDE + (i % 2 ? -x : x), pz = j === 0 ? z : j > 0 ? 2 * FRONT - z : -2 * BACK - z, py = k === 0 ? 0 : k > 0 ? 2 * UP : -2 * DOWN;
@@ -16,7 +16,7 @@ function seatAnswer({ x, z }, dry, seed) {
     for (const e of [0, 1]) {
       const ear = walls ? (e ? 1.1 : -1.1) : (e ? 0.1 : -0.1), d = Math.hypot(px - ear, pz, py) + rough;
       const at = (d - first) / SOUND * RATE + 8, side = (e ? 1 : -1) * (walls ? 0.5 * Math.sin(Math.atan2(px, Math.abs(pz))) : angle);
-      const loud = (first / d) * 0.74 ** walls * Math.cos((1 - side) * Math.PI / 4) * Math.SQRT2 * (walls ? 0.62 : dry), i0 = Math.floor(at);
+      const loud = (first / d) * 0.74 ** walls * Math.cos((1 - side) * Math.PI / 4) * Math.SQRT2 * (walls ? 0.42 : dry), i0 = Math.floor(at);
       if (i0 < 0 || i0 + 1 >= n) continue;
       const to = walls ? soft : ears;
       to[e][i0] += loud * (1 - at + i0); to[e][i0 + 1] += loud * (at - i0);
@@ -55,7 +55,7 @@ export function tail(seed = 77) {
     for (const v of sum) power += v * v;
     out.push(sum.map((v) => v / Math.sqrt(power)));
   }
-  return out;
+  return [0, 1].map((e) => out[e].map((v, i) => 0.9 * v + 0.44 * out[1 - e][i])); // the two ears hear some of the same
 }
 
 /** Seats `{ x, z, buf }` heard from the ears: `near` the straight sound and the walls, `far` what is sent to the tail. */

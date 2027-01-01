@@ -39,7 +39,7 @@ function brass({ seats, soft, hard, bell, top, tones, late, rise = 0.05, edge = 
     for (const phrase of phrases) {
       let p = rnd() * 6, a = 0, b = 0, hiss = 0;
       play(phrase, length, rnd, { cents: 4.5, late, rise: rise * (0.8 + 0.4 * rnd()), fall: 0.09, vibrato, rate: 5, scoop: 35 }, (i, f, loud, since) => {
-        const blat = Math.exp(-since / 0.045) * edge, s = Math.min(0.975, soft + (hard - soft) * loud ** 0.8 * (1 + 0.25 * blat));
+        const blat = Math.exp(-since / 0.045) * edge, s = Math.min(hard, soft + (hard - soft) * loud ** 0.8 * (1 + 0.25 * blat));
         p += 2 * Math.PI * f * (1 + 0.004 * blat * rnd.noise()) / RATE;
         if (p > 6.2831853) p -= 6.2831853;
         const y = Math.sin(p + s * (a + b) * 0.5);
@@ -58,10 +58,10 @@ function brass({ seats, soft, hard, bell, top, tones, late, rise = 0.05, edge = 
 /** One horn a long way off. */
 export const farHorn = brass({ seats: [[-4.5, 18]], soft: 0.3, hard: 0.85, bell: 260, top: [700, 2600], tones: [[430, 1.6, 4], [1100, 2, -3]], late: 0.02, rise: 0.09, edge: 0.4, vibrato: 7, air: 0.03 }, 11);
 export const horns = brass({ seats: [[-7, 12], [-5.8, 12.4], [-4.6, 12], [-3.4, 12.6], [-6.4, 13.6], [-5, 13.8]], soft: 0.3, hard: 0.96, bell: 300, top: [800, 5200], tones: [[450, 1.5, 4], [1200, 2, -2]], late: 0.022, rise: 0.06 }, 21);
-export const trombones = brass({ seats: [[2.6, 13], [3.9, 13], [5.2, 13.3], [6.4, 13.6], [3.3, 14.4]], soft: 0.35, hard: 0.985, bell: 380, top: [900, 9000], tones: [[620, 1.4, 4], [1700, 1.8, 2]], late: 0.018, rise: 0.035, vibrato: 2.5 }, 41);
-export const tubas = brass({ seats: [[6.5, 14.5], [7.8, 14.8]], soft: 0.25, hard: 0.9, bell: 140, top: [500, 3800], tones: [[240, 1.2, 3], [520, 1.6, 2]], late: 0.02, rise: 0.05, vibrato: 2 }, 61);
+export const trombones = brass({ seats: [[2.6, 13], [3.9, 13], [5.2, 13.3], [6.4, 13.6], [3.3, 14.4]], soft: 0.35, hard: 1.06, bell: 520, top: [1000, 13000], tones: [[620, 1.4, 4], [1500, 1.2, 4]], late: 0.018, rise: 0.035, vibrato: 2.5 }, 41);
+export const tubas = brass({ seats: [[4.4, 15], [5.8, 15.2]], soft: 0.25, hard: 0.96, bell: 190, top: [500, 6000], tones: [[240, 1.2, 3], [520, 1.6, 2]], late: 0.02, rise: 0.05, vibrato: 2 }, 61);
 
-const VOWELS = { ah: [[640, 7, 1], [1080, 9, 0.5], [2650, 12, 0.13], [3300, 12, 0.06]], oh: [[430, 7, 1], [800, 9, 0.35], [2500, 12, 0.05], [3200, 12, 0.02]] };
+const VOWELS = { ah: [[640, 7, 1], [1080, 9, 0.5], [2650, 12, 0.2], [3300, 12, 0.11]], oh: [[430, 7, 1], [800, 9, 0.35], [2500, 12, 0.05], [3200, 12, 0.02]] };
 /** A choir far back: six groups, each a few throats sharing a mouth, opening from `oh` to `ah` as they swell. */
 export const choir = (phrases, length) => Array.from({ length: 6 }, (_, n) => {
   const rnd = chance(900 + n * 17), raw = new Float32Array(length), open = new Float32Array(length), groups = 4;
