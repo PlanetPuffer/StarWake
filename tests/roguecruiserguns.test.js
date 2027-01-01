@@ -890,6 +890,37 @@ test('it does not shut its fins on an attack of its own, whatever calls it away:
   for (const name of ['lamps', 'lightning', 'volley', 'lightning spit', 'lightning volley', 'rockets spit']) assert.ok(held[name]?.n >= 2, `${name}: ${says}`);
   assert.ok(Object.values(held).every((k) => k.most < 7), says);
 });
+
+/** What may come between it and the end of an attack it has begun at you: each done to `sim` once, and, where it goes on (`true`), every step from then. */
+const CUTS = {
+  'you die': [(sim) => { sim.player.alive = false; }, true],
+  'you are far away': [(sim) => sim.player.flight.position.set(30000, 0, 0), true],
+  'you cannot be seen, cloaked or landing': [(sim) => Object.defineProperty(sim.player, 'cloaked', { get: () => true, set() {}, configurable: true }), false],
+  'its guns are shot off': [(sim, c) => { for (const g of [...GUNS.map((g) => g.name), 'prow']) { const p = c.parts.find((q) => q.of === g); if (p.alive) knock(sim, c, g); } }, false],
+  'it is stunned': [(sim, c) => { c.stun = 3; }, true],
+  'its fins are shot off': [(sim, c) => { for (const { name } of FINS) knock(sim, c, name); }, false],
+};
+for (const [how, [cut, on]] of Object.entries(CUTS)) test(`no attack keeps it open for ever: ${how} as it warns, or as it fires`, () => {
+  const cuts = {};
+  let most = 0, longest = 0;
+  for (const left of [0.9, 0.3]) for (const after of [0.2, 1.2, 2.2]) for (const seed of [1, 2, 3, 4]) {
+    let n = -1, t0 = 0, done = false;
+    fight({ seed, left, s: 50, each({ sim, c, t }) {
+      const { arms } = c;
+      if (!done && arms.now.length) {
+        if (arms.count !== n) [n, t0] = [arms.count, t];
+        else if (arms.count >= seed && t - t0 >= after) { done = true; cuts[arms.last] = (cuts[arms.last] ?? 0) + 1; cut(sim, c); }
+      } else if (done && on) cut(sim, c);
+      if (arms.count !== n) return void ([n, t0] = [arms.count, t]);
+      if (arms.now.length) longest = Math.max(longest, t - t0);
+      if (arms.now.some((a) => !a.shots)) most = Math.max(most, t - t0);
+    } });
+  }
+  const says = `${JSON.stringify(cuts)}, ${most.toFixed(1)} s, ${longest.toFixed(1)} s with its rockets`;
+  assert.ok(Object.values(cuts).reduce((a, b) => a + b, 0) >= 12, says);
+  assert.ok(most > 1 && most < 7, says);
+  assert.ok(longest < ROCKETS.light + ROCKETS.life + 1, says);
+});
 test('a salvo is over when its rockets are, not when its guns or its glide are: both guns shot off as they fly, or it shut, it warns of nothing with them still after you', () => {
   for (const [how, does] of [['guns', (sim, c) => STEEL.forEach((name) => { const p = c.parts.find((q) => q.of === name); p.dmg.hull = 0; p.alive = false; c.gone.add(name); })], ['shuts', (sim, c) => { c.fly.owes = 0; c.fly.stay = 0; }]]) {
     let done = null, seen = 0, late = 0, over = 0;
