@@ -39,7 +39,7 @@ export function createPlayer(ctx, which, { game = false, gains = {}, mute = [], 
       if (t - last[id] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = typeof recipe.dur === 'function' ? recipe.dur(a, b) : recipe.dur;
       const x = a ?? 0, rate = voice ? voices.rate(voice, x) : 1, dur = voice ? voices.long(voice, rate, x) : long;
-      const level = voice ? (USERS[id] ? at(BAKED_SHEET[id], x) : gains[name] ?? 1) : levelOf(id, a, b);
+      const level = swap ? at(swap.level, x) : voice ? (USERS[id] ? at(BAKED_SHEET[id], x) : gains[name] ?? 1) : levelOf(id, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)) });
       if (!out) return;

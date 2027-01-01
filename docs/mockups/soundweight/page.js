@@ -6,7 +6,7 @@ import { createPlayer, heavy } from './player.js';
 import { HEAVY } from './sounds.js';
 
 const SETTLE = 0.3, RATE = 48000; // s the mix takes to come to its level: cut off again
-async function render(events, seconds, which, options, seed = 5) {
+export async function render(events, seconds, which, options, seed = 5) {
   const off = new OfflineAudioContext(2, Math.ceil((seconds + SETTLE) * RATE), RATE), player = createPlayer(off, which, { ...options, rnd: dice(seed) });
   const at = new Map();
   let fault = null; // a sound that throws would leave the context waiting for ever
@@ -17,7 +17,7 @@ async function render(events, seconds, which, options, seed = 5) {
   const cost = performance.now() - t0, from = Math.ceil(SETTLE * RATE);
   return { ears: [0, 1].map((i) => b.getChannelData(i).slice(from)), cost };
 }
-const text = (ears) => { // 32-bit, the ears in turn, as base64
+export const text = (ears) => { // 32-bit, the ears in turn, as base64
   const n = ears[0].length, x = new Float32Array(n * 2), out = [];
   for (let i = 0; i < n; i++) { x[2 * i] = ears[0][i]; x[2 * i + 1] = ears[1][i]; }
   const bytes = new Uint8Array(x.buffer);
