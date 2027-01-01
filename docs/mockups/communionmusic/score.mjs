@@ -1,7 +1,7 @@
 // Communion: the battle's players left holding notes that sour, the calm space tune come back as throats, the three holes
 // torn in it with a horn and the main theme, and the light's chord. In seconds of the film, no beat: whole.mjs lays it together.
 //   cd docs/mockups/musicscale ; S=../communionmusic/score.mjs ; node render.mjs <stems> --notes <notes> --score $S
-//   for g in sour bloom horn light; do node mix.mjs <stems> <out>/$g.wav --only $g --score $S; done ; then whole.mjs
+//   for g in sour lead late bed deep climb heart horn light; do node mix.mjs <stems> <out>/$g.wav --only $g --score $S; done ; then whole.mjs
 import * as players from './players.mjs';
 
 export { players };
@@ -9,8 +9,11 @@ export const LENGTH = 58; // s
 /** On the picture: the sky opens, the three hits, the beams, the theme whole. */
 export const AT = { opens: 8, hits: [27, 32, 37], beams: 39, theme: 45.7 };
 export const time = (t) => t;
-/** When the Bloom is heard: from, and until (each hit ends it at once). */
+/** When the Bloom is heard: from, and until (each hit tears it; its notes are written on for the tail). */
 export const OPEN = [[AT.opens, AT.hits[0]], [29.3, AT.hits[1]], [34, AT.hits[2]]];
+/** Spans written only for what tears away, left out when mix.mjs measures how loud a player gets. */
+const ON = 1.5;
+export const BEYOND = AT.hits.map((h) => [h - 0.1, h + 0.6 + ON]);
 
 const line = (notes, slide, more = {}) => notes.map(([at, to, midi, v, w = v]) => ({ at, to, midi, v, w, slide, ...more }));
 // The calm tune, G F A D C D and then the high D, which is never let stand; from the second long note on each bends away at its end.
@@ -31,20 +34,22 @@ const horn = (from, beat, notes, last) => { let t = from; const out = []; for (c
 export function parts() {
   const O = AT.opens, B = AT.beams, sours = (from, turns, to, midi, sour, v) => line([[from, turns, midi, v, v * 0.85], [turns, to, sour, v * 0.85, 0.04]], (to - turns) * 0.9);
   const bed = (chords, v, w) => [0, 1, 2, 3, 4].map((k) => line(chords.map(([a, b, , tones]) => { const u = (t) => v + (w - v) * (t - chords[0][0]) / (chords.at(-1)[1] - chords[0][0]); return [a, b, tones[k] + (k % 2 ? 0.08 : -0.05), u(a), u(b)]; }), 0.9));
-  const deep = (chords, v, w) => [0, 12].map((up) => line(chords.map(([a, b, low], n) => [a, b, low + up, v + (w - v) * n / chords.length, v + (w - v) * (n + 1) / chords.length]), 0.8, { rise: 1.2, fall: 0.4, sung: 0 }));
+  const deep = (chords, v, w, rise = 1.2) => [0, 12].map((up) => line(chords.map(([a, b, low], n) => [a, b, low + up, v + (w - v) * n / chords.length, v + (w - v) * (n + 1) / chords.length]), 0.8, { rise, fall: 0.4, sung: 0 }));
   const chord = (tones, v, rise = 1.5) => tones.map((m, n) => line([[B + 0.03 * (n % 3), B + rise, m, v * 0.55, v], [B + rise, 42.3, m, v, v * 0.8], [42.3, 46, m, v * 0.8, 0.05]], 0.2));
+  // What sounds at a hit goes on for `ON` s more, growing as it did, for whole.mjs to tear away.
+  const on = (x) => (Array.isArray(x) ? x.map(on) : AT.hits.some((h) => x.to >= h && x.to < h + 0.6) ? { ...x, to: x.to + ON, w: x.w + (x.w - x.v) * ON / (x.to - x.at) } : x);
   return {
     'sour.horns': [sours(O, 9.1, 11, 57, 56.2, 0.75), sours(O, 9.3, 11.4, 62, 62.55, 0.7)],
     'sour.violins': { held: [sours(O, 10.2, 12.8, 77, 75.9, 0.6), sours(O, 10.6, 13.3, 74, 74.5, 0.55)] },
     'sour.violas': { held: [sours(O, 11.2, 14, 65, 64.4, 0.55)] },
     'sour.cellos': { held: [sours(O, 12, 15.2, 50, 49.2, 0.6)] },
-    'tune.pipes': [sung(TUNE.slice(0, 5), [[11.6, 0.6], [16, 0.7], [20, 0.4], [21.5, 0.1]], { rise: 2, fall: 0.8, sung: 0.5 })],
-    'tune.voices': [sung(TUNE, [[11.6, 0.1], [16, 0.45], [21, 0.75], [26, 0.95]]), sung(AGAIN, [[29.5, 0.6], [32, 1]]), sung(MORE, [[34.2, 0.7], [37, 1]], { slide: 0.5 })],
-    'late.voices': [sung(TUNE.slice(2), [[16.5, 0.25], [26, 0.7]], { late: 0.11, up: 0.14 }), sung(TUNE.slice(2), [[16.5, 0.1], [21, 0.5], [26, 0.75]], { late: 0.42, up: -12.1 }), sung(AGAIN, [[29.5, 0.5], [32, 0.9]], { late: 0.13, up: -11.85 }), sung(MORE, [[34.2, 0.4], [37, 0.6]], { late: 0.1, up: -11.85 }), sung(MORE, [[34.2, 0.35], [37, 0.6]], { late: 0.24, up: -24.1 })],
-    'bed.voices': [...bed(CHORDS, 0.12, 0.6), ...bed(CLOSE, 0.45, 0.9), ...bed(LAST, 0.35, 0.7)],
-    'deep.pipes': [...deep(CHORDS, 0.4, 0.75), ...deep(CLOSE, 0.5, 0.9), ...deep(LAST, 0.6, 1)],
-    'under.climb': [{ at: 15, to: 27.1, v: 0.3, w: 0.9, soft: 4 }, { at: 29.3, to: 32.1, v: 0.7, w: 1, soft: 1.4 }, { at: 34, to: 37.1, v: 0.8, w: 1.1, soft: 1.4 }],
-    'under.heart': [...yours(9.4, 23, 27, 0.93, 0.7), ...theirs(14, 27, 0.25, 0.9), ...yours(29.4, 30.5, 32, 0.6, 0.7), ...theirs(30.5, 32, 0.9, 1), ...yours(34.1, 35, 37, 0.5, 0.8), ...theirs(35, 37, 1, 1.1)],
+    'tune.pipes': [sung(TUNE.slice(0, 5), [[11.6, 0.6], [16, 0.7], [20, 0.4], [21.5, 0.1]], { rise: 2, fall: 0.8, sung: 0.5 }), ...[53, 58].map((midi) => line([[9.9, 11.6, midi, 0.2, 0.35], [11.6, 14, midi, 0.35, 0.1]], 0.4, { rise: 2, fall: 1.5, sung: 0 }))], // (its breath, under the last of the battle)
+    'tune.voices': on([sung(TUNE, [[11.6, 0.1], [16, 0.45], [21, 0.75], [26, 0.95]]), sung(AGAIN, [[29.5, 0.6], [32, 1]]), sung(MORE, [[34.2, 0.7], [37, 1]], { slide: 0.5 })]),
+    'late.voices': on([sung(TUNE.slice(2), [[16.5, 0.25], [26, 0.7]], { late: 0.11, up: 0.14 }), sung(TUNE.slice(2), [[16.5, 0.1], [21, 0.5], [26, 0.75]], { late: 0.42, up: -12.1 }), sung(AGAIN, [[29.5, 0.5], [32, 0.9]], { late: 0.13, up: -11.85 }), sung(MORE, [[34.2, 0.4], [37, 0.6]], { late: 0.1, up: -11.85 }), sung(MORE, [[34.2, 0.35], [37, 0.6]], { late: 0.24, up: -24.1 })]),
+    'bed.voices': on([...bed(CHORDS, 0.12, 0.6), ...bed(CLOSE, 0.45, 0.9), ...bed(LAST, 0.35, 0.7)]),
+    'deep.pipes': on([...deep([[9.8, ...CHORDS[0].slice(1)], ...CHORDS.slice(1)], 0.4, 0.75, 2.6), ...deep(CLOSE, 0.5, 0.9), ...deep(LAST, 0.6, 1)]),
+    'under.climb': on([{ at: 15, to: 27.1, v: 0.3, w: 0.9, soft: 4 }, { at: 29.3, to: 32.1, v: 0.7, w: 1, soft: 1.4 }, { at: 34, to: 37.1, v: 0.8, w: 1.1, soft: 1.4 }]),
+    'under.heart': [...yours(9.4, 23, 27, 0.93, 0.7), ...theirs(14, 27, 0.25, 0.9), ...yours(29.4, 30.5, 32, 0.6, 0.7), ...theirs(30.5, 32, 0.9, 1), ...yours(34.1, 35, 37, 0.5, 0.8), ...theirs(35, 37, 1, 1.1), { at: AT.hits[2] + 0.8, v: 1.3, kind: 'last' }],
     'horn.farHorn': [
       line(horn(27.5, 0.5, [[65, 1.5, 0.7], [64, 0.5, 0.66], [69, 2, 0.8]], [68, 1]), 0.14), line(horn(32.45, 0.5, [[65, 1.5, 0.75], [64, 0.5, 0.7], [69, 2, 0.85], [70, 2, 0.9]], [69.3, 1]), 0.14),
       line(horn(40.1, 5.6 / 9, [[66, 1.5, 0.8], [64, 0.5, 0.75], [69, 2, 0.9], [71, 2, 1], [67, 1.5, 0.9], [69, 1.4, 0.95]]), 0.12)],
@@ -64,4 +69,4 @@ export const DESK = {
   'light.voices': [0, -3, 110], 'light.organ': [-4, -6, 26], 'light.horns': [-5, -5, 90], 'light.trombones': [-7, -7, 70], 'light.tubas': [-9, -9, 40], 'light.violins': [-9, -4, 200], 'light.violas': [-11, -5, 150], 'light.cellos': [-9, -7, 80], 'light.metal': [-10, -6, 90], 'light.air': [-10, -12, 0],
 };
 const of = (...heads) => Object.keys(DESK).filter((k) => heads.includes(k.split('.')[0]));
-export const GROUPS = { sour: of('sour'), bloom: of('tune', 'late', 'bed', 'deep', 'under'), lead: ['tune.pipes', 'tune.voices'], rest: of('late', 'bed', 'deep', 'under'), horn: of('horn'), light: of('light') };
+export const GROUPS = { sour: of('sour'), lead: ['tune.pipes', 'tune.voices'], late: of('late'), bed: of('bed'), deep: of('deep'), climb: ['under.climb'], heart: ['under.heart'], horn: of('horn'), light: of('light') };

@@ -2,14 +2,15 @@
 import { RATE, biquad, chance, clamp, through } from '../musicscale/dsp.mjs';
 export { pipes } from '../spacemusic/players.mjs';
 
-/** Beats `{ at, v, kind }`: `yours` is near and in the middle, `theirs` deeper, wider and softer at its front. */
+/** Beats `{ at, v, kind }`: `yours` is near and in the middle, `theirs` deeper, wider and softer at its front; `last` both as one, slow. */
+const BEATS = { yours: [58, 0.006, 0.07, 0.24, 0.8], theirs: [41, 0.03, 0.16, 0.36, 0.8], last: [39, 0.025, 0.14, 0.44, 0.55] };
 export const heart = (beats, length) => {
   const seats = [[-4, 9], [0, 3], [4, 9]].map(([x, z]) => ({ x, z, buf: new Float32Array(length) })), rnd = chance(91);
   const knock = (buf, at, v, f, soft, long) => { let p = 0; for (let i = 0, a = Math.floor(at * RATE); i < 5 * long * RATE && a + i < length; i++) { const t = i / RATE; p += 2 * Math.PI * f * (1 + 0.7 * Math.exp(-t / 0.035)) / RATE; buf[a + i] += v * Math.sin(p) * Math.sin(Math.PI / 2 * Math.min(1, t / soft)) ** 2 * Math.exp(-t / long); } };
   for (const { at, v, kind } of beats) for (const [s, seat] of seats.entries()) {
-    if ((kind === 'yours') !== (s === 1)) continue;
-    const [f, soft, long, second] = kind === 'yours' ? [58, 0.006, 0.07, 0.24] : [41, 0.03, 0.16, 0.36], late = s * 0.004 + rnd() * 0.003;
-    knock(seat.buf, at + late, v, f, soft, long); knock(seat.buf, at + late + second, v * 0.6, f * 1.12, soft, long * 0.8);
+    if (kind !== 'last' && (kind === 'yours') !== (s === 1)) continue;
+    const [f, soft, long, second, short] = BEATS[kind], late = s * 0.004 + rnd() * 0.003;
+    knock(seat.buf, at + late, v, f, soft, long); knock(seat.buf, at + late + second, v * 0.6, f * 1.12, soft, long * short);
   }
   return seats;
 };

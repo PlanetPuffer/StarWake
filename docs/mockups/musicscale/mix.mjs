@@ -6,13 +6,14 @@ import { tail } from './hall.mjs';
 import { GROUPS as PIECE } from './layers.mjs';
 import { LU, finish, loudness, write } from './last.mjs';
 
+// (A score's BEYOND: spans, s, written on only to be torn away, which do not count as loud stretches.)
 // Each instrument: how loud its loudest stretch is against the drums' (LU), how much goes to the tail (dB), and its lows cut (Hz).
 const BAND = {
   drums: [0, -11, 0], trombones: [-3, -7, 70], horns: [-5, -5, 90], tubas: [-9, -9, 40], organ: [-8, -8, 30], floor: [-7, -18, 0], basses: [-9, -10, 45], cellos: [-6, -8, 80], violas: [-9, -8, 150],
   violins: [-6, -6, 200], choir: [-7, -3, 140], pulse: [-11, -14, 55], metal: [-6, -8, 90], air: [-9, -12, 0], tick: [-31, -10, 800], drone: [-23, -12, 0], farHorn: [-25, -2, 120],
 };
 const TARGET = -16;
-const args = process.argv.slice(2), score = args.includes('--score') ? args.splice(args.indexOf('--score'), 2)[1] : 'score.mjs', { AT, LENGTH, parts, time, GROUPS = PIECE, DESK = BAND } = await import(`./${score}`), only = args.includes('--only') ? args.splice(args.indexOf('--only'), 2)[1].split(',').flatMap((g) => GROUPS[g]) : null;
+const args = process.argv.slice(2), score = args.includes('--score') ? args.splice(args.indexOf('--score'), 2)[1] : 'score.mjs', { AT, LENGTH, parts, time, GROUPS = PIECE, DESK = BAND, BEYOND = [] } = await import(`./${score}`), only = args.includes('--only') ? args.splice(args.indexOf('--only'), 2)[1].split(',').flatMap((g) => GROUPS[g]) : null;
 const [from, to, ...before] = args, length = LENGTH * RATE;
 
 const bus = [new Float32Array(length), new Float32Array(length)], send = new Float32Array(length);
@@ -23,7 +24,7 @@ for (const [name, [loud, far, cut]] of Object.entries(DESK)) {
   if (only && !only.includes(name)) continue;
   const file = `${[...before].reverse().concat(from).find((f) => existsSync(`${f}/${name}.f32`))}/${name}.f32`, raw = readFileSync(file), all = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
   const [l, r, f] = [0, 1, 2].map((n) => all.slice(n * length, (n + 1) * length));
-  const steps = loudness(l, r).sort((a, b) => b - a), g = db(loud - 14 - LU(steps[Math.floor(steps.length * 0.04)]));
+  const steps = loudness(l, r).map((p, i) => (BEYOND.some(([a, b]) => i / 10 >= a && i / 10 < b) ? 0 : p)).sort((a, b) => b - a), g = db(loud - 14 - LU(steps[Math.floor(steps.length * 0.04)]));
   const ducked = ['floor', 'pulse', 'organ', 'drone', 'air'].includes(name) && name !== 'air';
   for (const [buf, out, gain] of [[l, bus[0], g], [r, bus[1], g], [f, send, g * db(far)]]) {
     const hp = cut ? biquad('high', cut, 0.6) : (x) => x;
