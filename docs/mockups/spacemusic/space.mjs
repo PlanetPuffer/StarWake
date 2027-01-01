@@ -32,9 +32,9 @@ const part = (home, line, more) => under(spans(P, P + 52).map(([a, b, [, tones]]
 
 /** What everybody plays: `group.instrument`. */
 export function parts() {
-  const swell = [[P, 0.48], [P + 10, 0.54], [P + 20, 0.66], [P + 30, 0.86], [P + 36, 0.82], [P + 41, 0.5], [P + 52, 0]];
+  const swell = [[P, 0.4], [P + 10, 0.5], [P + 20, 0.62], [P + 30, 0.84], [P + 36, 0.78], [P + 41, 0.46], [P + 52, 0]], over = [[P, 0.56], [P + 10, 0.6], [P + 20, 0.7], [P + 30, 0.84], [P + 36, 0.8], [P + 41, 0.5], [P + 52, 0]];
   const first = tune(9, 62, 0, 2, 4), second = tune(27, 62, 2, 4, 6), whole = tune(P, 62, 0, 9, 8);
-  const lines = [[first, [[10, 0.44], [18, 0.54], [23, 0.2]]], [second, [[28, 0.44], [36, 0.6], [43, 0.16]]], [whole, swell]], singing = lines.map(([notes, line]) => under(notes, line, { slide: 0.34, rise: 3, fall: 0.9, sung: 1 }));
+  const lines = [[first, [[10, 0.48], [18, 0.58], [23, 0.22]]], [second, [[28, 0.48], [36, 0.64], [43, 0.18]]], [whole, over]], singing = lines.map(([notes, line]) => under(notes, line, { slide: 0.34, rise: 3, fall: 0.9, sung: 1 }));
   const deep = (midi, line) => [midi, midi + 12].map((m, n) => held(m, line.map(([b, v]) => [b, v * (n ? 0.7 : 1)]), { rise: 2.5, fall: 0.9, sung: 0 }));
   const ticks = (from, to, line) => Array.from({ length: (to - from) / 2 }, (_, n) => from + n * 2).map((b) => ({ at: time(b), v: along(line)(b) })).filter(({ v }) => v > 0.02);
   return {
@@ -44,7 +44,8 @@ export function parts() {
     'tune.pipes': singing,
     'hidden.voices': singing.map((line) => line.map((n) => ({ ...n, v: n.v * 0.9, w: n.w * 0.9 }))),
     'tune.cellos': { held: [under(tune(P + 10, 50, 2, 9, 8), swell, { slide: 0.28 })] },
-    'tune.violins': { held: [under(tune(P + 20, 74, 4, 9, 8), [[P + 20, 0.3], [P + 30, 0.8], [P + 36, 0.75], [P + 41, 0.4], [P + 50, 0]], { slide: 0.28 })] },
+    // the recorded violins lie an eighth of a half step low
+    'tune.violins': { held: [under(tune(P + 20, 74.12, 4, 9, 8), [[P + 20, 0.3], [P + 30, 0.74], [P + 36, 0.7], [P + 41, 0.4], [P + 50, 0]], { slide: 0.28 })] },
     'church.pipes': [53, 57, 62, 65].flatMap((home, k) => spans(P, P + 52).slice(0, 5).map(([a, b, [, tones]]) => under([[a - 0.6, near(tones, home), b - a + 0.6]], swell.map(([x, v]) => [x, v * (k === 3 ? 0.7 : 1)]), { rise: 1.3, fall: 0.5, sung: 0.3 }))),
     'deep.pipes': [
       ...deep(29, [[2, 0.1], [12, 0.48], [20, 0.44], [26, 0]]), ...deep(34, [[24, 0.1], [34, 0.5], [46, 0]]), ...deep(29, [[54, 0.02], [64, 0.42]]),
@@ -57,8 +58,8 @@ export function parts() {
 }
 // As in mix.mjs: loudness of its loudest stretch (LU under the battle's drums), to the tail (dB), lows cut (Hz).
 export const DESK = {
-  'ship.ship': [-27, -20, 0], 'far.tick': [-36, 2, 500], 'near.tick': [-29, -9, 500], 'tune.pipes': [-6, -5, 120], 'hidden.voices': [-18, -1, 150], 'tune.cellos': [-10, -6, 80], 'tune.violins': [-13, -4, 250],
-  'church.pipes': [-11, -6, 110], 'deep.pipes': [-10, -13, 26], 'strings.cellos': [-13, -6, 70], 'strings.violas': [-14, -6, 130], 'strings.violins': [-16, -4, 250], 'horn.farHorn': [-17, 0, 120],
+  'ship.ship': [-26, -20, 0], 'far.tick': [-36, 2, 500], 'near.tick': [-29, -9, 500], 'tune.pipes': [-6, -5, 120], 'hidden.voices': [-18, -1, 150], 'tune.cellos': [-10, -6, 80], 'tune.violins': [-13, -4, 250],
+  'church.pipes': [-13, -6, 110], 'deep.pipes': [-10, -13, 26], 'strings.cellos': [-13, -6, 70], 'strings.violas': [-14, -6, 130], 'strings.violins': [-17, -4, 250], 'horn.farHorn': [-17, 0, 120],
 };
 const all = Object.keys(DESK);
 export const GROUPS = { calm: all, lead: all.filter((k) => /^(tune|hidden|horn)/.test(k)), rest: all.filter((k) => !/^(tune|hidden|horn)/.test(k)), ...Object.fromEntries(all.map((k) => [k, [k]])) };
