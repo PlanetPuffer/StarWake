@@ -107,6 +107,25 @@ function wavers(ahead, aside, place) {
   }
   return turns;
 }
+/** A soldier whose place lies `aside` of the middle of one that walks with his own pack at `speed`, he `from` of it, for 20 s: how far he ever is from his place. */
+function besideOne(aside, from, speed) {
+  const pack = { gap: { x: 0, z: 0 }, past: new Map() }, at = { x: 420, z: 200 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false }, p = { x: at.x + from, z: at.z + 4 }, to = {};
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  let most = 0;
+  for (let i = 0; i < 20 / DT; i++) {
+    at.z -= speed * DT;
+    ways.step(DT);
+    const place = { x: at.x + aside, z: at.z }, left = ways.next(pack, way, p, ways.beside(pack, { ...place }, p), 1 + i * DT, to), dx = to.x - p.x, dz = to.z - p.z, far = Math.hypot(dx, dz) || 1, step = Math.min(far, left, BELL.speed * DT);
+    p.x += (dx / far) * step;
+    p.z += (dz / far) * step;
+    most = Math.max(most, Math.hypot(place.x - p.x, place.z - p.z));
+  }
+  return most;
+}
+test('with his place under one that walks along with his pack, he goes on beside it and is not left behind', () => {
+  for (const speed of [4, BULWARK.speed]) for (const aside of [-6, 0, 6]) for (const from of [-22, 22]) { const most = besideOne(aside, from, speed); assert.ok(most < 32, `its place ${aside} aside, he ${from}, at ${speed}: ${most.toFixed(0)} from it`); }
+});
+
 test('before one that walks at him he is led to one side of it, not to and fro', () => {
   for (const ahead of [8, 10, 12, 14]) for (const aside of [-3, 0, 1.5, 4]) for (const place of [-18, 18]) assert.equal(wavers(ahead, aside, place), 0, `${ahead} before it, ${aside} aside, his place ${place} aside`);
 });

@@ -13,8 +13,9 @@ const THINKS = 0.3, AGAIN = 1.2, SHORTER = 0.6; // s between two looks at whethe
 const PLANS = 2;                       // ways found in one step, at most: the others wait for the next
 const GIVES = 1.5, NEAR = 2.2, AT = 0.6, SHORT = 4; // units: so much nearer a body may come to a way before that is given up; a corner is come to, once he sees past it, or is at it; a place too near to need a way
 const COMING = 1.6;                    // s: where one that walks will be so soon is its place already: who stands there goes aside in time
+const PACE = 12;                       // units a second: so fast one that is behind comes on
 const STANDS = 0.5;                    // units a second: slower than that it stands (it creeps the last of its way for a long time)
-const WAIT = 32;                       // units: one whose own place a body has come over waits by it, if he is as near, or it walks
+const WAIT = 32;                       // units: one whose own place a body that stands has come over waits by it, if he is as near
 const AHEAD = 45, CROSSES = CLEAR.last - 0.6; // units: so far on a pack sees that a body stands across its way, one its middle would come so near to
 const LOOKS = 2, FIRST = 0.5;          // units between two places looked at along a line; and how far on the first of them is
 const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
@@ -34,7 +35,7 @@ export function onto(from, to, far) {
 
 // The ground's squares, looked at once each: 1 known, 2 clear of all that may ever stand there, 4 of the wall, 8 far enough off it to keep wide of a body.
 const grounds = new Map();
-const cost = new Float32Array(ACROSS * ACROSS), room = new Float32Array(ACROSS * ACROSS), from = new Int32Array(ACROSS * ACROSS), seen = new Uint32Array(ACROSS * ACROSS), done = new Uint32Array(ACROSS * ACROSS);
+const cost = new Float32Array(ACROSS * ACROSS), long = new Float32Array(ACROSS * ACROSS), room = new Float32Array(ACROSS * ACROSS), from = new Int32Array(ACROSS * ACROSS), seen = new Uint32Array(ACROSS * ACROSS), done = new Uint32Array(ACROSS * ACROSS);
 const heap = new Int32Array(8 * MOST + 16), keys = new Float32Array(8 * MOST + 16), trail = new Int32Array(MOST + 8);
 const _way = noWay(), _off = { far: 0, near: 0, nx: 0, nz: 0 };
 let look = 0, held = 0; // which search a square was last met in; how many wait in the heap
@@ -74,11 +75,11 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     const x = mid(i % ACROSS), z = mid(Math.floor(i / ACROSS)), off = offWall(x, z);
     return (ground[i] = 1 | (openAt(x, z, half, garage) ? 2 : 0) | (off > wall ? 4 : 0) | (off >= CLEAR.from ? 8 : 0));
   }
-  /** How far (x, z) is from the nearest body, `CLEAR.open` at the most; `now`: as they stand now, not where one that walks is coming to. */
-  function offAll(x, z, now = false) {
+  /** How far (x, z) is from the nearest body, `CLEAR.open` at the most; `now`: as they stand now, not where one that walks is coming to; `after`: where it will have come to in so many seconds, if that is longer than COMING. */
+  function offAll(x, z, now = false, after = COMING) {
     let least = CLEAR.open;
     for (let i = 0; i < bodies.length; i++) {
-      const o = bodies[i].body, nose = now ? o.front : o.nose, dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, by = Math.abs(dz * o.fx - dx * o.fz) - o.half;
+      const o = bodies[i].body, nose = now ? o.front : o.nose + (o.goes > 0 && after > COMING ? (after - COMING) * o.goes : 0), dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, by = Math.abs(dz * o.fx - dx * o.fz) - o.half;
       const a = on > nose ? on - nose : on < -o.stern ? -o.stern - on : 0;
       if (a < least && by < least) least = Math.min(least, hypot2(a, by > 0 ? by : 0));
     }
@@ -110,7 +111,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   }
   /** How much (x, z) wants of the room its way keeps to every body that stands, 0: nothing. */
   const wants = (x, z) => solid.reduce((most, o) => (o.body.nose > o.body.front ? most : Math.max(most, clearAt(x, z) - offOne(o, x, z, _off).far)), 0);
-  /** The place `q` of one of `pack`, who is at `p`, off every body. Where that is more than a step off its edge, or something stands there, he waits where he is, out of its way, till his own place is free again; from farther away he makes for the side of it that is nearest to him. */
+  /** The place `q` of one of `pack`, who is at `p`, off every body. Where that is more than a step off its edge, or something stands there, he waits where he is, out of its way, till his own place is free again; from farther away, or while it walks (it may go his pack's way, over his place for as long as that goes on), he makes for the side of it that is nearest to him. */
   function beside(pack, q, p) {
     for (let i = 0; i < solid.length; i++) {
       const o = solid[i], clear = clearAt(q.x, q.z);
@@ -118,7 +119,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
       let { x, z, short } = exit(pack, o, q.x, q.z, clear);
       if (!short || !fits(pack, x, z)) {
         if (short && o.body.nose === o.body.front && fits(pack, q.x, q.z)) continue; // (a passage no wider than that)
-        if ((o.body.nose > o.body.front || hypot2(q.x - p.x, q.z - p.z) < WAIT) && fits(pack, exit(pack, o, p.x, p.z, clearAt(p.x, p.z)).x, _s.z)) { x = _s.x; z = _s.z; } else {
+        if (o.body.nose === o.body.front && hypot2(q.x - p.x, q.z - p.z) < WAIT && fits(pack, exit(pack, o, p.x, p.z, clearAt(p.x, p.z)).x, _s.z)) { x = _s.x; z = _s.z; } else {
           let least = Infinity;
           x = p.x; z = p.z; // (no side of it is free: he waits)
           for (let side = -1; side <= 1; side++) {
@@ -146,11 +147,11 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   /** …straight to its place: no nearer to a body than it is itself, or than that is. */
   const straight = (pack, p, q) => hypot2(q.x - p.x, q.z - p.z) < SHORT || sees(pack, p.x, p.z, q.x, q.z, solid.length > 0 ? Math.min(offAll(p.x, p.z), offAll(q.x, q.z)) - 0.5 : 0);
 
-  /** What a unit over square `i` costs `pack`, 0 where it may not go; its `room` is noted. */
-  function priceOf(pack, i, gone) {
+  /** What a unit over square `i` costs `pack`, who is there in `after` seconds, 0 where it may not go; its `room` is noted. */
+  function priceOf(pack, i, gone, after = COMING) {
     const s = squareAt(i), x = mid(i % ACROSS), z = mid(Math.floor(i / ACROSS));
     if (!(s & 2) || (!(s & 4) && !(gone && hypot2(x - pack.gap.x, z - pack.gap.z) < 16))) return 0;
-    const off = (room[i] = offAll(x, z)), clear = s & 8 ? CLEAR.open : CLEAR.wall;
+    const off = (room[i] = offAll(x, z, false, after)), clear = s & 8 ? CLEAR.open : CLEAR.wall;
     if (off < CLEAR.last) return offAll(x, z, true) < CLEAR.last ? 0 : 1 + 1.5 * DEAR; // (before one that walks: he may get out of there, or run across)
     return off < clear ? 1 + (DEAR * (clear - off)) / (clear - CLEAR.last) : 1;
   }
@@ -196,7 +197,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     const gx = goal % ACROSS, gz = Math.floor(goal / ACROSS), ahead = (x, z) => CELL * hypot2(x - gx, z - gz);
     look++;
     held = 0;
-    cost[start] = 0; from[start] = -1; seen[start] = look;
+    cost[start] = long[start] = 0; from[start] = -1; seen[start] = look;
     push(start, 0);
     let end = start, least = Infinity;
     for (let n = 0; held > 0 && n < MOST;) {
@@ -211,12 +212,12 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
       for (let s = 0; s < 8; s++) {
         const dx = STEPS[s][0], dz = STEPS[s][1], k = i + dz * ACROSS + dx;
         if (done[k] === look) continue;
-        const price = priceOf(pack, k, gone);
+        const length = long[i] + CELL * STEPS[s][2], price = priceOf(pack, k, gone, length / PACE); // (one that walks comes on meanwhile: else he sets out round its front, and has to turn back)
         if (price === 0 || (s > 3 && (priceOf(pack, i + dx, gone) === 0 || priceOf(pack, i + dz * ACROSS, gone) === 0))) continue; // (round a corner, not over it)
         if ((ground[i] & 4) !== (ground[k] & 4) && !joined(pack, i, k)) continue;
         const c = cost[i] + CELL * STEPS[s][2] * price;
         if (seen[k] === look && c >= cost[k]) continue;
-        seen[k] = look; cost[k] = c; from[k] = i;
+        seen[k] = look; cost[k] = c; long[k] = length; from[k] = i;
         push(k, c + ahead(x + dx, z + dz));
       }
     }
@@ -288,7 +289,8 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
         body.turn = dt > 0 ? (body.fx * fz - body.fz * fx) / dt : 0; body.fx = fx; body.fz = fz;
         const goes = ship.alive && climbs === 0 ? v.x * body.fx + v.z * body.fz : 0;
-        body.nose = body.front + (goes > STANDS ? COMING * goes : 0);
+        body.goes = goes > STANDS ? goes : 0;
+        body.nose = body.front + COMING * body.goes;
       }
     },
     /** Where the soldier of `pack` whose way is `way` goes next, from `p` to its place `q`, into `out`: `x`, `z`; returns how far it has still to go. */
