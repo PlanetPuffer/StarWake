@@ -26,7 +26,7 @@ Today's, from `ROLE_STATS` (`src/sim/ai.js`), `POINTS` (`world.js`), `WAVE_WEIGH
 | | Gunboat | Dropship | Cruiser leading a wave | **Hegemony's destroyer** | **Compact's destroyer** |
 |---|---|---|---|---|---|
 | Length *(Ruling: about 100)* | under 20 | 44 | 320 to 360 | 100 | 100 |
-| Hull, before the sector's scale | 140 | 240 | 1,250 Vigil, 1,050 Bombard | 480 | 420 |
+| Hull, before the sector's scale | 140 | 240 | 1,250 Vigil, 1,050 Bombard | 860 | 920 |
 | Shield | 60 | 100 | none | 60 | 160 |
 | Top speed | 50 | 42 | 28 | 36 | 40 |
 | Turn (yaw, rad a second) | 0.8 | 0.9 | 0.2 | 0.32 | 0.4 |
@@ -36,7 +36,7 @@ Today's, from `ROLE_STATS` (`src/sim/ai.js`), `POINTS` (`world.js`), `WAVE_WEIGH
 - **Hull by sector:** the usual scale (`difficulty(s).hull`): 1.48 at sector 5, 1.60 at 6, then 0.06 a sector to 2.5. The plates' 40, the parts' shares and the drones' hull grow with it. The shield is scaled and comes back as every role's does (`ROLE_STATS`, `createDamageable`).
 - **Weight 7** is work in proportion to a gunboat's (540 to 580 against 200) and one more for plates and parts. Bounds 6 to 9, set by the bands. As with the flyers, it is the first gun's work that counts.
 - **Pay:** 380 for the ship, 120 for its parts (20 a plate; or 60 the dish, 30 a rack), each once. The ships it replaces pay about as much together: a sector's credits may not fall or rise by more than 5% (bounds 450 to 590, always between the dropship and the cruiser).
-- **How long it lasts**, aimed at and to be measured: average hand 20 to 40 s, weak 45 to 75 s, good 12 to 25 s, once they shoot at it and not at its drones. If it is too easy or too hard, change its hull or how often it attacks, never the harm of one blow.
+- **How long it lasts**, aimed at and to be measured: average hand 20 to 40 s, weak 45 to 75 s, at most 150, good 12 to 25 s, once they shoot at it and not at its drones. If it is too easy or too hard, change its hull or how often it attacks, never the harm of one blow.
 - **Its shape for hits** is boxes along the hull (`src/sim/hullboxes.js`), never one sphere: at 100 long a sphere would take shots 40 wide of it.
 - **It flies** nose on its mark, slowly: the Hegemony's holds 350 to 600 off, the Compact's 450 to 750. Farther off than that it comes in at full speed. It keeps clear of bodies and of its friends' hulls by the shared rule (`bodyclear.js`). It never rams and never flees.
 
@@ -188,7 +188,7 @@ Each is one PR, off in play until build 5: until then only a debug key brings on
 2. **The Hegemony's in flight and fight.** Opus. `src/sim/destroyer.js` (stats, flight, parts, plates, turns), `src/sim/destroyerhegemony.js`, small lines in `ai.js`, `world.js`. Tests: each attack's warning, cap and way out; a friend is cut; above and below the ring is safe; shot early, no six; plates; with gun and engines gone, one who sits still at any place within 1,600 is hurt. Film: all three attacks, a plate blown off, a kill from the bare side.
 3. **The Compact's.** Opus. `src/sim/destroyercompact.js`, the radar's snow in `src/ui/radar.js` and `radarmodel.js`. Tests: shares of eight; dish off at once and in mid flight; one turned each 20 s, never under 1.2 s of warning; one jams of two; six drones at most, hovering by their ship, 24 at most in any 6 s, dead with it; a rack full again after 20 s, never once it is shot off; one explosive hit a drone; dish and engines gone, nobody within 1,600 is safe. Film: the same, with the dish broken half way, and a rack seen to fill.
 4. **In fleets and at your base.** Opus. `battle.js`, `baseraiders.js`, your own side's rules, what the dish turns. Run `battlesim`, `fleetperf`, `baseperf`. Film: a fleet battle with two of theirs and one of yours. Measure the frame and the step with three and two (section 8).
-5. **In ordinary sectors, on for all.** Opus. First the hull of both, till an average hand needs 20 to 40 s and a good one 12 s or more (builds 2 and 3 measured 14.1 and 2.9 s, 12.3 and 2.7 s). `run.js` (weight, cap, stream, the wave it takes), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the count of section 3 as a test (40 and 60 within 3); the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
+5. **In ordinary sectors, on for all.** Opus. The hulls are done (Built, below). `run.js` (weight, cap, stream, the wave it takes), `tests/curvekit.js` (its work and harm). Run `npm run bands`, `squadmix` for each side, `perf`; the count of section 3 as a test (40 and 60 within 3); the 100 seeds with and without of section 3; each weapon kind by itself: none under two thirds of the best one's time to break it; a player who sits off loses more often than one who fights. Film: one ordinary wave with one, from its coming to its end.
 6. **Pages, sounds, comms, changelog.** Sonnet, *small*. `encounterfacts.js`, `encounters.js`, `messages.js`, `src/audio/sounds.js`. Run `encounterpages`, `soundevents`, `mix`. Film: none; the two pages as pictures.
 
 Builds 2 and 3 use sounds the game has; 6 gives them their own.
@@ -301,13 +301,12 @@ A rack fills again 20 s after the last of its three is dead. In 40 s against one
 
 **One who shoots the dish first** (`compactfight.mjs --aim dish`, the same 12 seeds; the tool gives the table above with `--aim middle`): weak 151 a minute, 125 s, 8 of 12 destroyed; average 90, 16.3 s; good 23, 2.7 s. The sooner and farther rack of a ship with no dish changes none of these, nor 48 seeds: once its dish was gone no weak pilot was ever more than 327 off, and it counts only for one who stays 350 to 500 off.
 
-**An average and a good hand still break it far sooner than section 2 aims at** (20 to 40, 12 to 25), and the Hegemony's too (14.1 and 2.9 s, `pieces.mjs duel`). No figure was changed for it: **build 5 has to raise the hull of both** (section 2: the hull or how often it attacks, never the harm of one blow).
+**An average and a good hand broke both far sooner than section 2 aims at:** mended since, see "Built: the hulls and the pay" below.
 
 **Why a turned missile strikes one who turns hard more often than one who flies straight:** it is an ordinary missile, which lives 6 s. Every one that missed ran out of that life (60 of 60 straight, ending 122 off; 48 of 48 turning, ending 54 off). One who flies on draws it out; one who circles stays within its reach. Left as it is.
 
 **Time of a step** (ms, mean, before the drones): empty space 0.012, one Compact's 0.017, one of each 0.018.
 
-**Not built for either navy:** the pay for each part shot off (section 2).
 
 ## Built: build 4, step 1 (fleet battles)
 
@@ -336,6 +335,25 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **Flying for the Hegemony in sector 10 gets harder:** 10 won of 48 against 22, none won only with them and 12 only without, and a third more harm to you. To settle before the switch goes on.
 - **The rival's die fast,** its Hegemony ones in 16 to 38 s, its first Compact one in 37: you, your squad and your own destroyer all go for them (six battles in sector 10 looked at by who did the harm). Yours have no pilot and squad on them, and a Compact one outlives some 94 in 100 battles. Build 5 raises both hulls anyway.
 - **They hardly touch the capitals:** 46 to 113 of harm to parts a battle. The great missile seldom arrives: the cruisers burn most of them down.
+
+## Built: the hulls and the pay
+
+- **Hulls 860 and 920** (were 480 and 420), shields as they were. `tests/destroyerlasts.test.js` holds section 2's times; `tests/tools/destroyerduel.mjs` measures them.
+- **Why a good hand needed 2.7 s:** nothing was counted twice. Every bolt of a level 5 pulse gun hits a ship that size, some 300 a second off 930 to 1,000 of hull and shield: dead before its first pass. So the hull was raised, and no cap put on a volley.
+- **Parts** keep their shares of the hull.
+- **Pay:** a dish 60, a rack 30, a plate 20, once each, into the score; the wing's share is a quarter, as of a kill. No combo, and none raised, or the ship's own 380 would be multiplied. Nothing for one lost with the ship, nor for one of your own side.
+
+**One pilot against one, sector 8, the stock gun, 24 seeds, from the first hit, shooting at it alone** (before: 12 to 24 seeds)
+
+| Pilot | Hegemony, before | now | a part off first | Compact, before | now | a part off first |
+|---|---|---|---|---|---|---|
+| weak | 46 s | 96 s | 10 of 24 | 40 s | 95 s | 24 of 24 |
+| average | 13.7 | 31.8 | 22 | 12.1 | 33.0 | 23 |
+| good | 2.9 | 14.0 | 24 | 2.7 | 14.5 | 24 |
+
+- **With the Compact's drones shot at too** (each hand goes for the nearest) an average hand needs some 48 s, and a weak one often does not finish in four minutes. No hull meets the aims both ways; section 2 asks for the first.
+- **Gun by gun** (average hand, 16 seeds, seconds, Hegemony / Compact): pulse 32 / 30, beam carbine 31 / 28, arc caster 70 / 63, scatter gun 15 / 21, needlegun 26 / 33, rail 34 / 39, ricochet 40 / 48, mass driver 39 / 49, acid sprayer 23 / 21. The arc caster alone is far slower.
+- **Explosives alone**, no gun: there is no explosive gun, and a second weapon waits for its charges. A good hand needs 52 s (mines) to 148 s (flak) against the Hegemony's, 94 to 170 against the Compact's, and never does it with the swarm; an average one does it with mines only.
 
 ## 11. Doubts about the drawing
 
