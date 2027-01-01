@@ -1994,7 +1994,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
-  const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
+  const options = sectorOptions({ ...run, fight: { by, size, kind, posts, destroyers: true }, base: state });
   visit = null;
   const own = runShip(run);
   const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, sector: { ...options.sector, boss: null } });

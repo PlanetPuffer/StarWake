@@ -47,8 +47,8 @@ export function flyDestroyer(ship, sim, helm, mark, hold) {
   c.throttle = helm.throttleFor(f, params, pace);
   return c;
 }
-/** How far the face of `o` reaches: a big body's heat or ground, a rock's side. */
-const faceOf = (o) => o.harm ?? o.radius;
+/** How far the face of `o` reaches: a big body's heat or ground, and the air over your base's planet, which an enemy keeps out of (ai.js bodyPush); a rock's side. */
+const faceOf = (o) => (o.harm ?? o.radius) + (o.air ?? 0);
 /** Takes down what of `list` is near enough to matter, after the `n` already taken; returns how many there are now. */
 function look(f, list, n) {
   const p = f.position;

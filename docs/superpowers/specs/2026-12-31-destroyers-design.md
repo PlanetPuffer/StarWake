@@ -50,7 +50,7 @@ All *(Proposed)* but the counts, which are the owner's.
 | Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
 | Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 14 of weight each (`DESTROYER_WEIGHT.theirs`) |
 | Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | none: your capital's `BATTLE_ESCORT` pair comes too. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
-| An attack on your base, the ships above | sector 7 | 1 | the heavies of one group (`baseraiders.js`, `HEAVIES`) |
+| An attack on your base, the ships over the planet | sector 7 | 1 | the heavies: none comes while it is up, and it fills 3 places of those its attack may have up at once (`baseraiders.js`, `BIG`) |
 
 - **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.
 - **Cap:** `WAVE_CAP` 1. The first of two may still be alive when the second comes. In a fleet battle three a side, five in all at the most.
@@ -366,6 +366,23 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **Out at their stations** (section 3) that is gone: 60 from the turrets against 56, 35 from the named pilots against 38.
 - **The field's limit was a fault, but not the cause:** the Compact's drones raised it though they take no room. Mended. The field at its fullest was 95% of its most, once 100%.
 - **How the measured pilot picks:** the average hand turns every 20 s from the nearest open part of a capital or cruiser to the nearest ship, whatever its kind, and back. It does not look for a destroyer or avoid one, but a tough one near stays the nearest for long. A person would be drawn the same way, but can also lead it off or leave it.
+
+## Built: build 4, step 2 (attacks on your base)
+
+A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **Off in play:** it comes only when the fight says `destroyers: true`, which `run.js` does not set.
+
+- **Where:** `src/sim/baseraiders.js` (`BIG`: when, its room, its place), `basespace.js` (it comes; it is kept), `baseboth.js` (the record of a fight on the ground and over it), `pieces.js` (what had come off it).
+- **To see it:** Tab+A from sector 7, and climb, or wait for the fight over the planet: some 45 s in.
+- **To measure it:** `basefight.mjs --kind space --destroyers`, the same seeds without it beside it.
+
+**Rulings as it was built**
+- **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. From 45 s the next 3 places are held for it. A heavy one already there fights on.
+- **As their other raiders it comes at half:** half the hull and plates, half the harm (its drones too), and 15% of the pay, its parts and drones as well.
+- **It stays over the planet,** never in the air or on the ground. It comes in 900 to 1,150 out their way and 300 to 480 over the base. Its flight turns it out of the planet's air whoever it is after.
+- **Go down and come up again,** and it is where you left it, with what you had shot off it. Killed once, it does not come again.
+- **What it does to your base's pieces:** the walls, turrets and houses are never in its reach. It is never sent at the satellite, but a slug of its railgun that meets the satellite harms it by the graze of any such slug. Its ring and its missiles do nothing to it. The Compact's dish jams your radar only near it, as anywhere.
+
+**Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.
 
 ## 11. Doubts about the drawing
 
