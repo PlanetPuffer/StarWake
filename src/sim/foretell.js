@@ -24,8 +24,8 @@ export function createForeteller() {
       if (dt > CURVE.lost) t.turn.set(0, 0, 0);
       else {
         _q.copy(flight.quaternion).multiply(_was.copy(t.turned).invert());
-        const sin = Math.hypot(_q.x, _q.y, _q.z), angle = 2 * Math.atan2(sin, Math.abs(_q.w));
-        _turn.set(_q.x, _q.y, _q.z).multiplyScalar(sin > 1e-9 ? Math.sign(_q.w || 1) * angle / (sin * dt) : 0).clampLength(0, Math.hypot(pitchRate, yawRate, rollRate));
+        const sin = Math.sqrt(_q.x * _q.x + _q.y * _q.y + _q.z * _q.z), angle = 2 * Math.atan2(sin, Math.abs(_q.w));
+        _turn.set(_q.x, _q.y, _q.z).multiplyScalar(sin > 1e-9 ? Math.sign(_q.w || 1) * angle / (sin * dt) : 0).clampLength(0, flight.knock > 0 ? 0 : Math.sqrt(pitchRate * pitchRate + yawRate * yawRate + rollRate * rollRate)); // (knocked, it tumbles: that is no turn it flies)
         t.turn.lerp(_turn, 1 - Math.exp(-dt / CURVE.over));
       }
       t.turned.copy(flight.quaternion);

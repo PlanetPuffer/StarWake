@@ -181,7 +181,7 @@ export function attacks(io) {
         if (c.gone.has(GUNS[a.gun].name)) return false;
         a.t += dt;
         gun.lit = Math.min(1, a.t / SPIT.light);
-        if ((a.look -= dt) <= 1e-9) { a.look = SPIT.look; a.who = io.nearest(c, a.gun); }
+        if ((a.look -= dt) <= 1e-9) { a.look = SPIT.look; a.who = io.nearest(c, a.gun, SPIT.light - a.t); }
         if (a.who?.alive) io.meets(c, a.gun, a.who.flight, SPIT, Math.max(0, SPIT.light - a.t), gun.to);
         if (a.t < SPIT.light - 1e-9) return true;
         if ((a.next -= dt) <= 1e-9) { a.next += SPIT.every; io.spits(c, a); }
@@ -347,12 +347,12 @@ export function createRogueGuns(world) {
     },
     /** A shot from it, the Bloom's or that of the `navy` whose gun it is. */
     fires: (c, pos, vel, { navy = 'bloom', ...shot }) => sim.projectiles.spawn({ pos, vel, owner: 'enemy', damageKind: fireKind(navy), source: c.id, side: c.side, clearOf: c, ...shot, damage: shot.damage * sim.difficulty.damage }),
-    /** Whoever that it may hurt is nearest to it and within reach of gun `i`'s spit; null for nobody. */
-    nearest(c, i) {
+    /** Whoever that it may hurt is nearest to it and within reach of gun `i`'s spit, its way there and to where they will be in `wait` s clear; null for nobody. */
+    nearest(c, i, wait = SPIT.light) {
       let who = null, near = SPIT.reach;
       const look = (e) => {
         const d = e.flight.position.distanceTo(c.flight.position);
-        if (d < near && io.clear(c, i, e.flight.position)) [who, near] = [e, d];
+        if (d < near && io.clear(c, i, e.flight.position) && io.clear(c, i, io.meets(c, i, e.flight, SPIT, Math.max(0, wait), _side))) [who, near] = [e, d];
       };
       if (sim.player.alive && world.sees(c)) look(sim.player);
       for (const w of sim.wing) if (w.alive) look(w);
