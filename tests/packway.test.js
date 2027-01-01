@@ -226,3 +226,16 @@ test('two wrecks close together: the way round the one is not into the other', (
     assert.ok(r.one && r.far < HELD && r.kept < HELD && r.near > 0, said);
   }
 });
+test('a bulwark that stands near his next corner does not hold him off it', () => {
+  const r = flown({ seed: 96, sector: 9 }, 200); // (at 127 s one's way leads between a building and it, nearer than he keeps off it in the open)
+  assert.ok(r.far < HELD && r.near > 0.5, JSON.stringify(r));
+});
+test('one who stands by the wall beside the gap is sent to a place he can walk straight to, not through the end of the wall', () => {
+  const pack = { gap: { x: 255, z: -119 } }, p = { x: 269.52, z: -111.46 }, q = { x: 242.1, z: -95.6 }, out = {}, way = noWay();
+  const free = (_, x, z) => openAt(x, z, HALF, false) && (offWall(x, z) > 5 + HALF || Math.hypot(x - pack.gap.x, z - pack.gap.z) < 16);
+  const ways = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free, whole: () => null });
+  ways.step();
+  ways.next(pack, way, p, q, 1, out);
+  assert.ok(way.x.length > 0 && way.ends, 'there is a way round');
+  for (let k = 0; k <= 20; k++) assert.ok(free(pack, p.x + ((out.x - p.x) * k) / 20, p.z + ((out.z - p.z) * k) / 20), `${k} of 20 on to ${out.x}, ${out.z}`);
+});

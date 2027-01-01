@@ -154,14 +154,19 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     if (off < CLEAR.last) return offAll(x, z, true) < CLEAR.last ? 0 : 1 + 1.5 * DEAR; // (before one that walks: he may get out of there, or run across)
     return off < clear ? 1 + (DEAR * (clear - off)) / (clear - CLEAR.last) : 1;
   }
-  /** The open square nearest to (x, z), within a few; -1: none. */
-  function openBy(pack, x, z, gone) {
+  /** Whether one can go straight from a to b: of no building or wall between them, its ends aside. */
+  function between(pack, ax, az, bx, bz) {
+    for (let n = 1; n < 6; n++) if (!free(pack, ax + ((bx - ax) * n) / 6, az + ((bz - az) * n) / 6)) return false;
+    return true;
+  }
+  /** The open square nearest to (x, z), within a few; `goes`: of those he can go straight to from there; -1: none. */
+  function openBy(pack, x, z, gone, goes = false) {
     const cx = cellOf(x), cz = cellOf(z);
     let best = -1, least = Infinity;
     for (let r = 0; r <= 5 && best < 0; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r || cx + i < 1 || cz + j < 1 || cx + i > ACROSS - 2 || cz + j > ACROSS - 2) continue;
       const k = (cz + j) * ACROSS + cx + i, d = hypot2(mid(cx + i) - x, mid(cz + j) - z);
-      if (d < least && priceOf(pack, k, gone) > 0) [best, least] = [k, d];
+      if (d < least && priceOf(pack, k, gone) > 0 && (!goes || between(pack, x, z, mid(cx + i), mid(cz + j)))) [best, least] = [k, d];
     }
     return best;
   }
@@ -177,17 +182,15 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     way.i = i; way.body = body;
   }
   /** Whether one can go from square `i` to `k` beside it, into the gap in the wall or out of it: its edge may stand between them. */
-  function joined(pack, i, k) {
-    const ax = mid(i % ACROSS), az = mid(Math.floor(i / ACROSS)), dx = mid(k % ACROSS) - ax, dz = mid(Math.floor(k / ACROSS)) - az;
-    for (let n = 1; n < 6; n++) if (!free(pack, ax + (dx * n) / 6, az + (dz * n) / 6)) return false;
-    return true;
-  }
+  const joined = (pack, i, k) => between(pack, mid(i % ACROSS), mid(Math.floor(i / ACROSS)), mid(k % ACROSS), mid(Math.floor(k / ACROSS)));
   const forget = (way) => { way.x.length = way.z.length = way.rest.length = way.near.length = way.i = 0; way.room = CLEAR.open; way.ends = true; };
   /** Finds the way from `p` to `q` into `way`, or to as near it as can be got to. */
   function find(pack, way, p, q) {
     forget(way);
     way.body = solid.length > 0;
-    const gone = !whole(pack), start = openBy(pack, p.x, p.z, gone), goal = openBy(pack, q.x, q.z, gone);
+    const gone = !whole(pack), goal = openBy(pack, q.x, q.z, gone);
+    let start = openBy(pack, p.x, p.z, gone, true); // (by the edge of the gap the nearest may have the end of the wall before it)
+    if (start < 0) start = openBy(pack, p.x, p.z, gone);
     way.ends = start >= 0 && goal >= 0;
     if (!way.ends) return;
     const gx = goal % ACROSS, gz = Math.floor(goal / ACROSS), ahead = (x, z) => CELL * hypot2(x - gx, z - gz);
@@ -316,6 +319,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
       way.room = way.near[way.i] ?? CLEAR.open;
       if (way.i >= n) { out.x = q.x; out.z = q.z; return hypot2(q.x - p.x, q.z - p.z); }
       out.x = way.x[way.i]; out.z = way.z[way.i];
+      if (solid.length > 0) way.room = Math.min(way.room, offAll(out.x, out.z, true) - 0.3); // (no more than there is where he goes: what he keeps off would hold him short of it)
       return toGo(way, p, q);
     },
   };
