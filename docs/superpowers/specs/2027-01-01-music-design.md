@@ -1,0 +1,348 @@
+# The new music in the game
+
+**A design of 1 January 2027; nothing of it is built.** The samples are on branches `space-music`, `theme-styles`, `music-run` and
+`communion-music`, under `docs/mockups/`. Each line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
+**(Proposed)** new here and free to change. A mark on a heading holds for all under it.
+
+## 1. What the owner asked (Owner)
+
+- "I want it to be Hans zimmer level and Star Wars level of music."
+- "We want some kind of adaptive music to the battle and intensity. Somehow tie in a bit with how much we are shooting and our health?"
+- "All 4 styles of music are awesome can we include them all somehow?"
+- "if there's a way of rotating songs so we aren't getting the same kind of music all the time would be great"
+- "can we alternates of all four pieces in the game?" Yes: all four calm pieces go in.
+- "all tracks needs to smoothly transition"; of a dramatic drop: "I think the drop off was a bit too sudden? Almost cutoff."
+- "The bosses all need some variance with the sound track."
+- Music for the hangar, hyperspace and when the run is over; a unique one for the Bloom when you fly for it.
+- The last fight inside the Bloom: "mind blowing (like mind breaking)".
+
+## 2. How it gets into the game
+
+**Recommended (Proposed): finished recordings of every layer, cut into pieces of four bars, in files beside the page.** The page fetches
+a place's files shortly before it needs them and unpacks only the four bars now playing and the next four. Nothing is played note by note.
+
+### What was measured
+
+On a MacBook that was busy with other work (load 14 to 20), Node 22 and headless Chrome, one run each; times would be lower on a quiet one.
+
+| What | Figure |
+|---|---|
+| Making calm piece 2 (80 s, 14 players) with the samples' code | 177 s of processor time, 109 s with two workers; the organ part alone 63 s |
+| Recorded notes one calm piece and the battle draw on | 37 recordings, 214 s: 2.2 MB in Opus at 64 kbit/s in two ears, 1.3 MB at 40 in one |
+| All 94 recorded notes, 7 s at most of each | 4.7 MB in Opus at 64 kbit/s |
+| Four bars (9.4 s with spare at the ends), 48 kbit/s two ears; 32 one ear | 62 kB; 42 kB |
+| Chrome unpacking four bars at 24 kHz, off the main thread | 18 ms two ears, 10 ms one |
+| Four bars in memory at 24 kHz | 1.8 MB two ears, 0.9 MB one (double at 48 kHz) |
+| Audio work for each second of sound: 6 layers; 12 layers | 6 ms; 12 ms (under 1.3% of one core) |
+| The same with one live hall (4 s convolver) | 58 ms (6%) |
+| 60 notes at once through that hall; 120 notes | 138 ms (14%); 202 ms (20%) |
+
+### The ways weighed
+
+| Way | To fetch | In memory | Heat | To the ear |
+|---|---|---|---|---|
+| (a) Whole loops as files, unpacked whole | about 21 MB in all, 1 to 5 for a place | 23 MB for one calm piece in one ear, 46 in two; twice that in a join | almost none | as the samples |
+| (b1) Notes in the page, played live | 4.7 MB, 6.3 as text in the page | 41 MB for 37 notes at 24 kHz, 92 for all 94 | 14 to 20% of a core for as long as music plays | see below |
+| (b2) Notes in the page, loops made in a worker | the same | as (a), and the notes | about two cores for as long as the piece lasts, for each new piece | as the samples |
+| **(c) Layers as files, in pieces of four bars** | about 21 MB in all, 1 to 5 for a place | 11 MB in calm, 33 in a fight, 48 at most | 1% of a core | as the samples |
+
+**Why not the notes.** They would save some 16 MB of fetching and cost the thing that matters most here, a cool computer: (b1) works all
+the time and (b2) needs minutes of full work for each minute of music. They would also lose sound. Live, every player would stand in one
+shared hall instead of each in its own seat with its own echoes; a section would be one or two copies of a recording instead of several
+players, each a little out of step and tune; and the bent tone that matches one recording to the next would have to go. The organ, voices, solo
+cello, piano and synths are not recorded notes at all but dear code, so they would have to be recordings anyway.
+
+**What (c) costs to the ear.** At 48 kbit/s quiet wide chords may lose a little air. Dark layers (bed, organ, low strings, choir) are kept at 24 kHz:
+in the calm pieces what lies over 4 kHz was measured at least 26 dB down. Drums, brass and the running strings are kept at 48 kHz. A listening test of the
+first two packs at 48, 64 and 96 kbit/s settles the rate before the rest are made.
+
+### One file or not
+
+Today the game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
+So the page stays one file and gets a folder `music/` beside it. **Without the folder the game plays on, with effects and no music**, and says so once in
+the console. `npm run serve` and any static server give it; opened straight from disk the page cannot fetch, so it has no music there. README's "One file, no assets" is rewritten by build 1: it will no longer be true.
+
+### The files
+
+- One **pack** for each piece: `music/<name>.<hash>.pack`, a short list (layers, bars, where each four bars begin) and the Opus pieces one after
+  the other. The hash makes a changed pack a new file, so an old one in the browser's cache is never mixed with new code.
+- Each piece of four bars has 100 ms spare at each end. Neighbours overlap there and cross over in 20 ms; the sound is the same in both, so nothing is heard.
+  The last piece of a round is two bars (10 and 26 bar rounds).
+- Packs are made by `npm run music <name>` on a computer from the scores, which move from `docs/mockups/` to `scripts/music/`. The whole set is
+  about 40 minutes of processor time (worked out). The finished packs are committed in `music/`; only ones the owner has approved, so the history does not fill with tries.
+- The recorded notes (CC0) are 266 MB raw and stay out of the repository; `scripts/music/` names where they come from and their checksums.
+
+| Packs, reckoned from length at 48 kbit/s two ears and 32 one ear | MB |
+|---|---|
+| Calm, four pieces of bed, tick, tune, swell | 4.9 |
+| Fights, three styles of six layers, 16 bars | 3.6 |
+| Big fights: four sides' music, four layers each, 16 bars | 3.8 |
+| The 14 bosses' own sounds, 8 bars each | 1.7 |
+| Fleet, siege and base layers | 0.7 |
+| The Bloom's own space; Communion; the last fight | 0.6; 0.8; 2.3 |
+| Title, hangar, launch, run over | 1.6 |
+| Star map and hyperspace | 0.6 |
+| Lead-ins, endings, held notes (about 30, 3 s each) | 0.6 |
+| **All** | **21.2** |
+
+## 3. One clock (Plan told)
+
+- **One bar is 30/13 s (2.31 s) everywhere** from the hangar on. It is counted in four at 104, in three at 78, or as two bars of seven quick beats.
+- **All is in D minor and F major.** Today's key for each kind of sector goes.
+- The title alone has its own speed (84, easing to 78). Run over slows to 66 and its tune is one finished recording, not a loop.
+- The clock is the audio clock. It starts with the first layer heard and runs on through every join; a place is a set of layers moved in loudness on it. It never restarts but at the title, run over and Communion's theme.
+
+## 4. Every place and its music
+
+| Place | Music | Mark |
+|---|---|---|
+| Title | the orchestra, starting small: harp, far violins, then the horn | (Plan told) |
+| Hangar, and its pages | piano and cellos, warm, over a slow pulse | (Plan told) |
+| Launch | the chase, its riff running up out of the hangar's pulse | (Plan told) |
+| Flying, no enemy near | the four calm pieces, another each sector (section 5) | (Owner) |
+| Near something great: planet, wreck, giant ship | the calm piece's swell opens with nearness | (Plan told) |
+| On a planet's ground or in the air | the same calm piece, swell shut; fights as in space | (Proposed) |
+| The gate open, sector done | the calm piece, its tune let in at once, swell half open | (Proposed) |
+| An ordinary fight | orchestra, chase or synths, in turns | (Plan told) |
+| Objectives (escort, defend, intercept, stand-off) | an ordinary fight, calm while nothing attacks | (Proposed) |
+| A duel between squads | an ordinary fight; the last pair lets its tune in | (Proposed) |
+| Star map, hyperspace | the synths; drops gather into a run before arrival | (Plan told) |
+| A boss | the full orchestra on its side's tune, and the boss's own sound (section 8) | (Plan told) |
+| Fleet battle, capital raid | the full orchestra (section 9) | (Plan told) |
+| Your base attacked | the base's defence (section 9) | (Plan told) |
+| Flying in the Bloom's own space | the Bloom's "against you" music: low voices, organ, bowed metal, slow heart | (Proposed) |
+| You fly for the Bloom | its own piece, the Bloom's tune in full, at flight and in its fights | (Owner) |
+| Communion | a whole piece of its own (section 10) | (Plan told) |
+| The last fight inside the Bloom | a whole piece of its own, follows Communion | (Owner) |
+| The run is over | one note stays, then a piano alone; the hangar warms it up again | (Plan told) |
+| The run is won | the theme whole, once, then the title's small start | (Proposed) |
+
+**Tunes.** Compact: D G F Bb | G A G D **(Plan told)**. Hegemony: its tune in `src/audio/tunes.js` today, moved to D minor **(Proposed)**. Rogues: to be replaced **(Plan told)**;
+the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | A D | C D | D C F **(Plan told)**.
+
+## 5. Taking turns
+
+**Calm (Owner: all four, alternating; the exact rule Proposed).**
+
+1. The game keeps a **bag** of five cards: the Bloom's tune twice, the synth theme's, the title's and the piano's once each. So the Bloom's is the commonest.
+2. Entering a sector draws the next card. A planet, a fight or a pause in that sector does not draw.
+3. An empty bag is filled and shuffled. A shuffle is done again until no two neighbours are the same and its first is not the last one played.
+4. So: never one piece in two sectors running, and every piece within nine sectors.
+
+**Inside a calm piece (Proposed).** Bed and tick run on. The tune plays one **turn**, then rests 9 to 26 whole bars (20 to 60 s). A turn is one of: first half, second half, both, or the last three notes alone;
+never the same turn twice running. A tune that has begun finishes its phrase unless a fight comes. The first turn starts 2 to 6 bars after arrival.
+
+**Fights (Plan told; the exact rule Proposed).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts.
+Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
+
+**What is remembered (Proposed).** In the browser's store, one record: both bags, the last card of each, and a count of draws. It lasts over runs and reloads; if it cannot be read, new bags are filled.
+Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music.
+
+## 6. The joins
+
+**The rules for all (Owner: smooth; the numbers Proposed).**
+
+- **No sound is ever stopped.** A layer that leaves plays on while its loudness falls, darker as it falls, for at least 0.8 s (high ones) to 1.5 s (low ones), organ, synth and choir 2 to 4 s. Players leave one by one, top first, never all on one beat.
+- **Something always carries over**: a held note, a pulse or the bed. Total loudness falls by no more than 6 dB in any half second, unless the tables below say so.
+- **Changes land on a bar.** With less warning than the lead-in needs, it is cut to what is left, never under one bar. Loudness of a leaving layer may begin at once.
+- **A change asked for during a join** waits for the join's bar, and then starts from what is sounding. Only the last one asked for is kept. Run over, quitting and the last stand do not wait.
+- **The pack not there yet**: the old place plays on, without its tune, until the new one's first four bars are unpacked. Never silence.
+
+### From place to place
+
+"Ahead" is what the game must know beforehand. Rows 1 to 4, 7, 9, 12, 18 and 19 are in the sample **(Plan told)**; the others **(Proposed)**.
+
+| # | From, to | Carried over | Lands on | Length | Ahead |
+|---|---|---|---|---|---|
+| 1 | Title, hangar | the horn's held C; the harp's eighths become the piano's | next bar | 6 beats, 4.5 s | nothing |
+| 2 | Hangar, launch | the pulse runs up, one beat, half, quarter, into the riff | next bar | 6 beats, 4.6 s | the button; the picture does not wait for the music |
+| 3 | Launch, calm | the horn's F; the riff's first beat of seven becomes the tick | next bar | 8 beats, 4.6 s | nobody near |
+| 4 | Calm, fight | the tick comes nearer and is the fight's pulse; the riff creeps in shut | the bar; drums and brass 8 beats later | 4 beats, 2.3 s | enemies 2 to 5 s before they fire |
+| 5 | Calm, fight, no warning | the tick; bed falls under the first hit | next beat with a drum, layers on the next bar | up to one bar | nothing |
+| 6 | Fight, calm | the pulse thins to the tick, a cello holds D or F; drums go first, then brass, then run | next bar | 4 bars, 9.2 s | last enemy gone |
+| 7 | Fight, hurt and back | everything: the same riff, shut down; heart and low choir over it | next beat | one bar; back over two | nothing |
+| 8 | Fight, next wave | everything; the number in section 7 falls and rises | no join | | |
+| 9 | Calm or fight, hyperspace | the last chord drawn out, its drops gather into sixteenths | next bar | 8 beats, 4.6 s | the jump's start |
+| 10 | Calm, star map and back | the bed stays; the synths come over it, the tune rests | next bar | 1 bar | nothing |
+| 11 | Hyperspace, calm | the synth's pad becomes the new bed, its sixteenths slow to the new tick | bar of arrival | 2 bars | arrival time |
+| 12 | Hyperspace, boss or fleet | a run up to E; players let go one by one over 1.7 s; the pad's thread stays | F, all at once, on arrival | 4 beats, 2.3 s | arrival and what waits, 4 to 5 s |
+| 13 | Hyperspace, fight | the sixteenths become the fight's run | bar of arrival | 4 beats | the same |
+| 14 | Calm, boss | tick, then the boss's tune alone in low brass | bar it arrives | 2 bars | its call (`inbound`) |
+| 15 | Fight, boss: it comes in mid-fight | the fight's drums and low strings play on; its tune leaves, the boss's call goes over them | second bar after the call | 2 bars | nothing |
+| 16 | Boss, its next phase or last stand | everything; one layer more, its own sound closer | next bar; last stand next beat | a fill of a bar, or none | nothing |
+| 17 | Boss, fleet or siege won, calm | the last chord, its top note held; cellos under it become the bed | the chord on the next beat, calm after 2 bars | 4 bars | nothing |
+| 18 | Any fight, run over (you die) | **a high D kept over the blow is the piano's first note**; the last chord sinks under it in 0.8 to 1.5 s | the blow itself, no bar | 4 slow beats, 3.6 s | nothing: a violin D lies unpacked at all times |
+| 19 | Run over, hangar | the piano's tune goes on, 66 to 78; pulse and cellos come back | next bar of the tune | 6 beats, 4.9 s | nothing |
+| 20 | Calm or hyperspace, Communion | the Bloom's tune, already in the calm piece's organ, or low D | next bar | 2 bars | the scene's start |
+| 21 | Fleet battle, Communion | the battle comes apart a player at a time; held notes bend | next bar | 3.5 s | the scene's start |
+| 22 | Communion, last fight | the theme's last D | the theme's last bar | 2 bars | nothing |
+| 23 | Last fight, run won | its last chord is the theme's first | next bar | 1 bar | nothing |
+| 24 | Run won or run over, title | the last held note becomes the far violins' | end of phrase, or the click's next bar | 6 beats | nothing |
+| 25 | Hangar, title | the piano's held note; cellos sink | next bar | 2 bars | nothing |
+| 26 | Hangar, base attacked; base held, hangar | the hangar's pulse is the defence's; on the way back it slows again | next bar | 1 bar; 4 bars back | the alarm |
+| 27 | Landing, hangar | the calm piece's bed under the piano's first notes | touching down | 2 bars | touch-down |
+
+### What nobody planned (Proposed)
+
+| What | What happens |
+|---|---|
+| You quit from a fight to title or hangar | as row 18, without the blow: a D stays, the rest sinks in 1.5 s, and the title or hangar starts under it on its own bar |
+| You die in a boss fight, or in a join | row 18 from whatever sounds; the D goes over it. The boss's own sound is the last to sink |
+| You leave a fight by jumping | row 9 |
+| Pause | nothing stops: in 0.4 s it goes 9 dB down and dark, drums and tune out, bed and pulse on. Back over one bar. After 60 s of pause only the bed is left |
+| Tab hidden | 0.3 s down, then the audio clock sleeps with today's `suspend`. On return it wakes where it was and rises over a bar; if the game's place changed, the join starts then |
+| Sound or music turned on in mid-battle | the bed and pulse first, on a fresh bar 1, the rest one layer a bar up to where the fight stands. The tune waits for its next start |
+| Music turned to nothing | 0.4 s down, all packs let go, nothing unpacked any more |
+| A frame or two lost, or a slow unpack | pieces are set one bar ahead at least; a layer whose next piece is late falls over 0.3 s and comes back on the next bar |
+| Computer asleep, audio clock jumped | more than one bar late: the place starts again as if sound were just turned on |
+| A page over the game (map, hangar's pages, settings) | the music of the place it opened from, except the star map's synths |
+
+## 7. Following the fight
+
+**The number (Plan told: hits, enemies near and firing, missiles on you most; weights Proposed).** Each frame, from what the sim already shows, never written back:
+
+| Part | Full at | Weight |
+|---|---|---|
+| Missiles locked on or flying at you | 2 | 0.30 |
+| Enemies near (within 900) and firing in the last 2 s | 6 | 0.25 |
+| Hull and shield lost in the last 4 s | a quarter of both | 0.20 |
+| You shooting: share of the last 4 s | all of it | 0.15 |
+| Your shots that hit, last 4 s | 12 | 0.10 |
+
+Each part counts from 0 to 1. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35, a boss never under 0.5.
+
+**What it lets in (Proposed)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least:
+
+| Level | From | Layers of an ordinary fight |
+|---|---|---|
+| 0 | a fight is coming | bed, pulse |
+| 1 | 0 | and the run |
+| 2 | 0.25 | and low strings, soft drums |
+| 3 | 0.5 | and full drums, brass |
+| 4 | 0.75 | and the tune, on the phrase's next start |
+
+One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
+
+**Hurt (Plan told; numbers Proposed).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight. It does not lower the level, and warnings and the lock tone stay as clear as ever.
+
+**In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts. Blasts have what lies under 60 Hz.
+
+## 8. Bosses
+
+Base: four layers of full orchestra on the boss's `side` as the sim has it. Phase 1 has two layers, phase 2 three, phase 3 all, the last stand the tune and the heart **(Proposed)**. Each of the 14 has its own sound, one layer of eight bars over that **(Plan told; the sounds Proposed)**:
+
+| Boss | Its own sound |
+|---|---|
+| Carrier | rows of low horns calling to each other across the hall, and snare drums like a deck at work |
+| Dreadnought | one vast slow step: great drum and tubas together, every second bar |
+| Arsenal | a loading machine: struck iron in threes that fills up, and a gap before each volley |
+| Devilfish | two low cellos that slide against each other and dive an octave |
+| Gate | bowed metal and a choir on one open fifth that never moves |
+| Storm Fort | rolling drums far off and high violins trembling, cracks of brass |
+| Organ | a real church organ, full, its pedals alone in the gaps |
+| Prison Barge | chains on the slow beats, and men's low voices |
+| Swarm | a cloud of plucked strings, each on its own, that closes into one rhythm |
+| Ghost | a glass-like single tone and its late echo; the beat is missing where it is hidden |
+| Maelstrom | a figure of strings turning in threes against the four, a little nearer each round |
+| Ovarch | wet low voices breathing in, and a heart with one beat too many |
+| Ironmaw | trombones that fall like a jaw, then iron shut on the beat |
+| Prism | bells and harp in a broken chord; once split, two of them, one a beat behind |
+
+None is tied to the moment of an attack: warnings stay with the effects.
+
+## 9. Fleets, raids, sieges, your base (Proposed, on the plan's full orchestra)
+
+- **Fleet battle:** your side's tune and theirs answer each other. Today's rules for its acts stay (lines met, a flagship low, the kill), and who is winning is heard: brass leads when you win; low strings and a darker chord when you lose.
+- **Raid on a capital:** one layer more for each section fallen; the finisher brings the tune.
+- **Siege:** one slow great drum every two bars from the start; low strings climb one step for each wall or gun that falls.
+- **Your base:** the hangar's own tune, its piano gone, in horns and drums over the hangar's pulse; it is home that is fought for. Bloom attackers put their low voices under it. In space and on the ground it is the same piece, so flying down is no join.
+- A fleet battle and a boss at once: the boss's own sound goes over the fleet's music, and its side's tune waits.
+
+## 10. Communion and the last fight
+
+Communion is a piece of its own, as in the sample **(Plan told)**. Its rule for a hit **at any moment (Proposed)**:
+
+- While it waits for hits, tune, bed, climb and hearts loop as separate layers, a step stronger after each hit.
+- **On a hit every Bloom layer is torn, never stopped:** down 2 to 7 dB in 40 ms, then 36 dB more over 0.5 to 1.5 s, each its own way; pitch sinks 1 to 5 half steps; a low pass shuts to 130 to 900 Hz; all send into one far room. All of it is set once, at the hit. It waits for no beat.
+- Hits one and two: 5 dB less and 0.65 as long. The horn 0.45 s after the hit, three notes, then four. The Bloom closes again on fresh layers 2.0 to 2.3 s after the hit.
+- A hit sooner than that tears whatever sounds, the horn with it, and its own horn follows. A third hit counts as third, however soon.
+- Third hit, or 40 s without: torn at full length; one last heartbeat 0.8 s after; the room shut by 1.5 s; the D major chord 2 s after the hit; the theme 8.7 s after it, on a clock of its own.
+- If you leave or the page hides in the quiet after the third hit, the chord still comes first on return.
+- This is the one place where almost nothing is heard for a moment. The fall into it is the torn one, made after the owner said the first was too sudden; whether it is right now is for their ear.
+
+**The last fight (Owner: "mind blowing (like mind breaking)"; the shape Proposed).** One piece of about 90 s in four layers that loops from its second part. The main theme and the Bloom's tune are played at once and fight for the same notes; each part of the fight hands the theme to more players; the Bloom's layers bend
+pitch and lose their beat while the drums never do. At the end the two tunes fit, for the first time, on one chord. It gets a sample of its own for the owner before it is built.
+
+## 11. Limits (Proposed)
+
+| What | Limit |
+|---|---|
+| In the page (code, gzipped) | 15 kB more; no sound |
+| `music/`, all packs | 24 MB |
+| First fetched, title and hangar | 2 MB; nothing at all while the sound is off |
+| Fetched before a sector | 5 MB, during the jump; one pack at a time |
+| Unpacked music in memory | 48 MB, also in a join; packed bytes kept 8 MB, longest unheard goes first |
+| Layers sounding at once | 8 in a place, 14 in a join |
+| Main thread | 0.1 ms a frame on average, 1 ms at most; no work for layers that do not change |
+| Audio thread | 1.5% of a core over the same scene without music; a live room only in Communion, 6 s at a time |
+| Unpacking | 1% of a core |
+
+A layer at no loudness for over two bars is not unpacked and has no source: it joins at the right bar when let in. So calm space costs about half of the figure in section 2. `tests/*perf.test.js` and one heat run by the coordinator judge the whole.
+
+## 12. What goes (Proposed)
+
+The build that replaces a place deletes its old music in the same change; a place never has both. While the builds run, places not yet reached keep today's band, joined by a fade through the old one's own ending.
+
+- Gone with the last build: `band.js`; the notes, moods and scenes of `score.js`; the keys and patterns of `music.js`; the music makers of `kit.js` that nothing else uses; their tests and catalogue pages.
+- `conductor.js` stays as the one that reads the sim, and is rewritten by steps: it gives place, level, hurt and what is ahead, and no notes.
+- `tunes.js` stays for the short calls (a boss inbound, a last stand, a new rank), its tunes changed to the new ones and its root to D.
+- `docs/mockups/` of the four branches is not merged: the scores that are used go to `scripts/music/`, the rest stays in those branches.
+
+## 13. Tests that would show a join wrong (Proposed)
+
+Off line, by the player itself against real packs, each join started at 16 moments of a bar and in the middle of a tune:
+
+1. **Nothing cut:** no half second falls over 6 dB (but where section 6 or 10 says so: the blow, a pause, a hidden tab, a torn Bloom), and no source is stopped while louder than -50 dB.
+2. **No hole and no heap:** loudness in a join stays between the quieter place less 3 dB and the louder one plus 1.5 dB.
+3. **On the beat:** the first loud stroke after a join lies within 10 ms of the bar; between places the bar stays 30/13 s to the sample.
+4. **No click:** no sharp corner at a seam of two pieces or a change of loudness.
+5. **Every pair:** each pair of places the game can go between has a row in the joins' table; a pair that has none fails.
+6. **The worst moments:** dying, quitting, a hidden tab and a second change, each inside every other join: it ends in the right place with the right layers, and nothing left over.
+7. **Turns:** 10,000 draws: never twice running, Bloom's two in five, all within nine; the sim's own results the same with the music on and off.
+8. **The number:** a made-up fight gives the levels written for it; no more than one level a bar; none flutters.
+9. **Packs:** each list fits its sound; a missing, half or broken pack leaves the game playing and silent.
+10. **Limits:** memory, sources and layers counted through a whole made-up run.
+
+A machine cannot hear whether a join is beautiful: each build also gives the owner a film of its joins.
+
+## 14. The builds (Proposed)
+
+Each is one helper's work. Each ends with something to hear in the real game.
+
+1. **Calm and one fight.** The pack maker, the player with its clock, the Bloom's calm piece, the orchestra's fight, joins 3 to 6 and 8, levels by today's stages. Behind a debug key at first, so that it can be heard beside today's. *If it is too large: 1a is the maker and the calm piece, 1b the fight and its joins.*
+2. **Following the fight:** the number, its levels, hurt, pause, hidden tab, sound turned on in mid-battle. The debug key goes, the old sector music goes.
+3. **All four calm pieces,** the bag, turns and rests, the swell near great things, planets, the open gate.
+4. **Three styles of fight:** chase and synths as layers of the same order, their bag.
+5. **The run's frame:** title, hangar, launch, star map, hyperspace, run over, run won, and their joins; title and hangar last, as they are the first thing fetched.
+6. **The big fight:** the player's boss rules, the Compact's and Hegemony's music, four bosses' own sounds.
+7. **The other ten bosses,** the rogues' new tune (heard by the owner first), the Bloom's side.
+8. **Fleets, raids, sieges, your base.**
+9. **Flying for the Bloom** and in its space.
+10. **Communion,** with a hit at any moment.
+11. **The last fight:** its sample first, then the build.
+12. **The clean-out:** `band.js` and all in section 12, the whole-run test, a heat run, README.
+
+Semver: minor. Builds 3, 4 and 5 can run side by side after 2; 6 before 7 and 8.
+
+## 15. Doubts
+
+- The sizes of packs are reckoned from length; only the two pieces of 9.4 s were made and weighed. The memory of a fight (33 MB) is reckoned with half its layers at 48 kHz.
+- Only Chrome was tried. Safari and Firefox must be tried with these Opus files in build 1; if one cannot unpack them the packs change form, not the design.
+- The live room's cost (6% of a core) was measured with one plain 4 s room on a busy computer.
+- The orchestra's fight loops run over one join in the samples; the chase and synths as fights have never been cut into layers.
+
+## 16. For the owner
+
+1. May the music sit in a folder beside the game's page, so that the game is no longer one single file? (yes or no; proposed: **yes**)
+2. When you pause, should the music go on, quiet and dark, or fall silent? (on or silent; proposed: **on**)
+3. Flying for the Bloom: should its own music take the place of all four calm pieces, or take turns with them? (own or turns; proposed: **own**)
