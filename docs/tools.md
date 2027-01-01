@@ -359,6 +359,8 @@ whole. Each tool's own header says more.
   A fight's layers (`*-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds every fight's score, pack and seams.
 - `node tests/tools/fightrecord.mjs <out.m4a> [fight] [calm]`: 90 s of a calm piece into a recorded fight and out again, as the game's own players lay it off line (`src/audio/fightmusic.js`), to listen to,
   with the largest fall in half a second and how loud each level is; packs by name (`synth-fight piano-calm`), else the game's first (`tests/fightplayer.test.js` holds the same with made sounds).
+- `node tests/tools/framerecord.mjs <out.m4a> [won]`: three minutes through the places round the fights as their packs join (title, hangar, launch, calm, map, hyperspace, a fight, run over, hangar), or the end
+  of a won run and its title, off line by the plan in that file, to listen to; says how loud each place is and the largest fall across each join (`tests/framemusic.test.js` holds the scores and packs).
 - `node tests/tools/fightheat.mjs [--sectors 1,3,6,9,12] [--seeds 1,2] [--hand average|good] [--json <file>]`: how hot ordinary fights run for their music (`src/audio/heat.js`): flights by a scripted hand, how full
   each part of the number is, and the share of the fight each level is asked for and played. Ten flights in some 5 s. Run it for any change to the number, its weights or its levels.
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under

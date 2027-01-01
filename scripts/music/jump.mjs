@@ -7,7 +7,7 @@
 import { along } from './calm.mjs';
 import { lay, round, row } from './frame.mjs';
 
-export const LENGTH = 92; // s
+export const LENGTH = 94; // s
 const AT = { map: 5, run: 19, gather: 29, up: 33, go: 36 };
 // A bar each, four beats: the bass, the pad's four, the arpeggio's five; the last is the climb's A major.
 const LADDER = [[34, [46, 53, 57, 62], [58, 62, 65, 69, 74]], [36, [48, 55, 60, 64], [60, 64, 67, 72, 76]], [38, [50, 53, 57, 60], [57, 62, 65, 69, 72]], [33, [48, 52, 55, 60], [57, 60, 64, 67, 72]], [33, [49, 52, 57, 64], [57, 61, 64, 69, 73]]];

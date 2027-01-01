@@ -31,7 +31,7 @@ export function parts() {
   for (const [part, line] of Object.entries(GOES)) out[`out.${part}`] = [0, 1, 2].map((n) => mapped(taken(all[part], 9, 9.5, AT.out + n, (b) => line(n + b)), (x) => x)).reduce(joined);
   for (const [part, line] of Object.entries(GOES)) out[`out.${part}`] = joined(out[`out.${part}`], [0, 1, 2].map((n) => taken(all[part], 9, 9.5, AT.out + n + 0.5, (b) => line(n + 0.5 + b))).reduce(joined));
   for (const part of ['out.run.riff', 'out.strings.growl', 'out.strings.cellos', 'out.strings.violins']) out[part] = mapped(out[part], (x) => ({ ...x, midi: x.midi + shift(part, climbs(x.at / BAR - AT.out)) }));
-  out['out.horns'] = [0, 1, 2].map(() => lay(row([[0, 62, 1], [1, 64, 1], [2, 65, 5.5]], 0, along([[0, 0.8], [2, 0.72], [7, 0.06]]), { each: 1 }), AT.out));
+  out['out.horns'] = [0, 1, 2].map(() => lay(row([[0, 62, 1], [1, 64, 1], [2, 65, 3.9]], 0, along([[0, 0.8], [2, 0.72], [5.9, 0.05]]), { each: 1 }), AT.out));
   out['out.tubas'] = [lay(row([[0, 34, 0.95], [1, 36, 0.95], [2, 29, 2.5]], 0, along([[0, 0.7], [2, 0.6], [4.4, 0.1]]), { each: 1 }), AT.out)];
   out['out.tick'] = lay(Array.from({ length: 11 }, (_, n) => ({ b: n / 2, v: along([[0, 0.5], [2, 0.9], [5, 0.7]])(n / 2) })), AT.out);
   out['out.metal'] = lay([{ b: 0, v: 0.9, kind: 'gong' }], AT.out);
@@ -41,9 +41,10 @@ const joined = (x, y) => (Array.isArray(x) ? (Array.isArray(x[0]) || Array.isArr
 /** How far from D the low string goes, and who plays chords keeps near its hand. */
 const shift = (part, low) => (/riff|growl/.test(part) ? low - 26 : { 34: -4, 36: -2, 29: 3 }[low]);
 
-const like = (group) => (part) => [`${group}.${part}`, `go.${part}`];
+/** The start stands at the desk by itself: it comes from nothing and must be heard at once. The out goes on as the round was. */
+const DESKED = (group, who) => who.map((part) => [`${group}.${part}`, [].concat(chase.DESK[part])]);
 export const DESK = {
-  ...Object.fromEntries(WHO.map((part) => [`go.${part}`, [].concat(chase.DESK[part])])), ...Object.fromEntries(Object.keys(COMES).map(like('start'))), ...Object.fromEntries(Object.keys(GOES).map(like('out'))),
+  ...Object.fromEntries([...DESKED('go', WHO), ...DESKED('start', Object.keys(COMES)), ...Object.keys(GOES).map((part) => [`out.${part}`, `go.${part}`])]),
   'out.horns': [-5, -7, 130, 23], 'out.tubas': [-13, -13, 30, 23], 'out.tick': [-27, -4, 500, 32], 'out.metal': [-15, -9, 200, 23],
 };
 export const DUCKS = Object.fromEntries(Object.entries(chase.DUCKS).flatMap(([part, by]) => ['go', 'start'].map((g) => [`${g}.${part}`, by])));
@@ -52,4 +53,4 @@ export const NEAR = Object.fromEntries(Object.keys(DESK).map((part) => [part, { 
 export const LAYERS = { start: { from: AT.start, bars: 5, rate: 48000, kbit: 64 }, go: { from: AT.run, bars: 8, every: 8, loop: true, rate: 48000, kbit: 64 }, out: { from: AT.out, bars: 6, kbit: 56 } };
 export const LEVELS = [{ go: 0 }];
 export const TOLD = { before: { start: 4, out: 4 } };
-export const LOUD = -19;
+export const LOUD = -16.8;

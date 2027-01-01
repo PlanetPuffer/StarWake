@@ -3,7 +3,7 @@
 //   loop, sixteen: the theme on the harp nearly alone; again with the far violins and cellos; the horn's answer, and what it opened closes again;
 //   out, two bars into the hangar: the horn's high C stays, which is the piano's own fifth, and the harp's eighths, which its left hand takes over.
 import { along } from './calm.mjs';
-import { chords, lay, round, row, theme } from './frame.mjs';
+import { chords, inTune, lay, round, row, theme } from './frame.mjs';
 
 export const LENGTH = 82; // s
 const AT = { loop: 5, intro: 22, out: 29 }, PHRASE = 6, HORN = PHRASE * 2; // bars
@@ -18,7 +18,7 @@ export function parts() {
   const warm = along([[0, 0.1], [3, 0.24], [7, 0.3], [9, 0.16], [10, 0.05]]), sung = along([[6, 0.24], [9, 0.42], [11.4, 0.28], [12, 0.1]]);
   const low = [...row(LOW, 0, 0.36), ...row(TURN, 0, 0.28), ...row(LOW, PHRASE, 0.42), ...row(TURN, PHRASE, 0.32),
     ...row([...eighths(36, 48, 55, 60, 64, 60, 55), ...eighths(39, 41, 48, 53, 57, 53, 48), ...eighths(42, 43, 50, 55, 58, 55, 50), ...eighths(45, 48, 55, 60, 52, 55, 60)], 0, along([[12, 0.36], [16, 0.26]]))];
-  return {
+  return inTune({
     'loop.harp': round([...harp(74, 0.62), ...harp(74, 0.75).map((n) => ({ ...n, b: n.b + PHRASE }))], AT.loop, 16), 'loop.low.harp': round(low, AT.loop, 16),
     'loop.violins': { held: [round(row(theme(74), PHRASE, sung), AT.loop, 16), round(row([[0, 81, 18]], 0, 0.07), AT.loop, 16)] },
     'loop.farHorn': [round(row(ANSWER, 0, along([[11.3, 0.45], [12.2, 0.6], [13.8, 0.3], [14, 0.4], [15.7, 0.1]])), AT.loop, 16)],
@@ -28,7 +28,7 @@ export function parts() {
     'out.low.harp': lay(row([...eighths(0, 43, 55, 58, 62, 58, 55), ...eighths(3, 48, 55, 60, 64, 60, 55), [6, 41, 3]], 0, along([[0, 0.36], [2, 0.26]])), AT.out),
     'out.farHorn': [lay(row([[0, 69, 1.5], [1.5, 67, 0.5], [2, 72, 7.5]], 0, along([[0, 0.45], [1, 0.58], [3.2, 0.1]])), AT.out)],
     'out.cellos': { held: lay(chords([[0, 1, [55, 58]], [1, 1, [48, 55]], [2, 1.2, [53, 57]]], along([[0, 0.22], [2, 0.24], [3.2, 0.02]])), AT.out) },
-  };
+  });
 }
 /** Each: loudness of its loudest stretch (LU under the battle's drums), to the tail (dB), lows cut (Hz), tenths of a second louder still; or as whom. The film's own. */
 export const DESK = {
@@ -40,4 +40,4 @@ export const LAYERS = { intro: { from: AT.intro, bars: 5, kbit: 56 }, loop: { fr
 export const LEVELS = [{ loop: 0 }];
 /** Bars that what is played once takes before the beat it leads to. */
 export const TOLD = { before: { intro: 4, out: 2 } };
-export const LOUD = -25;
+export const LOUD = -26;

@@ -1,6 +1,6 @@
 // What the music round the fights (title, hangar, launch, star map and hyperspace, run over, run won) is written with. Notes are `{ b, long, midi, v, w }` in
 // bars of 30/13 s, from the start of their own layer, until `lay` or `round` sets them down in the stem. A beat is a third of a bar (78 a minute) where nothing else is said.
-import { time } from './calm.mjs';
+import { time, trimmer } from './calm.mjs';
 
 /** Notes `[beat, midi, beats]`, `each` beats to the bar, from bar `at`, `up` half steps higher, as loud as `line(bar)`, or so loud all through. */
 export const row = (notes, at, line, { each = 3, up = 0, ...more } = {}) => notes.map(([beat, midi, beats]) => {
@@ -24,3 +24,12 @@ export const HOME = [...ALONE.slice(0, 7), [14, 81, 1], [15, 79, 1], [16, 77, 2]
 /** Under it, a bar of the tune each: the left hand, and three warm strings. */
 export const LEFT = [[41, 48, 57], [40, 48, 57], [38, 45, 53], [34, 50, 53], [45, 53], [46, 53], [36, 48, 55], [38, 45, 53]];
 export const WARM = [[57, 48, 53], [55, 48, 52], [53, 50, 57], [53, 46, 58], [53, 45, 60], [53, 46, 62], [52, 48, 60], [50, 45, 57]];
+
+// The recorded players' notes that lie off, as the calm title piece has them.
+const OFF = { farHorn: { 65: -0.05, 70: -0.05 }, cellos: { 53: -0.05, 55: 0.03, 57: 0.03 }, violas: { 57: -0.07, 58: -0.07, 60: -0.06, 62: -0.04, 72: 0.06 }, violins: { 79: 0.04, 81: -0.03, 86: 0.03 } }, trimmed = trimmer(OFF);
+const through = (x, f) => (Array.isArray(x) ? (Array.isArray(x[0]) ? x.map((line) => through(line, f)) : f(x)) : Object.fromEntries(Object.entries(x).map(([how, lines]) => [how, through(lines, f)])));
+/** All parts with those notes put right. */
+export const inTune = (parts) => Object.fromEntries(Object.entries(parts).map(([part, notes]) => {
+  const player = part.split('.').at(-1);
+  return [part, player in OFF ? through(notes, (line) => trimmed(player, line)) : notes];
+}));

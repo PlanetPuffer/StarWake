@@ -131,7 +131,7 @@ Without the folder, or opened straight from disk, the game plays on and the band
 
 - **One bar is 30/13 s (2.31 s) everywhere** from the hangar on. It is counted in four at 104, in three at 78, or as two bars of seven quick beats.
 - **All is in D minor and F major.** Today's key for each kind of sector goes.
-- The title alone has its own speed (84, easing to 78). Run over slows to 66 and its tune is one finished recording, not a loop.
+- Title and run over keep those bars too: the title in three at 78; run over two beats to the bar, so it is the slowest of all, and its tune is a round of 32 bars.
 - The clock is the audio clock. It starts with the first layer heard and runs on through every join; a place is a set of layers moved in loudness on it. It never restarts but at the title, run over and Communion's theme.
 
 ## 4. Every place and its music
@@ -158,6 +158,17 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | The last fight inside the Bloom | a whole piece of its own, follows Communion | (Owner) |
 | The run is over | one note stays, then a piano alone; the hangar warms it up again | (Plan told) |
 | The run is won | the theme whole, once, then the title's small start | (Proposed) |
+
+**The places round the fights, as made** (packs made, not yet played by the game; `tests/framemusic.test.js` holds them). A number is bars; "before" is how many a lead takes before the beat it leads to.
+
+| Pack | Goes round | Played once | Mark |
+|---|---|---|---|
+| `title` | `loop` 16: harp nearly alone, then far violins and cellos, then the horn | `intro` before 4; `out` before 2, into the hangar | pack made, not yet played |
+| `hangar` | `music` 40: piano, cellos, rest, piano, rest; `machine` 8, the slow pulse | `lead` before 2, into the launch; `out` before 2, into the title | pack made, not yet played |
+| `launch` | `go` 8, the chase with its tune, as long as the flying off lasts, or not at all | `start` before 4, out of the pulse; `out` before 4, into calm flight | pack made, not yet played |
+| `jump` | `map` 8, over any calm piece's bed, D and A alone; `run` 8 | `gather` before 2; `up` before 1, for a fight or a boss; `go` before 2, into calm flight | pack made, not yet played |
+| `over` | `note` 1, the high D, at most 0.4 MB unpacked; `alone` 32, the piano | `out` before 2, into the hangar | pack made, not yet played |
+| `won` | | `whole` before 12: the theme twice, its last A is the title's first | pack made, not yet played |
 
 **Tunes.** Compact: D G F Bb | G A G D **(Plan told)**. Hegemony: its tune in `src/audio/tunes.js` today, moved to D minor **(Proposed)**. Rogues: to be replaced **(Plan told)**;
 the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | A D | C D | D C F **(Plan told)**.

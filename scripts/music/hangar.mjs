@@ -4,7 +4,7 @@
 //   lead, two bars into the launch: the pulse runs up, one a beat, two, four, and the strings draw up over their low D;
 //   out, two bars into the title: the piano's last chord rings and the cellos sink.
 import { along } from './calm.mjs';
-import { ALONE, HOME, LEFT, WARM, chords, lay, round, row } from './frame.mjs';
+import { ALONE, HOME, LEFT, WARM, chords, inTune, lay, round, row } from './frame.mjs';
 
 export const LENGTH = 142; // s
 const AT = { music: 5, lead: 49, out: 55 }, PART = 8;
@@ -21,7 +21,7 @@ export function parts() {
   const near = along([[0, 0.3], [5, 0.42], [8, 0.36], [16, 0.34], [20, 0.42], [24, 0.3], [29, 0.46], [32, 0.4], [36, 0.3], [40, 0.3]]), sings = along([[8, 0.5], [11, 0.66], [13.6, 0.72], [16.2, 0.3]]);
   const far = [[16.67, 77, 4], [18.67, 74, 4], [20.67, 72, 4], [22.33, 69, 5], [33.67, 72, 4], [35.67, 74, 4], [37.67, 69, 5]].map(([b, midi, long]) => ({ b, long: long / 3, midi, v: 0.34 }));
   const run = [...beats(3).map((b) => [b, 0.45 + b * 0.04, 330 + b * 30]), ...beats(2, 0.5, 3).map((b) => [b, 0.6, 450]), ...beats(8, 0.25, 4).map((b) => [b, 0.55 + (b - 4) * 0.2, 500 + (b - 4) * 400])];
-  return {
+  return inTune({
     'music.felt': round([...right(ALONE, 0, 0.52, 0.58), ...right(HOME, 24, 0.55, 0.62), ...far].sort((a, b) => a.b - b.b), AT.music, 40),
     'music.left.felt': round([...left(0, 0.4), ...left(8, 0.33, true), ...left(16, 0.26, true), ...left(24, 0.4), ...left(32, 0.26, true)], AT.music, 40),
     'music.cellos': { held: lines(round(warm(0, near), AT.music, 40), round(warm(8, near), AT.music, 40), round(warm(16, near), AT.music, 40), round(warm(24, near), AT.music, 40), round(warm(32, near), AT.music, 40)).map((l) => l.sort((a, b) => a.at - b.at)) },
@@ -34,7 +34,7 @@ export function parts() {
     'lead.metal': lay([{ b: 2 - 2.2 * 13 / 30, v: 0.6, kind: 'swell', long: undefined }], AT.lead).map((n) => ({ ...n, long: 2.2 })),
     'out.felt': lay([[0, 29, 6], [1, 41, 5], [2, 48, 4], [0, 77, 6], [0, 65, 6], [3, 69, 5]].map(([b, midi, long], k) => ({ b: b / 3, long: long / 3 + 0.8, midi, v: k < 3 ? 0.32 : 0.38 })), AT.out),
     'out.cellos': { held: lay(chords([[0, 2.8, [53, 48]]], along([[0, 0.34], [2.8, 0.02]])), AT.out) },
-  };
+  });
 }
 /** As title.mjs has it. */
 export const DESK = {
@@ -48,4 +48,4 @@ export const LAYERS = {
 };
 export const LEVELS = [{ music: 0, machine: 0 }];
 export const TOLD = { levels: LEVELS, before: { lead: 2, out: 2 } };
-export const LOUD = -24;
+export const LOUD = -25.5;
