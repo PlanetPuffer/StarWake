@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PART } from '../src/gen/roguecruiserplan.js';
-import { ARMED, HULL, LEAVES } from '../src/sim/roguecruiser.js';
+import { ARMED, LEAVES, UNDER_FIRE } from '../src/sim/roguecruiser.js';
+import { noteHarm } from '../src/sim/bossquarry.js';
 import { CAGED, FRESH, HULLS, PLATED, SOONEST, afterMeeting, bountyOf, mergeSheath } from '../src/sim/roguecruiserback.js';
 import { stageOf } from '../src/sim/roguecruiserguns.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -43,7 +44,6 @@ test('its hull at its meetings: 100, 70, 100, then 150 in the hundred for good, 
     const gun = c.parts.find((p) => p.role === 'sheathgun');
     assert.ok(Math.abs(gun.dmg.hullMax - gun.plate.share * ARMED * c.dmg.hullMax) < 1e-6);
   }
-  assert.ok(whole > 0 && HULL > 0 && HULLS.length === 4);
 });
 
 test('from its first return its engines are caged, and still cost less to shoot off than they take off its hull', () => {
@@ -64,15 +64,32 @@ test('its plates take a quarter off the one kind, on its hull and on its parts, 
   }
 });
 
-test('at 150 in the hundred it skips its opening stage; before that it does not; later stages come by share as ever', () => {
-  for (const [escapes, first] of [[0, 0], [1, 0], [2, 0], [3, 1]]) {
+test('back, it skips its opening stage every time; later stages come by share as ever, and at 150 in the hundred it is in its last from the start', () => {
+  for (const [escapes, ...stages] of [[0, 0, 1, 2], [1, 1, 1, 2], [2, 1, 1, 2], [3, 2, 2, 2]]) {
     const { c } = called(back(escapes));
-    assert.equal(stageOf(c), first);
-    c.dmg.hull = 0.5 * c.dmg.hullMax;
-    assert.equal(stageOf(c), 1);
-    c.dmg.hull = 0.2 * c.dmg.hullMax;
-    assert.equal(stageOf(c), 2);
+    for (const [i, share] of [1, 0.5, 0.2].entries()) {
+      c.dmg.hull = share * c.dmg.hullMax;
+      assert.equal(stageOf(c), stages[i], `${escapes} away, ${share} of its hull left`);
+    }
   }
+});
+
+test('at 150 in the hundred it begins nothing alone, its hull whole; at its first return it does', () => {
+  const alone = (escapes) => {
+    const { sim, c } = called(back(escapes));
+    let n = 0, one = 0, was = 0;
+    run(sim, 90, () => {
+      c.dmg.hull = c.dmg.hullMax;
+      if (c.arms.count === was) return;
+      was = c.arms.count; n++;
+      if (!c.arms.last.includes(' ')) one++;
+    });
+    return { n, one };
+  };
+  const most = alone(3), first = alone(1);
+  assert.ok(most.n >= 5, `${most.n} attacks`);
+  assert.equal(most.one, 0);
+  assert.ok(first.one > 0);
 });
 
 test('it still runs below 15 in the hundred of the hull of that meeting; away, the sector says so, and what hurt it most', () => {
@@ -90,6 +107,50 @@ test('it still runs below 15 in the hundred of the hull of that meeting; away, t
   const far = sim.player.flight.position;
   for (let t = 0; t < 60 && !sim.rogueCruiserEnd; t += 1) { far.copy(c.flight.position).addScaledVector(behind(c), 3000); sim.player.flight.quaternion.copy(c.flight.quaternion).multiply({ x: 0, y: 1, z: 0, w: 0 }); run(sim, 1); }
   assert.deepEqual(sim.rogueCruiserEnd, { fled: true, by: 'kinetic' });
+});
+
+test('it has got away from when it no longer holds its wave, though you still watch it go; not while you keep up with it, nor once it is destroyed after all', () => {
+  const { sim, c } = called(back(1));
+  shoot(sim, c, 'kinetic', behind(c), 30);
+  c.dmg.hull = (LEAVES - 0.01) * c.dmg.hullMax;
+  run(sim, 0.1);
+  const watch = (off) => { for (let t = 0; t < 3; t += 0.1) { sim.player.flight.position.copy(c.flight.position).addScaledVector(behind(c), off); sim.player.flight.quaternion.copy(c.flight.quaternion); run(sim, 0.1); } return sim.rogueCruiserEnd; };
+  assert.equal(watch(600), null);
+  assert.deepEqual(watch(3000), { fled: true, by: 'kinetic' });
+  assert.ok(c.alive && c.fly.leaving, 'in your sight it is still there');
+  assert.deepEqual(afterMeeting(back(1), { cleared: true, player: sim.player, rogueCruiserEnd: sim.rogueCruiserEnd }), back(2, 'kinetic'));
+  assert.equal(watch(600), null);
+  watch(3000);
+  sim.cleared = true;
+  assert.deepEqual(watch(600), { fled: true, by: 'kinetic' }, 'the sector cleared, going after it takes nothing back');
+  c.dmg.hull = 0.01;
+  for (let i = 0; i < 20 && c.alive; i++) shoot(sim, c, 'kinetic', behind(c), 200);
+  assert.deepEqual([c.alive, sim.rogueCruiserEnd], [false, { fled: false, by: null }]);
+});
+
+test('it wears by the hull of that meeting: under fire for as long, one of half as much hull again is worn by two thirds of it, one of 70 in the hundred by more', () => {
+  const fought = [0, 1, 2, 3].map((escapes) => {
+    const { sim, c } = called(back(escapes));
+    noteHarm(c, 0, 1, sim.time);
+    run(sim, UNDER_FIRE / 2);
+    return c.fly.fought;
+  });
+  HULLS.forEach((hull, i) => assert.ok(Math.abs(fought[i] * hull - fought[0]) < 1e-9 && fought[0] > UNDER_FIRE / 2 - 0.1, `${fought}`));
+});
+
+test('time under the kind its plates are against wears it by as much as they let through, till it is hit with another', () => {
+  const wears = (memory, ...kinds) => {
+    const { sim, c } = called(memory);
+    return kinds.map((kind) => {
+      assert.ok(shoot(sim, c, kind, behind(c)) > 0, 'it is hit');
+      const was = c.fly.fought;
+      run(sim, UNDER_FIRE / 2);
+      return c.fly.fought - was;
+    });
+  };
+  const [bare] = wears(back(2), 'energy'), [same, other, again] = wears(back(2, 'energy'), 'energy', 'kinetic', 'energy');
+  assert.ok(bare > UNDER_FIRE / 2 - 0.1, `${bare}`);
+  for (const [n, share] of [[same, PLATED], [other, 1], [again, PLATED]]) assert.ok(Math.abs(n / bare - share) < 0.01, `${n} of ${bare}, not ${share}`);
 });
 
 test('destroyed, it is done with, and its bounty grows by half of it for each escape, its parts paying what they did', () => {

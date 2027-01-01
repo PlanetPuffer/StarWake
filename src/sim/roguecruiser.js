@@ -142,7 +142,7 @@ export function createRogueCruisers(world) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const gone = new Set(), c = makeCruiser(world, SHEATH, {
       side: SHEATH.side, palette, arrival: from ? CAPITAL_ARRIVAL : 0, flagship: null, battle: false, leads: true, rogue: true, wave: null, gone, sector, payScale: 1,
-      ai: {}, harm: new Map(), back, hurtBy: { player: {}, wing: {} }, mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `hurtBy`: your side's harm to it, by kind; `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
+      ai: {}, harm: new Map(), back, hurtBy: { player: {}, wing: {}, last: null }, mark: null, onYou: sim.time, looks: 0, unseen: 0, left: false, fly: null, // `hurtBy`: your side's harm to it, by kind, and the kind of the `last` hit; `mark`: whom it goes for, null for you where you were last seen; `onYou`: when that was you last; `looks`: s till it looks for one again
       dmg: createDamageable({ hull: HULL * HULLS[back.escapes] * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: SHEATH.design, class: ROLE_STATS.sheath.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -163,7 +163,7 @@ export function createRogueCruisers(world) {
     }
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
     sim.cruisers.push(c);
-    sim.rogueCruiserMet = true;
+    Object.assign(sim, { rogueCruiserMet: true, rogueCruiserEnd: null });
     if (dark) {
       c.fly.engine = 0;
       settle(c);
@@ -280,10 +280,12 @@ export function createRogueCruisers(world) {
       leave(fly);
       emit({ type: 'sheath', what: 'leaves', id: c.id, pos: f.position.clone() });
     } else if (fly.leaving && !able) stay(fly, target, around);
+    const away = fly.leaving && f.position.distanceTo(player.flight.position) >= GONE.off; // it has got away, whether or not you still see it: for its wave (`holds`) and for what it remembers
+    if (!sim.cleared && away !== !!sim.rogueCruiserEnd) sim.rogueCruiserEnd = away ? { fled: true, by: worstOf(c.hurtBy) } : null;
     if (!fly.leaving) return false;
     const seen = player.alive && forwardOf(player.flight.quaternion, _at).angleTo(_a.subVectors(f.position, player.flight.position)) < GONE.sight;
     c.unseen = seen ? 0 : c.unseen + dt;
-    if (c.unseen < GONE.unseen || f.position.distanceTo(player.flight.position) < GONE.off) return false;
+    if (c.unseen < GONE.unseen || !away) return false;
     for (const w of sim.wing) if (w.alive && f.position.distanceTo(w.flight.position) < GONE.off) return false;
     for (const p of c.parts) if (p.alive) world.withdraw(p);
     c.left = true; // it is out of the sector's lists a step after its parts are
@@ -293,7 +295,6 @@ export function createRogueCruisers(world) {
     c.alive = false;
     sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
     sim.waveCruiser = null;
-    sim.rogueCruiserEnd = { fled: true, by: worstOf(c.hurtBy) };
     emit({ type: 'sheath', what: 'gone', id: c.id, pos: c.flight.position.clone() });
   }
 
@@ -316,7 +317,7 @@ export function createRogueCruisers(world) {
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     fly.hurt = c.dmg.hull < TIRED * c.dmg.hullMax;
-    if (underFire(c)) tire(fly, dt);
+    if (underFire(c)) tire(fly, dt * plates(c, c.hurtBy.last), HULLS[c.back.escapes]); // time under what its plates are against wears it by what they let through
     stepFlight(fly, target, dt, around);
     holdClear(c, _was, _wasTurn, before, near); // the floor no great hull passes; its own way keeps it off long before
     if (fly.state === 'glide' && state !== 'glide') c.mark = choose(c); // it opens on whom it ran at; it may glide round another
@@ -354,11 +355,8 @@ export function createRogueCruisers(world) {
   }
   return {
     stand, down, wake,
-    /** Whether it holds its wave open: it lives, and is not off and far from you already. */
-    holds() {
-      const c = its();
-      return !!c?.alive && !(c.fly.leaving && c.flight.position.distanceTo(sim.player.flight.position) >= GONE.off);
-    },
+    /** Whether it holds its wave open: it lives, and has not got away. */
+    holds: () => !!its()?.alive && !sim.rogueCruiserEnd,
     /** Its part `part` is off, by `by`: what it was for goes with it, and its share of the hull. */
     partDown(c, part, by) {
       const { name, kind, share } = part.plate;

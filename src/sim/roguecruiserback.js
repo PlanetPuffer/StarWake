@@ -15,8 +15,8 @@ export const SOONEST = 2;
 /** What each escape adds to its bounty, of a fresh one's. */
 const RISE = 0.5;
 
-/** Whether it knows you: it skips its opening stage. */
-export const knowsYou = (back) => back.escapes === MOST;
+/** The stage it opens in, of STAGES: fresh the first; back, never that one; at its most the last from the start, nothing alone while it has any two to go together. */
+export const opensIn = (back) => (back.escapes === 0 ? 0 : back.escapes < MOST ? 1 : 2);
 /** The bounty on one with the memory `back`, a fresh one's being `base`. */
 export const bountyOf = (base, back) => base * (1 + RISE * back.escapes);
 

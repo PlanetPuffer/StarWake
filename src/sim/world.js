@@ -1515,7 +1515,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     rogueCruiserMet: false, // it is in this sector, standing or lying: the run has met it
-    rogueCruiserEnd: null, // how its meeting here ended: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
+    rogueCruiserEnd: null, // how its meeting here ended, or stands while it is off and far from you: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
@@ -7030,8 +7030,9 @@ export function createSim({
     if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && mini()?.has(ship)) noteHarm(mini().core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
-    const hurtBy = (of ?? ship).hurtBy?.[by]; // the rogues' cruiser remembers what hurt it (see roguecruiserback.js)
-    if (hurtBy && kind) hurtBy[kind] = (hurtBy[kind] ?? 0) + r.shieldDamage + r.hullDamage;
+    const { hurtBy } = of ?? ship, sum = hurtBy?.[by]; // the rogues' cruiser remembers what hurt it (see roguecruiserback.js)
+    if (sum) hurtBy.last = kind;
+    if (sum && kind) sum[kind] = (sum[kind] ?? 0) + r.shieldDamage + r.hullDamage;
     if (sim.waveCruiser && (of === sim.waveCruiser || ship === sim.waveCruiser) && (by === 'player' || by === 'wing')) noteHarm(sim.waveCruiser, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (ship === sim.crescent && ship.laden && ourFire(by)) ship.laden.yours += r.hullDamage; // (over your base: your own harm hurries its pods, none of the base's)
     if (of?.unspoken && by === 'player' && !BY_ITSELF.has(source)) rivalSat.touched(ship, r.shieldDamage + r.hullDamage); // (what you fire: a mate's shots, or a drone's, are no attack of yours)

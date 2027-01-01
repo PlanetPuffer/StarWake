@@ -53,7 +53,7 @@ Two states. You can tell them apart from far off.
 - **The charge's line is fixed as it launches**, to where you will be, going as you are, when what its beams meet at gets there. Its beams run along that line and it is never moved. The ship bears off it to give way: to you as it reaches you, or to a great body.
 - **How near a charge passes,** its hull from you, at the least, over 100 seeds: 87 if you stay still, 88 if you fly straight, 91 if you weave, 16 if you come at it, 67 if you circle. Its tests hold 60 still or straight and 35 weaving or coming at it, on 22 seeds: one who comes at it falls under that on a few of the 100. Its beams hit one who flies straight on 9 times in 10, and one who breaks aside as their line is seen once in 52. On the boost you can still fly into it: an ordinary knock, as with any great ship.
 - **It leaves** below 15% of the hull it has at that meeting (section 8): it shuts, flies off, and is gone once it is 2,600 from you and yours and has been out of your sight for 2 s. With two of its engines off it cannot leave; if they go on its way out it stays, and owes no glide for the time it spent going.
-- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
+- **How well it leaves is how fresh it is.** Fresh, it goes at 150 and its plates let its hull take 0.4 of each hit. Worn, it goes at 90 and they take nothing off. It wears from 75 s of being under fire to 130 s, and only then: for 8 s after each hit by you or your side. The times go by the hull it came with (0.7, 1 or 1.5 of them, section 8), so a longer fight against a bigger one wears it no more. For as long as the last hit was of the kind its plates are against, time counts at the 0.75 they let through: it wears by the fire it has truly taken. Keep away from it and it stays as it was. You see it: its engines smoke one by one, and one flame stutters.
 - **The great gun's kick** throws it back at 34. The fins lean aft and catch it: for a second and a half no fin is free, and it cannot slide.
 
 ## 4. What it fires
@@ -81,7 +81,7 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 
 | Hull left | What it does | From the end of one to the next warning |
 |---|---|---|
-| All to 70% | one attack at a time | 5 s |
+| All to 70% | one attack at a time (only a fresh one: section 8) | 5 s |
 | 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
 | Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
 
@@ -154,7 +154,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.
@@ -170,15 +170,20 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 - **The 15% it runs below** is of the hull it has at that meeting. *(Ruling)*
 - **When it comes back:**
   - plates are bolted on against the weapon that hurt it most: a quarter less from that one;
-  - cages stand round its engines;
-  - it skips the opening stage;
-  - at 150% it makes combined attacks only.
+  - cages stand round its engines: they stand 1.4 times as much *(Ruling)*;
+  - it skips the opening stage, every time: it begins in its second;
+  - at 150% it makes combined attacks only, from the start: it is in its last stage all through, rests and all *(Ruling)*.
+- **The plates are against a kind of weapon** (energy, kinetic, explosive, acid), on its hull and its parts alike. *(Ruling)* The kind that did it the most harm at its last meeting: yours, or your squadmates' if you did it none. If none of you did, the old plates stay.
+- **A caged engine still costs less to shoot off than it takes off the hull** (1.4 against the one and a half an engine takes of a hit). *(Ruling)*
+- **When an escape counts:** *(Ruling)* once the sector it got away in is cleared with you alive. Lost, left or died in, all is as it was. Destroyed, it is forgotten at once, however the sector ends, and does not come again in that run.
+- **It is kept** in the save as `sheath` (`escapes`, 0 to 3, and `plated`). A save from before it, or a spoiled one, reads as never met. Starting over keeps it: it was not bought.
+- **Back, it never lies asleep on the edge:** it comes with the raid. *(Ruling)*
 - **How you know:** a stripe on its fin for each escape, its scars, a line in the comms, a bounty that grows.
 - **Not:** it does not learn which way you dodge.
 
 ## 9. Pay and sounds
 
-- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once.
+- **Pay** *(Proposal)*: 600 in all, a navy's cruiser's, all of it in its parts (section 18): the ship itself has no points. The rogues' bounty on top for the ship itself, once: 240 for a fresh one, and half as much again for each escape, so 360, 480 and 600. Its parts pay the same at every meeting.
 - **Sounds:** all from the library. A fin's jet: a short hard puff. The skin home: a clang (`cageShuts`). The launch: `jetLeap`. Each attack: its old owner's own sound, so you know it with your eyes elsewhere.
 
 ## 10. What holds it fair
@@ -210,7 +215,7 @@ Measured with `tests/tools/roguecruiserfight.mjs`, a navy's cruiser in the same 
 3. **Its first weapons:** 1, 2, 6, 7 and 10, the three stages and the combined attacks B and F. Built: section 16.
 4. **The Hegemony's stolen guns** (3, 4, 5), **the charge** (8) **and the combined attacks of the last stage.** Built: section 17.
 5. **How it comes, and its strength:** the raid and the edge, who it goes for, the comms, pay, the bands. It is to be made ready as its sector loads (section 17). How it comes and its strength are built (section 18); the band tests of section 10 are not. Open there: turning hard all the time costs next to nothing now (harm a minute 17 to 19, against 123 to 181 flying straight).
-6. **Leaving and coming back,** by the rules of section 8. Built so far: it leaves at 15%, but measures its 2,600 from you and yours only.
+6. **Leaving and coming back,** by the rules of section 8. Built: what it remembers, its hull, plates, cages, stages and bounty, the comms line (section 8). Its stripes, scars, plates and cages are drawn on a branch of their own. It measures its 2,600 from you and yours only.
 7. **Its page, its last sounds, its film.**
 
 ## 13. Open with the owner
@@ -287,7 +292,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **A run has met it** only once it is there.
 - **The sector is not clear** while it is alive and has not got away.
 - **Pay:** 600 in its parts (50 a fin, 40 a gun or an engine, 30 a peak or a point of its prow). Its hull gone, the parts still on it pay as if shot off; gone away, only what was shot off pays. Bounty 240, once. A part may drop a pickup as a navy cruiser's does, and has no bounty.
-- **Not built:** leaving and coming back beyond section 12 item 6, its page, its last sounds, its film.
+- **Not built:** its page, its last sounds, its film.
 
 **Its strength, measured** (`tests/tools/roguecruiserfight.mjs`, 48 seeds a row, the hand dodging; "met" of the 48; destroyed is of those met; won is the sector, with a cruiser and with none). The last nine rows are a navy's cruiser in the same tool.
 
