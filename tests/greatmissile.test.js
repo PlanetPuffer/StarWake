@@ -162,7 +162,7 @@ test('it opens with a short hard flash and a ring of bolts, wide enough to see f
 
 test('the six are drawn as six wide lights in a flower, nose along it while it lasts, and then where they fly, small fires again', () => {
   const glows = [], pool = createOrdnance(1), { frame, mesh } = alone(pool, { ...flat, flame: (p, c, size) => glows.push(size) }), way = new THREE.Vector3(0, 0, -PETAL.speed);
-  const o = fly(pool, way.clone(), { ...SMALL, aside: new THREE.Vector3(1, 0, 0) }), m = new THREE.Matrix4(), nose = new THREE.Vector3(), at = new THREE.Vector3();
+  const o = fly(pool, way.clone(), { ...SMALL, aside: new THREE.Vector3(1, 0, 0), room: Infinity }), m = new THREE.Matrix4(), nose = new THREE.Vector3(), at = new THREE.Vector3();
   const step = () => { pool.step(DT, []); frame(); mesh('greatMissileSmall').getMatrixAt(0, m); nose.setFromMatrixColumn(m, 2); at.setFromMatrixPosition(m); };
   for (let t = 0; t < 0.1; t += DT) step();
   assert.ok(nose.x > 0.5, `${nose.toArray()}`);
@@ -172,5 +172,35 @@ test('the six are drawn as six wide lights in a flower, nose along it while it l
   glows.length = 0;
   step();
   assert.ok(Math.abs(nose.x) < 1e-6 && at.distanceTo(o.pos) < 1e-4 && Math.max(...glows) === SMALL_FIRE.glow, `${nose.toArray()}, ${glows}`);
-  assert.ok(FLOWER.out + FLOWER.back < (OPENS.near - 20) / (PETAL.speed + 100), 'over before they come to one who flies at them');
+});
+
+test('each of the six is drawn where it flies by the time it strikes, however near one who flies at the missile has it open', () => {
+  const at = new THREE.Vector3(), m = new THREE.Matrix4(), rows = [];
+  for (const off of [350, 500, 700, 900]) for (const speed of [30, 60, 100]) for (const [above, over] of [[0, 0], [0, 60], [0.5, 0], [0.5, 60]]) { // (from ahead or above, straight at it or `over` it)
+    const sim = openSpace(arena()), me = sim.player, { frame, mesh } = alone(sim.ordnance), from = new THREE.Vector3(0, above, -1).normalize(), home = me.flight.position.clone();
+    const ship = sim.spawnEnemy('destroyerhegemony', home.clone(), new THREE.Quaternion(), { side: 'hegemony' }), him = home.clone().addScaledVector(from, off).add(new THREE.Vector3(0, over, 0)), wide = new Map();
+    ship.small.left.fill(Infinity);
+    ship.attacks.rest = 0; ship.attacks.last = 'railgun';
+    me.flight.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), from.clone().negate());
+    let opened = null;
+    for (let t = 0; t < 14; t += DT) {
+      him.addScaledVector(from, -speed * DT);
+      me.flight.position.copy(him); me.flight.velocity.copy(from).multiplyScalar(-speed);
+      me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
+      sim.step(DT, controls(sim));
+      for (const [o, last] of wide) if (!o.active && o.life > 2 * DT) { rows.push({ off, speed, above, opened, ...last }); wide.delete(o); }
+      frame();
+      let i = 0;
+      sim.ordnance.forEachActive((o) => {
+        if (!o.petal) return;
+        opened ??= Math.round(o.pos.distanceTo(him));
+        mesh('greatMissileSmall').getMatrixAt(i++, m);
+        wide.set(o, { drawn: at.setFromMatrixPosition(m).distanceTo(o.pos), age: PETAL.life - o.life });
+      });
+      if (opened !== null && !wide.size) break;
+    }
+  }
+  const far = rows.filter((r) => r.drawn > 2).map((r) => `${r.off} off at ${r.speed}${r.above ? ', above' : ''}: opened at ${r.opened}, struck after ${r.age.toFixed(2)} s, drawn ${r.drawn.toFixed(1)} off`);
+  assert.ok(rows.length > 40 && rows.some((r) => r.opened < 100), `${rows.length} struck, opened ${[...new Set(rows.map((r) => r.opened))]}`);
+  assert.deepEqual(far, []);
 });

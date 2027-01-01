@@ -13,10 +13,11 @@ const VIA_NEAR = 30;     // …is there within this…
 const VIA_MOST = 2.5;    // …and gives it up after this long
 export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
 
+const NEARS = 20; // one of the six strikes its mark within this of its middle
 const _want = new Vector3();
 const _line = new Vector3();
 const _ahead = new Vector3(), _out = new Vector3(), _side = new Vector3(), _at = new Vector3();
-const _part = { kind: 'missile', petal: true, salvo: true, vel: new Vector3(), aside: new Vector3() }; // one of what a great missile opens into, filled in as it does
+const _part = { kind: 'missile', petal: true, salvo: true, vel: new Vector3(), aside: new Vector3(), room: 0 }; // one of what a great missile opens into, filled in as it does
 
 /**
  * Seconds until something at `pos` moving at `vel` reaches a target at `at` moving at `atVel`: the distance over the
@@ -64,7 +65,7 @@ export function createOrdnance(max = 160) {
     steers: Infinity, // seconds it still turns after its mark; then it flies straight on
     opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
-    aside: new Vector3(), // which way off the great one's each of the six lay as it opened, for how they are drawn (render/greatmissile.js): nothing here flies by it
+    aside: new Vector3(), room: 0, // which way off the great one's each of the six lay as it opened, and the seconds it has till it may strike, for how they are drawn (render/greatmissile.js): nothing here flies by them
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -137,6 +138,7 @@ export function createOrdnance(max = 160) {
     _out.normalize();
     _side.crossVectors(_ahead, _out);
     Object.assign(_part, each, { pos: _at.copy(s.pos), damage: s.damage / count, target: s.target, targetId: s.targetId, owner: s.owner, source: s.source, side: s.side, damageKind: s.damageKind });
+    _part.room = s.target ? Math.max(0, s.pos.distanceTo(s.target.flight.position) - NEARS) / (each.speed + s.target.flight.velocity.length()) : Infinity;
     api.kill(s);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * 2 * Math.PI;
@@ -210,7 +212,7 @@ export function createOrdnance(max = 160) {
       s.late = s.opens ? s.life - s.opens.by : 0;
       s.big = spec.big ?? false;
       s.petal = spec.petal ?? false;
-      if (spec.aside) s.aside.copy(spec.aside);
+      if (spec.aside) { s.aside.copy(spec.aside); s.room = spec.room; }
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;

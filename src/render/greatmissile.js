@@ -15,11 +15,12 @@ const SMALL = Object.freeze({ r: 0.72, long: 4.2, rounds: [[0, 0.02, 'accent'], 
 /** The fires, all narrower than what they drive: the glow at a tail, across, and how wide a ribbon is (half of it, where it is young). */
 export const GREAT_FIRE = Object.freeze({ glow: 7.5, ribbon: 2.6 }), SMALL_FIRE = Object.freeze({ glow: 1.2, ribbon: 0.36 });
 const CATCHES = 0.3; // s it drops and swings round before its motor lights
-/** The flower of the six as they come out: each drawn `wide` off where it flies by `out` s and back on it `back` s later, its glow `glow` wider while furthest out: you see six lights spread from 600 off. */
+/** The flower of the six as they come out: each drawn `wide` off where it flies by `out` s and back on it `back` s later, its glow `glow` wider while furthest out: you see six lights spread from 600 off. All of it less, and sooner over, where they come out nearer their mark than that: each is where it is seen by the time it can strike. */
 export const FLOWER = Object.freeze({ wide: 32, out: 0.4, back: 0.6, glow: 9 });
-/** How far off its way one of the six is drawn `age` s after it came out; `_spread.grows`: how fast that grows. */
-function spread(age) {
-  const { wide, out, back } = FLOWER, a = (age / out) * (Math.PI / 2), b = ((age - out) / back) * Math.PI;
+/** How far off its way one of the six is drawn `age` s after it came out with `room` s till it may strike; `_spread.grows`: how fast that grows. */
+function spread(age, room) {
+  const share = Math.min(1, room / (FLOWER.out + FLOWER.back)), wide = FLOWER.wide * share, out = FLOWER.out * share, back = FLOWER.back * share;
+  const a = (age / out) * (Math.PI / 2), b = ((age - out) / back) * Math.PI;
   if (age >= out + back) return 0;
   _spread.grows = age < out ? (wide * Math.cos(a) * Math.PI) / (2 * out) : (-wide * Math.sin(b) * Math.PI) / (2 * back);
   return age < out ? wide * Math.sin(a) : (wide * (1 + Math.cos(b))) / 2;
@@ -112,7 +113,7 @@ export function createGreatMissiles(scene, effects, ribbons, small) {
       const mesh = o.big ? whole : six;
       if (mesh.count === mesh.instanceMatrix.count) return;
       _at.copy(o.pos); _s.copy(o.vel);
-      const off = o.petal ? spread(PETAL.life - o.life) : 0;
+      const off = o.petal ? spread(PETAL.life - o.life, o.room) : 0;
       if (off) { _at.addScaledVector(o.aside, off); _s.addScaledVector(o.aside, _spread.grows); } // (its nose the way it is seen to go)
       lay(_s, _q);
       mesh.setMatrixAt(mesh.count++, _m.compose(_at, _q, _s.setScalar(1)));
