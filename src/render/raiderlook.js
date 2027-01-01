@@ -52,7 +52,8 @@ export function gunLook(palette) {
   return { ...look, edge: () => 1, lamps: (act, lit, risen = 0) => GUN_LAMP * Math.min(1, lit) * (1 + LAMP.far * risen) }; // far off they burn brighter, as a raider's do
 }
 
-const CAPTURED_FILL = 0.44; // the share of its paint a captured one gives off: with it its bone is as light as the Bloom's own flyers' (modelcheck.mjs)
+// The share of its paint a captured one gives off, so that as much of it reads as of the Bloom's own flyers (tests/raiderlooks.test.js): its old hull, which lies open to the star and keeps its light and shade, less than the shell grown on it.
+const CAPTURED_FILL = { old: 0.32, grown: 0.5 }, OLD_BONE = ['primer', 'iron', 'mark'];
 const FLYER_RIM = [0.35, 1.6]; // a Bloom flyer's edge light, close by and far off
 /** How bright the light in one of its is, `act` its tell. */
 const flyerVein = (act, time) => 0.62 + 0.08 * Math.sin(time * 1.7) + 0.6 * act;
@@ -76,7 +77,7 @@ function capturedLook(palette) {
   for (const slot of SLOTS) if (palette[slot] !== undefined) paints[slot] = new THREE.Color(palette[slot]);
   return {
     paints,
-    dress(v) { const { u } = v.hull.material.userData; u.uFill.value = 0; u.uShare.value = SLOTS.map(() => CAPTURED_FILL); },
+    dress(v) { const { u } = v.hull.material.userData; u.uFill.value = 0; u.uShare.value = SLOTS.map((slot) => (OLD_BONE.includes(slot) ? CAPTURED_FILL.old : CAPTURED_FILL.grown)); },
     risen: (away) => share(away, RISES),
     edge: (risen) => FLYER_RIM[0] + (FLYER_RIM[1] - FLYER_RIM[0]) * risen,
     lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + LAMP.far * risen),

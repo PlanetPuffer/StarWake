@@ -33,7 +33,7 @@ export const lossesFor = (role, side, alt = false) => LOSSES[alt ? `${role} othe
 
 /** A captured ship's paint: all its light is acid. Its old bone (`primer`, `iron`, `mark`: captured.js OLD) is a little duller than the shell grown on it. */
 export const CAPTURED_PALETTE = Object.freeze({
-  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, metal: 0x8c867c, dark: 0x5a3854, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50, bar: 0x6b2c50, heat: 0x5a3854, fibre: 0x5a3854, keen: 0xe0d8c2,
+  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd6caa6, patch: 0xe4dabb, accent: 0x6b2c50, metal: 0x8c867c, dark: 0x4e3452, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x5c2a4a, bar: 0x5c2a4a, heat: 0x4e3452, fibre: 0x4e3452, keen: 0xe0d8c2,
   vein: ACID, fire: 0xb4f04a, lamp: ACID, glow: ACID, engine: ACID,
 });
 

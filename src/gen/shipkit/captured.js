@@ -10,10 +10,10 @@ const add = (a, b, q = 1) => a.map((v, i) => v + b[i] * q), list = (n, f) => Arr
 
 // ---------- paint ----------
 // The hull's bone is a little duller than the shell that grew on it: both are paints of the one material.
-const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass: 'glass' };
+const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass: 'dark' }; // (no canopy shows the sky: none looks out of it)
 // ---------- the hull it lies on ----------
 const hulls = new Map();
-/** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what stands on it or moves (`held`) and how many triangles it is (`count`). */
+/** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what moves there (`hinge`), what stands on it or moves (`held`) and how many triangles it is (`count`). */
 function* survey(spec) {
   const id = `${spec.role} ${spec.side} ${spec.alt ?? false}`;
   if (hulls.has(id)) return hulls.get(id);
@@ -26,7 +26,13 @@ function* survey(spec) {
     if (k.parts[part[i]]?.name) { held.push([...p.slice(i * 3, i * 3 + 3)]); continue; }
     for (let j = 0; j < 9; j++) { const x = f[n++] = p[i * 3 + j]; lo[j % 3] = min(lo[j % 3], x); hi[j % 3] = max(hi[j % 3], x); }
   }
-  const count = part.length / 3, faces = f.slice(0, n);
+  const count = part.length / 3, faces = f.slice(0, n), hinges = k.parts.map((q) => q.at);
+  /** The hinge of the moving part that most of the hull from `x0` to `x1` across is on; null if it stands still. */
+  const hinge = (x0, x1) => {
+    const on = new Map();
+    for (let i = 0; i < part.length; i += 3) { const x = (p[3 * i] + p[3 * i + 3] + p[3 * i + 6]) / 3; if (x >= min(x0, x1) && x <= max(x0, x1)) on.set(part[i], (on.get(part[i]) ?? 0) + 1); }
+    return hinges[[...on].sort((a, b) => b[1] - a[1])[0]?.[0]] ?? null;
+  };
   g.dispose();
   yield;
   /** Where in `faces` those are that cross `at` along `axis`. */
@@ -59,7 +65,7 @@ function* survey(spec) {
   const high = (x) => { const s = section(0, x); return s ? s[1][1] - s[0][1] : 0; }, whole = high(0.02 * hi[0]);
   let body = 0.15 * hi[0];
   while (body < hi[0] && high(body) > 0.45 * whole) body += 0.04 * hi[0]; // out to where it is a wing, thin beside the body
-  const hull = { reach, crossing, section, lo, hi, body: min(body, hi[0]), held, count };
+  const hull = { reach, crossing, section, lo, hi, body: min(body, hi[0]), held, count, hinge };
   hulls.set(id, hull);
   return hull;
 }
@@ -95,11 +101,45 @@ function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, pl
 }
 
 // ---------- grown again ----------
-/** `draw()` less all of it whose middle `gone(x, y, z)` says is lost, its engines there too. */
-function cut(k, gone, draw) {
-  const had = k.engines.length;
-  k.without((a, b, c) => gone(...[0, 1, 2].map((i) => (a[i] + b[i] + c[i]) / 3)), draw);
-  for (let i = k.engines.length - 1; i >= had; i--) if (gone(...k.engines[i])) k.engines.splice(i, 1);
+/** The pieces the triangles `some` of `p` (nine numbers each) make: for each its piece, a number, the same for those that share a corner. */
+function pieces(some, p) {
+  const of = Int32Array.from(some, (_, i) => i), met = new Map(), root = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; };
+  some.forEach((n, i) => {
+    for (let c = 9 * n; c < 9 * n + 9; c += 3) {
+      const key = `${Math.round(p[c] * 200)},${Math.round(p[c + 1] * 200)},${Math.round(p[c + 2] * 200)}`, other = met.get(key);
+      if (other === undefined) met.set(key, i); else of[root(i)] = root(other);
+    }
+  });
+  return of.map((_, i) => root(i));
+}
+/** How many of each there are in `list`. */
+const tally = (list) => { const n = new Map(); for (const a of list) n.set(a, (n.get(a) ?? 0) + 1); return n; };
+/**
+ * `draw(k)` less what `gone(x, y, z)` says is lost, its engines there too. A moving part goes or stays whole, as most of it does, and goes with what it rides on; so does a piece of the
+ * hull most of which is lost. Any other piece the cut runs through goes triangle by triangle, each by its middle, and the largest bit left of it stays: nothing of the old hull hangs
+ * about what grew in its place. It is drawn twice, first on a kit of its own: what is there is known only when all of it is.
+ */
+function* cut(k, gone, draw) {
+  const first = createKit({ fine: k.fine });
+  draw(first);
+  yield;
+  const g = yield* first.finishSteps({ flat: true }), p = g.attributes.position.array, part = list(p.length / 9, (i) => g.attributes.part.array[3 * i]), all = [...part.keys()];
+  const at = (i, c) => (p[9 * i + c] + p[9 * i + 3 + c] + p[9 * i + 6 + c]) / 3, lost = all.map((i) => gone(at(i, 0), at(i, 1), at(i, 2)));
+  g.dispose();
+  yield;
+  /** Those of which more than half of the triangles is lost, `of` saying which each triangle is of. */
+  const mostly = (of) => { const went = tally(of.filter((_, i) => lost[i])); return new Set([...tally(of)].filter(([a, n]) => 2 * (went.get(a) ?? 0) > n).map(([a]) => a)); };
+  const parts = mostly(part), off = (q) => q >= 0 && (parts.has(q) || off(first.parts[q].on)), of = [...pieces(all, p)], bare = mostly(of);
+  const drop = all.map((i) => (part[i] >= 0 ? off(part[i]) : lost[i] || bare.has(of[i])));
+  yield;
+  const halved = new Set(of.filter((_, i) => lost[i])), left = all.filter((i) => part[i] < 0 && !drop[i] && halved.has(of[i])), bits = pieces(left, p), size = tally(bits), most = new Map();
+  left.forEach((i, j) => { if (!(size.get(most.get(of[i])) >= size.get(bits[j]))) most.set(of[i], bits[j]); });
+  left.forEach((i, j) => { drop[i] = most.get(of[i]) !== bits[j]; });
+  yield;
+  let n = 0;
+  k.without(() => drop[n++], () => draw(k));
+  const engines = k.engines.splice(0);
+  k.engines.push(...engines.filter((e) => (e[5] >= 0 ? !off(e[5]) : !gone(...e))));
 }
 /** Part of a tube, `r(v)` wide and high, about `mid(v)`, from angle `a0` to `a1` (degrees) and `z0` to `z1`. */
 const tube = (mid, r, [a0, a1], [z0, z1]) => (u, v, up) => { const a = mix(a0, a1, u) * DEG, w = min(1, max(0, v)), [x, y] = mid(w), [rx, ry] = r(w); return [x + cos(a) * (rx + up), y + sin(a) * (ry + up), mix(z0, z1, v)]; };
@@ -109,6 +149,11 @@ function iris(k, s, at, r, n = 5) {
   for (let i = 0; i < n; i++) s.plate((u, v) => { const a = (i + mix(0, 0.88, u)) / n * 2 * Math.PI + 1.1 * v, q = r * mix(0.88, 0.3, v); return [at[0] + cos(a) * q, at[1] + sin(a) * q, at[2] + r * (0.12 * u - 0.5 + 0.56 * v)]; }, { thin: true, nu: 2, nv: 2, out: [0, 0, 1], paint: i % 3 === 1 ? PLUM : BONE });
   k.engines.push([at[0], at[1], at[2] + 0.05 * r, r * 0.72, r * 0.72, -1]);
 }
+/** The inside of a grown end, from its shell's lips in to `inner` ([x, y] half, at `z`): without it you look through the end at the sky. Its rim stands just within the lips. */
+const lining = (s, mid, r, [z0, z1], inner, z) => s.plate((u, v) => {
+  const a = 2 * Math.PI * u, rim = 0.92 - 0.02 * sin(a), [x, y] = mid(rim), [rx, ry] = r(rim);
+  return [x + cos(a) * mix(inner[0], rx, v), y + sin(a) * mix(inner[1], ry, v), mix(z, mix(z0, z1, rim), v)];
+}, { thin: true, nu: 10, nv: 1, out: [0, 0, 1], paint: PLUM });
 /** A dark cord for what is within, `a` to `b`. */
 const cord = (s, a, b, [w0, h0], [w1, h1], side = [1, 0, 0]) => s.horn([a, b], [[w0, h0], [w1, h1]], { side, n: 6, rows: 1, tip: null, paint: DARK });
 
@@ -121,7 +166,7 @@ function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   yield;
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6 });
 }
-/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes, `last` its width there, a share of the shell's. */
+/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `last` its width there, a share of the shell's. */
 function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.96, last = 0.86, bore = 0 }) {
   cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * last));
   laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum, salt: 7, nu: 4 });
@@ -154,11 +199,15 @@ const GROW = {
   },
   *nose(k, s, t, h) {
     const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], tip = 0.28 * min(w, high);
-    yield* pod(s, t, { mid: () => [0, y], r: (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0: h.lo[2] + 0.03 * L, z1: zc + 0.05 * L, over: 2, under: 1, plum: [0], bore: 0.05 * L });
+    const mid = () => [0, y], r = (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0 = h.lo[2] + 0.03 * L, z1 = zc + 0.05 * L;
+    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, plum: [0], bore: 0.05 * L, end: 1.35 });
+    lining(s, mid, r, [z0, z1], [0.3 * w, 0.3 * high], mix(z0, z1, 0.6));
   },
   *back(k, s, t, h) {
     const zc = mix(h.hi[2], h.lo[2], BACK), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, throat = 0.8 * min(w, high);
-    yield* pod(s, t, { mid: () => [0, y], r: (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], z0, z1, over: 2, under: 1, plum: [0], end: (z1 - 0.03 * L - 0.45 * throat - z0) / (z1 - z0), last: 0.6 });
+    const mid = () => [0, y], r = (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], deep = z1 - 0.03 * L - 0.45 * throat;
+    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, plum: [0], end: (deep - z0) / (z1 - z0), last: 0.6 });
+    lining(s, mid, r, [z0, z1], [0.88 * throat, 0.88 * throat], deep);
     iris(k, s, [0, y, z1 - 0.03 * L], throat);
   },
 };
@@ -170,14 +219,16 @@ const GROW = {
 export function* capturedSteps(k, spec, lost, middle) {
   const h = yield* survey(spec), gone = LOST[lost]?.(h) ?? (() => false), t = 0.026 * middle, s = shellwork(k, { size: 0.1 * middle }), L = h.hi[2] - h.lo[2], small = h.count < SMALL;
   let made;
-  cut(k, gone, () => k.repainted(OLD, () => { made = drawRaider(k, spec); }));
+  const old = (on) => on.repainted(OLD, () => { made = drawRaider(on, spec); });
+  if (LOST[lost]) yield* cut(k, gone, old); else old(k);
   yield;
   const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? BACK + 0.04 : 0.12) * L;
   laps(s, round(h, [0, 0], [28, 152], [from, to], 0.02 * middle), { n: small ? 2 : 3, t, plum: [1] });
   yield;
   if (winged(h)) for (const sign of lost === 'wing' ? [-1] : [1, -1]) {
     const x0 = 1.15 * h.body, x1 = mix(x0, h.hi[0], 0.8), a = h.section(0, x0), b = h.section(0, x1);
-    if (a && b) laps(s, over(h, [sign * x0, sign * x1], [a, b].map(([l, u]) => [mix(l[2], u[2], 0.15), mix(l[2], u[2], 0.85)])), { n: small ? 1 : 2, t, plum: sign > 0 ? [0] : [1], salt: 2 + (sign > 0) });
+    const at = h.hinge(sign * x0, sign * x1), on = at ? k.parts.findIndex((q) => q.at.every((c, i) => c === at[i])) : -1; // the shell on a part that moves moves with it
+    if (a && b) k.ride(on, false, () => laps(s, over(h, [sign * x0, sign * x1], [a, b].map(([l, u]) => [mix(l[2], u[2], 0.15), mix(l[2], u[2], 0.85)])), { n: small ? 1 : 2, t, plum: sign > 0 ? [0] : [1], salt: 2 + (sign > 0) }));
     yield;
   }
   if (GROW[lost]) yield* GROW[lost](k, s, t, h);
