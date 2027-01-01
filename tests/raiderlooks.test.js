@@ -23,7 +23,7 @@ import { createActors } from '../src/render/actors.js';
 import { buildShipMesh, strobeColor } from '../src/render/ships.js';
 import { cutMesh } from '../src/render/wreckage.js';
 import { STROBE_EVERY, STROBE_ON } from '../src/render/tells.js';
-import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
+import { get, isKitPlan, kitScale, middleOf, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
 import { raiderTell } from '../src/render/raidertells.js';
@@ -119,6 +119,29 @@ test('it stays inside its sphere, captured and all, however its parts stand', ()
     }
     assert.ok(reach <= built.geometry.boundingSphere.radius, `${name} ${captured}: ${reach.toFixed(2)} past ${built.geometry.boundingSphere.radius.toFixed(2)}`);
   }
+});
+
+/** How far `g`'s surface is from `at`. */
+function clearOf(g, at) {
+  const p = g.attributes.position, tri = new THREE.Triangle(), to = new THREE.Vector3(), point = new THREE.Vector3(...at);
+  let least = Infinity;
+  for (let i = 0; i < p.count; i += 3) {
+    tri.setFromAttributeAndIndices(p, i, i + 1, i + 2);
+    least = Math.min(least, tri.closestPointToPoint(point, to).distanceTo(point));
+  }
+  return least;
+}
+test('a captured ship’s gun stands in something, on both sides: no muzzle further from what is drawn than an uncaptured ship’s', () => {
+  const bare = [], taken = [];
+  for (const { role, side, alt, name } of every()) {
+    const losses = RAIDER_SIDES.includes(side) && lossesFor(role, side, alt);
+    for (const captured of losses ? [null, ...losses] : []) for (const fine of [true, false]) {
+      const built = get(raiderSpec(role, side, { alt, captured }), fine);
+      for (const at of built.muzzles()) (captured ? taken : bare).push({ off: clearOf(built.geometry, at) / middleOf(role), what: `${name} ${captured} ${fine ? 'near' : 'far'} gun at ${at.map((n) => n.toFixed(2))}` });
+    }
+  }
+  const most = Math.max(...bare.map((b) => b.off));
+  assert.deepEqual(taken.filter((t) => t.off > most).map((t) => `${t.what}: ${t.off.toFixed(3)} > ${most.toFixed(3)}`), []);
 });
 
 test('its shots are seen at its drawn guns, which stand where the sim fires', () => {

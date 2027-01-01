@@ -541,6 +541,9 @@ const ALT = {
 export const altOf = (role, plan) => ALT[role]?.(plan) ?? false;
 export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);
 
+/** The mouths of guns drawn at `points`, in the ship's own units: one off the middle line has a twin. */
+export const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
+
 /** `drawRaider` a slice at a time: a great ship's drawing (bosses.js) may stop between its parts. */
 export function* raiderSteps(k, { role, side, alt = false }) {
   const more = (DRAW[role] ?? BOSS_DRAW[role])(k, side, { alt });

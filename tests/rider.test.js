@@ -177,6 +177,19 @@ test('killing the rider frees the ship at once, at either stage', () => {
   }
 });
 
+test('a ship taken for good is repainted with what is mounted on it: its blade, ring or arms the Bloom’s as the hull is', () => {
+  for (const [role, side] of [['buzzsaw', 'hegemony'], ['aegis', 'compact'], ['tether', 'hegemony']]) {
+    const sim = field({ raiders: side }), host = farRival(sim, role, { side }), parts = [...host.parts ?? []];
+    assert.ok(parts.length > 0, `${role} carries something`);
+    const { events } = rideOut(sim, host, FUSE_TIME + 0.5);
+    assert.equal(ofType(events, 'riderFuse').length, 1, role);
+    for (const part of parts) {
+      assert.equal(part.palette, host.palette, `${role}: its ${part.role}`);
+      assert.ok(ofType(events, 'refit').some((ev) => ev.id === part.id), `${role}: its ${part.role} is drawn again`);
+    }
+  }
+});
+
 test('after a longer hold the takeover is for good: the rider is consumed and the ship is a fusion', () => {
   const sim = field();
   const dart = farRival(sim);

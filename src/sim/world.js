@@ -10732,6 +10732,10 @@ export function createSim({
     emit({ type: 'riderFuse', id: e.id, host: host.id, callsign: host.callsign ?? null, name: host.mate ? fullName(host.mate) : null });
     emit({ type: 'despawn', id: e.id });
     emit({ type: 'refit', id: host.id });
+    for (const part of host.parts ?? []) { // what is mounted on it wears its paint (see addPart), and is drawn again as it is
+      part.palette = host.palette;
+      emit({ type: 'refit', id: part.id });
+    }
   }
 
   /** The live rider latched on you, or null. */

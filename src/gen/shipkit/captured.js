@@ -2,7 +2,7 @@
 // acid, a few hard shell plates laid along it with light in their seams, and one part of it, its right wing, its nose or its back, gone and grown again as the
 // Bloom's own flyers are. All of it is fitted to the hull as it is drawn (`survey`), so every role of every builder has it. One material a hull, as any raider.
 import { createKit } from './kit.js';
-import { raiderSteps } from './raiders.js';
+import { mouthsOf, raiderSteps } from './raiders.js';
 import { BONE, DARK, IVORY, LIGHT, PLUM, hash, mix, shellwork } from './shellparts.js';
 
 const { sin, cos, min, max, abs } = Math, DEG = Math.PI / 180;
@@ -237,7 +237,7 @@ export function* capturedSteps(k, spec, lost, middle) {
     yield;
   }
   if (GROW[lost]) yield* GROW[lost](k, s, t, h);
-  for (const [gx, gy, gz] of made.guns) if (gone(gx, gy, gz + 0.05 * L)) { // a gun that stood on what is lost has a barrel of the Bloom's, its lit mouth where its shots leave
+  for (const [gx, gy, gz] of mouthsOf(made.guns)) if (gone(gx, gy, gz + 0.05 * L)) { // a gun that stood on what is lost has a barrel of the Bloom's, its lit mouth where its shots leave
     cord(s, [gx, gy, gz + 0.14 * L], [gx, gy, gz + 0.01 * L], [2.6 * t, 2.6 * t], [1.4 * t, 1.4 * t]);
     s.core([gx, gy, gz + 0.012 * L], [1.3 * t, 1.3 * t, 0.012 * L], { nu: 6, nv: 3 });
   }

@@ -154,7 +154,7 @@ const ENTRIES = {
     tip: 'Kinetic weapons tear creatures, and acid eats shields: get your shots in as a shoal wheels round, and let a rival soak its spit.',
   },
   rider: {
-    name: 'Rider', description: "A clawed creature of the Bloom that flies at a ship and rides it. A ship it holds goes limp, then turns and fights for the Bloom with its own guns; held long enough, it is the Bloom's for good, overgrown with its flesh. It takes rival ships and your wingmen alike. It never takes yours: riding you, it pulls your aim off and jams your guns.",
+    name: 'Rider', description: "A clawed creature of the Bloom that flies at a ship and rides it. A ship it holds goes limp, then turns and fights for the Bloom with its own guns; held long enough, it is the Bloom's for good, its own shape under the Bloom's plates. It takes rival ships and your wingmen alike. It never takes yours: riding you, it pulls your aim off and jams your guns.",
     tip: 'Shoot it off a ship it holds and that ship is itself again at once. On you, boost hard to throw it, or throw flares. A wingman it has turned is fair game for your guns, but it is your wingman under it.',
   },
   leech: {

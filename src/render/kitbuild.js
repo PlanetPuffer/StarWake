@@ -6,7 +6,7 @@ import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
 import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
-import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
+import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, mouthsOf, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
 import { capturedSteps } from '../gen/shipkit/captured.js';
 import { lossesFor } from '../gen/fusion.js';
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
@@ -118,9 +118,6 @@ export function hardware(k, made, spec, run) {
     if (drone.length > 0) k.move(made.hardpoints.module[0].at, () => ({}), () => drone.forEach(draw), { name: 'drone' });
   });
 }
-
-/** The mouths of guns drawn at `points`, in the ship's own units: one off the middle line has a twin. */
-const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
 
 const places = new Map(); // by hull, where it may be wounded (spots.js placesOn): told from the bare fine hull once, so near or far, and whatever it carries, a ship is wounded in the same places
 /** Where `spec`'s hull may be wounded, a slice at a time; `bare`: it in a kit, fine and just drawn, its seats to be kept `clear`, asked for the first time. */
