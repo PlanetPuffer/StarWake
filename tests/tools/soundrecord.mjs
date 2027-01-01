@@ -77,7 +77,7 @@ const FIGHTS = {
     set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)} const { sim, audio } = sw, { setHeat, setHurt } = audio;
       for (const k of ['hull', 'hullMax']) sim.player.dmg[k] *= 2; // thick enough to live through it
       globalThis.told = [];
-      const from = sim.time, say = (what) => told.push((sim.time - from).toFixed(1) + ' s ' + what), HOLDS = [0, 4, 3, 1.5]; // bars of a level before the next may be asked for: a fill runs a bar into 3, two and to a phrase's start into 4
+      const from = sim.time, say = (what) => told.push((sim.time - from).toFixed(1) + ' s ' + what), HOLDS = [0, 4, 3, 3]; // bars of a level before the next may be asked for: a fill runs a bar into 3, two and to a phrase's start into 4
       let may = 1, since = null, wanted = 0;
       const heat = () => setHeat(sw.ended ? wanted : Math.min(wanted && 4, may)); // held at the level let in till the end
       audio.setHeat = (level) => { wanted = level; heat(); };
