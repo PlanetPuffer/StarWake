@@ -450,7 +450,24 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | | average | 5% / 4% | 289 / 287 | 165 / 235 | 0.72 (0.50 to 1.00) | 87 s |
 | | good | 62% / 65% | 282 / 281 | 76 / 88 | 1.01 (0.71 to 1.53) | 29 s |
 
-**The curve bands fail: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
+- **Flown at weight 8, the one built:** 200 sectors each (400 for the good hand against the Compact's at 8; the weak one not flown). No hand finds its wave more harmful, as far as its middle figure says; the good hand's ranges still reach over 1.10 against the Hegemony's. Why one more of weight takes the Compact's at 8 from 1.36 to 0.80 is not known: the two ranges do not meet.
+
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its wave's harm | It stood |
+|---|---|---|---|---|---|---|
+| Hegemony, 5 | average | 66% / 57% | 221 / 219 | 59 / 83 | 0.82 (0.51 to 1.40) | 28 s |
+| | good | 94% / 97% | 216 / 179 | 26 / 44 | 0.82 (0.42 to 1.33) | 8 s |
+| Hegemony, 8 | average | 43% / 38% | 237 / 233 | 93 / 136 | 0.56 (0.40 to 0.71) | 47 s |
+| | good | 93% / 91% | 203 / 207 | 46 / 67 | 0.70 (0.48 to 1.12) | 15 s |
+| Hegemony, 12 | average | 30% / 33% | 246 / 241 | 106 / 198 | 0.53 (0.38 to 0.70) | 56 s |
+| | good | 86% / 82% | 259 / 231 | 52 / 79 | 0.75 (0.46 to 1.21) | 19 s |
+| Compact, 5 | average | 27% / 25% | 293 / 295 | 65 / 114 | 0.60 (0.43 to 0.87) | 39 s |
+| | good | 91% / 87% | 230 / 241 | 31 / 46 | 0.51 (0.39 to 0.69) | 10 s |
+| Compact, 8 | average | 9% / 6% | 304 / 298 | 118 / 176 | 0.67 (0.58 to 0.82) | 54 s |
+| | good | 76% / 74% | 255 / 263 | 55 / 71 | 0.80 (0.62 to 0.98) | 21 s |
+| Compact, 12 | average | 5% / 5% | 308 / 282 | 137 / 225 | 0.74 (0.50 to 1.17) | 64 s |
+| | good | 61% / 65% | 325 / 268 | 65 / 93 | 0.82 (0.65 to 1.03) | 28 s |
+
+**The curve bands failed at weight 7 before its work was measured: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
 
 | Space | Without | Weight 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|
@@ -473,7 +490,17 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 - **The factor leans on how far off the fight begins**, as it is the whole fight's time, the way to it too, and that weighs more on a small ship. Begun 350 off, 0.85 and 0.76; 200 off, 0.66 and 0.64; 600 off, 0.70 and 0.51 (`--start`). Timed from the first hit it would be over 1: 1.22 and 1.11 (the reviewer's runs, 24 fights each).
 - 350 is the distance the tool has always used, and of the three the one that lowers the work least. The flown waves above imply far less: 0.08 to 0.17.
 - With it, 628 of 1,688 bands fail at weight 7. The step from 7 to 8 by weight, as in the table above, with it: Compact 9.6, 7.0, 6.6, 4.6%; Hegemony 8.8, 6.4, 5.8, 3.9%; both 9.2, 6.8, 6.6, 4.9%; Compact and Bloom 16.8, 14.7, 12.6, 11.2%; Hegemony and Bloom 14.9, 12.8, 10.9, 9.4%.
-- **So the weight is 8.** It is enough in every navy's space. At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
+- **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
+
+**At weight 8, 120 of 1,688 bands still fail.** No limit was changed. What they say:
+
+| Step | Cases | By | Limit | Why |
+|---|---|---|---|---|
+| From sector 6, its boss's, into a boss-less 7 | 94 | 23.0 to 28.0% | 23% | Only a boss-less sector has a destroyer. There was little room: of the same four tests the most was 21.2% without them and is 26.3% with |
+| From 7 to 8, in a navy's space | 16 | 8.0 to 14.4% | 8% | The odds rise from 40 to 60 of 100 at once, and a second one comes |
+| From 7 to 8, in a border with the Bloom | 6 | 12.2 to 14.7% | 8% | The same, and as above weight takes less away there |
+
+The other four were not sorted. Squadrons' mixes (`squadmix.mjs`, both navies, with and without your capital) hold in all 11,466 cases.
 
 **Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
 
@@ -487,7 +514,7 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 **What remains**
 
-- The borders with the Bloom: their bands.
+- The 120 bands: a ruling on the two steps.
 - Switching on in fleet battles and attacks on a base, with the base bands listed under build 4, step 2.
 - The load of a frame with one in a sector; the film, the codex pages and the sounds.
 
