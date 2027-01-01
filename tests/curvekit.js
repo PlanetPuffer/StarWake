@@ -443,18 +443,6 @@ const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
  * and land by how he flies (`node tests/tools/destroyerduel.mjs --hands average --drones 1`, harm a minute over 60 and over sector 8's 1.3; tests/destroyersectorfights.test.js holds them to it).
  */
 export const DESTROYER_HARM = Object.freeze({ hegemony: 1.13, compact: 1.57 });
-/**
- * What the model of waves takes a navy's destroyer for: `work`, times what its hull and shield say; `threat`, times DESTROYER_HARM; `room`, the ships it counts as on the field. Set so that the
- * wave it comes in costs as much as the same wave without it, in work, in threat and in room (so in both), in the mean of sectors 5, 8 and 12 (600 seeds each, rounded up): it stands for the
- * ships whose place it takes. Flown, such a wave is less: 0.56 to 0.84 of the time and 0.51 to 0.82 of the harm (average and good hands, 200 to 400 sectors each; the middle figures, the spec's
- * build 5). So this is rounded up from all that was flown: one is never taken for cheaper than what it replaces, in either. Duels do not tell it: their figure leans on how far off they begin,
- * and one alone with its pilot is not the eight ships that fire at once.
- * To measure again, as its weight, hull or attacks change: `node tests/tools/destroyersectors.mjs --hands average,good --seeds 200` prints both, the flown wave and the model's. tests/destroyersectorfights.test.js holds the model's.
- */
-export const DESTROYER_STANDS = Object.freeze({
-  destroyerhegemony: Object.freeze({ work: 0.33, threat: 13.4, room: 7.6 }),
-  destroyercompact: Object.freeze({ work: 0.27, threat: 9.7, room: 7.6 }),
-});
 /** The share of its time a gunner's guns fire: all but one breath a round. */
 const GUNNER_FIRES = 1 - GUNNER.breath / (GUNNER.turn * GUNNER.runs + GUNNER.breath);
 /** Seconds a shutter takes to fill, by your fire or its friends' (12 s by theirs alone: tests/bloomflyers.test.js). */
@@ -1127,7 +1115,7 @@ const AREA = new Set(['jelly']);
  * jelly's brood beside it, a Reaver's escorts, a cruiser's parts. A rival flight on it is not modelled: the bands run with no flight (the
  * rival flights design, §8).
  */
-export function shipsOf(g) {
+function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
   if (g.role === 'crescent') { // what breaks it soonest, and a pack of its own beside it, the last of it a gunner where they come (the rest of what it bears: see groupCost)
     const flyer = g.flyers ? 1 : 0;
@@ -1143,8 +1131,6 @@ export function shipsOf(g) {
 }
 /** The room under MAX_ENEMIES `count` of `role` take, as the world counts it: a shoal by its fins, a Reaver with its escorts. */
 const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / FINS_PER_SLOT) : role === 'reaver' ? count * (1 + REAVER_ESCORTS) : count);
-/** The room a planned group takes: its ships', its brood's too; a navy's destroyer as many as it stands for. */
-const roomOf = (g) => (g.wake ? g.count : (DESTROYER_STANDS[g.role]?.room ?? 1) * slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0));
 
 /** What a pilot flying for `you` multiplies its hits on a shield by: its side's refit's edge (the Bloom's), else 1. */
 const edgeOf = (you) => (you === 'bloom' ? BLOOM_EDGE : 1);
@@ -1167,8 +1153,8 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     const side = g.fenced ? null : sideOf(role, g, raiders);
     if (you !== null && side === you) continue; // on your side (a Bloom pilot's creatures): it takes room, not your fire, and never fires on you
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
-    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : TOUGH[g.role] ?? DESTROYER_STANDS[g.role]?.work ?? 1); // a woken wreck, a navy's cruiser's parts and its destroyer at their share
-    const dps = n * THREAT[role] * (DESTROYER_STANDS[role]?.threat ?? 1) * threatOf(rank) * onYou(role, rivals);
+    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : TOUGH[g.role] ?? 1); // a woken wreck and a navy's cruiser's parts at their share
+    const dps = n * THREAT[role] * threatOf(rank) * onYou(role, rivals);
     for (const [k, share] of g.fenced ? [['none', 1]] : threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
@@ -1179,7 +1165,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     const of = (role, n) => n * soak(role, hullOf(false), kind, 'bloom', null, env, edge), rest = BORNE - 1, strikers = g.flyers ? Math.ceil(rest / 2) : 0, gunners = g.flyers ? rest - strikers : 0;
     work += of('skimmer', rest * BORNE_PACK.pack - strikers - gunners) + of('striker', strikers) + of('gunner', gunners);
   }
-  return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: roomOf(g) };
+  return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
 /**
@@ -1197,11 +1183,11 @@ function rivalsOf(groups, raiders, wing, field) {
     if (g.fenced) continue;
     for (const [role, n, rank] of shipsOf(g)) {
       const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
-      const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : DESTROYER_STANDS[g.role]?.work ?? 1);
+      const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : 1);
       all += work;
       bySide[side] = (bySide[side] ?? 0) + work;
     }
-    slots += roomOf(g);
+    slots += g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
   }
   return (side) => (all > 0 ? ((all - (bySide[side] ?? 0)) / all) * (Math.min(slots, field) - 1) : 0) + wing;
 }
@@ -1228,6 +1214,10 @@ function rivalsOf(groups, raiders, wing, field) {
  * with no boss (`boss: 0`). `held.spaceWaves` plans a planet sector's space leg instead (the boss odds design, §4): its
  * first that many waves, no finale (see run.js waveCount); cost it with no boss, as its surface is unmeasured. `keep`
  * false: the plans are not memoized (see below).
+ *
+ * A wave is priced as it was planned before a navy's destroyer took its places (src/sim/destroyerwaves.js): the bands say nothing
+ * of destroyers. That a wave with one is no harder than the wave it stands in for is held by flying both
+ * (tests/destroyerborders.test.js). The pay (sectorCredits) is of the waves as they really come, the destroyer's with them.
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], brood = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
@@ -1237,7 +1227,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // and a heap holds only so many.
   const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, destroyers: finale ? { from: 0 } : null, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), cruiser: led }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), cruiser: led }) };
   }));
   const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {

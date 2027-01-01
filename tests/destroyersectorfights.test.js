@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { DESTROYER_HARM } from './curvekit.js';
 import { difficulty } from '../src/sim/run.js';
 import { duel } from './destroyerduel.js';
-import { flySector, modelCost, sectorSim, wavesWithIt } from './destroyersectorkit.js';
+import { flySector, sectorSim, wavesWithIt } from './destroyersectorkit.js';
 
 const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const NAVIES = ['hegemony', 'compact'];
@@ -26,14 +26,6 @@ for (const navy of NAVIES) test(`${navy}: every kind of gun breaks it within 40 
 for (const navy of NAVIES) test(`${navy}: what it lands a second on an average hand is what the curve takes it for`, () => {
   const fights = upTo(12).map((seed) => duel({ navy, seed, drones: true })), is = fights.reduce((a, f) => a + f.lost, 0) / fights.reduce((a, f) => a + f.t, 0) / difficulty(8).damage;
   assert.ok(Math.abs(is / DESTROYER_HARM[navy] - 1) <= 0.15, `${is.toFixed(2)}, held for ${DESTROYER_HARM[navy]}`);
-});
-
-for (const navy of NAVIES) test(`${navy}: in the curve the wave it comes in costs as much as the same wave without it, in work, in threat and in room, never clearly less`, () => {
-  const over = [5, 8, 12].map((number) => modelCost({ navy, number, seeds: upTo(600) }));
-  for (const what of ['work', 'threat', 'room']) {
-    const all = over.map((o) => o[what]), told = `${what}: ${all.map((x) => x.toFixed(3)).join(', ')}`;
-    assert.ok(mean(all) >= 1 && mean(all) <= 1.03 && all.every((x) => x >= 0.95), told);
-  }
 });
 
 for (const navy of NAVIES) test(`${navy}: in a sector it comes to, who sits off is shot down more often than who fights with the same hand and ship, and never clears it`, () => {
