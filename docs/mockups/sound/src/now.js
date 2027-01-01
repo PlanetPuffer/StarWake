@@ -2,6 +2,9 @@
 // can be queued at any moment, live or in an offline render, beside a proposed one. tests/tools/soundcheck.mjs plays the
 // game's sounds through it too, and another checkout's (`make`, its createAudio).
 import { createAudio } from '../../../../src/audio/audio.js';
+import { mergeVolume } from '../../../../src/audio/volume.js';
+
+const FULL = { ...mergeVolume({ off: false }), effects: 1 }; // `effects`: for a checkout from before each kind had its slider
 
 /** The game's sound on `ctx`, out to `destination`, `packs` its recorded music (src/audio/packs.js; none, the band plays calm flight too): `call(t, name, ...args)` plays its sound `name` at `t`. */
 export function createNow(ctx, destination, make = createAudio, packs = undefined) {
@@ -14,7 +17,7 @@ export function createNow(ctx, destination, make = createAudio, packs = undefine
     if (typeof ctx[name] !== 'function') return ctx[name];
     return (...args) => { const n = ctx[name](...args); if (typeof n?.stop === 'function') loops.push(n); return n; };
   } });
-  const audio = make(function Facade() { return facade; }, { packs, volume: { music: 1, effects: 1, off: false }, every: (fn) => { tick = fn; return () => { tick = null; }; } });
+  const audio = make(function Facade() { return facade; }, { packs, volume: FULL, every: (fn) => { tick = fn; return () => { tick = null; }; } });
   audio.resume();
   return {
     call(t, name, ...args) { clock = t; audio[name](...args); },
