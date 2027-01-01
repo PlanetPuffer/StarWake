@@ -661,7 +661,7 @@ It does the harm of the three soldiers whose place it takes, so nothing was tune
 
 **In play** in every assault and siege of Cairn from sector 8, never in a raid (`SKYGUARD_FROM`, baseattack.js): one pod of a wave has one, in the place of three soldiers, not the pod with the bulwark or the digger, and no more than two are there at once. Which pod is drawn on a stream of its own, above and below alike. With none due the attack is main's to the last bit: seven at sectors 5 and 7, raids at 5 and 12 and a navy's at 12, step for step.
 
-**What it does** (`src/sim/skyguard.js`, `src/sim/skygun.js`): it rolls behind its pack, plants itself off the lanes where it has the sky over the base, and cannot fire while it rolls. Hull 310, 210 points. At ships within 420, bursts of four every 4.5 s, 6 of harm each; with nobody there one shot of 22 every 3 s at the base: a building or a vehicle near its pack's gap, else the section of wall in its own pack's way, else the tower, never one of the base's guns, and nothing on the ground once the rest of its pack is dead (nor does it plant itself for the sake of another pack's section). A light gathers in its gun 0.8 s before either and follows nobody for the last quarter of a second. Each first gun alone kills it within 20 s at sector 8.
+**What it does** (`src/sim/skyguard.js`, `src/sim/skygun.js`): it rolls behind its pack, plants itself off the lanes where it has the sky over the base, and cannot fire while it rolls. Hull 310, 210 points. At ships within 420, bursts of four every 4.5 s, 6 of harm each; with nobody there one shot of 16.5 every 3 s at the base: a building or a vehicle near its pack's gap, else the section of wall in its own pack's way, else the tower, never one of the base's guns, and nothing on the ground once the rest of its pack is dead (nor does it plant itself for the sake of another pack's section). A light gathers in its gun 0.8 s before either and follows nobody for the last quarter of a second. Each first gun alone kills it within 20 s at sector 8.
 
 **How it goes to its place and back.** It rolls only the way it points and turns at 0.35 rad a second. At a place it has chosen it turns on its lane, rolls straight in, plants, and comes back by the same line: straight back to its lane, round to the lane's heading there, and on. It chooses only a place with a unit to spare all that way, and never the place another sky guard has chosen. Held up on its way in for 8 s it backs out; with its way back shut (a wreck, a vehicle) it plants itself again where it is and tries once more after it next lifts. The lanes are laid out for a tank, and some bends (ways 7 and 9) are too tight for its drum: held in one, it looks for a way round (back up to 24 units, a turn, straight to a place farther on along its lane, a turn), and rolls that. On all twelve ways, both lanes, with and without the Garage, 4,000 drives with plantings and 80 without end with none held.
 
@@ -674,7 +674,7 @@ Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard
 | weak | 36 / 37 | 45 / 44 | 23 / 21 | 44 / 47 |
 | average | 48 / 47 | 48 / 48 | 45 / 45 | 48 / 48 |
 
-That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. The fall for weak pilots, 4 and 6 fights, is open: neither its strength nor its numbers were changed for it. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. Weak pilots at 32 of 48 assaults are under the 70% asked of them.
+That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. What was done for weak pilots since, and how they fare now, is in the next table.
 
 **Weak pilots on 288 seeds** (sector 8, seeds 1 to 288, flown on one machine), the most recent figures and the ones to go by:
 
@@ -682,9 +682,9 @@ That was before it could always come back to its lane. Measured again at sector 
 |---|---|---|
 | the three soldiers (main) | 214 | 143 |
 | the sky guard, before it kept to its pack's section | 196 | 127 |
-| keeping to its pack's section, as it is now | 203 | 126 |
-| the same, its shot at the base at three quarters | 207 | 126 |
+| keeping to its pack's section, its shot at the base at 22 | 203 | 126 |
+| the same, its shot at three quarters of that, 16.5, **as it is now** | 207 | 126 |
 | the same, at half | 205 | 124 |
 
-Asked before it goes in: 207 assaults and 133 sieges. Neither lowering of its shot reaches the sieges, so the shot is left at 22, and the fall in sieges is open. Average pilots have not been flown on it since.
+Weak pilots so win 72 in 100 assaults (74 before) and 44 in 100 sieges (50 before): sieges become a little harder for them. Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges.
 

@@ -14,7 +14,7 @@ const REACH = 420;
 export const SKYGUN = Object.freeze({
   axle: 2.65, barrel: 13.2, reach: REACH, turns: 0.7, up: 0.3, low: -0.35, high: 1.45, light: 0.8, holds: 0.25, near: 110,
   burst: Object.freeze({ count: 4, apart: 0.12, every: 4.5, damage: 6, blast: 16, fuse: 14, shot: 300, spread: 3.5, reach: REACH, sap: true }),
-  heavy: Object.freeze({ thick: 0.1, count: 1, apart: 0, every: 3, damage: 22, shot: 240, reach: REACH, look: 'skyslug' }),
+  heavy: Object.freeze({ thick: 0.1, count: 1, apart: 0, every: 3, damage: 16.5, shot: 240, reach: REACH, look: 'skyslug' }),
 });
 const LOOK = 0.1;                 // s: between two looks at whom it is for
 const ON = 0.05;                  // radians: it lights once it points so nearly at where they will be
