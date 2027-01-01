@@ -406,7 +406,7 @@ so Bloom space would have its raider roles. Numbers as above unless named here.
     with no paint bounty. The Aegis, the Tether and the Reaver are captured as the shared roles are.
     The Tether loses only its last 17%, its two drives, and grows them again under sloped plates. A dropship, a lander
     and a mine tender never wake, and by the code no rider shares a sector with them: one taken all the same would look
-    as it did, in its own paint. The old guard is never ridden.
+    untaken, in its own paint (no lumps grow on a raider now). The old guard is never ridden.
   - **Its wreck** is cut from its plan, which carries no lumps now, so it breaks as its untouched ship does. Against the
     lumped plan the pieces' reach is within a tenth on average for 42 of the 45 builds; the Hegemony's courier (12%)
     and shielder (12%) and the Compact's buzzsaw (9%, its largest piece 11%) break into smaller ones. Those three leave no
