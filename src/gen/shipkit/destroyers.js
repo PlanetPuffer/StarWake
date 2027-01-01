@@ -283,26 +283,29 @@ export function racked(k) {
 }
 
 /** Six-sided cells down each flank as on the Swarm's own ship, a drone in each, in a rack let on to the hull; a lamp over each cell. Shot up, its cells are gone and its back plate bare and torn. */
-function racks(k, rig) {
+function* racks(k, rig) {
   const long = BERTHS.at(-1) - BERTHS[0] + 2.3, mid = (BERTHS[0] + BERTHS.at(-1)) / 2, turn = Math.atan2(rackAt(BERTHS.at(-1)) - rackAt(BERTHS[0]), BERTHS.at(-1) - BERTHS[0]);
-  for (const s of SIDES) sided(k, s, () => {
-    const name = `rack-${END[s > 0 ? 0 : 1]}`;
-    swung(k, [rackAt(mid) - 0.12, RACK_Y, mid], turn, () => {
-      box(k, [0.18, 0.56, 0.4], [0.72, -0.72, 0.3 - long / 2], 'patch');
-      box(k, [1.2, 0.24, long], [0.29, -1.02, 0], 'patch', { cut: 0.07 });
-      box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0 });
-      rig.act(name, {}, () => { box(k, [0.18, 0.56, 0.4], [0.72, 0.72, long / 2 - 0.3], 'patch'); box(k, [1.2, 0.24, long], [0.29, 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.02, 0], 'accent', { cut: 0 }); });
-      rig.act(name, { when: 'gone' }, () => split(k, face([-0.02, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 1.8, D: 0.2, salt: 31 }));
+  for (const s of SIDES) {
+    if (s !== SIDES[0]) yield; // a side a slice
+    sided(k, s, () => {
+      const name = `rack-${END[s > 0 ? 0 : 1]}`;
+      swung(k, [rackAt(mid) - 0.12, RACK_Y, mid], turn, () => {
+        box(k, [0.18, 0.56, 0.4], [0.72, -0.72, 0.3 - long / 2], 'patch');
+        box(k, [1.2, 0.24, long], [0.29, -1.02, 0], 'patch', { cut: 0.07 });
+        box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0 });
+        rig.act(name, {}, () => { box(k, [0.18, 0.56, 0.4], [0.72, 0.72, long / 2 - 0.3], 'patch'); box(k, [1.2, 0.24, long], [0.29, 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.02, 0], 'accent', { cut: 0 }); });
+        rig.act(name, { when: 'gone' }, () => split(k, face([-0.02, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 1.8, D: 0.2, salt: 31 }));
+      });
+      BERTHS.forEach((z, i) => {
+        const c = Math.cos(turn), sn = Math.sin(turn), d = z - mid, at = [rackAt(mid) - 0.12 + d * sn, RACK_Y, mid + d * c];
+        const stand = (draw) => swung(k, at, turn, draw);
+        rig.act(name, {}, () => stand(() => k.turned(([a, b, e]) => [e, b, -a], () => k.drum([0, 0], [[-0.1, 0.96, 0.94, 'iron'], [0.84, 0.96, 0.94, 'iron'], [0.84, 0.82, 0.8, 'soot'], [0.09, 0.82, 0.8, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }))));
+        rig.act(`cells-${END[s > 0 ? 0 : 1]}`, { delay: i / 2 }, () => stand(() => box(k, [0.05, 0.1, 0.5], [0.9, 0.88, 0], 'lamp', { cut: 0 })));
+        // (its way is the side's own: an act's places are the hull's, and are not mirrored)
+        rig.act(name, { how: 'round', delay: (i + 0.5) / 3, way: [s * c * 1.8, 0, -sn * 1.8] }, () => stand(() => k.place([0.22, 0, 0], 1, () => racked(k))));
+      });
     });
-    BERTHS.forEach((z, i) => {
-      const c = Math.cos(turn), sn = Math.sin(turn), d = z - mid, at = [rackAt(mid) - 0.12 + d * sn, RACK_Y, mid + d * c];
-      const stand = (draw) => swung(k, at, turn, draw);
-      rig.act(name, {}, () => stand(() => k.turned(([a, b, e]) => [e, b, -a], () => k.drum([0, 0], [[-0.1, 0.96, 0.94, 'iron'], [0.84, 0.96, 0.94, 'iron'], [0.84, 0.82, 0.8, 'soot'], [0.09, 0.82, 0.8, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }))));
-      rig.act(`cells-${END[s > 0 ? 0 : 1]}`, { delay: i / 2 }, () => stand(() => box(k, [0.05, 0.1, 0.5], [0.9, 0.88, 0], 'lamp', { cut: 0 })));
-      // (its way is the side's own: an act's places are the hull's, and are not mirrored)
-      rig.act(name, { how: 'round', delay: (i + 0.5) / 3, way: [s * c * 1.8, 0, -sn * 1.8] }, () => stand(() => k.place([0.22, 0, 0], 1, () => racked(k))));
-    });
-  });
+  }
 }
 
 /** A missile's head stood on end at [x, y, z], `w` across its half: a collar, a band, its point. */
@@ -459,7 +462,7 @@ function* compact(k, rig) {
   great(k, rig, [0, GREAT.y, GREAT.z], GREAT.w);
   PAIRS.forEach(([x, z], i) => { for (const s of SIDES) hatch(k, rig, `hatch-${i + 1}`, [s * x, DECK, z], 1.2, s); });
   yield;
-  racks(k, rig);
+  yield* racks(k, rig);
   yield;
   castle(k, 7.3);
   k.move([3.15, 0, 8.6], () => ({}), () => engine(k, 3.15, 0, 10.2, 1.3, 1.36), { name: 'engine' });
