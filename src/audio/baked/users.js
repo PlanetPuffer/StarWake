@@ -64,9 +64,9 @@ const KINDS = {
   hit: struck,
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
-  explosion: (size, place, what) => (what ? `explosion.${what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
+  explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
   frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
   breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
-export const userOf = (name, a, b, c) => (KINDS[name] ? KINDS[name](a, b, c) : name);
+export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);

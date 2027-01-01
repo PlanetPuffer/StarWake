@@ -153,7 +153,7 @@ export const FIGHT_SOUNDS = Object.freeze({
     k.burst(t, 0.05, 0.3, 'bandpass', 2100, 900, out, { q: 1.4 });
     k.clang(262 * k.about(0.02), t, 0.75, 0.13, out);
     [0.17, 0.31, 0.42].forEach((d, i) => k.clang(392, t + d, 0.12, 0.05 - i * 0.012, out)); } },
-  /** A boom and a crackle of debris; `size` the radius of what blew up. After its place, what it was where that is not a ship: 'missile', or 'great', a great gun's shell. */
+  /** A boom and a crackle of debris; `size` the radius of what blew up. Its place says `what` it was where that is not a ship: 'missile', or 'great', a great gun's shell. */
   explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck: (size) => (size > BIG ? { kind: 'big', wait: 0, hold: 1.2 } : null), play: blast },
   killed: { bus: 'hits', takes: 1, sure: true, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },
   /** A boss's tell, or a sniper's aim: as long as the tell. */

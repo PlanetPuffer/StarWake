@@ -227,7 +227,8 @@ test("where a sound comes from follows the camera's right, and it does not leap 
   assert.equal(heard(new Vector3(0, 0, 500)).near, 1);
   assert.equal(heard(new Vector3(0, 0, -500)).near, 0);
   assert.equal(heard(new Vector3(0, 0, -500), { least: 0.3 }).near, 0.3);
-  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true, of: null });
+  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true, of: null, what: null });
+  assert.deepEqual([heard(new Vector3(), { what: 'missile' }).what, heard(new Vector3()).what], ['missile', null], 'the next sound took its kind');
 });
 
 test("the same gun is on your bus when it is yours, and on everyone's when it is not", () => {

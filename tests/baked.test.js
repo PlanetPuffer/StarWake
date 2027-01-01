@@ -126,10 +126,10 @@ const WIRED = {
   hullHeavy: [['hit', 'light', 'strong'], ['dropOnYou', false], ['plateOff'], ['breach', 0], ['broadsideHit']],
   youHull: [['hitYou', false]],
   passing: [['closeCall'], ['rogueSlugPasses']],
-  missileHit: [['explosion', 0.8, undefined, 'missile'], ['rocket']],
+  missileHit: [['explosion', 0.8, { what: 'missile' }], ['rocket']],
   smallBlast: [['explosion', 0.2], ['explosion', 4], ['explosion', 20]],
   bigBlast: [['explosion', 21], ['explosion', 60], ['section'], ['frameBlows', true]],
-  boom: [['explosion', 4, undefined, 'great']],
+  boom: [['explosion', 4, { what: 'great' }]],
 };
 const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
 
