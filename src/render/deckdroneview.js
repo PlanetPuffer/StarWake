@@ -40,10 +40,11 @@ export function createDeckDrones(root) {
     lights.instanceMatrix = hulls.instanceMatrix;
     hulls.name = 'deck drones';
     lights.name = 'deck drone lights';
-    for (const a of [hulls.instanceMatrix, light, broken]) a.setUsage(THREE.DynamicDrawUsage);
+    const sent = [hulls.instanceMatrix, light, broken]; // each frame
+    for (const a of sent) a.setUsage(THREE.DynamicDrawUsage);
     for (const x of [hulls, lights]) { x.count = 0; x.visible = x.frustumCulled = false; root.add(x); }
     return {
-      hulls, lights, light, broken, shapes, meshes: [hulls, lights],
+      hulls, lights, light, broken, shapes, sent, meshes: [hulls, lights],
       dispose() {
         for (const built of builts) use(built, -1);
         for (const x of [hulls, lights]) { root.remove(x); x.material.dispose(); x.dispose(); }
@@ -143,7 +144,7 @@ export function createDeckDrones(root) {
       drift(dt, eye);
       set.hulls.geometry = set.shapes[nearest < NEAR ? 0 : 1];
       for (const x of set.meshes) { x.count = n; x.visible = n > 0; }
-      for (const a of [set.hulls.instanceMatrix, set.light, set.broken]) a.needsUpdate = true;
+      for (const a of set.sent) a.needsUpdate = true;
     },
     clear() { holds.length = flying.length = adrift.length = 0; if (set) view.update(0, _at); },
     dispose() { view.clear(); set?.dispose(); set = null; },

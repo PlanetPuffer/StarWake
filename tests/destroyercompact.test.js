@@ -1,14 +1,14 @@
 // The Compact's destroyer in the sim (docs/superpowers/specs/2026-12-31-destroyers-design.md, build 3): its flight, its parts and small guns, its eight missiles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
 import { BREACH, SALVO, SNOW, TURNBACK, harmOf, shareOut } from '../src/sim/destroyercompact.js';
 import { TURN_GAP } from '../src/sim/destroyer.js';
+import { createOrdnance } from '../src/sim/ordnance.js';
 import { incomingMissiles, missileWarning } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
@@ -284,11 +284,18 @@ test("your own side's fires at your foes without waiting for you, and its missil
   assert.ok(hurt > 0, 'they get there');
   assert.equal(harmed, 0);
 });
-test('a step with its eight in the air allocates no more than with eight of any other missile', () => {
-  const run = ['--expose-gc', '--no-concurrent-recompilation', fileURLToPath(new URL('salvobytes.js', import.meta.url))];
-  const { usual, here, flying, left } = JSON.parse(execFileSync(process.execPath, run, { encoding: 'utf8', timeout: 100000 }));
-  assert.deepEqual([flying, left], [8, 0], 'eight in the air, each through its jump');
-  assert.ok(here < usual + 20, `${here} bytes a step, ${usual} with the others`);
+test('a step with its eight in the air, jumping as they come, makes nothing', () => {
+  const pool = createOrdnance(40), t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -400), velocity: new Vector3(40, 0, 0) } };
+  const { speed, turnRate, life, leap, steers } = SALVO;
+  const one = { kind: 'missile', pos: new Vector3(), vel: new Vector3(), via: new Vector3(0, 60, 0), speed, turnRate, life, leap, steers, damage: 3, target: t, targetId: 1, owner: 'enemy', side: 'compact', source: 7 };
+  const flown = [], drop = (o) => pool.kill(o), count = (o) => flown.push(!o.leap), STEPS = 240; // (the four seconds it still steers)
+  const round = () => { pool.forEachActive(drop); for (let i = 0; i < 8; i++) { one.vel.set(0, speed, 0); pool.spawn(one); } };
+  const made = madeBy((i) => { if (i % STEPS === 0) round(); pool.step(DT); });
+  assert.ok(made < 0.5, `${made} made a step`);
+  round();
+  for (let i = 0; i < STEPS; i++) pool.step(DT);
+  pool.forEachActive(count);
+  assert.deepEqual(flown, Array(8).fill(true), 'eight in the air, each through its jump');
 });
 
 /** A missile of yours let go `near` off the ship straight ahead of it, at it; `from`: who sends it. */

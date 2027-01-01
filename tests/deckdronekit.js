@@ -1,4 +1,4 @@
-// The racks of the Compact's destroyer by themselves (deckdrones.test.js, deckdronebytes.js).
+// The racks of the Compact's destroyer by themselves (deckdrones.test.js).
 import { Quaternion, Vector3 } from 'three';
 import { createRacks, letsOut } from '../src/sim/deckdrones.js';
 import { DT } from './simkit.js';
