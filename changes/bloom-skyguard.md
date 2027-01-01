@@ -7,3 +7,8 @@
 - **You can see and hear a shot coming.** A green light gathers in its gun for most of a second first, small for a burst,
   large for a heavy shot. The light and each kind of shot have their own sound.
 - **Lost, it comes apart where it stood.** Lost as it climbs out of its pod, it drops and breaks on the ground.
+
+### Fixed
+
+- **The Bloom's soldiers no longer get stuck behind a bulwark that walks, or thrown aside by it.** They go round it by
+  where it will be.

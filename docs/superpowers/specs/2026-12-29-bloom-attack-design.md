@@ -676,6 +676,14 @@ Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard
 
 That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. What was done for weak pilots since, and how they fare now, is in the next table.
 
+**How soldiers get by it.** A soldier's way round a body is judged by where that body will be when he gets there, and none waits for one that walks. One before a body that walks at him is pushed straight off it, and only close before it; he was pushed aside at up to 44 units a second, by a bulwark as well. A sky guard comes down and plants only where a soldier can pass between it and another that is planted. Assaults at sector 9, seeds 1 to 400, with a soldier kept from his place for over 9 s:
+
+| | fights of 400 | longest |
+|---|---|---|
+| the three soldiers (main) | 13 | 29 s |
+| the sky guard, before this | 19 | 22 s |
+| **as it is now** | 6 | 12.5 s |
+
 **Weak pilots on 288 seeds** (sector 8, seeds 1 to 288, flown on one machine), the most recent figures and the ones to go by:
 
 | weak pilot, won of 288 | assault | siege |

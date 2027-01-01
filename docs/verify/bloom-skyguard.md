@@ -6,3 +6,4 @@
 - [ ] Planting: does its drum open into the ground, and does the gun stand firm on it?
 - [ ] Its fire at you above, and its heavier shots at your base: can you tell the two apart by eye and by ear?
 - [ ] Shot down, planted or as it climbs out of its pod: does it come apart and lie on the ground, nothing left in the air?
+- [ ] Soldiers meeting a sky guard or a bulwark that rolls or walks at them: do they step round it, with none thrown aside and none left standing?
