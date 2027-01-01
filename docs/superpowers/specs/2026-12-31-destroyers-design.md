@@ -382,6 +382,25 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 - **Go down and come up again,** and it is where you left it, with what you had shot off it; its drones are in their racks again. Killed once, it does not come again.
 - **What it does to your base's pieces:** the walls, turrets and houses are never in its reach. It is never sent at the satellite, but a slug of its railgun that meets the satellite harms it by the graze of any such slug. Its ring and its missiles do nothing to it. The Compact's dish jams your radar only near it, as anywhere.
 
+**Measured** (`basefight.mjs`, the usual base, 48 seeds a cell, without / with; the aim is an attack at most 10% harder)
+
+| Attack, hand | Sector | Won of 48 | Seconds to win | Harm to you a minute | The same, for the whole fight |
+|---|---|---|---|---|---|
+| raid, weak | 8 | 48 / 48 | 116 / 108 | 73 / 79 | +1% |
+| raid, weak | 12 | 48 / 48 | 106 / 99 | 67 / 75 | +5% |
+| raid, average | 8 | 48 / 48 | 99 / 94 | 72 / 78 | +3% |
+| raid, average | 12 | 48 / 48 | 94 / 90 | 71 / 79 | +7% |
+| assault, weak | 8 | 45 / 47 | 224 / 219 | 115 / 102 | -13% |
+| assault, weak | 12 | 46 / 45 | 212 / 206 | 97 / 96 | -4% |
+| assault, average | 8 | 48 / 47 | 196 / 197 | 99 / 88 | -11% |
+| assault, average | 12 | 48 / 48 | 193 / 194 | 90 / 84 | -6% |
+| assault on the ground and above, average, always up | 8 | 48 / 48 | 239 / 243 | 67 / 52 | -21% |
+| the same | 12 | 48 / 47 | 243 / 241 | 65 / 59 | -10% |
+
+- **A raid is a little harder a minute** (8 to 12%) and sooner over, so a whole one does you 1 to 7% more harm. In sector 12 it is just past the aim by the minute, not by the fight.
+- **An assault is a little easier.** The 3 places it fills hold the heavies and light ships that would else be there: some 3.7 raiders up, not 4.2.
+- A siege was not measured.
+
 **Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.
 
 ## 11. Doubts about the drawing
