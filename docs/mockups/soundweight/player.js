@@ -21,7 +21,7 @@ export const heavy = (name, recipes = HEAVY) => {
 };
 
 /** `{ call(t, name, place) }` on `ctx`: `which` is `old` or `new`; `gains` a prototype's own level; `mute` buses not heard (they still turn the rest down). */
-export function createPlayer(ctx, which, { game = false, gains = {}, mute = [], rnd = Math.random } = {}) {
+export function createPlayer(ctx, which, { game = false, gains = {}, mute = [], instead = {}, rnd = Math.random } = {}) {
   const mix = createMix(ctx, ctx.destination), kit = createKit(ctx, rnd), voices = createVoices(ctx, mix, null, rnd), buffers = new Map(), last = {};
   for (const bus of mute) mix.bus(bus).gain.value = 0;
   const buffer = (ears, rate) => { const b = ctx.createBuffer(ears.length, ears[0].length, rate); ears.forEach((x, i) => b.copyToChannel(x, i)); return b; };
@@ -34,12 +34,13 @@ export function createPlayer(ctx, which, { game = false, gains = {}, mute = [], 
     call(t, name, arg) {
       const was = PAIRS[name], place = was ? arg : undefined, id = was?.[0] ?? name, [a, b] = was ? was.slice(1) : [arg];
       const recipe = SOUNDS[id], proto = !game && was && HEAVY[HEAVY_OF[name] ?? name];
-      const voice = which === 'old' ? null : USERS[id] ? { ...USERS[id], ...ready(USERS[id].recipe, RECIPES) } : proto ? { rate: 1, sink: 0, run: null, ...ready(HEAVY_OF[name] ?? name, HEAVY) } : null;
+      const swap = instead[id]; // another design in the place of the game's own: its user, its recipes and its level (`[l1, l5]` or one)
+      const voice = which === 'old' ? null : swap ? { ...swap.user, ...ready(swap.user.recipe, swap.book) } : USERS[id] ? { ...USERS[id], ...ready(USERS[id].recipe, RECIPES) } : proto ? { rate: 1, sink: 0, run: null, ...ready(HEAVY_OF[name] ?? name, HEAVY) } : null;
       const apart = typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0;
       if (t - last[id] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = typeof recipe.dur === 'function' ? recipe.dur(a, b) : recipe.dur;
       const x = a ?? 0, rate = voice ? voices.rate(voice, x) : 1, dur = voice ? voices.long(voice, rate, x) : long;
-      const level = voice ? (USERS[id] ? at(BAKED_SHEET[id], x) : gains[name] ?? 1) : levelOf(id, a, b);
+      const level = swap ? at(swap.level, x) : voice ? (USERS[id] ? at(BAKED_SHEET[id], x) : gains[name] ?? 1) : levelOf(id, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)) });
       if (!out) return;
