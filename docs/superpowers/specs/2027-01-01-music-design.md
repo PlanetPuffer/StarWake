@@ -168,7 +168,10 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | `launch` | `go` 8, the chase with its tune, as long as the flying off lasts, or not at all | `start` before 4, out of the pulse; `out` before 4, into calm flight | pack made, not yet played |
 | `jump` | `map` 8, over any calm piece's bed, D and A alone; `run` 8 | `gather` before 2; `up` before 1, for a fight or a boss; `go` before 2, into calm flight | pack made, not yet played |
 | `over` | `note` 1, the high D, at most 0.4 MB unpacked; `alone` 32, the piano | `out` before 2, into the hangar | pack made, not yet played |
-| `won` | | `whole` before 12: the theme twice, its last A is the title's first | pack made, not yet played |
+| `won` | | `whole` before 12: the theme played through once, the horns first and everyone's answer, its last A is the title's first | pack made, not yet played |
+
+Left to the player's step: a flying off can be over in some 2 s (Boost held on the strip) and a jump lasts 0.8 s, both shorter than their leads. So `out` of `launch` may take the place of `start` on any bar,
+and calm flight's air comes in under it at once; `gather` begins on the star map or as the jump is asked for, and `run` is skipped when the arrival is already there.
 
 **Tunes.** Compact: D G F Bb | G A G D **(Plan told)**. Hegemony: its tune in `src/audio/tunes.js` today, moved to D minor **(Proposed)**. Rogues: to be replaced **(Plan told)**;
 the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | A D | C D | D C F **(Plan told)**.
