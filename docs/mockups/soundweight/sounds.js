@@ -136,3 +136,5 @@ function motor(r, s, up) {
   const roar = times(filter(noise(s, r), 'low', 1700, 0.6), boil(s, r, 70, 0.4)), low = times(filter(filter(noise(s, r), 'low', 190, 1.4), 'high', 45), boil(s, r, 24, 0.4));
   return shape(even(drive(mix(s, [even(roar), 0.75], [even(low), 1], [even(torn), 0.7]), 3.2, 0.25)), (t) => min(1, 0.15 + t / up));
 }
+
+export { bolt, crack, debris, dense, fire, groan, puff }; // for the rest of the game's sounds (../soundrest)

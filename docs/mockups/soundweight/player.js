@@ -5,15 +5,16 @@ import { levelOf } from '../../../src/audio/sheet.js';
 import { SOUNDS } from '../../../src/audio/sounds.js';
 import { bake, TAIL_RATE } from './bake.js';
 import { RATE } from './dsp.js';
-import { HEAVY_OF, PAIRS } from './items.js';
+import * as items from './items.js';
 import { HEAVY } from './sounds.js';
 
-const baked = new Map();
+const { GIVES_WAY = false, HEAVY_OF, NONE = {}, PAIRS } = items, baked = new Map();
 export const heavy = (name) => baked.get(name) ?? baked.set(name, bake(name)).get(name);
 
-/** `{ call(name, ...) }` on `ctx`: `which` is `old` or `new`; `gains` a heavy sound's own level; `mute` buses not heard (they still turn the rest down). */
-export function createPlayer(ctx, which, { gains = {}, mute = [], rnd = Math.random } = {}) {
+/** `{ call(name, ...) }` on `ctx`: `which` is `old` or `new`; `gains` a heavy sound's own level; `mute` buses not heard (they still turn the rest down); `aim`: what a sound new to the game is to be as loud as. */
+export function createPlayer(ctx, which, { gains = {}, mute = [], rnd = Math.random, aim = false } = {}) {
   const mix = createMix(ctx, ctx.destination), kit = createKit(ctx, rnd), buffers = new Map(), turn = {}, tails = {};
+  let warned = -1; // when a warning last began
   for (const bus of mute) mix.bus(bus).gain.value = 0;
   const buffer = (ears, rate) => { const b = ctx.createBuffer(ears.length, ears[0].length, rate); ears.forEach((x, i) => b.copyToChannel(x, i)); return b; };
   const ready = (name) => {
@@ -33,6 +34,7 @@ export function createPlayer(ctx, which, { gains = {}, mute = [], rnd = Math.ran
   return {
     call(t, name, arg) {
       const was = PAIRS[name], place = was ? arg : undefined, game = was?.[0] ?? name, args = was ? was.slice(1) : [arg];
+      if (which === 'old' && name in NONE && !aim) return;
       if (which === 'old' || !was) { const { out, recipe } = open(t, game, args, place); if (out) recipe.play(kit, t, out, ...args); return; }
       const of = HEAVY_OF[name] ?? name, { takes, tail } = ready(of), near = place?.near ?? 1, gain = gains[name] ?? 1;
       let k = Math.floor(rnd() * takes.length);
@@ -40,12 +42,18 @@ export function createPlayer(ctx, which, { gains = {}, mute = [], rnd = Math.ran
       turn[of] = k;
       const { out, bus } = open(t, game, args, place, takes[k].duration);
       if (!out) return;
+      const gives = GIVES_WAY && bus !== 'warn', under = gives && t - warned < 0.3, way = ctx.createBiquadFilter(); // the three mends of the design's section 4
+      if (bus === 'warn') warned = t;
+      way.type = 'peaking';
+      way.frequency.value = 1800;
+      way.Q.value = 0.9;
+      way.gain.value = gives ? -9 : 0;
       const dry = ctx.createGain(), wet = ctx.createGain(), dull = ctx.createBiquadFilter(), side = ctx.createStereoPanner();
-      dry.gain.value = gain;
-      dry.connect(out);
+      dry.gain.value = gain * (under && bus === 'yours' ? 0.7 : 1);
+      dry.connect(way).connect(out);
       start(takes[k], t, dry, 1 + (rnd() * 2 - 1) * (takes.length > 1 ? 0.025 : 0));
       // Far off there is less of the blow and more of the place. A tail takes no voice of its bus; a rapid gun's is drawn back as the next begins.
-      wet.gain.value = gain * near ** 0.6;
+      wet.gain.value = gain * near ** 0.6 * (under ? 0.5 : 1);
       dull.frequency.value = 1500 + 9000 * near;
       side.pan.value = (place?.side ?? 0) * 0.4;
       wet.connect(dull).connect(side).connect(mix.bus(bus));
