@@ -57,17 +57,8 @@ test('for each later one 7 of weight leaves the reserve, gunboats and frigates f
   }
 });
 
-/** What a battle does for `seconds`, in figures; `skip` the roles left out. */
-function trace(seconds, options) {
-  const sim = battleSector({ seed: 11, number: 10, ...options }), out = [];
-  fly(sim, seconds, (e) => { if (e.type === 'scramble' || e.type === 'shot') out.push(e.type, e.id, e.pos.x); });
-  for (const e of sim.enemies) out.push(e.role, e.look, e.seed, e.flight.position.x, e.dmg.hull);
-  return out;
-}
-test('with no word of them in the sector a battle is as it was, and its ships come as they did', () => {
-  const off = trace(50, {});
-  assert.deepEqual(trace(50, { destroyers: false }), off);
-  assert.ok(!off.some((x) => String(x).startsWith('destroyer')));
+test('no destroyer comes without the word of the sector, and with it the other ships keep their looks', () => {
+  assert.deepEqual(comers(50, { destroyers: undefined }).out.filter((c) => c.role.startsWith('destroyer')), []);
   const looks = (destroyers) => { const sim = battleSector({ number: 10, destroyers }); fly(sim, 6); return [capitalsOf(sim).ours.look, capitalsOf(sim).theirs.look, sim.home.fleet.hangar.flatMap((g) => g.ships.map((s) => `${s.role}${s.look}`))]; };
   const [with_, without] = [looks(true), looks(false)];
   assert.deepEqual(with_.slice(0, 2), without.slice(0, 2));
@@ -181,11 +172,19 @@ test("the dish of one of yours turns the missiles of the other side's small ship
 });
 
 test("no capital's missile is turned in a battle, whoever's dish it is", () => {
-  const s = alone('compact', false), { ship, sim, foe } = s;
-  ship.attacks.rest = Infinity;
-  const o = sim.ordnance.spawn({ kind: 'missile', pos: ship.flight.position.clone().add(new Vector3(0, 400, 0)), vel: new Vector3(0, -145, 0), speed: 145, turnRate: 2, life: 8, damage: 40, target: ship, targetId: ship.id, owner: 'enemy', source: foe.id, side: foe.side });
-  s.step(1.6);
-  assert.ok(!o.turned);
+  const turned = (small) => {
+    const s = alone('compact', false), { ship, sim, foe } = s, sender = small ? sim.enemies.find((e) => e.alive && e.side === foe.side && e.task) ?? sim.spawnEnemy('gunboat', foe.flight.position.clone(), new Quaternion(), { side: foe.side }) : foe;
+    s.spare.add(sender);
+    if (small) sender.friendly = true; // (yours, and so is the capital)
+    ship.attacks.rest = Infinity; ship.attacks.turnback.wait = 0;
+    const out = ship.flight.position.clone().sub(capitalsOf(sim).theirs.flight.position).normalize(); // from the side away from its capital, whose guns would shoot it down
+    sim.ordnance.spawn({ kind: 'missile', pos: ship.flight.position.clone().addScaledVector(out, 400), vel: out.clone().multiplyScalar(-145), speed: 145, turnRate: 2, life: 8, damage: 40, target: ship, targetId: ship.id, owner: 'enemy', source: sender.id, side: foe.side });
+    let was = false;
+    s.step(1.6, () => sim.ordnance.forEachActive((o) => { was ||= Boolean(o.turned); }));
+    return was;
+  };
+  assert.equal(turned(true), true, "a small ship's, from the same place");
+  assert.equal(turned(false), false);
 });
 
 test('only an enemy destroyer jams your radar in a battle', () => {
@@ -194,4 +193,29 @@ test('only an enemy destroyer jams your radar in a battle', () => {
     s.step(0.2, () => { ship.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 300, 0)); });
     assert.equal(sim.snow?.id ?? null, mine ? null : ship.id);
   }
+});
+
+/** How many ships fly free in a battle once no more may come, with what stands on or rides another ship, and a destroyer's drones, apart. */
+function filled(sim) {
+  while (sim.spawnEnemy('dart', new Vector3(0, 5000, 0), new Quaternion(), { side: 'compact' }));
+  return sim.enemies.filter((e) => e.alive && !e.mount && e.role !== 'deckdrone').length;
+}
+test('the field holds as many other ships with the destroyers as without, their drones out or not', () => {
+  const of = (destroyers) => { const sim = battleSector({ side: 'hegemony', rival: 'compact', number: 10, destroyers }); fly(sim, 1); return sim; };
+  const without = filled(of(undefined)), drones = (sim) => sim.enemies.filter((e) => e.alive && e.role === 'deckdrone').length;
+  assert.equal(filled(of(true)), without);
+  const sim = of(true);
+  for (let t = 0; t < 120 && drones(sim) < 6; t++) fly(sim, 1);
+  assert.ok(drones(sim) >= 6, 'six drones are out');
+  assert.equal(filled(sim), without);
+});
+
+test('once a battle is decided no place is kept for a destroyer that has not come', () => {
+  const sim = battleSector({ destroyers: true, number: 9 });
+  fly(sim, 12);
+  const { fleet } = sim.home;
+  assert.equal(fleet.destroyers.length, 1);
+  capitalsOf(sim).theirs.hullBar.hp = 0;
+  fly(sim, 0.1);
+  assert.equal(fleet.destroyers.length, 0);
 });

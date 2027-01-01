@@ -8950,12 +8950,10 @@ const at = new Vector3(), turn = new Quaternion();
     warpIn(e);
   }
 
-  /** Those of `fleet` after the first come each at its time, in place of ships of its reserve; a Compact one's drones take no other ship's room. */
+  /** Those of `fleet` after the first come each at its time, in place of ships of its reserve (a Compact one's drones take no room: see freeEnemies). */
   function laterDestroyersFor(fleet) {
-    const n = destroyersFor(fleet);
-    fleet.destroyers = DESTROYERS_AT.slice(1, n);
+    fleet.destroyers = DESTROYERS_AT.slice(1, destroyersFor(fleet));
     fleet.destroyers.forEach(() => makeRoom(fleet.hangar, DESTROYER_WEIGHT, (role) => WAVE_WEIGHT[role] ?? 1));
-    if (fleet.cap.side === 'compact') fieldMax += n * 2 * DRONES.cells.length;
   }
   const destroyerDue = (fleet) => (sim.time >= fleet.destroyers[0] ? 1 : 0);
 
@@ -9031,7 +9029,7 @@ const at = new Vector3(), turn = new Quaternion();
       bringLater(battle.theirs, a);
       callWave(battle.ours, b);
       callWave(battle.theirs, a);
-    } else battle.ours.due = battle.theirs.due = null; // decided: no room is kept for a wave that has not come
+    } else for (const fleet of [battle.ours, battle.theirs]) { fleet.due = null; fleet.destroyers.length = 0; } // decided: no room is kept for a wave, or a destroyer, that has not come
     cruisers.step(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart, seesPart);
