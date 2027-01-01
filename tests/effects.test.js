@@ -497,6 +497,31 @@ test("what the Bloom's ground army bursts into has no orange in it: its own acid
   assert.ok(seen > 40);
 });
 
+test("a sky guard's flak: a puff that stays small, and a few tiny drops that show how far it hurts", () => {
+  const scene = new Group(), fx = createEffects(scene), camera = new PerspectiveCamera(70, 1.6, 0.1, 1000), at = new Vector3(), wide = 2, reach = 16, spot = new Vector3();
+  fx.dartBurst(at, wide);
+  const puff = fx.liveParticles;
+  fx.flakBurst(at, wide, reach);
+  const drops = fx.liveParticles - 2 * puff;
+  assert.ok(drops >= 8 && drops <= 20, `${drops} drops`);
+  let most = 0, late = 0;
+  for (let t = 0; t < 1; t += 1 / 60) {
+    fx.update(1 / 60, 900, camera);
+    scene.traverse((o) => {
+      if (!o.isPoints) return;
+      const { position, aSize } = o.geometry.attributes;
+      for (let i = 0; i < aSize.count; i++) {
+        const far = aSize.getX(i) > 0 ? spot.fromBufferAttribute(position, i).length() : 0;
+        if (far > 1.25 * wide) assert.ok(aSize.getX(i) < 1, `${aSize.getX(i)} across at ${far.toFixed(1)}`);
+        if (far > 0.8 * reach) late++;
+        most = Math.max(most, far);
+      }
+    });
+  }
+  assert.ok(most > 0.9 * reach && most <= reach, `out to ${most.toFixed(1)}`);
+  assert.ok(late > 12 * drops, 'they slow down there, so its edge is seen');
+  assert.equal(fx.liveParticles, 0, 'gone within a second');
+});
 test("a bulwark's missile landing: a burst as wide as it is asked for, seen from the first and gone in 0.7 s", () => {
   const scene = new Group(), fx = createEffects(scene), camera = new PerspectiveCamera(70, 1.6, 0.1, 1000), at = new Vector3(), wide = 7;
   fx.dartBurst(at, wide);

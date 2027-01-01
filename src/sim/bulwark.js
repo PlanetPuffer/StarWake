@@ -7,6 +7,7 @@ import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { shipHit } from './boss.js';
 import { hypot2 } from './hypot.js';
+import { passing } from './packway.js';
 
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor, which lets one of them out beside it at least); and no more of them are out at once. With three less, a full base left alone was beaten too often. */
 export const BULWARK_COMES = Object.freeze({ for: 4, most: 2 });
@@ -25,18 +26,24 @@ export const RACKS_OF = Object.freeze({ count: 6, near: 150, lifts: 0.3, burns: 
 /** One that is lost lies there for so long (s), or, where a wall or a building stands by it, for so `short`, and takes so long to sink, most of which it is in the way: nobody goes through it till then. */
 export const LOST = Object.freeze({ lies: 14, short: 2, sinks: 6 });
 export const STERN = 9.4; // units: how far behind its middle it ends
+const SIZE = Object.freeze({ half: BULWARK.half, front: BULWARK.nose, stern: STERN }); // …of its body, for whoever goes round it (packway.js)
 
-/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark?, digger? }`; `bears`: a bulwark first, for so many of them; `digs`: a digger (digger.js). */
-export const outOf = (each, bears, digs = 0) => Array.from({ length: bears || digs ? each - (bears || digs) + 1 : each }, (_, i) => (i > 0 || !(bears || digs) ? { i, counts: 1 } : bears ? { i, counts: bears, bulwark: {} } : { i, counts: digs, digger: {} }));
+/** Who comes out of a pod of `each`, in turn: `{ i, counts, bulwark?, digger?, skyguard? }`; `bears`: a bulwark first, for so many of them; `digs`: a digger (digger.js); `guards`: a sky guard (skyguard.js). */
+export function outOf(each, bears, digs = 0, guards = 0) {
+  const taken = bears || digs || guards, lead = bears ? { bulwark: {} } : digs ? { digger: {} } : { skyguard: {} };
+  return Array.from({ length: taken ? each - taken + 1 : each }, (_, i) => (i > 0 || !taken ? { i, counts: 1 } : { i, counts: taken, ...lead }));
+}
 /** Which pod of wave `w`, of `n` in it, would bear one, on `draw`: one of them. */
 export const bearerOf = (draw, n = 1) => draw.int(0, n - 1);
 
 const DRIVES = new Set(['rocketcarrier', 'repairrig']); // it does not run after what can drive off
 const SETTLES = 3, TRAILS = 6.5; // units: so near the place it is for it only sidles, and that waits for it once it is so far behind
+const LEADS = 4, WIDE = 4, SAME = 1e-6; // units: so far ahead on its way to a gun it looks for room; and so much room it leaves beside what drives for the base, which brakes as far short of it
+const LOOKS = 3, HOLDS = 20, GETS = 10, FREE = 3; // units: so far apart are the places on its way round a vehicle it looks for room at; s: so long at most it stands before those it cannot get round, in all, till it has got on by `GETS`; and so long its way has to have been free by then before it goes on
 const WALL_HALF = 5, TURNS = 0.9, EASES = 1.6; // units: half the wall's thickness; how fast it turns (radians a second) and gathers way
 const STILL = 0.5, FACES = 0.15, CLEARS = 0.6, PARTS = 24; // units a second, radians: it settles once it goes no faster, and faces it so nearly; units: so wide of what stands in its way a missile keeps; and in how many parts its way is looked over
 const SPREAD = Object.freeze([-0.8, 0.6, -0.3, 1]); // of a third of how large its aim is, at most 3 units: how far to a side of its middle each comes down
-const UP = new Vector3(0, 1, 0), _p = new Vector3(), _q = new Vector3(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const UP = new Vector3(0, 1, 0), _p = new Vector3(), _q = new Vector3(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _s = { x: 0, z: 0, bars: null }, wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** What goes through of a hit on bulwark `ship` that flew `vel`, or came from `from` (toward who fired); `past`: its plates are nothing to it, a missile or what bursts. */
 export function plateShare(ship, vel, from, past = false) {
@@ -56,8 +63,9 @@ export function wayOf(a, b, up, k, out) {
 }
 
 /** The bulwarks of `packs` (packs.js, which steps them in turn); `darts`: `hits(ship, on, harm, way)`, what one of its missiles, come `way`, does to what it was for, and `bars(ship, from, to, harm)`, whether a dome or a wall of light stops it on its way
- * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `haltsAt(pack)`: how far along its way that halts before a section; `whole(pack)`: the section in its way, if that stands. */
-export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laidOf, haltsAt, whole }) {
+ * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `haltsAt(pack)`: how far along its way that halts before a section; `whole(pack)`: the section in its way, if that stands;
+ * `cars`: what drives for the base, where it is and where it is going to (packs.js), each with its `body`. */
+export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along, laidOf, haltsAt, whole }) {
   const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage);
   let lit = 0;
 
@@ -112,7 +120,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
     if (b.off) return b.aim ? b : null;
     if (whole(b.pack) || !towerOf()) return null;
     const { x, z } = along(b.pack.lane, endOf(b.pack), 0), tower = towerOf(), at = middleOf(tower, tower.flight.position, { x, z }, _a), l = hypot2(at.x - x, at.z - z) || 1;
-    return { of: b, body: { x, z, fx: (at.x - x) / l, fz: (at.z - z) / l, nose: BULWARK.nose } };
+    return { of: b, body: { x, z, fx: (at.x - x) / l, fz: (at.z - z) / l, nose: BULWARK.nose, ...SIZE } };
   }
   /** Where along its lane it goes on, once it has done with a gun: the nearest place it can get to straight. */
   function backOn(pack, b) {
@@ -124,6 +132,57 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
     }
   }
 
+  /** How far off the middle of the vehicle's body `o` it keeps. */
+  const ringOf = (o) => Math.SQRT2 * o.half + BULWARK.half + WIDE;
+  /** Whether there is room for it at (x, z): as far off what is built as its lane is, and off the wall. */
+  const room = (x, z) => openAt(x, z, undefined, garage) && offWall(x, z) >= WALL_HALF + BULWARK.half;
+  /** Whether there is at (x, z), and from `p`, where it stands, all the way there, out of the vehicles (`all`: and of where they are going to, here and below). */
+  function opens(p, x, z, all) {
+    const n = Math.max(1, Math.ceil(hypot2(x - p.x, z - p.z) / LOOKS));
+    for (let i = n; i > 0; i--) {
+      const a = p.x + ((x - p.x) * i) / n, b = p.z + ((z - p.z) * i) / n;
+      if (!room(a, b)) return false;
+      for (let k = 0; k < cars.length; k++) {
+        const o = cars[k].body, off = hypot2(a - o.x, b - o.z);
+        if ((all || cars[k].climbs === 0) && off < o.half + BULWARK.half + 1 && off < hypot2(p.x - o.x, p.z - o.z)) return false; // (out of one that has come too near it may go)
+      }
+    }
+    return true;
+  }
+  /** How far off (x, z), across its way, the ring round the vehicle's body `o` begins on `side`, or ends on the other; NaN: that is not abreast of it. */
+  function ringAt(o, x, z, nx, nz, side) {
+    const ring = ringOf(o), on = (x - o.x) * nz - (z - o.z) * nx;
+    return side * Math.sqrt(ring * ring - on * on) - (x - o.x) * nx - (z - o.z) * nz;
+  }
+  /** Whether the place `by` off (x, z) across its way is within no such ring. */
+  function clears(x, z, by, nx, nz, all) {
+    for (let i = 0; i < cars.length; i++) if ((all || cars[i].climbs === 0) && by > ringAt(cars[i].body, x, z, nx, nz, -1) + SAME && by < ringAt(cars[i].body, x, z, nx, nz, 1) - SAME) return false;
+    return true;
+  }
+  /** The place (x, z) on its way, which goes across (nx, nz) there, into `_s`: where vehicles of the base's are on that, on the ring round one of them, out of every other's, the nearest to where it is itself of those with room for it there, abreast of that one and all the way; whether there is one. */
+  function finds(p, x, z, nx, nz, all) {
+    _s.x = x; _s.z = z;
+    if (clears(x, z, 0, nx, nz, all)) return true;
+    const own = (p.x - x) * nx + (p.z - z) * nz;
+    let least = Infinity;
+    for (let i = 0; i < cars.length; i++) for (let side = 1; side > -2; side -= 2) {
+      const o = cars[i].body, by = ringAt(o, x, z, nx, nz, side), off = Math.abs(by - own), wide = side * ringOf(o);
+      if ((all || cars[i].climbs === 0) && off < least && clears(x, z, by, nx, nz, all) && room(o.x + wide * nx, o.z + wide * nz) && opens(p, x + by * nx, z + by * nz, all)) [_s.x, _s.z, least] = [x + by * nx, z + by * nz, off];
+    }
+    return least < Infinity;
+  }
+  /** That place; with none, the one that leaves out where vehicles are only going to (they give way). With none either, once it is near: where it is itself, and `bars`, the vehicle that stands or drives before it. */
+  function aside(b, x, z, nx, nz) {
+    const p = b.ship.flight.position;
+    _s.bars = null;
+    if (finds(p, x, z, nx, nz, true) || finds(p, x, z, nx, nz, false)) return _s;
+    let near = TRAILS + LEADS;
+    for (let i = 0; i < cars.length; i++) {
+      const { ship, body: o, climbs } = cars[i], off = ship === b.aim ? -Infinity : hypot2(p.x - o.x, p.z - o.z) - ringOf(o); // (the one it fires at already, while that is in its way)
+      if (climbs === 0 && off < near && hypot2(x - o.x, z - o.z) < ringOf(o)) [_s.x, _s.z, _s.bars, near] = [p.x, p.z, ship, off];
+    }
+    return _s;
+  }
   const turns = (b, x, z, dt) => { const { x: px, z: pz } = b.ship.flight.position, by = wrap(Math.atan2(px - x, pz - z) - b.yaw); b.yaw += Math.sign(by) * Math.min(Math.abs(by), TURNS * dt); return Math.abs(by); };
   /** It goes to (x, z), no nearer than `off`, once it has got up from where it settled; how far off it is. */
   function goes(b, x, z, dt, off = 0) {
@@ -188,6 +247,26 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
     }
     if (b.sends === 0 && b.next <= 0) b.opens = false;
   }
+  /** With `bars` in its way and no way round (null: there is one), `on` units on along its way to its gun, or on its lane: whether it stands before that, and, where that stands and its missiles get at it, goes for it.
+   * `b.held`, from then till it has got on by GETS: `s` it was held up in all, `free`: how long there has been a way again; `over`: that is enough, or it cannot hit what stands there: it goes on with its marks. */
+  function halts(b, bars, on, dt) {
+    let h = b.held;
+    if (h && h.gun !== b.gun) [h.gun, h.on] = [b.gun, on]; // (another way, from here)
+    if (h && on > h.on + GETS) h = b.held = null;
+    if (!bars) { if (h) h.free += dt; return false; }
+    h ??= b.held = { gun: b.gun, on, s: 0, free: 0, over: false };
+    h.s += dt;
+    h.free = 0;
+    if (h.over) return false;
+    const { x, z } = bars.flight.position, { position: p } = b.ship.flight, far = hypot2(x - p.x, z - p.z), drives = passing(bars), at = !drives && reaches(b, bars, far, VOLLEY.off) ? bars : null;
+    h.over = h.s > HOLDS || (!drives && !at);
+    if (h.over) return false;
+    if (at) goes(b, x, z, dt, far); else goes(b, p.x, p.z, dt); // (to what only drives by it does not turn)
+    works(b, at, dt);
+    return true;
+  }
+  /** Whether it goes at its marks from where that held it up: till its way has been free for FREE. */
+  const stays = ({ held }) => Boolean(held?.over) && held.free < FREE;
   /** Its missiles in the air, each on its way to where its aim is, or stood. */
   function darting(b, dt) {
     let n = 0;
@@ -215,12 +294,16 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
       if (was && !b.gun) backOn(pack, b);
     }
     const wall = whole(pack);
-    b.off = Boolean(b.gun);
     if (b.gun) {
-      const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, on = b.gun.alive && reaches(b, b.gun, hypot2(x - p.x, z - p.z), VOLLEY.off + half) ? b.gun : null;
-      const left = goes(b, x, z, dt, on ? Infinity : VOLLEY.least + half); // (in reach of it, it stands and turns to it)
+      const { x, z } = b.gun.flight.position, half = 0.5 * b.gun.radius, far = hypot2(x - p.x, z - p.z);
+      let on = b.gun.alive && reaches(b, b.gun, far, VOLLEY.off + half) ? b.gun : null, left = on ? 0 : Math.max(0, far - VOLLEY.least - half);
+      const dx = (x - p.x) / far, dz = (z - p.z) / far, at = left > LEADS ? aside(b, p.x + dx * LEADS, p.z + dz * LEADS, -dz, dx) : null, ends = left === 0 || Boolean(at?.bars); // (round what is on its way there; `ends`: it gets no nearer)
+      b.off = true;
+      if (halts(b, at?.bars, -far, dt)) return;
+      if (left > 0 && stays(b)) [on, left] = [b.gun.alive && reaches(b, b.gun, far, Infinity) ? b.gun : null, 0]; // (from where it is, then)
+      if (left > LEADS) goes(b, at.x, at.z, dt); else goes(b, x, z, dt, far - left); // (in reach of it, it stands and turns to it)
       works(b, on, dt);
-      if (left === 0 && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
+      if (ends && !on && b.gun.alive) { // nothing it sends gets there: it gives that one up for good
         b.passed.add(b.gun);
         b.gun = null;
         backOn(pack, b);
@@ -229,11 +312,14 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
     }
     const { lane } = pack, end = endOf(pack);
     const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > haltsAt(pack) - 1); // (at the wall it goes on by itself)
-    if (b.settles === 0) b.far = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
-    const at = along(lane, b.far, b.i), { x, z } = at;
-    b.i = at.i;
-    b.short = goes(b, x, z, dt);
-    const on = b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2) ? wall ?? towerOf() : null;
+    const next = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
+    const mark = wall ?? towerOf(), ends = b.far >= end - 0.1 && mark !== null && b.aim === mark; // (at the end of its way, at what it came for: nobody is in its way there)
+    const at = along(lane, next, b.i), { x, z, bars } = aside(b, at.x, at.z, at.nx, at.nz), halted = !ends && halts(b, bars, b.far, dt), stands = stays(b);
+    b.off = Boolean(b.held?.over); // (its pack goes on without it, till it has got on)
+    if (halted) return;
+    if (!stands && b.settles === 0) [b.far, b.i] = [next, at.i];
+    b.short = stands ? goes(b, p.x, p.z, dt) : goes(b, x, z, dt);
+    const on = stands || (b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2)) ? mark : null; // (at the end of its way, or from there)
     if (on && b.aim !== on) b.up = clearOf(b, on) || VOLLEY.up.at(-1);
     if (on && b.settles === 0 && b.ship.stun <= 0) { const { x: ax, z: az } = middleOf(on, heartOf(b, on), p, _a); turns(b, ax, az, dt); }
     works(b, on, dt);
@@ -306,7 +392,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, lane: along, laid
 
   return {
     /** What a bulwark, come for `bears` soldiers, has besides what any of its pack has (packs.js `climbs`), `far` along its lane. */
-    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, passed: new Set(), short: 0, aim: null, sees: null, looked: 0, up: 0, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
+    of: (far, i, from, bears) => ({ bulwark: true, body: { x: from.x, z: from.z, fx: 0, fz: 1, nose: BULWARK.nose, comes: true, ...SIZE }, off: false, counts: bears, climbs: BULWARK.climb, far, i, out: from.clone().setY(from.y + 1.5), gun: null, passed: new Set(), short: 0, aim: null, sees: null, looked: 0, up: 0, held: null, settles: 0, opens: false, sends: 0, next: 0, wait: 0, missiles: [], lids: 0, full: 1, lifting: false, shuts: 0, flares: [] }),
     end: endOf, standOf,
     step(pack, b, dt) {
       if (b.climbs > 0) climbs(pack, b, dt); else march(pack, b, dt);

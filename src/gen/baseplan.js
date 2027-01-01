@@ -21,8 +21,10 @@ export const STRIP = Object.freeze({ z: 268, from: -205, past: 80, half: 8, deep
 
 /** 1 on the strip's side of the mountain (its drop), 0 on the three sides where an enemy lands. */
 const stripSide = (a) => { const d = ((a / DEG + 540) % 360) - 180; return smooth(8, 32, d) * smooth(158, 126, d); };
+/** No nearer than this at any angle: asked before `brink`, whose noise is dear. */
+export const BRINK_LEAST = 340;
 /** How far out the plateau's top reaches at angle `a`, near by on the strip's side and far on the three where an enemy lands, and the lower table under it. */
-export const brink = (a) => mix(672 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), 384 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
+export const brink = (a) => mix(672 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), BRINK_LEAST + 44 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
 export const lowerBrink = (a) => brink(a) + 74 + 34 * baseNoise(Math.cos(a) * 500, Math.sin(a) * 500, 210, 3);
 /** How far along x the plateau reaches at this z. */
 export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.atan2(z, x))) x += 2; return x; };
@@ -145,6 +147,8 @@ export function inWall(x, z, by = 0) {
   return WALL.every((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i); return ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / Math.hypot(bx - ax, bz - az) < -by; });
 }
 const SIDES = Object.freeze(WALL.map((_, i) => i));
+/** Of each of them in turn, in plain numbers: where it starts, how far it goes along x and z, and how long it is, squared. */
+const RUNS = Float64Array.from(WALL.flatMap((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i), ex = bx - ax, ez = bz - az; return [ax, az, ex, ez, ex * ex + ez * ez]; }));
 /** The wall's sides (their numbers) that may come within `by` of the line from (ax, az) to (bx, bz), into `out`: by the box each lies in. */
 export function sidesBy(ax, az, bx, bz, by, out) {
   const x0 = Math.min(ax, bx) - by, x1 = Math.max(ax, bx) + by, z0 = Math.min(az, bz) - by, z1 = Math.max(az, bz) + by;
@@ -158,8 +162,8 @@ export function sidesBy(ax, az, bx, bz, by, out) {
 /** How far (x, z) is from the wall's line, or of it only from `sides`. */
 export function offWall(x, z, sides = SIDES) {
   let least = Infinity;
-  for (const i of sides) {
-    const a = WALL[i], b = WALL[(i + 1) % WALL.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez;
+  for (let i = 0; i < sides.length; i++) {
+    const k = 5 * sides[i], ax = RUNS[k], az = RUNS[k + 1], ex = RUNS[k + 2], ez = RUNS[k + 3], t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / RUNS[k + 4])), dx = x - ax - t * ex, dz = z - az - t * ez;
     least = Math.min(least, dx * dx + dz * dz);
   }
   return Math.sqrt(least);
