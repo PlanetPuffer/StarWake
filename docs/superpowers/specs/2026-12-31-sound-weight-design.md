@@ -432,7 +432,7 @@ Build 2, hits and blasts: the nine recipes of order 2, and everything of its row
 - Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.
 - Recordings (`soundrecord.mjs`, films with `--sound`) wait for the baked sounds (`audio.baking`).
 
-Build 3, everyone else's guns and the electric sounds (the jaws, their lance and the quake are still to come):
+Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the quake:
 
 - Six recipes in `src/audio/baked/recipes.js`: `foeBolt`, `foeSlug`, `foeCannon` (a ship's or a walker's gun), `launch` slowed down (rockets), `zap` and `lightning` (section 10). The same recipe at another pitch for each who fires it.
 - **Never taken for yours** (*Ruling*, `tests/foeguns.test.js`; `PRINT=1` prints the table). The middle of a shot's power, theirs against the nearest of yours of that kind:
@@ -444,13 +444,23 @@ Build 3, everyone else's guns and the electric sounds (the jaws, their lance and
   (a wing that strays in, a debug key) when first heard. As the next sector is made, the last one's own are let go: kept, waiting or still being made. What both want stays.
   Memory, with every gun of yours at once beside them: a ground battle with a Keep 25.9 MB (4.2 its own), the worst; a gas giant's fortress 24.2, an attack on your base 24.1, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
   of it 21.7. The limit is 40. `PRINT=1 node --test tests/baked.test.js` prints them.
-- **Measured through the real mix** (Chrome, off line, main's sounds and these in turns). The fight is the thick one of `tests/warnfight.js` with everyone else's guns added at a density chosen by hand,
-  not counted from the game; the middle of three takes.
+- **Measured through the real mix** (Chrome, off line, main's sounds and these in turns). The fight is the thick one of `tests/warnfight.js` with everyone else's guns added at a density chosen by hand (the clearances below also at the counted one),
+  the middle of three takes.
   - Cost of 24 s of the fleet battle on the audio thread: 21.7 ms a second, main's 29.1 (the best of six).
   - `walkerShot` by itself, close by: peak 0.53 before the limiter (main's 0.44), 0.50 after it (0.48); the limiter takes at most 4.2 dB (3.8).
-  - Warnings in the dogfight: 18.8 dB or more, each clearer than on main. In the fleet battle: a missile 17.3 (main 16.6), urgent 18.1 (18.1), your shield down 19.1 (18.5), your hull low 21.6 (22.3), a lock half on 11.9 (14.4),
-    all but on 11.9 (12.8), **begun 8.5 (9.1): under 10, still to mend**. The cause is `rogueRocketsAway`: without it a lock begun stands at 12.4 and half on at 19.6, in both. It plays on `ships`, which is not among the buses
-    that give up the narrow piece to a warning (`DIP.buses`).
+  - **Weapons on `ships` moved** to the buses that give way to a warning, each as loud as before within 0.4 dB (`bulwarkMissile`, the faintest, 1.0):
+    to `guns` `rogueRocketsAway`, `rogueRocketBurns`, `rogueThrown`, `thornsThrown`, `bulwarkMissile`, `bulwarkFlares`, `railsRun`, `greatGun`, `bladeClack`; to `hits` `bulwarkHit`. `tests/foeguns.test.js` holds it for
+    every weapon. What only moves (a walker's foot, a digger landing, a cable thrown to a wreck) stays.
+  - Warnings (main first): dogfight 18.6 dB or more, each clearer than on main. Fleet battle at the density chosen by hand: a missile 16.6, 19.4; urgent 18.1, 21.0; your shield down 19.1, 19.1; your hull low 22.3, 21.5;
+    a lock begun 9.4, 12.4; half on 14.2, 19.0.
+  - The same at the density **counted in the game** (fleet battle, sector 8, each side, two seeds, the busiest 6 s: others' energy bolts 5 to 7 a second, autocannon 3 to 4, launches 3 or fewer, allies' shots 8 to 15;
+    no rogue rockets): against the Hegemony a lock begun 10.9, 11.1, all else 15.4 or more; against the Compact a lock begun 10.8, 10.5, all else 15.9 or more. The lowest is 10.5. Measured before the three recipes below.
+- **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `jawsShut`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
+  lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.
+  `quake` is one blow and the ground rolling: `walkerStamps`, `walkerStep`, `walkerKnee`, `podLands`, `diggerLands`. Nothing in them is small or bright.
+  - As loud as the plain ones within 0.1 dB near by (`bakedlevels.mjs`, several takes averaged); one take of each from further off (0.6) came out 0 to 2 dB under, `walkerStamps` the most.
+  - `jawsShut` loses the half second of its motor before the jaws meet: they meet at once.
+  - Made only for the sectors that need them (`sectorSounds`): at most 27.2 MB in all, a ground battle with a Keep.
 
 Build 6, messages and warnings:
 
