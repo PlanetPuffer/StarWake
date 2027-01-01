@@ -5447,7 +5447,11 @@ export const SCENARIOS = {
   'destroyer-jam': {
     describe: "the Compact's destroyer jamming your radar (add --sheet): your screen at 700 from it with its dish standing, the radar alone at 3 times its size at two moments of the snow 0.5 s apart, then the dish shot off",
     steps: () => {
-      const SHOTS = (moments) => DESTROYER_FLIES(moments, 'Tab+F4').slice(DESTROYER_FLIES([], 'Tab+F4').length);
+      // A moment of your whole screen, left 1.5 s before its picture so that the snow has faded in, as it has in play.
+      const SHOTS = (moment) => {
+        const [call, shot] = DESTROYER_FLIES([moment], 'Tab+F4').slice(DESTROYER_FLIES([], 'Tab+F4').length);
+        return [call, { wait: 1500 }, shot];
+      };
       // The radar at 3 times its size, its snow held `at` ms into its own animation.
       const RADAR = (name, at) => [{ call: `(() => {
         const r = document.querySelector('.radar');
@@ -5456,10 +5460,9 @@ export const SCENARIOS = {
         return '${name}';
       })()` }, { shot: name, of: '.radar' }];
       const SMALL = { call: "(() => { document.querySelector('.radar').style.width = ''; for (const a of document.querySelector('.radar-snow').getAnimations({ subtree: true })) a.play(); return 'small'; })()" };
-      return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([
-        ['01-jammed', "document.getElementById('hud').style.display = ''; c.attacks.rest = 0; c.attacks.last = 'breach'; c.attacks.turnback.wait = 999; put(0, 80, -700)", "(__d.up ||= c.attacks.salvo.phase === 'lifts') && c.attacks.salvo.phase !== 'lifts' && (__d.out = (__d.out ?? 0) + 1) > 90"],
-      ], 'Tab+F4'), ...RADAR('02-radar-jammed', 3000), ...RADAR('03-radar-jammed-half-a-second-on', 3500), SMALL,
-      ...SHOTS([['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 0.15]]),
+      return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([], 'Tab+F4'), ...SHOTS(['01-jammed', "document.getElementById('hud').style.display = ''; c.attacks.rest = 0; c.attacks.last = 'breach'; c.attacks.turnback.wait = 999; put(0, 80, -700)", "(__d.up ||= c.attacks.salvo.phase === 'lifts') && c.attacks.salvo.phase !== 'lifts' && (__d.out = (__d.out ?? 0) + 1) > 90 && (__d.aside ||= (__d.put(560, 80, -420), true)) && __d.out > 100"]),
+      ...RADAR('02-radar-jammed', 3000), ...RADAR('03-radar-jammed-half-a-second-on', 3500), SMALL,
+      ...SHOTS(['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 0.15]),
       ...RADAR('05-radar-clear', 0), SMALL];
     },
   },
