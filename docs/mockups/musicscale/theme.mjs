@@ -5,7 +5,7 @@ import { CANDIDATES, semis } from './candidates.mjs';
 import { clock, hand } from './hand.mjs';
 
 export const AT = { small: 0, horn: 16, build: 32, silence: 39, last: 40, falls: 56, end: 63 };
-export const time = clock([[0, 84], [14, 86], [16, 88], [32, 92], [39, 99], [39.5, 88], [40, 92], [54, 90], [57, 80], [62, 70], [90, 70]], 0.35);
+export const time = clock([[0, 84], [14, 86], [16, 88], [32, 92], [39, 99], [39.02, 48], [39.98, 48], [40, 92], [54, 90], [57, 80], [62, 70], [90, 70]], 0.35);
 const Dm = [0, 3, 7], Bb = [8, 0, 3], C = [10, 2, 5], F = [3, 7, 10], Gm = [5, 8, 0], A = [7, 11, 2];
 export const CHORDS = [
   [0, Dm, 0, 'Dm'], [4, Bb, -4, 'Bb'], [6, C, -2, 'C'], [8, F, 3, 'F'], [12, C, -2, 'C'],
@@ -28,7 +28,7 @@ export function parts() {
   return {
     'lead.harp': tune(0, 74).flatMap(([b, m]) => [plucked(b, m, 0.75), plucked(b, m - 12, 0.4)]),
     'lead.violins': { held: [phrase(tune(0, 74), 0.3, 0.42)] },
-    'lead.farHorn': [phrase(tune(H, 62), 0.6, 0.82), phrase(FALLS, 0.78, 0.5, { peak: 0.1 })],
+    'lead.farHorn': [phrase(tune(H, 62), 0.6, 0.82), phrase(FALLS, 1, 1).map((n, i) => ({ ...n, v: [1, 0.85, 0.75, 0.45][i], w: [1, 0.85, 0.75, 0.45][i + 1] }))],
     'lead.horns': [phrase(CELLS, 0.5, 0.95, { peak: 1 }), phrase(tune(L, 62), 0.95, 1)],
     'lead.trombones': [phrase(tune(L, 50), 0.92, 1)],
     'high.violins': { held: [phrase(CELLS, 0.4, 0.85, { peak: 1 }), phrase(tune(L, 74), 0.95, 1)] },
@@ -59,9 +59,11 @@ export const GROUPS = {
   lead: ['lead.harp', 'lead.violins', 'lead.farHorn', 'lead.horns', 'lead.trombones', 'high.violins'],
   rest: ['harp', 'drone', 'floor', 'pulse', 'basses', 'cellos', 'violas', 'violins', 'horns', 'trombones', 'tubas', 'organ', 'choir', 'drums', 'metal', 'air'],
 };
+/** One player alone: nearer than the hall has him, or the walls throw each note to another side. */
+export const NEAR = { 'lead.farHorn': 0.7, 'lead.harp': 1 };
 // as the desk of mix.mjs: loudness of its loudest stretch (LU under the drums), to the tail (dB), lows cut (Hz)
 export const DESK = {
-  'lead.harp': [-14, -6, 150], 'lead.violins': [-22, -3, 200], 'lead.farHorn': [-12, -3, 120], 'lead.horns': [0, -6, 90], 'lead.trombones': [-3, -7, 70], 'high.violins': [-2, -6, 200],
-  harp: [-19, -6, 60], drone: [-24, -12, 0], floor: [-8, -18, 0], pulse: [-13, -14, 55], basses: [-10, -10, 45], cellos: [-9, -8, 80], violas: [-11, -8, 150], violins: [-23, -5, 200], horns: [-10, -5, 90], trombones: [-9, -7, 70], tubas: [-10, -9, 40],
-  organ: [-11, -8, 30], choir: [-9, -3, 140], drums: [0, -11, 0], metal: [-7, -8, 90], air: [-9, -12, 0],
+  'lead.harp': [-11.5, -9, 150], 'lead.violins': [-20, -3, 200], 'lead.farHorn': [-7, -6, 120], 'lead.horns': [0, -6, 90], 'lead.trombones': [-3, -7, 70], 'high.violins': [-2, -6, 200],
+  harp: [-19, -6, 60], drone: [-24, -12, 0], floor: [-8, -18, 0], pulse: [-13, -14, 55], basses: [-10, -10, 45], cellos: [-9, -8, 80], violas: [-11, -8, 150], violins: [-23, -5, 200], horns: [-12, -5, 90], trombones: [-9, -7, 70], tubas: [-10, -9, 40],
+  organ: [-12, -8, 30], choir: [-10, -4, 140], drums: [0, -11, 0], metal: [-7, -8, 90], air: [-9, -12, 0],
 };
