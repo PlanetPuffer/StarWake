@@ -17,15 +17,15 @@ export const LOSSES = Object.freeze({
   rammer: each(['back'], ['nose', 'back'], ['nose']),
   sniper: each(['wing', 'back'], ['wing', 'back'], ['wing']),
   minelayer: each(['nose'], WHOLE, WHOLE),
-  courier: each(['nose', 'back']),
+  courier: each(['nose'], ['nose', 'back'], ['nose']),
   frigate: each(['nose', 'back'], ['nose', 'back'], ['nose']),
   shielder: each(['back'], ['back'], WHOLE),
   gunboat: each(['back'], ['back'], WHOLE),
   'gunboat other': each(['nose']),
   warden: each(['nose']),
   pulsedrone: each(['back'], ['back'], WHOLE),
-  scavenger: each(['nose', 'back']),
-  buzzsaw: each(['back'], ['back'], WHOLE),
+  scavenger: each(['nose'], ['nose', 'back'], ['nose']),
+  buzzsaw: each(['back'], WHOLE),
   'buzzsaw other': each(['back'], ['back'], WHOLE),
 });
 /** What `role`'s ship by `side` may have lost, in its other layout if `alt`; null for one that cannot be captured. */
@@ -33,15 +33,15 @@ export const lossesFor = (role, side, alt = false) => LOSSES[alt ? `${role} othe
 
 /** A captured ship's paint: all its light is acid. Its old bone (`primer`, `iron`, `mark`: captured.js OLD) is a little duller than the shell grown on it. */
 export const CAPTURED_PALETTE = Object.freeze({
-  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, metal: 0x77726c, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50,
+  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd0c6ab, patch: 0xe0d8c2, accent: 0x6b2c50, metal: 0x8c867c, dark: 0x5a3854, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x6b2c50, bar: 0x6b2c50, heat: 0x5a3854, fibre: 0x5a3854, keen: 0xe0d8c2,
   vein: ACID, fire: 0xb4f04a, lamp: ACID, glow: ACID, engine: ACID,
 });
 
 /** `plan` and `palette` of a ship of look seed `look`, once the Bloom has it: a raider's build (sidekits.js planSideShip) captured, any other (one of your wing's) overgrown in its own paint. */
 export function capture(plan, palette, look) {
   const lost = lossesFor(plan.role, plan.design?.split('-')[0], altOf(plan.role, plan));
-  const grown = overgrow(plan, createRng(look).fork('overgrowth')); // a captured one's wreck breaks where the lumps would be (sim/wreck.js cutPlan): its kit draws none
-  return lost ? { plan: { ...grown, captured: createRng(look).fork('captured').pick(lost) }, palette: { ...CAPTURED_PALETTE } } : { plan: grown, palette };
+  if (!lost) return { plan: overgrow(plan, createRng(look).fork('overgrowth')), palette };
+  return { plan: { ...plan, captured: createRng(look).fork('captured').pick(lost) }, palette: { ...CAPTURED_PALETTE } };
 }
 
 /** How many of the hull's parts flesh grows over (fewer on a ship with fewer). */

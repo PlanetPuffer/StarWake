@@ -79,16 +79,16 @@ const over = (hull, [x0, x1], [near, far]) => draped(hull, 0, (u, v) => [[mix(x0
 
 // ---------- shell ----------
 /**
- * Plates grown over `S(u, v, up)`: `n` of them lapped along v, each to a broad pointed lip that stands over the next, acid light under them that shows in the seams only, a plum leaf under those in `plum`.
+ * Plates grown over `S(u, v, up)`: `n` of them lapped along v, each to a broad pointed lip that stands over the next, acid light under them that shows in the seams only, a plum leaf under those in `plum`; at their root the first of them and the light run into the hull.
  * `t` thick, `lift` how far a lip stands off, `base` how far off the sheet they start, `lit` how far the light runs out past their sides.
  */
 function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, plum = [1], salt = 1, nu = 3, nv = 1 } = {}) {
   const facing = (P) => add(P(0.5, 0.5, 1), P(0.5, 0.5, 0), -1);
   // Far off a plate is one sheet, and what lies under its lip is not seen.
-  s.plate((u, v) => S(mix(-lit, 1 + lit, u), mix(0.02, 0.9, v), base * 0.5), { thin: true, nu, nv: 2, out: facing(S), paint: LIGHT });
+  s.plate((u, v) => S(mix(-lit, 1 + lit, u), mix(0.02, 0.9, v), v ? base * 0.5 : -0.9 * t), { thin: true, nu, nv: 2, out: facing(S), paint: LIGHT });
   for (let i = 0; i < n; i++) {
     const lean = 0.7 * (hash(i, salt) - 0.5), a = i / n, step = 1 / n, last = i === n - 1, side = (k) => 0.05 * hash(i, salt + k);
-    const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, abs(x - lean) / (1 + abs(lean))) ** 1.5; return S(mix(side(2), 1 - side(3), u), a + step * ((i ? 0.12 : 0) + w * ((last ? 0.72 : 0.78) + (last ? 0.28 : 0.4) * tip)), base + lift * w ** 1.5 + up); };
+    const P = (u, w, up = 0) => { const x = 2 * u - 1, tip = 1 - min(1, abs(x - lean) / (1 + abs(lean))) ** 1.5; return S(mix(side(2), 1 - side(3), u), a + step * ((i ? 0.12 : 0) + w * ((last ? 0.72 : 0.78) + (last ? 0.28 : 0.4) * tip)), (i || w > 0 ? base + lift * w ** 1.5 : -0.5 * t) + up); };
     s.plate((u, w) => P(u, w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
     if (s.fine && plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, u), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: 3, nv: 1, out: facing(P), paint: PLUM });
   }
