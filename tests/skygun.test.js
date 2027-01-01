@@ -206,7 +206,7 @@ test('it shoots at the tower once no section of the wall is left, and at nothing
   assert.ok(s.sim.baseFight.guns.guns.some((g) => g.ship.alive && !g.ship.hidden));
 });
 test('it lays no heavy shot on a section that one of the base\'s guns stands before, and harms it once that is gone', () => {
-  const s = stood(2, { base: BASES.full }), away = (f) => f.position.copy(AWAY);
+  const s = stood(2, { base: BASES.full }), away = (f) => { f.position.copy(AWAY); mended(s); };
   for (const { ship } of s.sim.baseFight.guns.guns) if (ship.role === 'repairrig') ship.alive = false; // (or one comes to mend the section and stands before it)
   s.fly(8, away);
   const { mark } = s.shots.at(-1), at = () => s.shots.filter((x) => x.mark === mark).length, gun = s.sim.baseFight.guns.guns.find((g) => g.ship.role === 'flak').ship, from = axleOf(s.b.ship, new Vector3());
@@ -220,11 +220,30 @@ test('it lays no heavy shot on a section that one of the base\'s guns stands bef
   s.fly(12, away);
   assert.ok(at() >= n + 2, `${at()} of ${n}`);
 });
+test('of the wall it shoots only at the section in its own pack\'s way, and with the rest of that pack dead at nothing on the ground', () => {
+  const s = stood(2, { base: BASES.full }), away = (f) => f.position.copy(AWAY), { pack } = s.b;
+  s.fly(12, away);
+  const walls = s.shots.filter((x) => x.kind === 'wall');
+  assert.ok(walls.length && walls.every((x) => x.mark === pack.section), `${walls.length} at walls`);
+  for (const e of s.sim.standing) if (e === pack.section || e.stand?.kind === 'building' || e.stand?.kind === 'garage') e.alive = false;
+  s.fly(3, away); // (what it had laid or lit)
+  let n = s.shots.length;
+  s.fly(12, away);
+  const then = s.shots.slice(n).map((x) => x.kind);
+  assert.ok(then.length >= 2 && then.every((k) => k === 'tower'), `${then}`); // (the other sections stand)
+  for (const x of pack.bells) if (x !== s.b) x.ship.alive = false;
+  s.fly(3, away);
+  n = s.shots.length;
+  s.fly(12, away);
+  assert.equal(s.shots.length, n);
+});
 test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);
   assert.equal(SKYGUARD.reach, 420);
 });
 
+/** Its pack's soldiers whole again, where a test is long enough for the base to kill them: with them dead it shoots at nothing on the ground. */
+const mended = (s) => { for (const x of s.b.pack.bells) if (x.ship.alive) x.ship.dmg.hull = x.ship.dmg.hullMax; };
 /** The first `n` fights of `key` in which one stands. */
 const some = (n, key, o = {}) => { const l = []; for (let seed = 1; seed < 60 && l.length < n; seed++) { const s = stood(seed, { base: BASES[key], ...o }); if (s) l.push(s); } return l; };
 const overIt = (s, r = 200) => { const b = s.b, a = b.yaw, at = new Vector3(-Math.sin(a) * r * 0.8, r * 0.6, -Math.cos(a) * r * 0.8).add(b.ship.flight.position); return (f) => f.position.copy(at); };
@@ -259,13 +278,13 @@ test('no light for one behind a hill or a wall: the line from its mouth decides'
 });
 test('a mark that dies before the light is full is not shot at, and a stunned one does not fire', () => {
   const [s] = some(1, 'full'), { b } = s, g = b.ship.skyguard;
-  const high = (f) => f.position.copy(AWAY), until = (is) => { for (let i = 0; i < 900 && !is(); i++) s.fly(DT * 1.01, high); return is(); };
+  const high = (f) => { f.position.copy(AWAY); mended(s); }, until = (is, at = high) => { for (let i = 0; i < 900 && !is(); i++) s.fly(DT * 1.01, at); return is(); };
   assert.ok(until(() => b.gun.lit && g.heavy));
   const n = s.shots.length, light = s.lights.at(-1);
   light.on.alive = false;
   s.fly(1.2, high);
   assert.equal(s.shots.slice(n).filter((x) => x.light === light).length, 0);
-  assert.ok(until(() => b.gun.lit));
+  assert.ok(until(() => b.gun.lit, overIt(s))); // (at you: the section it was laid on may have been all it had on the ground)
   const m = s.shots.length;
   b.ship.stun = 3;
   s.fly(2, high);

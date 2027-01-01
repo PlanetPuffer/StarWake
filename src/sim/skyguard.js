@@ -50,7 +50,7 @@ function laysGun(ship, yaw, at) {
 
 /** The sky guards of createPacks (packs.js), which hands them over as they climb out: `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
 export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
-  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground, guns = createSkyguns({ sim, emit, clear, arms }, { ground, list, whole });
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground, guns = createSkyguns({ sim, emit, clear, arms }, { ground, list, whole, lives });
 
   const tells = (b, what) => emit({ type: 'skyguard', what, id: b.ship.id, pos: b.ship.flight.position.clone(), yaw: b.yaw });
   function to(b, phase) { b.phase = phase; b.t = 0; tells(b, phase); }
@@ -165,7 +165,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
   }
 
   /** Whether any of its pack but itself lives. */
-  const lives = (b) => { for (let i = 0; i < b.pack.bells.length; i++) if (b.pack.bells[i] !== b && b.pack.bells[i].ship.alive) return true; return false; };
+  function lives(b) { for (let i = 0; i < b.pack.bells.length; i++) if (b.pack.bells[i] !== b && b.pack.bells[i].ship.alive) return true; return false; }
   /** How far its pack is from (x, z); 0 with none of that left. */
   function packOff(b, x, z) {
     if (!lives(b)) return 0;
@@ -182,10 +182,10 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const pack = b.pack, p = b.ship.flight.position, goal = whole(pack) ? pack.gap : pack.lane.points[pack.lane.points.length - 1];
     return b.age >= SKYGUARD.hurry || hypot2(goal.x - p.x, goal.z - p.z) <= SKYGUARD.close;
   }
-  /** Whether it has a clear line from (x, z) to `mark`, one of the base's sections or its tower: what it shoots at there, never the guns (skygun.js CLASS). */
-  function sees(mark, x, z) {
+  /** Whether it has a clear line from (x, z) to `mark`, the section in `pack`'s way or the base's tower: what it shoots at there, never the guns (skygun.js CLASS). */
+  function sees(mark, x, z, pack) {
     const e = mark.e, kind = mark.kind;
-    if ((kind !== 'wall' && kind !== 'tower') || !e.alive || e.hidden) return false;
+    if ((kind === 'wall' ? e !== whole(pack) : kind !== 'tower') || !e.alive || e.hidden) return false;
     const q = e.flight.position;
     if (hypot2(q.x - x, q.z - z) > SKYGUARD.reach) return false;
     _a.set(x, high(x, z) + SKYGUARD.axle, z);
@@ -234,7 +234,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
       } else {
         const m = marks[step - 2 - SIDES];
         ok = Boolean(m);
-        if (m && sees(m, x, z)) {
+        if (m && sees(m, x, z, b.pack)) {
           const p = b.ship.flight.position; // (it has rolled on meanwhile, and another may have chosen it)
           if ((p.x - s.ax) * Math.sin(s.way) + (p.z - s.az) * Math.cos(s.way) >= 0 && !taken(b, x, z, 0, 0)) return true;
           ok = false;
@@ -249,7 +249,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     if (sim.time < b.looked) return;
     b.looked = sim.time + LOOKS;
     const p = b.ship.flight.position;
-    if (sees(marks[b.on % marks.length], p.x, p.z)) b.seen = sim.time; else b.on++;
+    if (sees(marks[b.on % marks.length], p.x, p.z, b.pack)) b.seen = sim.time; else b.on++;
   }
   /** It keeps to its lane, and looks for another place from here on. */
   function onLane(b) { b.leg = 'lane'; b.stuck = 0; b.spot.n = TRIES; b.spot.from = b.far; b.spot.again = sim.time + AGAIN; }

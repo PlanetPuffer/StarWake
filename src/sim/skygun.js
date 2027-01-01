@@ -43,8 +43,8 @@ export function laidOn(terrain, e, level, out) {
   return out;
 }
 
-/** The guns of createSkyguards (skyguard.js): `list` all that came out of the pods, `whole` the section of wall still in a pack's way. */
-export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole }) {
+/** The guns of createSkyguards (skyguard.js): `list` all that came out of the pods, `whole` the section of wall still in a pack's way, `lives` whether any of a gun's pack but itself does. */
+export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole, lives }) {
   const { marks } = ground;
   let own = null; // whose gun is looked after
   const ask = { seen: false, may: (f) => flown(f), held: false, squad: true };
@@ -85,10 +85,10 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole 
   }
 
   const laid = (e) => laidOn(sim.terrain, e, own.ship.flight.position.y + SKYGUN.axle, _to);
-  /** One more of the base's things looked at; once all are, the best of those it sees is what it shoots at: of the first of CLASS that has any, the one nearest to what its pack is for. */
+  /** One more of the base's things looked at; once all are, the best of those it sees is what it shoots at: of the first of CLASS that has any, the one nearest to what its pack is for. Of the wall only the section in that pack's way, and nothing once the pack is dead. */
   function looksRound(gun) {
     const pack = own.pack, m = marks[gun.i], points = pack.lane.points, goal = whole(pack) ? pack.gap : points[points.length - 1];
-    if (m && CLASS[m.kind] !== undefined && m.e.alive && !m.e.hidden) {
+    if (m && CLASS[m.kind] !== undefined && m.e.alive && !m.e.hidden && (m.kind !== 'wall' || m.e === whole(pack)) && lives(own)) {
       const q = m.e.flight.position, off = hypot2(q.x - goal.x, q.z - goal.z), rank = CLASS[m.kind] * FARTHEST + off;
       if (rank < gun.rank && (CLASS[m.kind] !== 1 || off <= SKYGUN.near) && sees(laid(m.e), m.e)) { gun.best = m.e; gun.rank = rank; }
     }
