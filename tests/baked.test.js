@@ -185,6 +185,7 @@ test('tails: eight at most, one a burst for a rapid gun, half as loud under a wa
   assert.ok(gone(first) && !gone(next));
   const more = Array.from({ length: 8 }, () => mix.tail('guns', 0.2, 2, { near: 0.5 }));
   assert.ok(gone(next) && !more.some(gone));
+  for (const g of [first, next]) assert.ok(Math.abs(g.gain.events.find(({ v }) => v === 0).over * 3 - 0.05) < 1e-9, 'cut, not drawn back');
   assert.equal(mix.playing(0.2), 0);
   mix.duck('warn', 0.2, 1);
   assert.equal(more[0].gain.events.at(-1).v, more[0].gain.value / 2);

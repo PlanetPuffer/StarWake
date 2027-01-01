@@ -148,6 +148,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
   audio.playing = (bus) => sound?.playing(bus) ?? 0;
+  /** Baked sounds still being made (baked/shelf.js), 0 when all are there: for what records the game. */
+  audio.baking = () => shelf.waiting;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
   // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {

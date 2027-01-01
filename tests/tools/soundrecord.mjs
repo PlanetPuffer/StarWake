@@ -178,6 +178,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
   const { off } = __sound;
   if (!off) throw new Error('M built no sound');
+  await __sound.baked();
   for (const [name, fn] of Object.entries(sw.audio)) if (typeof fn === 'function' && !name.startsWith('set')) sw.audio[name] = (...a) => { asked[name] = (asked[name] ?? 0) + 1; return fn(...a); };
   if (opens || captions) words(opens);
   // The hand: it turns after the nearest enemy, leads it, holds the trigger on it, and breaks off when it is close.

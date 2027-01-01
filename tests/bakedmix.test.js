@@ -54,24 +54,37 @@ function plain(name, args) {
 }
 const kept = {}, baked = (of) => (kept[of] ??= bake(of, 1, HEAVY)), full = (x) => Float32Array.from({ length: x.length * 2 }, (_, i) => x[i >> 1]);
 
-/** The fight's [warnings, all the rest], the rest the baked sounds: at the sheet's level, or those of later builds as loud as the plain one they stand for. */
-function fight() {
-  const warns = blank(FIGHT_LONG + 8), rest = blank(FIGHT_LONG + 8), warned = [], r = dice(5);
-  for (const [t, name, arg] of FIGHT) {
+/** How far what is on `bus` is turned down through `n` samples by the warnings `warned`, a `tail` to that share of it again: as fast as mix.js turns it, and back. */
+function ducked(warned, bus, tail, n) {
+  const at = new Float32Array(n).fill(1), ends = warned.map(([from, until, { after, ...share }]) => [from * RATE, until * RATE, (share[bus] ?? 1) * tail, after]);
+  for (let i = 0, now = 1, back = 0.25; i < n; i++) {
+    let to = 1;
+    for (const [from, until, share, after] of ends) if (i >= from && i < until) { to = min(to, share); back = after; }
+    at[i] = now += (to - now) / (RATE * (to < now ? 0.02 : back));
+  }
+  return at;
+}
+/**
+ * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
+ * those of later builds as loud as the plain one they stand for.
+ */
+function fight(list, seconds) {
+  const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], turns = {}, r = dice(5);
+  for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
     if (SOUNDS[game].bus !== 'warn') continue;
     put(warns, plain(game, args), 1, t);
-    warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05]);
+    warned.push([t, t + (SOUNDS[game].hold ?? long(SOUNDS[game], args)) + 0.05, DUCKS[SOUNDS[game].duck] ?? DUCKS.warn]);
   }
-  for (const [t, name, place] of FIGHT) {
+  for (const [t, name, place] of list) {
     if (!PAIRS[name]) continue;
     const [game, ...args] = PAIRS[name], bus = SOUNDS[game].bus === 'yours' && place?.theirs ? 'guns' : SOUNDS[game].bus;
     if (bus === 'warn') continue;
-    const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)], near = place?.near ?? 1;
+    const near = place?.near ?? 1, turned = (x, tail) => { const to = turns[bus + tail] ??= ducked(warned, bus, tail, warns.length), from = Math.round(t * RATE); return x.map((v, i) => v * (to[from + i] ?? 1)); };
+    const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)];
     const user = userOf(game, ...args), level = user && USERS[user] ? bakedLevel(user, ...args) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
-    const under = (share) => (v, i) => v * (warned.some(([from, until]) => t + i / RATE >= from && t + i / RATE < until) ? share : 1);
-    put(rest, take.map(under(DUCKS.warn[bus] ?? 1)), level * near, t);
-    put(rest, full(tail[0]).map(under((DUCKS.warn[bus] ?? 1) / 2)), level * near ** 0.6, t);
+    put(rest, turned(take, 1), level * near, t);
+    put(rest, turned(full(tail[0]), 0.5), level * near ** 0.6, t);
   }
   return [[warns, warns], [rest, rest]];
 }
@@ -79,9 +92,33 @@ const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a 
 
 const CLEAR = 22; // dB: 20 in the real mix, which render.mjs found 0.8 to 1.8 dB under this for the two nearest
 test('every warning stands at least 20 dB clear of the fight, where it is clearest', () => {
-  const [warns, rest] = fight();
+  const [warns, rest] = fight(FIGHT, FIGHT_LONG);
   const by = WARNED.map(([name, from, until]) => [name, over(warns, rest, from, until).by]);
   for (const [name, v] of by) assert.ok(v >= CLEAR, `${name}: ${v.toFixed(1)} dB`);
+});
+
+const every = (gap, from, until, name, place) => Array.from({ length: Math.floor((until - from) / gap) }, (_, i) => [from + i * gap, name, place]);
+/**
+ * Hits and blasts as thick as the game throws them, 0 to 9 s: the worst three seconds of its own dogfight and of its fleet battle (tests/tools/
+ * soundrecord.mjs's, counted from what they ask for), kept up, and with them your own hull hit twice a second and shots going by; a large ship blows up by you in the battle.
+ */
+const ON_YOU = [...every(0.5, 0.15, 9, 'youHull'), ...every(1, 0.7, 9, 'passing', { near: 0.8 })];
+const THICK = {
+  'a dogfight': [...ON_YOU, ...every(0.3, 0, 9, 'hullHeavy', { near: 0.55 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.55 })],
+  'a fleet battle': [...ON_YOU, ...every(0.33, 0.1, 9, 'hullLight', { near: 0.3 }), ...every(1, 0.2, 9, 'shield', { near: 0.6 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.45 }), ...every(1.5, 0.4, 9, 'missileHit', { near: 0.3 }), [1.2, 'bigBlast', { near: 0.6 }]],
+};
+/**
+ * How far each warning stands over them, dB: [the warning, in the dogfight, in the battle]. The lock's two thin notes are 20 dB over no thick fight
+ * (14 over the plain sounds, in the battle), nor your shield's two beside a large ship's death: what they keep is held here until they have sounds of their own.
+ */
+const OVER_HITS = [
+  ['a missile', every(0.22, 2, 4, 'missileWarn'), CLEAR, 20], ['a missile, urgent', every(0.09, 2, 4, 'missileWarn', true), CLEAR, 20],
+  ['your shield down', [[2, 'shieldDown']], CLEAR, 17],
+  ['an enemy\'s lock begun', every(0.27, 2, 4, 'lockWarn', 0.15), 16, 7], ['an enemy\'s lock all but on', every(0.1, 2, 4, 'lockWarn', 0.9), 11, 9],
+];
+for (const [name, warning, ...least] of OVER_HITS) for (const [i, [where, thick]] of Object.entries(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => {
+  const until = Math.max(...warning.map(([at]) => at)) + 0.1, { by } = over(...fight([...warning, ...thick], 9), 2, Math.max(until, 2.34));
+  assert.ok(by >= least[i], `${name}: ${by.toFixed(1)} dB`);
 });
 
 const REACH = 0.2; // of the whole power: the bands of bake.js lean into each other, and the warnings' dip takes some of the high
