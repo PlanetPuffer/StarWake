@@ -7556,7 +7556,10 @@ const at = new Vector3(), turn = new Quaternion();
     ships(each) {
       if (player.alive) each(player);
       for (const w of sim.wing) if (w.alive) each(w);
+      for (const f of sim.freighters) if (f.alive && !arriving(f)) each(f);
       for (const e of sim.enemies) if (e.alive && !e.mount && !arriving(e)) each(e);
+      const cruiser = struckCruiser();
+      if (cruiser?.alive && !arriving(cruiser)) each(cruiser);
     },
     hurt: (who, amount, at, back, ship) => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id),
     against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,

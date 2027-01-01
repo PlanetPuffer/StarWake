@@ -7,8 +7,8 @@ import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 /** One in open space, its stern to you, you `off` from its middle and held there; `step(seconds, each)`; `lost` what you lost in it. */
-function behind(off = [0, 0, 200], side = 'hegemony') {
-  const sim = openSpace(arena()), me = sim.player, home = me.flight.position.clone();
+function behind(off = [0, 0, 200], side = 'hegemony', options = {}) {
+  const sim = openSpace(arena({}, {}, 5, options)), me = sim.player, home = me.flight.position.clone();
   sim.invincible = false;
   const call = (to, turn = new Quaternion()) => { const e = sim.spawnEnemy('destroyerhegemony', home.clone().add(new Vector3(...to)), turn, { side }); e.small.left.fill(Infinity); e.attacks.rest = 0; return e; };
   const ship = call([0, 0, 0]), s = { sim, me, home, ship, call, at: home.clone().add(new Vector3(...off)), charge: ship.attacks.charge, lost: 0, events: [],
@@ -148,4 +148,41 @@ test('two rings at once, each whole, and the same fight twice is the same', () =
   const one = fly();
   assert.ok(one[0] >= 27 - 0.01, `${one[0]}`);
   assert.deepEqual(one, fly());
+});
+test('a freighter and a cruiser are cut by it in the world, where it meets them, and a capital ship is not', () => {
+  const s = behind([0, 0, 200], 'hegemony', { sector: { number: 3, boss: 'carrier', twist: null, hull: null, score: 0, slot: 0 } }), { sim } = s, scale = sim.difficulty.damage, call = sim.callDistress();
+  const cruiser = sim.callCruiser('bombard', new Vector3(1, 0, 0));
+  const capital = sim.warpCapital(s.home.clone().add(new Vector3(0, 0, 4000)), new Quaternion(), 'meridian');
+  for (const e of sim.enemies) if (e.alive && e !== s.ship && !e.hull && !e.mount) e.alive = false; // (the raid on the freighter)
+  s.ship.attacks.rest = 99;
+  s.step(8);
+  assert.ok(call.alive && cruiser.alive && capital.alive, 'all three are here');
+  s.ship.attacks.rest = 0;
+  s.until('roll');
+  s.at.y += 300;
+  s.until('hush');
+  const held = [[call, new Vector3(-150, 0, 0)], [cruiser, new Vector3(260, 0, 0)], [capital, new Vector3(0, 0, 300)]];
+  const all = (w) => (w === capital ? 0 : w.dmg.hull + w.dmg.shield), had = held.map(([w]) => all(w)), whole = JSON.stringify(capital.hullBar); // (a capital has no harm of its own)
+  s.step(SEISMIC.hush + 3.1, () => held.forEach(([w, off]) => { w.flight.position.copy(s.charge.at).add(off); w.flight.quaternion.identity(); w.flight.velocity.set(0, 0, 0); w.stun = 9; }));
+  const lost = held.map(([w], i) => had[i] - all(w));
+  assert.ok(lost[0] > 10 * scale, `the freighter lost ${lost[0]}`);
+  assert.ok(lost[1] > 10 * scale, `the cruiser lost ${lost[1]}`);
+  assert.equal(JSON.stringify(capital.hullBar), whole, 'the capital ship');
+  assert.ok(!s.charge.met.has(capital.id) && s.charge.met.has(cruiser.id));
+});
+test('never the same attack twice running while another fits, and its charge before its railgun', () => {
+  const made = (last, behindIt, ahead) => {
+    const s = behind(ahead ? [0, 0, -300] : [0, 0, 200]), { attacks } = s.ship;
+    if (behindIt && ahead) s.put('strafer', 0, 0, 0, s.me.side).e.flight.position.copy(s.home).add(new Vector3(0, 0, 200));
+    attacks.rest = 9;
+    s.step(0.1);
+    attacks.charge.behind = behindIt ? 5 : 0; attacks.last = last; attacks.rest = 0;
+    s.step(DT);
+    return attacks.now;
+  };
+  assert.equal(made(null, true, true), 'charge');
+  assert.equal(made('charge', true, true), 'railgun');
+  assert.equal(made('railgun', true, true), 'charge');
+  assert.equal(made('charge', true, false), 'charge', 'again, when nothing else fits');
+  assert.equal(made('railgun', false, true), 'railgun', 'again, when nothing else fits');
 });

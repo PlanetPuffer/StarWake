@@ -70,6 +70,13 @@ test('it hurts who sits in it 21 and then 1 each half second, never over 27 in a
   assert.ok(Math.abs(s.lost - 27 * scale) < 0.01, `all ${s.lost / scale}`);
   assert.equal(s.lane.phase, null);
 });
+test('one of your own side does you half', () => {
+  const s = facing(), scale = s.sim.difficulty.damage;
+  s.until('hold');
+  s.ship.side = s.me.side; s.ship.friendly = true;
+  s.step(RAILGUN.hold + RAILGUN.wait + RAILGUN.burn);
+  assert.ok(Math.abs(s.lost - 13.5 * scale) < 0.01, `${s.lost / scale}`);
+});
 test('the slug goes through its friends and breaks small rocks, each ship once, and a planet stops it', () => {
   const s = facing(), near = onLane(s, 'strafer', 150), far = onLane(s, 'strafer', 900);
   s.until('hold');
