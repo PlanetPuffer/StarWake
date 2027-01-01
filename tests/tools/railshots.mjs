@@ -45,6 +45,7 @@ function shots(part) {
         f.quaternion.setFromUnitVectors(NOSE, off.copy(vel).normalize()); // (so that the sim flies it the same way this step)
         me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
         const was = lane.phase;
+        if (lane.phase === null) { ship.attacks.last = 'missile'; ship.attacks.charge.behind = 0; if (ship.attacks.cradle.phase) ship.attacks.cradle.phase = ship.attacks.now = null; } // (the railgun alone)
         sim.step(DT, controls(sim));
         at.addScaledVector(vel, DT);
         sim.drainEvents();

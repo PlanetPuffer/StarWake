@@ -1,0 +1,10 @@
+## The Hegemony's destroyer (destroyer-hegemony)
+
+In space, Tab+F2 brings one in ahead of you.
+
+- [ ] Let it aim: the muzzle slides apart, a thin orange lane follows its nose, then lies still; you have time to leave it.
+- [ ] Fly close behind it: a charge with two orange lamps drops off its stern, a short silence, then one flat ring you clear by climbing or diving.
+- [ ] Stay 300 or more off: one great missile leaves its cradle and opens into six. Shoot it before it opens, or turn hard after.
+- [ ] Shoot one flank with a heavy weapon: the plate you aim at is the one that flies off, and the bare side takes more.
+- [ ] Kill it: it breaks in two and drifts.
+- [ ] The sounds of its attacks are stand-ins; say if one is wrong even for now.

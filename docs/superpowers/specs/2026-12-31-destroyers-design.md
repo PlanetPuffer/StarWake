@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** build 1 of section 10 is built (the two models, drawn only: no run brings one yet; see "Built: build 1"). Builds 2 to 6 (their flight, fights, fleets, sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 and 2 of section 10 are built: the two models, and the Hegemony's in flight and fight (see "Built: build 1" and "Built: build 2"). No run brings one yet: only the debug key Tab+F2 does. Builds 3 to 6 (the Compact's, fleets and bases, ordinary sectors, pages and sounds) are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -201,6 +201,48 @@ The two models, drawn only: no run brings one yet.
 - **Checked:** `modelcheck` clean on both at rest and through every travel; every muzzle and hatch has a clear way out.
 - **Frame** (`gpuframe`, best of 5, High / Low): two destroyers 5.2 / 1.5 ms against 4.7 / 1.0 without; from afar 4.7 / 1.0. Where the far form takes over, 0.082% of the picture changes.
 - **Making a shape** (best of 3 fresh processes, on a busy machine): all slices under 8 ms but one of each near form (Hegemony 10, Compact 9.4), both in the kit's shared finishing, not in these drawings; under 6 ms once warm.
+
+## Built: build 2
+
+The Hegemony's destroyer flies and fights. **How it is met today:** by the debug key Tab+F2 alone, in space: it jumps in 800 ahead of you with its nose your way; again brings another. No sector, fleet battle or base attack brings one (builds 4 and 5).
+
+- **Where:** `src/sim/destroyer.js` (what both navies' share: hull boxes, plates, parts, ports, turns), `destroyerhegemony.js` (its flight), `hegemonyattacks.js` (the choice of attack, the railgun), `seismic.js` (the charge), `bigmissile.js` (the great missile), `smallguns.js`. Drawn by `src/render/destroyerview.js`, `slugline.js`, `seismicring.js`, `greatmissile.js`; its missiles' trails by `ribbons.js`, which every missile's trail now uses.
+- **To see it:** `npm run shot -- destroyer-flies`, `destroyer-rail`, `destroyer-charge`, `destroyer-missile`, `destroyer-guide`.
+
+**Rulings as it was built**
+- Its great missile opens at 7 s old if nothing else has opened it, so it never flies past its mark whole.
+- It takes 55 to bring down: an average hand with a stock gun does it about six times in ten.
+- It is let go only at a mark it can reach as he flies now. What counts is how fast he draws away along the line, half as much again for one who crosses, never more than his speed. So one who circles is shot at within 6 s, and one who flies straight off is let go (section 5).
+- Your own navy's great missile and its six pass you by, as every missile of your side's does. Its slug and its ring do you half.
+- The charge's ring and the slug meet every ship but a capital: freighters and the wave's cruiser too.
+- The plates lie lapped and lean ahead, so the plate that a shot meets is told by the lean: before, a fifth of what is seen of one counted for its neighbour.
+- A small missile's trail is drawn in 32 steps, a great one's in 64: all 48 trails at once then take 0.10 ms on the CPU, where 64 for each took 0.14.
+
+**How often it hits** (`destroyershots.mjs`, `railshots.mjs`: 100 of each, harm before the sector's scale; the cap is 27)
+
+| Attack | Pilot | Hurt | Harm each | At most |
+|---|---|---|---|---|
+| Railgun, from 300 / 600 | flies straight on | 84 / 100 | 17.6 / 21.0 | 21 |
+| | weaves | 7 / 12 | 1.5 / 2.5 | 21 |
+| | leaves the lane as it lies still | 0 / 0 | 0 | 0 |
+| Charge | sits on its tail | 98 | 26.5 | 27 |
+| | weaves | 79 | 21.3 | 27 |
+| | climbs or dives | 0 | 0 | 0 |
+| Great missile | flies straight on | 98 | 26.5 | 27 |
+| | turns hard as it opens | 2 | 0.2 | 9 |
+| | shoots it, average hand, stock gun | 40 (60 shot down whole) | 7.6 | 27 |
+
+**No safe place.** A pilot who keeps still at 26 places round it (eight round about, eight above, eight below, overhead and underneath), its engines whole:
+
+| Off | Longest till it shoots at him | Longest till he is hit |
+|---|---|---|
+| 300 | at once (small guns) | 5.9 s |
+| 700 | 2.6 s | 13.4 s |
+| 1,100 | 5.2 s (behind it) | 19.1 s |
+
+**Frame** (`gpuframe`, High): the six just opened 5.6 ms, with main's trails 5.5; the Arsenal's volley of 24 missiles 5.6 against 5.7; a barge's rockets 7.3 against 7.2. The first great missile of a run adds at most 1.4 ms to its frame, so it is not warmed up beforehand.
+
+**Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
 
 ## 11. Doubts about the drawing
 
