@@ -35,15 +35,16 @@ export const pipes = (lines, length) => {
   return seats;
 };
 
-/** What is left when nobody plays: the ship's air and a hum on F and C, `v` loud from `at` to `to`, `soft` seconds in and out. */
+/** What is left when nobody plays: the ship's air and a hum on F and C, `v` loud from `at` to `to`, `soft` seconds in and out. `round`: the seconds
+ * after which it must meet itself: its hum then makes whole turns, and its air crosses without a dip. */
 export const ship = (notes, length) => {
   const seats = [[-3, 4], [0, 4], [3, 4]].map(([x, z]) => ({ x, z, buf: new Float32Array(length) })), rnd = chance(31);
-  for (const { at, to, v, soft } of notes) seats.forEach(({ buf }, s) => {
-    const air = new Float32Array(length);
+  for (const { at, to, v, soft, round } of notes) seats.forEach(({ buf }, s) => {
+    const air = new Float32Array(length), whole = (f) => (round ? Math.round(f * round) / round : f);
     for (let i = Math.floor(at * RATE); i < to * RATE && i < length; i++) {
       const t = i / RATE, on = Math.sin(Math.PI / 2 * clamp(Math.min(t - at, to - t) / soft, 0, 1)) ** 2;
-      air[i] = rnd.noise() * (1 + 0.25 * Math.sin(2 * Math.PI * 0.07 * t + s * 2)) * on;
-      buf[i] = (0.05 * Math.sin(2 * Math.PI * hz(41) * t) + 0.02 * Math.sin(2 * Math.PI * hz(48) * 1.0006 * t + s)) * on * v;
+      air[i] = rnd.noise() * (1 + 0.25 * Math.sin(2 * Math.PI * whole(0.07) * t + s * 2)) * (round ? Math.sqrt(on) : on);
+      buf[i] = (0.05 * Math.sin(2 * Math.PI * whole(hz(41)) * t) + 0.02 * Math.sin(2 * Math.PI * whole(hz(48) * 1.0006) * t + s)) * on * v;
     }
     through(air, biquad('low', 210, 0.6), biquad('low', 420, 0.6), biquad('high', 55, 0.6));
     for (let i = 0; i < length; i++) buf[i] += air[i] * v;

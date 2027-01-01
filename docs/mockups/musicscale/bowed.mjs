@@ -14,7 +14,7 @@ function body(low, many, rnd) {
 }
 
 /** `desks` of `[x, z]`, `bows` at each; `low` the lowest note of its body, in hertz; `top` how far its tone opens. */
-function section({ desks, bows, low, top, late = 0.02, noise = 0.035, vibrato = 13 }, seed) {
+export function section({ desks, bows, low, top, late = 0.02, noise = 0.035, vibrato = 13 }, seed) {
   return ({ held = [], short = [], trem = [] }, length) => desks.map(([x, z], d) => {
     const rnd = chance(seed + d * 53), buf = new Float32Array(length);
     const bow = (phrase, kind) => {
