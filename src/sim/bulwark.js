@@ -313,12 +313,13 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     const { lane } = pack, end = endOf(pack);
     const waits = pack.bells.some((o) => o !== b && o.ship.alive) && !pack.there && !(wall && pack.far > haltsAt(pack) - 1); // (at the wall it goes on by itself)
     const next = Math.max(b.far, Math.min(end, b.far + (b.short < TRAILS ? BULWARK.speed * dt : 0), waits ? laidOf(pack) + BULWARK.ahead : Infinity));
-    const at = along(lane, next, b.i), { x, z, bars } = aside(b, at.x, at.z, at.nx, at.nz), halted = halts(b, bars, b.far, dt), stands = stays(b);
+    const mark = wall ?? towerOf(), ends = b.far >= end - 0.1 && mark !== null && b.aim === mark; // (at the end of its way, at what it came for: nobody is in its way there)
+    const at = along(lane, next, b.i), { x, z, bars } = aside(b, at.x, at.z, at.nx, at.nz), halted = !ends && halts(b, bars, b.far, dt), stands = stays(b);
     b.off = Boolean(b.held?.over); // (its pack goes on without it, till it has got on)
     if (halted) return;
     if (!stands && b.settles === 0) [b.far, b.i] = [next, at.i];
     b.short = stands ? goes(b, p.x, p.z, dt) : goes(b, x, z, dt);
-    const on = stands || (b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2)) ? wall ?? towerOf() : null; // (at the end of its way, or from there)
+    const on = stands || (b.far >= end - 0.1 && (b.aim || b.short < SETTLES / 2)) ? mark : null; // (at the end of its way, or from there)
     if (on && b.aim !== on) b.up = clearOf(b, on) || VOLLEY.up.at(-1);
     if (on && b.settles === 0 && b.ship.stun <= 0) { const { x: ax, z: az } = middleOf(on, heartOf(b, on), p, _a); turns(b, ax, az, dt); }
     works(b, on, dt);

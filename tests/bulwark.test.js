@@ -498,7 +498,7 @@ test('once its way is free it walks on at once; after it has gone on with its ma
   assert.ok(past.log.at(-1).far > past.far + 20, 'and by');
   const late = before([{ role: 'repairrig', at: (t) => (t < 40 ? {} : { by: 150 }) }], 75), on = late.log.find((s) => s.t > 40 && s.pace > 1)?.t, leads = late.log.find((s) => s.t > 40 && !s.off);
   assert.ok(on > 42.9 && on < 45.5, `gone after 40 s: on at ${on}`);
-  assert.ok(late.turns === 2 && leads && leads.far > late.on(20).far + 8, `it leads its pack again once it has got on: ${leads?.far} from ${late.on(20).far}`);
+  assert.ok(late.turns === 2 && leads && leads.far > late.on(20).far + 8 && leads.far < late.on(20).far + 13, `it leads its pack again once it has got on: ${leads?.far} from ${late.on(20).far}`);
   assert.ok(late.log.at(-1).far > late.far + 20, 'and by');
   const gaps = before([{ role: 'repairrig', at: (t) => (t > 30 && t % 8 >= 6 ? { by: 150 } : {}) }], 75);
   assert.ok(gaps.turns === 1 && gaps.log.every((s) => s.t < gaps.from + 21 || (s.aim === 'tower' && s.pace < 0.3)), 'free for 2 s at a time: it stays at its marks');
@@ -563,6 +563,35 @@ test('held up for good before one gun, it does not give up another that it has a
   fly(sim, 6, whole);
   assert.ok(b.gun === gun && !b.passed.has(gun), 'it is still on its way to that');
   assert.ok(flat(gun.flight.position, p) < from - 2, `and walks there: ${from.toFixed(1)}, then ${flat(gun.flight.position, p).toFixed(1)}`);
+});
+
+test('at the end of its way, where it only fires, nobody holds it up: what drives by it there, or stands, costs it no missile', () => {
+  const one = alone(3), { sim, b } = one, p = b.ship.flight.position, v = b.ship.flight.velocity, tower = () => b.aim?.stand?.kind === 'tower';
+  const each = (is) => () => {
+    for (const o of shieldsOf(sim).concat(sim.baseFight.packs.flatMap((pack) => pack.bells))) if (!o.bulwark) o.ship.alive = false;
+    for (const o of shieldsOf(sim)) o.ship.dmg.hull = o.ship.dmg.hullMax;
+    return is();
+  };
+  putShort(one, b.pack.lane.went.at(-1) - 60);
+  fly(sim, 60, each(tower));
+  fly(sim, 6, each(() => false)); // (it settles)
+  assert.ok(tower() && Math.hypot(v.x, v.z) < 1, 'it has got there');
+  const car = parked(sim, 'repairrig', p.x, p.z + 150), x = p.x, z = p.z;
+  for (const drives of [true, false]) for (let way = 0; way < 8; way++) {
+    const a = (way * Math.PI) / 4, cx = x + 17 * Math.sin(a), cz = z + 17 * Math.cos(a), from = b.ship.flight.position.clone();
+    car.flight.position.set(cx, sim.terrain.surfaceAt(cx, cz) + car.plan.foot, cz);
+    car.ai.drive.way.length = 0;
+    car.stun = drives ? 0 : Infinity;
+    let off = 0;
+    fly(sim, 3, each(() => {
+      car.ai.drive.waits = 0;
+      if (drives) car.ai.drive.way.splice(0, Infinity, { x: cx, z: cz });
+      car.flight.position.set(cx, car.flight.position.y, cz);
+      if (!tower()) off += DT;
+      return false;
+    }));
+    assert.ok(off < 0.1 && b.held === null, `one that ${drives ? 'drives' : 'stands'} ${way * 45} degrees round: ${off.toFixed(1)} s not at the tower, ${flat(from, b.ship.flight.position).toFixed(1)} moved`);
+  }
 });
 
 test('wherever one has parked on its lane, it is never in that nor in a building, and gets on or fires', () => {
