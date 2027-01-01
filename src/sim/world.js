@@ -114,11 +114,12 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, bears, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW, dishStands } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
+import { DRONES, dropDrones, stepRacks } from './deckdrones.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -312,7 +313,7 @@ export const EVENT_TYPES = [
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'destroyerDish', 'missileTurned', 'destroyerSnow', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'destroyerDish', 'missileTurned', 'destroyerSnow', 'destroyerRack', 'destroyerDrones', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
@@ -388,7 +389,7 @@ export const POINTS = Object.freeze({
   vehicle: 300, // an attacker's on your base's ground
   shellpod: 150, bell: 75, bulwark: 225, digger: 200, // the Bloom's there: four soldiers to one of those, and three
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, striker: 260, gunner: 300, shutter: 260, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, striker: 260, gunner: 300, shutter: 260, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, falseghost: 0, deckdrone: 0, marker: 100, barge: 3000, rocketdrum: 150, catchbeam: 200, scrapbank: 120, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 150, anvil: 300, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -5609,9 +5610,10 @@ export function createSim({
   }
 
   /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
+  const goesDead = (drone) => destroy(drone, null); // (with its ship)
   function letsGo(ship) {
     if (ship.plates) dropAttacks(ship);
-    else if (ship.turns) { dropSalvo(ship); sim.ordnance.blind(ship.id, SALVO.blind); if (sim.snow === ship) jams(ship); }
+    else if (ship.turns) { dropSalvo(ship); dropDrones(ship, goesDead); sim.ordnance.blind(ship.id, SALVO.blind); if (sim.snow === ship) jams(ship); }
     ship.turns?.end(ship.id, sim.time);
     if (ship.ai?.held) tractorLetGo(ship, 'down');
     if (ship.role === 'rider' && ship.latch) release(ship);
@@ -5760,7 +5762,7 @@ export function createSim({
    * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden; a
    * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, a side-unique role its own side's (see
    * sides.js ownSide), any other role `side`'s (the holder's, `raiders`, unless given), its toughness leaned as that
-   * side builds it (see sides.js leanRole); a `fenced` one (see makeShip) keeps its role's own. A rogue wears `rings`
+   * side builds it (see sides.js leanRole); a `fenced` one (see makeShip) or an `unleaned` role keeps its role's own. A rogue wears `rings`
    * bounty rings (ROGUE_RINGS: a plain rogue's unless given; a side-unique rogue its own, a Reaver's three), but a
    * fenced one none: it carries no bounty (see destroy). A Reaver's stolen turret starts on one of the playable sides'
    * kinds, drawn from its look. With a `host` side it is a fusion (see fusion.js), the Bloom's: its host's build
@@ -5771,7 +5773,7 @@ export function createSim({
     const side = host ? 'bloom' : sideOfRole(role, given);
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const form = bossForm(role, sim.curve ?? 1), own = bossStats(role, sim.curve ?? 1);
-    const stats = { ...own, ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, own)) };
+    const stats = { ...own, ...(host ? fusionStats(role, host) : fenced || own.unleaned ? {} : leanRole(side, own)) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
@@ -6379,7 +6381,7 @@ export function createSim({
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
     const fall = Boolean(ROLE_STATS[ship.role].bodies);
-    if (by === 'player') {
+    if (by === 'player' && !ROLE_STATS[ship.role].uncounted) {
       defeat((ship.role === 'vehicle' && unitPage(ship.plan.design)) || ship.role, ship.side);
       if (!fall) {
         const f = player.flight;
@@ -6389,8 +6391,8 @@ export function createSim({
         scoreKill(ship);
         yourKill(ship);
       }
-    } else if (by === 'wing' && !fall) scoreWingKill(ship);
-    if (by) {
+    } else if (by === 'wing' && !fall && !ROLE_STATS[ship.role].uncounted) scoreWingKill(ship);
+    if (by && !ROLE_STATS[ship.role].uncounted) {
       if (ship.kit) {
         if (!wasPaid) kitDrops(ship);
       } else if (!wasPaid && !ship.woken) dropFrom(ship); // a woken wreck dropped what it had as it first died
@@ -7033,7 +7035,8 @@ const at = new Vector3(), turn = new Quaternion();
     const boost = ship === player ? braced() * (starFight ? breachFactor(player.breach) : 1) : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) * (ship.star?.opens ?? 1) : 1; // only the Starwake's missile breaches the player
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship) * (ship.role === 'devilfish' && jointsOpen(ship) ? RAY.wrap.takes : ship.role === 'greatgate' ? gateHit(ship, hitPos) : 1);
     struckGlowing(ship, amount);
-    const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
+    const whole = dealt > 0 && kind && ROLE_STATS[ship.role]?.whole === kind ? ship.dmg.hullMax * 10 : dealt; // (one of this kind is enough for it)
+    const passed = pastShield ? whole : soakBubble(ship, whole, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
     let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos, by) : null);
     if (ship === player) r = capitalOwn.spare(r);
@@ -7563,7 +7566,7 @@ const at = new Vector3(), turn = new Quaternion();
   const notStructure = (a) => !a.structure;
   /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
   const _hatch = new Vector3();
-  const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false, jammed: false, clear: false }; // (`told`: what has been said of the Compact's destroyers this fight)
+  const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false, jammed: false, clear: false, drones: false }; // (`told`: what has been said of the Compact's destroyers this fight)
   /** Who sent missile `o`, if it is one `ship`'s dish may turn: a small ship hostile to it, no part of a big one, nothing of the Bloom's. Else null. */
   function senderFor(ship, o) {
     for (const s of smallMarks(ship)) if (s.id === o.source) return s.alive && !s.mount && !s.grounded && !s.ofPost && s !== sim.boss && s.side !== 'bloom' ? s : null;
@@ -7662,6 +7665,43 @@ const at = new Vector3(), turn = new Quaternion();
     },
     sent: (ship) => emit({ type: 'missile', pos: ship.flight.position.clone(), mouths: SALVO.hatches.map((h) => hullPoint(ship, _hatch.fromArray(h), new Vector3())), count: SALVO.hatches.length, homing: true, owner: 'enemy', friendly: ship.friendly }),
   };
+  /** What its drones need besides (deckdrones.js). */
+  Object.assign(railIo, {
+    draw: () => rng.next(), leads: leadTarget,
+    close(ship, range) {
+      for (const o of smallMarks(ship)) if (drawsFire(o) && o.flight.position.distanceTo(ship.flight.position) <= range) return true;
+      return false;
+    },
+    nearest(drone, range) {
+      let best = null, near = range;
+      for (const o of smallMarks(drone)) {
+        const d = drawsFire(o) ? o.flight.position.distanceTo(drone.flight.position) : Infinity;
+        if (d <= near) { near = d; best = o.flight; }
+      }
+      return best;
+    },
+    clear: (ship, from, to) => bears(BOXES.compact, _droneFrom.copy(from).sub(ship.flight.position).applyQuaternion(_droneTurn.copy(ship.flight.quaternion).invert()).toArray(_dronePort), _droneTo.copy(to).sub(ship.flight.position).applyQuaternion(_droneTurn)),
+    glows: (ship, at, lasts) => emit({ type: 'destroyerRack', id: ship.id, friendly: ship.friendly, pos: at.clone(), lasts }),
+    drone(ship, at, turn) {
+      const e = addEnemy('deckdrone', at.clone(), turn.clone(), rng.int(0, 0xffffffff), { side: ship.side, fenced: ship.fenced, radius: DRONES.radius });
+      e.friendly = ship.friendly;
+      e.of = ship.id;
+      return e;
+    },
+    leaves(ship, opened) {
+      const first = opened > 1 && !ship.friendly && !told.drones;
+      told.drones ||= first;
+      emit({ type: 'destroyerDrones', id: ship.id, friendly: ship.friendly, first, pos: ship.flight.position.clone() });
+    },
+    shoots(drone, from, dir) {
+      const { speed, damage, spread } = DRONES.bolt;
+      spreadDirection(dir, spread, drone.draws ?? rng, dir);
+      if (flyerShot(drone, from, dir, { speed, damage, life: (DRONES.reach * 1.2) / speed })) emit({ type: 'shot', owner: 'enemy', friendly: drone.friendly, id: drone.id, pos: from.clone(), dir: dir.clone() });
+    },
+  });
+  const _droneFrom = new Vector3(), _droneTo = new Vector3(), _droneTurn = new Quaternion(), _dronePort = [0, 0, 0];
+  /** Whether a drone goes for `o`: a small ship it can see. */
+  const drawsFire = (o) => o.alive && !o.hidden && !o.unseen && !o.mount && !ROLE_STATS[o.role]?.big;
   /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */
   function stepRails(dt) {
     let n = 0;
@@ -7681,8 +7721,9 @@ const at = new Vector3(), turn = new Quaternion();
       const mark = quarry(ship, sim);
       stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship));
       stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !arriving(ship));
+      stepRacks(ship, dt, railIo, !(ship.stun > 0));
     }
-    if (!any) told.turned = told.jammed = told.clear = false; // (the next is another fight)
+    if (!any) told.turned = told.jammed = told.clear = told.drones = false; // (the next is another fight)
     jams();
   }
   /** Which of the Compact's destroyers jams your radar: the nearest that has you in reach, its dish standing. Never `gone`, which leaves the field. */

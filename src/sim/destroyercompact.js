@@ -5,6 +5,7 @@
 import { Vector3 } from 'three';
 import { DESTROYERS, TURN_GAP, inOrder, stepTurn } from './destroyer.js';
 import { flyDestroyer } from './destroyerflight.js';
+import { createRacks, letsOut } from './deckdrones.js';
 
 /**
  * Its mark within `range`, the hatches lift for `warns` s. Each of the eight: its flight as an ENEMY_MISSILE's with a longer `life`, turning after its mark for `steers` s
@@ -30,7 +31,7 @@ const EIGHT = SALVO.hatches.length, OVER = 1e-9;
 const _from = new Vector3(), _via = new Vector3(), _vel = new Vector3(), _back = new Vector3(), marks = [], shares = [];
 
 /** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone; and its dish's turning: `phase` null or 'lights' (`t` seconds left) at the `missile` of that `serial`, `wait` seconds to the next. */
-export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 } });
+export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 }, racks: createRacks() });
 /** Whether its dish still stands. */
 /** Its jamming: your radar is snow while you are so near one of them and its dish stands (world.js `jams`). */
 export const SNOW = Object.freeze({ range: 900 });
@@ -71,7 +72,7 @@ const fromDeck = (name, figures, at, sends) => Object.freeze({
     return own.phase === null;
   },
 });
-const ATTACKS = inOrder({ salvo: fromDeck('salvo', SALVO, [0, 8.3, 20], launch), breach: fromDeck('breach', BREACH, BREACH.hatch, launchGreat) });
+const ATTACKS = inOrder({ drones: letsOut, salvo: fromDeck('salvo', SALVO, [0, 8.3, 20], launch), breach: fromDeck('breach', BREACH, BREACH.hatch, launchGreat) });
 
 /** The eight leave `ship`, each for its mark; false if there is nobody to send them at, or no room for them. */
 function launch(ship, io) {
@@ -125,7 +126,7 @@ export function stepTurnback(ship, dt, io, able) {
 /** `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none: see destroyer.js stepTurn. */
 export const stepAttacks = (ship, mark, dt, io, able) => stepTurn(ship, ATTACKS, mark, dt, io, able);
 /** What it was at ends, as it is gone. */
-export function dropAttacks({ attacks }) { attacks.now = attacks.salvo.phase = attacks.breach.phase = null; quits(attacks.turnback); }
+export function dropAttacks({ attacks }) { attacks.now = attacks.salvo.phase = attacks.breach.phase = null; attacks.racks.at = -1; quits(attacks.turnback); }
 
 /** Its controls for this step, its `mark` a flight: nearer in once its dish is gone. */
 export const flyCompact = (ship, sim, helm, mark) => flyDestroyer(ship, sim, helm, mark, dishStands(ship) ? DESTROYERS.compact.hold : DESTROYERS.compact.blind);

@@ -497,6 +497,8 @@ export const ROLE_STATS = {
   commanddrone: { class: 'armoured', big: true, moored: true, hull: 200, shield: 0, fireInterval: Infinity, knee: 0.07, free: 0.05, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
   // The fourth: bigger, armoured, and it flies the warship the drones make round it.
   flagdrone: { class: 'armoured', big: true, moored: true, hull: 385, shield: 0, fireInterval: Infinity, knee: 0.025, free: 0.02, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
+  // One of the Compact's destroyer's (deckdrones.js, which flies it and fires): any one explosive hit takes it `whole`; it pays and counts for nothing, for it comes back.
+  deckdrone: { class: 'armoured', moored: true, whole: 'explosive', uncounted: true, unleaned: true, hull: 62, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
@@ -2993,7 +2995,7 @@ const BEHAVIOURS = {
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
-  prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
+  prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD, deckdrone: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
   destroyercompact: (ship, sim) => flyCompact(ship, sim, HELM, quarry(ship, sim)),
   destroyerhegemony: (ship, sim, dt) => flyHegemony(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
