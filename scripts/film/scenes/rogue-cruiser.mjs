@@ -69,7 +69,7 @@ function warm(until, low, high) {
 
 /**
  * Where the camera stands, from now: `seat`, your own; `side`, off to one side of you and it, both in view; `close`, so far from it
- * (`out` of its nose, side and up), turning slowly round it. Never farther than keeps it large.
+ * (`out` of its nose, side and up). Never farther than keeps it large.
  */
 const views = {
   side() {
@@ -79,10 +79,10 @@ const views = {
     const across = line.clone().cross(UP).normalize();
     return { at: mid, off: across.multiplyScalar(330 + 0.35 * near).addScaledVector(UP, 110) };
   },
-  close({ out: [ahead, aside, up], turn }) {
+  close({ out: [ahead, aside, up] }) {
     const n = nose(), across = n.clone().cross(UP).normalize();
     const way = n.multiplyScalar(ahead).addScaledVector(across, aside).addScaledVector(UP, up);
-    return { at: c.flight.position.clone(), off: way.applyAxisAngle(UP, turn) };
+    return { at: c.flight.position.clone(), off: way };
   },
 };
 function look(how, how2) {
@@ -113,16 +113,15 @@ const part = (seconds, set, list, each) => ({
 });
 
 export const SCENES = {
-  raid: part(26, () => {
+  raid: part(22, () => {
     begin({ raid: 4 });
     warm(() => c.flight.position.distanceTo(f.position) < 1500, 0.9, 1);
     company();
   }, [
-    [0, (s) => view(s, 'close', 'It joins a rogue raid', { out: [-330, 330, 110], turn: 0 })],
+    [0, (s) => view(s, 'close', 'It joins a rogue raid', { out: [-330, 330, 110] })],
     [5, (s) => view(s, 'side', 'It opens, and glides round you on the jets of its fins')],
     [11, (s) => view(s, 'seat', 'Its nose stays on you')],
     [17, (s) => view(s, 'side', 'One attack at a time')],
-    [22, (s) => view(s, 'seat', 'One attack at a time')],
   ], function () { held(0.85, 1); play(); if (t < 5) company(); }),
   pairs: part(24, () => {
     begin();
@@ -131,7 +130,7 @@ export const SCENES = {
     [0, (s) => view(s, 'seat', 'Under 40% hull: only in pairs')],
     [7, (s) => view(s, 'side', 'Under 40% hull: only in pairs')],
     [12, (s) => view(s, 'seat', 'Two attacks together')],
-    [17, (s) => view(s, 'close', 'At 15% it runs', { out: [-120, 400, 120], turn: 0 })],
+    [17, (s) => view(s, 'close', 'At 15% it runs', { out: [-120, 400, 120] })],
   ], function () {
     if (t < 17) held(0.3, 0.38); else held(0.13, 0.14);
     play();
@@ -142,8 +141,8 @@ export const SCENES = {
     begin({ sheath: { escapes: 3, plated: 'energy' } });
     warm(() => c.fly.state === 'glide' && c.fly.act === 1, 0.9, 1);
   }, [
-    [0, (s) => view(s, 'close', 'Back after three escapes: a stripe for each', { out: [40, 330, 150], turn: 0 })],
-    [4.5, (s) => view(s, 'close', 'Plates against what hurt it most, cages round its engines', { out: [-300, 210, 110], turn: 0 })],
+    [0, (s) => view(s, 'close', 'Back after three escapes: a stripe for each', { out: [40, 330, 150] })],
+    [4.5, (s) => view(s, 'close', 'Plates against what hurt it most, cages round its engines', { out: [-300, 210, 110] })],
     [9, (s) => view(s, 'seat', 'Paired attacks from the start')],
     [15, (s) => view(s, 'side', 'Paired attacks from the start')],
   ], function () { held(0.75, 1); play(); c.fly.since = Math.min(c.fly.since, 6); }),
