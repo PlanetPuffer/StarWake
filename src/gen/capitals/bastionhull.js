@@ -47,14 +47,15 @@ export const ENGINES = Object.freeze({ xs: [-7.8, -2.6, 2.6, 7.8], y: -2, mouth:
 
 const SIDES = [1, -1];
 const pair = (name, [x, y, z], [a, b, c], unit, rest, foot) => SIDES.map((s) => ({ name: `${name}-${s > 0 ? 'starboard' : 'port'}`, at: [s * x, y, z], up: [s * a + 0, b, c], unit, rest: s * rest, foot }));
-/** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its barbette is, in its units. */
+/** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its
+ * barbette is, in its units: as far as the hull under the whole of its rim, which falls away fast under one on a slope (tests/gunseats.test.js). */
 export const GUNS = Object.freeze([
   { name: 'main-fore-1', at: [0, 10.0, -23.8], up: [0, 1, 0], unit: 1.8, rest: 0, foot: 1.4 },
   { name: 'main-fore-2', at: [0, 11.3, -13.4], up: [0, 1, 0], unit: 1.95, rest: 0, foot: 1.4 },
-  { name: 'main-aft', at: [0, 10.5, 37.2], up: [0, 1, 0], unit: 1.65, rest: Math.PI, foot: 1.7 },
-  ...pair('main-shoulder', [9.7, 7.7, 32.6], [0.34, 1, 0], 1.3, -1.25, 1.5),
+  { name: 'main-aft', at: [0, 10.5, 37.2], up: [0, 1, 0], unit: 1.65, rest: Math.PI, foot: 2.5 },
+  ...pair('main-shoulder', [9.7, 7.7, 32.6], [0.34, 1, 0], 1.3, -1.25, 3.8),
   ...pair('main-prong', [6.9, 6.7, -32.0], [0, 1, 0], 1.45, 0, 1.2),
-  ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 0.9),
+  ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 1.8),
 ]);
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /**

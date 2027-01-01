@@ -115,7 +115,7 @@ export const ENGINES = { xs: [-6.2, 0, 6.2], y: 0, mouth: 45, radius: 2.35 };
 
 const SIDES = [1, -1];
 const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0 }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on })));
-const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot: 1.4, spare: 1.5 });
+const main = (name, s, x, z, rest, unit, off = 0.75, foot = 1.4) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot, spare: 1.5 });
 /**
  * Its main batteries (as the Bastion's, bastionhull.js GUNS), one on the crown of each of its fore shells, a pair on the after one,
  * two under its keel. The fore one of those stands on the first shell under the hull, not at the drawing's (0, -8.4), where no
@@ -124,7 +124,7 @@ const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z,
 export const GUNS = [
   main('main-fore', OVER[0], 0, -15.5, 0, 2.05), main('main-waist', OVER[1], 0, 0.4, 0, 2.05),
   main('main-keel-1', UNDER[0], 0, -16.4, 0, 2.05), main('main-keel-2', UNDER[2], 0, 21.6, Math.PI, 2.05, 1.15),
-  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 5.8, 29.2, Math.PI, 1.72)),
+  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 5.8, 29.2, Math.PI, 1.72, 0.75, 3.6)),
 ];
 
 const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
