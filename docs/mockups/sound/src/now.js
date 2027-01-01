@@ -3,8 +3,8 @@
 // game's sounds through it too, and another checkout's (`make`, its createAudio).
 import { createAudio } from '../../../../src/audio/audio.js';
 
-/** The game's sound on `ctx`, out to `destination`: `call(t, name, ...args)` plays its sound `name` at `t`. */
-export function createNow(ctx, destination, make = createAudio) {
+/** The game's sound on `ctx`, out to `destination`, `packs` its recorded music (src/audio/packs.js; none, the band plays calm flight too): `call(t, name, ...args)` plays its sound `name` at `t`. */
+export function createNow(ctx, destination, make = createAudio, packs = undefined) {
   let clock = 0, tick = null;
   const loops = [], done = async () => {};
   const mine = { destination, state: 'running', resume: done, suspend: done, close: done };
@@ -14,7 +14,7 @@ export function createNow(ctx, destination, make = createAudio) {
     if (typeof ctx[name] !== 'function') return ctx[name];
     return (...args) => { const n = ctx[name](...args); if (typeof n?.stop === 'function') loops.push(n); return n; };
   } });
-  const audio = make(function Facade() { return facade; }, { volume: { music: 1, effects: 1, off: false }, every: (fn) => { tick = fn; return () => { tick = null; }; } });
+  const audio = make(function Facade() { return facade; }, { packs, volume: { music: 1, effects: 1, off: false }, every: (fn) => { tick = fn; return () => { tick = null; }; } });
   audio.resume();
   return {
     call(t, name, ...args) { clock = t; audio[name](...args); },

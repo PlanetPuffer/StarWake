@@ -205,6 +205,23 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   assert.equal(of(next.file), 1);
 });
 
+test('a game without its music folder asks once in all; one pack that is not there is not asked for again, the others are', async () => {
+  const fly = async (there) => {
+    const asked = [], packs = createPacks(async (file) => { asked.push(file); return there(file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : { ok: false, status: 404 }; });
+    for (let n = 0; n < 9; n++) {
+      packs.turn(CALM[n % 4], CALM[(n + 1) % 4]);
+      packs.fetch();
+      for (let i = 0; i < 3; i++) await new Promise((r) => { setImmediate(r); });
+      assert.equal(packs.of(CALM[n % 4]) !== null, there(CALM[n % 4].file));
+      assert.ok(!packs.coming(CALM[n % 4]), 'waited for');
+    }
+    return asked;
+  };
+  assert.equal((await fly(() => false)).length, 1);
+  const lacks = CALM[2].file, asked = await fly((file) => file !== lacks);
+  assert.equal(asked.filter((file) => file === lacks).length, 1);
+});
+
 test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));

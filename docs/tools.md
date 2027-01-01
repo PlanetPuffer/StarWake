@@ -329,10 +329,12 @@ whole. Each tool's own header says more.
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmturns,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the others are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
-  what the music does (see that file).
+  what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. Each scene prints second by second what music the game plays.
+- `npm run music <name> -- --notes <folder> [--rate 64] [--work <folder>]`: makes one pack of recorded music from its score in `scripts/music/` and puts it in `music/`
+  in place of the last; then name the new file in `src/audio/turns.js`. Needs ffmpeg and the recorded notes, which are not in the repository (`scripts/music/notes.json` lists those used).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

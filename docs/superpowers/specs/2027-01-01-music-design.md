@@ -1,7 +1,8 @@
 # The new music in the game
 
-**A design of 1 January 2027; nothing of it is built.** The samples are on branches `space-music`, `theme-styles`, `music-run` and
-`communion-music`, under `docs/mockups/`. Each line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
+**A design of 1 January 2027. Built so far, on branch `music-calm`: the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
+between a calm piece and the band). Everything else is still to build, and the band plays it. Where a part says **(Built)**, it says what the game does. The samples are on branches `space-music`, `theme-styles`, `music-run` and
+`communion-music`, under `docs/mockups/`. Each other line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
 **(Proposed)** new here and free to change. A mark on a heading holds for all under it.
 
 ## 1. What the owner asked (Owner)
@@ -47,13 +48,17 @@ The game's sound module alone in headless Chrome, the calm pack played for 40 to
 | Every later task of the music | 3 ms at most | 8 ms |
 | Main thread | 6.6 ms a second, about 1.2 of it the measurement's own collecting of memory and 0.5 the building of the sound; 7.1 to 7.3 with the band's calm music | 0.1 ms a frame, 6 a second |
 | Unpacked music in memory, at most | 18.7 MB, 14 to 17 pieces | 48 MB |
+| The same in the built game, a count in each of five sectors with four jumps between | 7.7 to 15.9 MB, 5 to 9 pieces; packed 4.3 MB at most, three packs | 48 MB; 8 MB |
 | Audio thread | 22.7 to 23.8 ms a second; 26.6 to 28.9 with the band's calm music | 1.5% of a core over a scene without music: not measured against silence |
 
 How calm space plays, as built:
 
 - Recorded music comes in after 6 s without a fight; a shorter breather between two waves stays the band's.
-- A pack still on its way is waited for 4 s in silence, or under what plays already. After that this stretch of calm flight is the band's. So is every stretch with a pack
-  missing or broken, and a game opened from a file.
+- The sector's pack is fetched, and once it is here the next sector's, while this one is flown: at a jump nothing has to be waited for. Kept are the packs of the last sector, this one and the next.
+  With music at 0, or the sound off, nothing is fetched.
+- A pack still on its way is waited for 4 s in silence, or under what plays already. After that this stretch of calm flight is the band's. So is every stretch with a pack missing or broken.
+- **Without the folder `music/` the band plays calm space,** as it plays everything else. If the first answers of all are "not there" (404), nothing more is asked for; one pack alone that is not there is not
+  asked for again. The browser writes a line in its console for each such answer. A page opened from a file asks for nothing.
 - A pause takes the music 9 dB down and under a 900 Hz lowpass within 0.4 s, and it goes on; with music at 0 the sound sleeps. The settings page, a hidden tab and the sound
   turned off fade in 0.3 s, then the sound sleeps.
 - Near is under 700 units from the skin of a planet, the dead ship or a giant ship, and ends past 900; only in calm flight or at the open gate, never on a planet's ground.
@@ -80,9 +85,9 @@ first two packs at 48, 64 and 96 kbit/s settles the rate before the rest are mad
 
 ### One file or not
 
-Today the game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and gets a folder `music/` beside it. **Without the folder the game plays on, with effects and no music**, and says so once in
-the console. `npm run serve` and any static server give it; opened straight from disk the page cannot fetch, so it has no music there. README's "One file, no assets" is rewritten by build 1: it will no longer be true.
+**(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
+So the page stays one file and has a folder `music/` beside it, 5.8 MB with the four calm pieces. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
 
@@ -144,7 +149,7 @@ the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | 
 
 ## 5. Taking turns
 
-**Calm (Owner: all four, alternating; the exact rule Proposed).**
+**Calm (Built; Owner: all four, alternating).** The bag is the run's: shuffled from its seed, new with each run.
 
 1. The game keeps a **bag** of five cards: the Bloom's tune twice, the synth theme's, the title's and the piano's once each. So the Bloom's is the commonest.
 2. Entering a sector draws the next card. A planet, a fight or a pause in that sector does not draw.
@@ -309,7 +314,7 @@ Communion is a piece of its own, as in the sample **(Plan told)**. Its rule for 
 **The last fight (Owner: "mind blowing (like mind breaking)"; the shape Proposed).** One piece of about 90 s in four layers that loops from its second part. The main theme and the Bloom's tune are played at once and fight for the same notes; each part of the fight hands the theme to more players; the Bloom's layers bend
 pitch and lose their beat while the drums never do. At the end the two tunes fit, for the first time, on one chord. It gets a sample of its own for the owner before it is built.
 
-## 11. Limits (Proposed)
+## 11. Limits (Proposed; calm space measured)
 
 | What | Limit |
 |---|---|

@@ -2,16 +2,25 @@
 // (docs/mockups/sound/src/now.js over src/audio/audio.js) and handed back as a WAV.
 import { createRender } from '../../docs/mockups/sound/src/render.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
+import { createPacks } from '../../src/audio/packs.js';
 import { createRng } from '../../src/core/rng.js';
 
-export function install(entries) {
+/** `music`: the packs of recorded music, by file, in base64. */
+export function install(entries, music) {
+  const packs = createPacks(async (file) => new Response(Uint8Array.from(atob(music[file]), (c) => c.charCodeAt(0))));
+  const unpacking = []; // what a render has to wait for, which the game does not
   const items = entries.map((e, i) => ({
     id: i,
-    build: (h) => ({ length: e.length, cues: e.cues.map(([at, method, ...args]) => [at, (t) => h.now.call(t, method, ...args)]), run: e.music && ((until) => h.now.music(until)) }),
+    build: (h) => ({
+      length: e.length, cues: e.cues.map(([at, method, ...args]) => [at, (t) => h.now(e.recorded).call(t, method, ...args)]),
+      run: e.music && ((until) => { h.now(e.recorded).music(until); return Promise.allSettled(unpacking.splice(0)); }),
+    }),
   }));
   const render = createRender(items, (ctx, destination) => {
     let now = null;
-    return { get now() { return (now ??= createNow(ctx, destination)); } };
+    const unpack = ctx.decodeAudioData.bind(ctx);
+    ctx.decodeAudioData = (bytes) => { const piece = unpack(bytes); unpacking.push(piece); return piece; };
+    return { now: (withPacks) => (now ??= createNow(ctx, destination, undefined, withPacks ? packs : undefined)) };
   });
   const sounds = [];
   globalThis.soundLibrary = {

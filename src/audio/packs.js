@@ -4,21 +4,28 @@ import { readPack } from './pack.js';
 
 const fromPage = (file) => fetch(new URL(`music/${file}`, document.baseURI));
 
-/** The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is no page to fetch from. One that fails is broken, without a word, until the next `turn`. */
-export function createPacks(get = globalThis.document ? fromPage : null) {
+/**
+ * The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is nowhere to fetch from: no page, or one opened from a file. One that fails is
+ * broken, without a word, until the next `turn`; one that is not there (404) for good, and if that is the first answer of all, there is no music folder and nothing more is asked for.
+ */
+export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null) {
   const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
   let before = null, here = null, next = null; // the files of the last sector's piece, which may still be heard, of this one's and the next one's
+  const missing = new Set(); // files that are not there
+  let came = false; // whether any pack has
   const ask = async (file, own) => {
     try {
       const answer = await get(file);
+      if (answer.status === 404) missing.add(file);
       if (answer.ok) own.pack = readPack(await answer.arrayBuffer());
+      came ||= answer.ok;
     } catch { /* broken */ }
     own.coming = false;
     if (kept.get(file) === own && file === here) want(next); // it had the line to itself
   };
   /** Has the pack `file` fetched, if it has not been asked for. */
   function want(file) {
-    if (!get || kept.has(file)) return;
+    if (!get || kept.has(file) || missing.has(file) || (missing.size > 0 && !came)) return;
     const own = { coming: true, pack: null };
     kept.set(file, own);
     ask(file, own);
