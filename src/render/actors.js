@@ -91,7 +91,7 @@ import { easeFlame, flameLength } from './flames.js';
 
 const ROCK_NEAR = 3; // units off a rock's sphere a hit is still on it: a bolt stops a little short
 const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
-const SAP_BURST = 2 * GUARD_BORE;           // units: how wide a sky guard's flak bursts, no wider than the bore it left
+const SAP_BURST = 2 * GUARD_BORE;           // units: how wide the puff of a sky guard's flak is, no wider than the bore it left
 const LANDED = new Set(['shellpod', 'bell', 'bulwark', 'digger', 'skyguard']); // the Bloom's on your base's ground: drawn all together (bloomarmy.js)
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
@@ -1016,7 +1016,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       case 'burst':
         if (ev.kind === 'acid' || ev.kind === 'strike') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
-        else if (ev.sap) effects.dartBurst(ev.pos, SAP_BURST);
+        else if (ev.sap) effects.flakBurst(ev.pos, SAP_BURST, ev.radius);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
         else if (ev.quake) { // a great walker's salvo coming down together
           ordnance.greatBurst(ev.pos, ev.radius);

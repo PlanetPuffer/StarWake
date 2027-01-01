@@ -21,7 +21,7 @@ const SPARKS = 96, SPARKED = 0.007, SPRAY = 6;      // sparks in the air at once
 const PRESSES = 1, IN = 6, ROCKS = 0.05;            // units it works itself deeper into what it drills, over so many s; radians it rocks as its blades catch
 const LIES = 40, GONE = 5;                   // s its blades lie where they fell, then sink away over
 const LEANS = 0.42;                          // radians at most, into a turn
-const SPARK = new THREE.Color(2.4, 1.05, 0.2), TIP = 1.09, EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12); // (TIP: how far round its ring from where a blade starts its chisel stands, in blades; ENDS: how many lines at once are lit from below at their ends, two are out at most)
+const SPARK = new THREE.Color(2.4, 1.05, 0.2), TIP = 1.09, EARTH = new THREE.Color(0x876b4b), DUST = new THREE.Color(0x8d7d66), GLOW = new THREE.Color(0.42, 1.1, 0.12); // (TIP: how far round its ring from where a blade starts its chisel stands, in blades)
 const { clamp, smoothstep, lerp } = THREE.MathUtils, { sin, cos, abs, min, max, PI } = Math, TURN = (2 * PI) / BLADES;
 const rand = (i, n) => { const x = sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
 

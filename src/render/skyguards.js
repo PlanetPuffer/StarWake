@@ -1,7 +1,7 @@
 // The Bloom's sky guards on your base's ground as they are seen: each rolls on its drum, turned by the ground it has covered; opens the drum's three shells into the earth about it to stand and fire; its gun follows
 // what it aims at; and lost, its light goes out and it comes apart where it stood. Drawn with the soldiers (bloomarmy.js), as they are.
 //
-// What it reads of a ship's `guard`: `phase`, 'goes', 'plants' (PLANTS s), 'stands' or 'lifts' (LIFTS s), and `t`, s into that; `aim` { yaw, pitch }, in the world; `fires`, when its next shot is due, or null, and
+// What it reads of a ship's `guard`: `phase`, 'goes', 'plants' (RULES.plants s), 'stands' or 'lifts' (RULES.lifts s), and `t`, s into that; `aim` { yaw, pitch }, in the world; `fires`, when its next shot is due, or null, and
 // `fired`, when its last was (sim.time), and whether that is the `heavy` kind; `stunned`.
 import * as THREE from 'three';
 import { GUARD_AXLE, GUARD_BORE, GUARD_BORNE, GUARD_CORE, GUARD_DRUM, GUARD_MOUTH, GUARD_SHELL, GUARD_WIDE, SKYGUARD } from '../gen/shipkit/skyguard.js';
@@ -11,8 +11,8 @@ import { ENDS, earthMaterial, lumps, sodShape } from './diggers.js';
 
 /** Drawn at once, the dead among them. */
 export const MOST = 6;
-/** s it takes to plant itself and to lift again; s the light gathers in its bore before a shot. */
-export const PLANTS = 1.2, LIFTS = 1, GATHERS = 0.8;
+/** s the light gathers in its bore before a shot. */
+export const GATHERS = 0.8;
 /** How far its shells bite into the ground they open on (units). */
 export const BITES = 0.5;
 /** Units from the eye past which it is drawn in fewer faces; one drawn so stays so till it is this share nearer. */
@@ -129,7 +129,7 @@ export function createSkyguardView(sim, group, { herd, coat, lies, under, effect
   /** Alive: how it goes and stands, into `st.at` and `st.turn`. */
   function lives(st, b, yaw, dt, now) {
     const ship = b.ship, guard = ship.skyguard, phase = guard.phase, t = guard.t, aim = guard.aim, was = st.open, at = meshOf(ship)?.position ?? ship.flight.position;
-    st.open = phase === 'plants' ? clamp(t / PLANTS, 0, 1) : phase === 'stands' ? 1 : phase === 'lifts' ? 1 - clamp(t / LIFTS, 0, 1) : 0;
+    st.open = phase === 'plants' ? clamp(t / RULES.plants, 0, 1) : phase === 'stands' ? 1 : phase === 'lifts' ? 1 - clamp(t / RULES.lifts, 0, 1) : 0;
     st.up = b.climbs > 0 ? max(0, at.y - high(at.x, at.z) - RULES.over) : 0;
     const goes = st.open === 0 && was === 0;
     if (goes) { // what it turns is the ground it covers; what of its way is aside is a turn's, not a roll's

@@ -188,6 +188,7 @@ const POD_FLASH = SAP_FLASH.clone().multiplyScalar(0.8);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
+const FLAK_DROPS = 14, FLAK_LIFE = 0.6, FLAK_DRAG = 4; // a sky guard's burst: its drops go out fast and hang at its harm's edge as they fade
 const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _low = new THREE.Vector3();
@@ -673,6 +674,15 @@ export function createEffects(scene) {
       light.spawn(p, 0, 0, 0, SAP_FLASH, wide * 0.7, 0.45, 0);
       burst(light, p, 16, wide * 1.6, SAP, wide * 0.1, 0.4, 4);
       burst(smoke, p, 4, wide * 0.25, GREY_SMOKES, wide * 0.24, 0.55, 2, 0, 1.4);
+    },
+    /** A sky guard's flak going off: a puff `wide` across, and tiny drops out of it as far as it hurts, `reach`. */
+    flakBurst(p, wide, reach) {
+      this.dartBurst(p, wide);
+      const speed = (reach * FLAK_DRAG) / (1 - Math.exp(-FLAK_DRAG * FLAK_LIFE));
+      for (let k = 0; k < FLAK_DROPS; k++) {
+        _spray.randomDirection();
+        light.spawn(p, _spray.x * speed, _spray.y * speed, _spray.z * speed, ACID, 0.6, FLAK_LIFE, FLAK_DRAG);
+      }
     },
     /** A pod of the Bloom's shot apart, `long` its length: no wider than the pod and gone at once, its pieces are what is seen. */
     podBurst(p, long) {
