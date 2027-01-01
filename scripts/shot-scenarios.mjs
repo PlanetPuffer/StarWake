@@ -5426,6 +5426,43 @@ export const SCENARIOS = {
       ['05-from-your-seat', '', 3],
     ], 'Tab+F4')],
   },
+  // (Both flown as the Hegemony: a Compact pilot is no foe of the Compact's destroyer, and it turns nothing of theirs.)
+  'destroyer-turnback': {
+    describe: "the Compact's destroyer turning a missile of yours back (add --sheet): its dish folded, half turned to your missile, fully on it, the missile coming about, and from your seat on its way back, warned of",
+    steps: () => [...launchRun('hegemony', 1), ...DESTROYER_FLIES([
+      ['01-dish-folded', 'c.attacks.rest = 999; c.attacks.turnback.wait = 999; put(0, 60, -2500)', 1, [55, 55, -40], [0, 10, -13]],
+      ['02-dish-stands', 'put(0, 60, -480)', 2.5, [55, 55, -40], [0, 10, -13]],
+      // A missile of yours off its right side, flying in at it: as if loosed by you from there.
+      ['03-half-turned', `c.attacks.turnback.wait = 0; {
+        const pos = new V(440, 20, 0).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+        __d.shot = sim.ordnance.spawn({ kind: 'missile', pos, vel: c.flight.position.clone().sub(pos).setLength(145), speed: 145, turnRate: 2, life: 8, damage: 40, target: c, targetId: c.id, owner: 'player', source: sim.player.id, side: sim.player.side });
+      }`, "c.attacks.turnback.phase === 'lights' && c.attacks.turnback.t < 1.08", [55, 55, -40], [0, 10, -13]],
+      ['04-on-it', '', "c.attacks.turnback.t < 0.1", [55, 55, -40], [0, 10, -13]],
+      ['05-dish-and-missile', '', 0.02, [130, 230, 90], [130, 0, -15], 65],
+      ['06-coming-about', '', "__d.shot.turned && c.attacks.turnback.wait < 19.4", [130, 230, 90], [130, 0, -15], 65],
+      ['07-from-your-seat', "document.getElementById('hud').style.display = ''", 0.5],
+      ['08-nearly-on-you', '', 0.8],
+    ], 'Tab+F4')],
+  },
+  'destroyer-jam': {
+    describe: "the Compact's destroyer jamming your radar (add --sheet): your screen at 700 from it with its dish standing, the radar alone at 3 times its size at two moments of the snow 0.5 s apart, then the dish shot off",
+    steps: () => {
+      const SHOTS = (moments) => DESTROYER_FLIES(moments, 'Tab+F4').slice(DESTROYER_FLIES([], 'Tab+F4').length);
+      // The radar at 3 times its size, its snow held `at` ms into its own animation.
+      const RADAR = (name, at) => [{ call: `(() => {
+        const r = document.querySelector('.radar');
+        r.style.width ||= 3 * r.getBoundingClientRect().width + 'px';
+        for (const a of document.querySelector('.radar-snow').getAnimations({ subtree: true })) { a.pause(); a.currentTime = ${at}; }
+        return '${name}';
+      })()` }, { shot: name, of: '.radar' }];
+      const SMALL = { call: "(() => { document.querySelector('.radar').style.width = ''; for (const a of document.querySelector('.radar-snow').getAnimations({ subtree: true })) a.play(); return 'small'; })()" };
+      return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([
+        ['01-jammed', "document.getElementById('hud').style.display = ''; c.attacks.rest = 0; c.attacks.last = 'breach'; c.attacks.turnback.wait = 999; put(0, 80, -700)", "(__d.up ||= c.attacks.salvo.phase === 'lifts') && c.attacks.salvo.phase !== 'lifts' && (__d.out = (__d.out ?? 0) + 1) > 90"],
+      ], 'Tab+F4'), ...RADAR('02-radar-jammed', 3000), ...RADAR('03-radar-jammed-half-a-second-on', 3500), SMALL,
+      ...SHOTS([['04-dish-shot-off', "hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 0.15]]),
+      ...RADAR('05-radar-clear', 0), SMALL];
+    },
+  },
   'destroyer-salvo': {
     describe: "the Compact's destroyer as its debug key brings it into a fight (Tab+F4; add --sheet): coming on, its hatches lifting, its eight missiles going up and on their way, its dish and an engine shot off, and its end",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
