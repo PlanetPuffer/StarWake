@@ -48,8 +48,8 @@ All *(Proposed)* but the counts, which are the owner's.
 |---|---|---|---|
 | Ordinary sectors in a navy's space, with a wave in space; planet skies high enough for it; never in a ground fight | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 7 of its wave's weight, gunboats and frigates first |
 | Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
-| Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 7 of weight |
-| Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | your capital's `BATTLE_ESCORT` pair |
+| Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 14 of weight each (`DESTROYER_WEIGHT.theirs`) |
+| Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | your capital's `BATTLE_ESCORT` pair. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
 | An attack on your base, the ships above | sector 7 | 1 | the heavies of one group (`baseraiders.js`, `HEAVIES`) |
 
 - **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.
@@ -317,25 +317,17 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **To measure it:** `tests/tools/destroyerwar.mjs`, the same seeds with them and without.
 
 **Rulings as it was built**
-- "Later ships" are a side's reserve, which its bays send out all battle long. It has no waves with times of their own. So each later destroyer takes 7 of the reserve's weight and jumps in at its station, the second at 45 s, the third at 120 s. Battles last some 6 to 8 minutes, so nearly all see all of them.
+- "Later ships" are a side's reserve, which its bays send out all battle long. It has no waves with times of their own. So each later destroyer takes some of the reserve's weight and jumps in at its station, the second at 45 s, the third at 120 s. Battles last some 6 to 8 minutes, so nearly all see all of them.
+- **What leaves the reserve** (70 to 74 of weight, 60 ships): for the rival's second, 14 of weight: 4 frigates, 4 gunboats, 2 darts; for its third 14 more: a gunboat and 12 darts, for no more heavy ones may go. For your second, 1: two frigates, and a dart comes in. A frigate weighs 1, like a dart. In waves the weight stays 7 (section 2).
 - **Where they fight** (`STATION` in `battle.js`): a destroyer leads out ahead of its fleet. Its station is 850 off its capital's middle, a third of the way to the other capital and the rest over that way (the first, and the third 300 beside it) or under it (the second). A capital's turrets reach 500 from where each stands, so whoever fights one there is out of both capitals' turrets. It jumps in there, or at the nearest clear spot: no rock, hull or body, and no ship within 180. It follows its mark up to 100 off its station; 200 off, as the station moves with the capitals, it goes back to within 50; with nobody to fight its nose is on the enemy's capital. Before, each jumped in 400 off its capital and stayed 400 to 630 off it, under its turrets.
 - The third attack of every three that can harm a part is the one for the capital. With no part in its sight, that turn waits for one.
 - A great missile's way is judged from the point where it turns in, not from the ship's middle. This holds for a lone one too.
 - No Bloom fleet battle exists to bring one to. Its count is 0.
 
-**Measured** (`destroyerwar.mjs`, an average hand, 48 seeds a row)
+**Measured:** see "Why they made battles harder" under the next heading.
 
-| Sector, you fly for | Won with / without | Minutes with / without | Your harm a minute, with / without | Theirs of your harm / the ships' / the parts' | Yours lived (s, mean) | The rival's lived (s, mean) |
-|---|---|---|---|---|---|---|
-| 8, Compact | 17 / 22 of 48 | 6.9 / 6.9 | 82 / 83 | 2.7% / 9.7% / 0.4% | 391 | 24, 16 |
-| 8, Hegemony | 26 / 30 | 7.3 / 7.3 | 135 / 119 | 6.5% / 8.1% / 0.3% | 100 | 37, 87 |
-| 10, Compact | 25 / 19 | 6.5 / 6.7 | 105 / 105 | 3.2% / 16.7% / 0.6% | 379, 341 | 27, 19, 38 |
-| 10, Hegemony | 10 / 22 | 6.8 / 7.4 | 228 / 169 | 8.4% / 12.6% / 0.7% | 102, 130 | 37, 99, 99 |
-
-**What stands out** (no figure was changed for it)
-- **Flying for the Hegemony in sector 10 gets harder:** 10 won of 48 against 22, and a third more harm to you. The cause is below ("Why sector 10 is harder for the Hegemony"). To settle before the switch goes on.
-- **The rival's die fast,** its Hegemony ones in 16 to 38 s, its first Compact one in 37: you, your squad and your own destroyer all go for them (six battles in sector 10 looked at by who did the harm). Yours have no pilot and squad on them, and a Compact one outlives some 94 in 100 battles. Build 5 raises both hulls anyway.
-- **They hardly touch the capitals:** 46 to 113 of harm to parts a battle. The great missile seldom arrives: the cruisers burn most of them down.
+- **They hardly touch the capitals:** under 1% of the harm to parts is theirs. The great missile seldom arrives: the cruisers burn most of them down.
+- **The rival's die fast when you go for them;** a Compact one of yours outlives most battles.
 
 ## Built: the hulls and the pay
 
@@ -357,13 +349,21 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 - **Gun by gun** (average hand, 16 seeds, seconds, Hegemony / Compact): pulse 32 / 30, beam carbine 31 / 28, arc caster 70 / 63, scatter gun 15 / 21, needlegun 26 / 33, rail 34 / 39, ricochet 40 / 48, mass driver 39 / 49, acid sprayer 23 / 21. The arc caster alone is far slower.
 - **Explosives alone**, no gun: there is no explosive gun, and a second weapon waits for its charges. A good hand needs 52 s (mines) to 148 s (flak) against the Hegemony's, 94 to 170 against the Compact's, and never does it with the swarm; an average one does it with mines only.
 
-**Why they made battles harder, and what was done** (96 seeds a row, the average hand; `destroyerwar.mjs`; won, minutes and harm to you a minute, each with / without them)
+**Why they made battles harder, and what was done** (the same 96 seeds in every cell, the average hand; `destroyerwar.mjs`; battles won, their minutes, harm to you a minute)
 
-@TABLE@
+| Sector, you fly for | Without: won, min, harm | Before: won, min, harm | Stations, weight 7 for all | Stations, 4 of yours, 11 of theirs | **As it is:** 1 of yours, 14 of theirs | Chance of so big a gap by luck |
+|---|---|---|---|---|---|---|
+| 8, Compact | 45, 6.7, 89 | 32, 7.1, 83 | 37, 7.0, 85 | 31, 7.1, 86 | **31, 6.9, 83** | 0.02 |
+| 8, Hegemony | 59, 7.2, 131 | 42, 7.1, 178 | 62, 7.2, 133 | 60, 7.5, 126 | **60, 7.5, 126** | 1 |
+| 10, Compact | 36, 6.7, 105 | 29, 6.6, 99 | 26, 6.7, 103 | 29, 7.0, 97 | **35, 6.7, 99** | 1 |
+| 10, Hegemony | 46, 7.3, 164 | 14, 6.7, 265 | 30, 7.1, 159 | 39, 7.6, 152 | **42, 7.5, 145** | 0.61 |
+
+- **The aim** (harm and length at most 10% above, no fewer wins than chance gives) is met in three rows. **In sector 8 the Compact's wins miss it.**
+- **That miss is your own destroyer, standing in for your gunboat and frigate:** with yours alone 32 won of 96, with the rival's alone 47, without any 45. Harm to you is no higher. No reserve weight touches it, as your first takes none. Not tried: your gunboat and frigate, or the frigate alone, come beside it.
 
 - **Before, they kept you under their capital's guns.** Flying for the Hegemony in sector 10 those turrets did 97 a minute to you with them and 56 without. With one of the rival's alive they did 118 to 135, with none 46 to 51.
 - **An earlier reading here was wrong:** what was counted as the rival capital's own harm was its named pilots'. Theirs went up too (79 against 38). The destroyers' own fire was 27, and their drones' 3.
-- **Out at their stations** (section 3) that is gone: 60 from the turrets against 56, 35 from the named pilots against 38. Battles were as long as without them.
+- **Out at their stations** (section 3) that is gone: 60 from the turrets against 56, 35 from the named pilots against 38.
 - **The field's limit was a fault, but not the cause:** the Compact's drones raised it though they take no room. Mended. The field at its fullest was 95% of its most, once 100%.
 - **How the measured pilot picks:** the average hand turns every 20 s from the nearest open part of a capital or cruiser to the nearest ship, whatever its kind, and back. It does not look for a destroyer or avoid one, but a tough one near stays the nearest for long. A person would be drawn the same way, but can also lead it off or leave it.
 
