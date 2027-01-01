@@ -38,9 +38,12 @@ for (const side of SIDES) {
   });
 
   test(`what is shot off the ${side}'s burns, and mended it is there again`, () => {
-    const { all, ship } = stand(side), shown = () => JSON.stringify(ship.hull.material.uniforms, (k, v) => (v?.isTexture ? null : v)), whole = shown();
+    const { all, ship } = stand(side);
+    ship.pose();
+    const shown = () => JSON.stringify(ship.hull.material.userData.u, (k, v) => (v?.isTexture ? null : k === 'uWound' ? v.value.map((w) => w.w) : v)), whole = shown();
     for (const name of HELD[side]) {
       ship.hurt(name);
+      assert.notEqual(shown(), whole, `${name} is seen to go`);
       assert.ok(ship.fittings[name].gone && ship.fires.length > 0, name);
       ship.mend(name);
       assert.ok(!ship.fittings[name].gone && ship.fires.length === 0, name);
