@@ -60,7 +60,7 @@ All *(Proposed)* but the counts, which are the owner's.
 
 | Sector | Has one | Has two | Took an elite's place (of all sectors; with a bounty) |
 |---|---|---|---|
-| 5 | 40.9% | 0 | 1.0% (4.5%) |
+| 5 | 40.9% | 0 | 6.0% (12.4%) |
 | 6 | 40.0% | 0 | 3.9% (8.0%) |
 | 8 | 61.1% | 14.7% | 20.2% (29.8%) |
 | 9 | 60.5% | 14.8% | 18.6% (27.9%) |
@@ -454,29 +454,47 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | | average | 5% / 4% | 289 / 287 | 165 / 235 | 0.72 (0.50 to 1.00) | 87 s |
 | | good | 62% / 65% | 282 / 281 | 76 / 88 | 1.01 (0.71 to 1.53) | 29 s |
 
-- **Flown at weight 8, the one built:** 200 sectors each (400 for the good hand against the Compact's at 8; the weak one not flown). No hand finds its wave more harmful, as far as its middle figure says; the good hand's ranges still reach over 1.10 against the Hegemony's. Why one more of weight takes the Compact's at 8 from 1.36 to 0.80 is not known: the two ranges do not meet.
+- **Flown at weight 8, the one built:** 200 sectors each, with / without, and the wave's time and harm with one over without and the range each lies in. No wave costs more with one, as far as its middle figure says: 1.00 at the most, for the good hand against the Compact's at 8. (The flights at weight 7 above, and their wide ranges, hold a fault of the tool since mended: its pilot flew with a hull of 100,000, of which a star's flare burns a share, so that one flare could outweigh a hundred fights.)
 
-| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its wave's harm | It stood |
-|---|---|---|---|---|---|---|
-| Hegemony, 5 | average | 66% / 57% | 221 / 219 | 59 / 83 | 0.82 (0.51 to 1.40) | 28 s |
-| | good | 94% / 97% | 216 / 179 | 26 / 44 | 0.82 (0.42 to 1.33) | 8 s |
-| Hegemony, 8 | average | 43% / 38% | 237 / 233 | 93 / 136 | 0.56 (0.40 to 0.71) | 47 s |
-| | good | 93% / 91% | 203 / 207 | 46 / 67 | 0.70 (0.48 to 1.12) | 15 s |
-| Hegemony, 12 | average | 30% / 33% | 246 / 241 | 106 / 198 | 0.53 (0.38 to 0.70) | 56 s |
-| | good | 86% / 82% | 259 / 231 | 52 / 79 | 0.75 (0.46 to 1.21) | 19 s |
-| Compact, 5 | average | 27% / 25% | 293 / 295 | 65 / 114 | 0.60 (0.43 to 0.87) | 39 s |
-| | good | 91% / 87% | 230 / 241 | 31 / 46 | 0.51 (0.39 to 0.69) | 10 s |
-| Compact, 8 | average | 9% / 6% | 304 / 298 | 118 / 176 | 0.67 (0.58 to 0.82) | 54 s |
-| | good | 76% / 74% | 255 / 263 | 55 / 71 | 0.80 (0.62 to 0.98) | 21 s |
-| Compact, 12 | average | 5% / 5% | 308 / 282 | 137 / 225 | 0.74 (0.50 to 1.17) | 64 s |
-| | good | 61% / 65% | 325 / 268 | 65 / 93 | 0.82 (0.65 to 1.03) | 28 s |
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its time | Its harm | It stood |
+|---|---|---|---|---|---|---|---|
+| Hegemony, 5 | average | 68% / 58% | 212 / 217 | 60 / 83 | 0.73 (0.63 to 0.83) | 0.61 (0.49 to 0.75) | 28 s |
+| | good | 98% / 98% | 163 / 174 | 26 / 44 | 0.59 (0.55 to 0.64) | 0.45 (0.37 to 0.53) | 8 s |
+| Hegemony, 8 | average | 45% / 38% | 236 / 233 | 89 / 136 | 0.66 (0.56 to 0.76) | 0.48 (0.36 to 0.58) | 48 s |
+| | good | 94% / 91% | 194 / 205 | 45 / 67 | 0.68 (0.61 to 0.75) | 0.53 (0.42 to 0.62) | 15 s |
+| Hegemony, 12 | average | 30% / 33% | 236 / 241 | 105 / 198 | 0.53 (0.46 to 0.61) | 0.41 (0.34 to 0.47) | 50 s |
+| | good | 90% / 83% | 210 / 213 | 52 / 79 | 0.66 (0.60 to 0.73) | 0.52 (0.45 to 0.61) | 19 s |
+| Compact, 5 | average | 26% / 25% | 290 / 295 | 67 / 114 | 0.59 (0.48 to 0.72) | 0.51 (0.41 to 0.65) | 38 s |
+| | good | 92% / 88% | 215 / 224 | 31 / 46 | 0.66 (0.59 to 0.75) | 0.58 (0.48 to 0.68) | 10 s |
+| Compact, 8 | average | 9% / 6% | 288 / 286 | 123 / 176 | 0.70 (0.61 to 0.82) | 0.70 (0.61 to 0.83) | 54 s |
+| | good | 74% / 75% | 256 / 247 | 56 / 70 | 0.81 (0.73 to 0.90) | 1.00 (0.87 to 1.10) | 19 s |
+| Compact, 12 | average | 4% / 5% | 296 / 280 | 135 / 225 | 0.60 (0.51 to 0.71) | 0.62 (0.50 to 0.78) | 65 s |
+| | good | 65% / 66% | 259 / 251 | 61 / 93 | 0.66 (0.59 to 0.73) | 0.74 (0.65 to 0.86) | 27 s |
 
 **The curve's model does not know of destroyers** *(Ruling)*. `tests/curvekit.js` prices a wave as it was planned before one took its places; only what the sector pays is counted with them, as it is really earned. So the curve bands hold as they did without destroyers, and **they say nothing of them**. What guards a sector with one is flying it: the tables here, and `tests/destroyerborders.test.js`, which holds its wave's harm and time to at most 1.10 of the same wave without one.
 
 - **Why not a figure for it in the model.** By its hull the model had a wave with one at 2.4 to 3.4 times the work; flown it is 0.56 to 0.84 times the time. A figure a navy, fitted to the flights, was tried and is gone: set in the navy's own space it made a border with the Bloom 15% dearer, where the ships it replaces are lighter, and squadron sectors cheaper, and 115 of the 1,688 checks failed on that alone.
 - **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much.
 
-FLOWN_BORDERS
+**Flown where the curve's figures had it wrong:** at a border, and in squadron sectors, at weight 8, 200 sectors each. The middle figure of the harm is 0.99 at the most, so the weight is 8 there too.
+
+| Where, sector | Hand | Won | Harm a minute | Its wave, seconds | Its time | Its harm | It stood |
+|---|---|---|---|---|---|---|---|
+| Compact's border with the Bloom, 8 | average | 29% / 31% | 264 / 255 | 128 / 160 | 0.80 (0.72 to 0.92) | 0.84 (0.73 to 1.02) | 59 s |
+| | good | 88% / 85% | 215 / 214 | 66 / 85 | 0.78 (0.68 to 0.89) | 0.99 (0.87 to 1.12) | 24 s |
+| Compact's border with the Bloom, 12 | average | 16% / 17% | 274 / 275 | 169 / 221 | 0.76 (0.65 to 0.87) | 0.73 (0.62 to 0.91) | 86 s |
+| | good | 77% / 80% | 218 / 233 | 93 / 98 | 0.96 (0.76 to 1.25) | 0.87 (0.66 to 1.12) | 34 s |
+| Hegemony's border with the Bloom, 8 | average | 51% / 51% | 213 / 221 | 111 / 136 | 0.82 (0.71 to 0.92) | 0.65 (0.55 to 0.76) | 51 s |
+| | good | 93% / 90% | 199 / 211 | 59 / 71 | 0.83 (0.72 to 0.95) | 0.79 (0.65 to 0.95) | 15 s |
+| Border between the navies, 8 | average | 38% / 39% | 218 / 219 | 109 / 154 | 0.71 (0.60 to 0.82) | 0.73 (0.60 to 0.86) | 61 s |
+| | good | 92% / 92% | 199 / 192 | 48 / 66 | 0.73 (0.67 to 0.80) | 0.85 (0.75 to 0.98) | 19 s |
+| Hegemony, squadron of 3, 10 | average | 84% / 83% | 181 / 189 | 58 / 69 | 0.84 (0.78 to 0.90) | 0.68 (0.61 to 0.78) | 24 s |
+| | good | 100% / 99% | 144 / 157 | 40 / 53 | 0.74 (0.71 to 0.78) | 0.63 (0.53 to 0.75) | 11 s |
+| Compact, squadron of 3, 10 | average | 55% / 60% | 243 / 235 | 67 / 83 | 0.81 (0.72 to 0.90) | 0.85 (0.73 to 1.01) | 30 s |
+| | good | 93% / 95% | 194 / 188 | 48 / 60 | 0.79 (0.64 to 0.99) | 0.76 (0.62 to 0.92) | 18 s |
+
+- **Its worst waves are gentler, its usual ones not always.** The harm above is the sum over all waves, which the long ones lead. With each wave counted for a hull and shield's worth (300) at the most, the Compact's at 8 is at 0.99 to 1.17 of the wave without, and beside the Bloom at 1.11 to 1.44 (four sets of 80 pairs); the Hegemony's stays under 0.81. As many sectors are won with one as without.
+- **The standing test** (`destroyerborders.test.js`) flies 80 pairs in each of three spaces in some 90 s. Over four sets of seeds the harm is 0.55 to 0.67 for the Hegemony's, 0.72 to 1.06 for the Compact's and 0.78 to 1.08 beside the Bloom. With a destroyer of double harm the set it flies gives 1.13 and 1.33 for the last two, and fails; two of the three other sets would not. The Hegemony's comes to 0.81 and passes there, but `destroyersectorfights.test.js` holds what it lands a second within 15%.
 
 **The base bands with it on.** An assault in space on a full base, average hand, 64 fights at each of sectors 8 and 12: won 97% and 98%, and 100% without a destroyer.
 

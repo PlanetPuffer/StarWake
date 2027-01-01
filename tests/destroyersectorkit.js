@@ -1,5 +1,5 @@
 // A boss-less sector of a navy's, flown to its end by one scripted pilot (destroyerduel.js PILOTS), as it is or without its destroyers (src/sim/destroyerwaves.js): what it costs, wave by wave.
-// For tests/destroyersectorfights.test.js and tests/tools/destroyersectors.mjs.
+// For tests/destroyerborders, destroyersectorfights and destroyersectors.test.js, and tests/tools/destroyersectors.mjs.
 import { Vector3 } from 'three';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';

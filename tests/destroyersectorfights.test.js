@@ -1,5 +1,5 @@
 // What a navy's destroyer is worth to those who meet it in an ordinary sector (docs/superpowers/specs/2026-12-31-destroyers-design.md 3 and its build 5): how far apart the kinds of gun
-// stand in breaking it, that one who sits off does worse than one who fights with the same hand, and that what curvekit.js takes its harm for is what it does. Measured over more in tools/destroyersectors.mjs.
+// stand in breaking it, that one who sits off does worse than one who fights with the same hand, and that the harm curvekit.js has for it, which its weight is checked by (waveweight.test.js), is what it does. Measured over more in tools/destroyersectors.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESTROYER_HARM } from './curvekit.js';
@@ -23,7 +23,7 @@ for (const navy of NAVIES) test(`${navy}: every kind of gun breaks it within 40 
   for (const [kind, s] of Object.entries(took)) assert.ok(s <= 40 && best / s >= NO_WORSE[navy], `${kind} ${s.toFixed(1)} s, the best ${best.toFixed(1)}`);
 });
 
-for (const navy of NAVIES) test(`${navy}: what it lands a second on an average hand is what the curve takes it for`, () => {
+for (const navy of NAVIES) test(`${navy}: what it lands a second on an average hand is the harm its weight is checked by`, () => {
   const fights = upTo(12).map((seed) => duel({ navy, seed, drones: true })), is = fights.reduce((a, f) => a + f.lost, 0) / fights.reduce((a, f) => a + f.t, 0) / difficulty(8).damage;
   assert.ok(Math.abs(is / DESTROYER_HARM[navy] - 1) <= 0.15, `${is.toFixed(2)}, held for ${DESTROYER_HARM[navy]}`);
 });

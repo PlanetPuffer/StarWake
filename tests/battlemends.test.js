@@ -7,7 +7,7 @@ import { allLevels } from '../src/sim/capitalstate.js';
 import { capitalsOf } from './battlekit.js';
 import { flyBattle } from './battlepilots.js';
 
-const SEEDS = [1, 2, 3, 4, 5, 6];
+const SEEDS = [1, 2, 3, 4, 5, 6], PATCHED = 4, MOST = 12; // …the Hegemony's on past those, to MOST, till PATCHED of them had their patches
 // Three patches win by the most: nothing stops them (`fleetwar.mjs --buy elite+bombers+fix-hull+fix-hull+fix-hull`).
 const BUY = ['elite', 'bombers', 'fix-hull', 'fix-hull', 'fix-hull'];
 const RANK = 3; // the rank that opens both
@@ -18,18 +18,19 @@ const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixe
 
 for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony']) {
   test(`two orders and three patches bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
-    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: BUY, way }));
+    const fly = (seed) => flyBattle({ side, seed, rank: RANK, buy: BUY, way }), runs = SEEDS.map(fly), patched = () => runs.filter((r) => r.mended === 3);
+    if (side === 'hegemony') for (let seed = SEEDS.length + 1; patched().length < PATCHED && seed <= MOST; seed++) runs.push(fly(seed));
     t.diagnostic(runs.map(said).join('; '));
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
     for (const r of runs) assert.equal(r.away, 2, 'both got out');
     // Patches are sold once something of yours is broken that crews mend: all three of them then, and none where nothing is, as the Meridian while
     // its Vigil burns the missiles fired at it, or some battles where a destroyer covers it. What patches can do is held flying for the Hegemony, over the battles that had them.
-    for (const r of runs) assert.ok(r.mended === 3 || sound(r), `${said(r)}, though something broke`);
+    for (const r of runs) assert.ok(r.mended === 3 || (r.mended === 0 && sound(r)), `${said(r)}, though something broke`);
     if (side === 'hegemony') {
-      const patched = runs.filter((r) => r.mended === 3);
-      assert.ok(patched.length >= 3, 'patches bought');
-      assert.ok(mean(patched.map((r) => r.margin)) <= 0.25, `mean margin with patches ${mean(patched.map((r) => r.margin)).toFixed(3)}`);
+      const held = mean(patched().map((r) => r.margin));
+      assert.ok(patched().length >= PATCHED, 'patches bought');
+      assert.ok(held <= 0.25, `mean margin with patches ${held.toFixed(3)}`);
     }
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
