@@ -219,3 +219,8 @@ const PICKED = {
   arcburst: ['2463ba52c4e2', '091d88500d77', '843f79c5ef3f'],
   emp: ['fbb8a4fb3ee4', '9713a06ab3c6'],
 };
+
+test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {
+  const voices = createVoices({}, {}, {}, () => 0.5);
+  assert.equal(voices.rate({ rate: 1.1, sink: 0.08 }), 1.1);
+});
