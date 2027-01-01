@@ -1,6 +1,6 @@
 # The new music in the game
 
-**A design of 1 January 2027. Built so far, on branch `music-calm`: the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
+**A design of 1 January 2027. Built so far: the music of ordinary fights (branch `music-fight`), and on branch `music-calm` the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
 between a calm piece and the band). Everything else is still to build, and the band plays it. Where a part says **(Built)**, it says what the game does. The samples are on branches `space-music`, `theme-styles`, `music-run` and
 `communion-music`, under `docs/mockups/`. Each other line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
 **(Proposed)** new here and free to change. A mark on a heading holds for all under it.
@@ -237,7 +237,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 | What | What happens |
 |---|---|
-| You quit from a fight to title or hangar | as row 18, without the blow: a D stays, the rest sinks in 1.5 s, and the title or hangar starts under it on its own bar |
+| You quit from a fight to title or hangar | **(Built: the music sinks in 1.5 s)** as row 18, without the blow: a D stays, the rest sinks in 1.5 s, and the title or hangar starts under it on its own bar |
 | You die in a boss fight, or in a join | row 18 from whatever sounds; the D goes over it. The boss's own sound is the last to sink |
 | You leave a fight by jumping | row 9 |
 | Pause | nothing stops: in 0.4 s it goes 9 dB down and dark, drums and tune out, bed and pulse on. Back over one bar. After 60 s of pause only the bed is left |
@@ -250,7 +250,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 ## 7. Following the fight
 
-**The number (Plan told: hits, enemies near and firing, missiles on you most; weights Proposed).** Each frame, from what the sim already shows, never written back:
+**The number (Built, `src/audio/heat.js`; Plan told: hits, enemies near and firing, missiles on you most).** Each frame, from what the sim already shows, never written back:
 
 | Part | Full at | Weight |
 |---|---|---|
@@ -260,9 +260,10 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | You shooting: share of the last 4 s | all of it | 0.15 |
 | Your shots that hit, last 4 s | 12 | 0.10 |
 
-Each part counts from 0 to 1. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35, a boss never under 0.5.
+Each part counts from 0 to 1. The sum is what the music aims for. It **rises** towards it two thirds of the way in 1.5 s and **falls** in 12 s. The last wave never goes under 0.35; a boss (still to build) never under 0.5. "Locked on" is an enemy's lock on you, and one in the air counts too. Over once no fight is on for 6 s, longer than the breather between two waves.
+Flown by the tests' good pilot, sectors 1 to 9 stay at levels 1 and 2 most of the time; 3 comes in the hottest waves of sector 6, and 4 in one fight of eight.
 
-**What it lets in (Proposed)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least:
+**What it lets in (Built)**, looked at on each bar; a level is left only 0.1 under where it was entered, and after two bars at least. Level 1 is any fight that has begun and is not left till it is over:
 
 | Level | From | Layers of an ordinary fight |
 |---|---|---|
@@ -274,18 +275,26 @@ Each part counts from 0 to 1. The sum is what the music aims for. It **rises** t
 
 One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
 
-**Hurt (Plan told; numbers Proposed).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight. It does not lower the level, and warnings and the lock tone stay as clear as ever.
+**Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 
 **In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts, and to warnings also their own range (section 6, "Under a warning", Built). Blasts have what lies under 60 Hz.
 
-**(Owner approved the recording, 1 January 2027; its pack is in `music/`.)** **(Built, not yet in the game) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
+**(Owner approved the recording, 1 January 2027; its pack is in `music/`.)** **(Built) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
 It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of the joins, the five levels, hurt and "what nobody planned" from that. Where the tables left room:
 
-- The steps are 1, 2 and 3 on a bar each; 3 and 4 have a fill under them. Level 4 waits as a whole, its loudnesses too, for the tune's phrase (every 8 bars from the fight's first), so it comes at most 8 bars after level 3.
+- The steps are 1, 2 and 3 on a bar each; 3 and 4 have a fill under them. Level 4 waits as a whole, its loudnesses too, for a phrase of the tune (it starts one every 4 bars from the fight's first), so with the fill before it it comes within 9 bars.
 - With a fight's music off or asleep, "one layer a bar" is one level a bar, from the bed and the pulse.
 - After a fight's last chord the calm piece comes one bar later, at whatever bar that is: the clock is one, its phrases start anew.
-- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. Over, or another fight's music asked for, still turns such a bar into the last chord till 0.13 s before it. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, a new one under an old one's end pushes it out in a bar.
-- A leaving layer goes down in loudness only, not darker as it goes: neither the approved recording nor the calm pieces do it. Hurt at level 4, nine layers play at once, one over section 11's eight.
+- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. Over, or another fight's music asked for, still turns such a bar into the last chord till 0.13 s before it. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, or falls over two bars when calm flight follows (you jumped out), a new one under an old one's end pushes it out in a bar.
+- A leaving layer goes down in loudness only, not darker as it goes: neither the approved recording nor the calm pieces do it. It stays so.
+
+**In the game (Built): ordinary fights,** a sector's waves, their raids and its missions. `conductor.js` works out the number, `audio.js` says who plays:
+
+- The fight's pack is fetched right after the sector's own calm piece and before the next one, and kept as long as the page is open. A fight that starts without it, or whose sounds cannot be unpacked, is the band's to its end.
+- The breathers between waves are the fight's, at the level it falls to. It ends on its chord when it is won, at the open gate, or 6 s after its last enemy.
+- A boss, a fleet battle or any other scene of the band's: its drums come in at once, the recorded fight is out under them in 1.5 s. A fight that goes on afterwards comes in once the band's ending has 1.3 s left.
+- You fall: the recorded fight is out in 1.5 s under the band's lost ending (row 18, with the piano's note, is still to build).
+- A run left from its pause: all music sinks in 1.5 s and the sound sleeps then. The hangar's music under it is still to build.
 
 ## 8. Bosses
 
