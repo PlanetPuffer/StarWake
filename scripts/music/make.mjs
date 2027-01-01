@@ -20,7 +20,7 @@ const DRY = { farHorn: 0.3, voices: 0.4, violins: 0.85, violas: 0.85, metal: 0.6
 if (!isMainThread) {
   const { score, part, notes, file } = workerData, { LENGTH, DESK, NEAR = {}, WAS = {}, parts } = await import(score), length = LENGTH * RATE;
   const { seated } = await import('./hall.mjs');
-  const band = { ...await import('./blown.mjs'), ...await import('./struck.mjs'), ...await import('./pipes.mjs'), ...await import('./synth.mjs') }, { used, ...section } = (await import('./recorded.mjs')).recorded(notes);
+  const band = { ...await import('./blown.mjs'), ...await import('./struck.mjs'), ...await import('./pipes.mjs'), ...await import('./synth.mjs'), ...await import('./plucked.mjs') }, { used, ...section } = (await import('./recorded.mjs')).recorded(notes);
   Object.assign(band, section);
   const { near, far } = seated(band[part.split('.').at(-1)](parts()[part], length), length, { dry: NEAR[part] ?? DRY[part.split('.').at(-1)], seed: (WAS[part] ?? part).length });
   writeFileSync(file, Buffer.concat([...near, far].map((b) => Buffer.from(b.buffer, b.byteOffset, b.byteLength))));

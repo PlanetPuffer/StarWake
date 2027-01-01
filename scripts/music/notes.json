@@ -31,6 +31,14 @@
    "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
    "sha256": "ba2c7323517545876964decb3d8816a782e689bd02c9ae7303ea39bf35fe2efc"
   },
+  "Strings_CelloSection_susvib_susvib_B3_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+   "sha256": "0de31dbe3ef235059f144ffb0a3c942580a025dd707f677921aacc98d1a6d0e9"
+  },
+  "Strings_CelloSection_susvib_susvib_C1_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+   "sha256": "beec49b3d74cebc566a40b2cc19baea7d5788bb9ce68bb9a81ad487b1f011ba8"
+  },
   "Strings_CelloSection_susvib_susvib_D2_v3_1": {
    "from": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
    "sha256": "55a98f621acd0b7b07b32350ace5c484c29524e11b232e77f71bc7a5ed6b4af7"
@@ -46,6 +54,10 @@
   "Strings_ViolaSection_susvib_ViolaEns_susvib_B2_v2_1": {
    "from": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
    "sha256": "b894c0aed9952825d1bdf9609e25137e84292ee97e6d4dd005bbabab2422a0b5"
+  },
+  "Strings_ViolaSection_susvib_ViolaEns_susvib_C4_v2_1": {
+   "from": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+   "sha256": "4a5aabf9b59dc5f1ef0d0fb645a219113916bc38a911ebe753efd3e71dc02ce8"
   },
   "Strings_ViolinSection_susVib_VlnEns_susVib_A3_v2": {
    "from": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
