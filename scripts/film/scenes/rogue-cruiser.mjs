@@ -59,32 +59,31 @@ function held(low, high) {
   for (const p of c.parts) if (p.alive) p.dmg.hull = Math.max(p.dmg.hull, 0.5 * p.dmg.hullMax);
 }
 /** On, played and unfilmed, till `until()`; it throws if that never comes. */
-function warm(until, low, high) {
+const warm = (until, low, high) => {
   for (let i = 0; !until(); i++) {
     if (i === 3600) throw new Error(`it never did that: ${c.fly.state}`);
     held(low, high); play(false); sw.advance(1 / 60); t += 1 / 60;
   }
   t = 0;
-}
+};
 
 /**
  * Where the camera stands, from now: `seat`, your own; `side`, off to one side of you and it, both in view; `close`, so far from it
  * (`out` of its nose, side and up). Never farther than keeps it large.
  */
-const views = {
-  side() {
-    const line = f.position.clone().sub(c.flight.position), near = Math.min(line.length(), 320);
-    line.normalize();
-    const mid = c.flight.position.clone().addScaledVector(line, 0.3 * near);
-    const across = line.clone().cross(UP).normalize();
-    return { at: mid, off: across.multiplyScalar(330 + 0.35 * near).addScaledVector(UP, 110) };
-  },
-  close({ out: [ahead, aside, up] }) {
-    const n = nose(), across = n.clone().cross(UP).normalize();
-    const way = n.multiplyScalar(ahead).addScaledVector(across, aside).addScaledVector(UP, up);
-    return { at: c.flight.position.clone(), off: way };
-  },
-};
+function side() {
+  const line = f.position.clone().sub(c.flight.position), near = Math.min(line.length(), 320);
+  line.normalize();
+  const mid = c.flight.position.clone().addScaledVector(line, 0.3 * near);
+  const across = line.clone().cross(UP).normalize();
+  return { at: mid, off: across.multiplyScalar(330 + 0.35 * near).addScaledVector(UP, 110) };
+}
+function close({ out: [ahead, aside, up] }) {
+  const n = nose(), across = n.clone().cross(UP).normalize();
+  const way = n.multiplyScalar(ahead).addScaledVector(across, aside).addScaledVector(UP, up);
+  return { at: c.flight.position.clone(), off: way };
+}
+const views = { side, close };
 function look(how, how2) {
   if (how === 'seat') return;
   const got = views[how](how2);
