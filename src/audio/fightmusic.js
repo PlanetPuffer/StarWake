@@ -296,7 +296,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       told.paused = paused;
       told.over = over;
     },
-    /** Whether what plays in calm space is to be gone at `clock`: from a fight's first note to just before its last chord. What is asked for after that comes a bar after the chord. */
+    /** Whether what plays in calm space is to be gone at `clock`: from a fight's first note till its last chord has begun. What is asked for after that comes a bar after the chord. */
     holds: (clock) => (now ? clock >= now.since : clock < holdsTill),
     /** The seconds from `clock` till every fight left is silent, or called off. */
     left: (clock) => leaving.reduce((most, { end }) => Math.max(most, end - clock), now && !told.pack ? SEAM + wayOut().at(-1)[0] : 0),

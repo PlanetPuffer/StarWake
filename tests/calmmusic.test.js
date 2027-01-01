@@ -32,12 +32,15 @@ test('all four calm pieces come, none twice running, and the Bloom\'s the common
 async function player(unpack = async () => ({})) {
   const starts = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
   const calm = createCalm({ createGain: node, createBufferSource: () => {
-    const own = { ...node(), start: (at) => { starts.push(at); sounds.push([own.buffer.of, at]); own.end = at + own.buffer.duration; }, stop: () => { if (!(t >= own.end)) stops.push([own.buffer.of, t]); } };
+    const own = { ...node(),
+      start: (at, from = 0) => { starts.push(at); sounds.push([own.buffer.of, at]); playing.set(own, at + (own.buffer.duration ?? Infinity) - from); },
+      stop: () => { if (playing.has(own)) stops.push([own.buffer.of, t]); over(own); } };
     return own;
   } }, {}, createRng(5), unpack);
+  const playing = new Map(), over = (source) => { if (playing.delete(source)) source.onended(); }; // each source that plays, and when it ends
   const sounds = [], stops = []; // `[its sound, when]` of each source started, and stopped before its end
   let t = 0;
-  const to = async (end) => { for (; t < end; t += 0.1) { calm.run(t); await null; } };
+  const to = async (end) => { for (; t < end; t += 0.1) { for (const [source, at] of playing) if (t >= at) over(source); calm.run(t); await null; } };
   return { calm, pack: readPack(bytesOf(CALM[0])), starts, sounds, stops, to };
 }
 
@@ -153,14 +156,17 @@ test('a sector left within the second: what played falls out whole, and only the
 });
 
 test('of a piece called away for a fight nothing stays unpacked once it is out; asked for again it starts on the next bar, however slow to unpack', async () => {
-  const { calm, sounds, to } = await player(unpacked), { bar } = PACKS[0];
+  let asked = 0;
+  const { calm, sounds, to } = await player((bytes) => { asked++; return unpacked(bytes); }), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(20);
   calm.leave(20, 2);
   await to(30);
   assert.deepEqual(calm.held(), []);
+  const before = asked;
   calm.play(PACKS[0]);
   await to(40);
+  assert.ok(asked > before, 'not unpacked again: something held it');
   const [, back] = sounds.find(([, t]) => t > 30);
   assert.ok(back < 30 + bar + 0.2, `back at ${back}`);
 });

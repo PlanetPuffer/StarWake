@@ -71,7 +71,7 @@ The built game served as it is played, in headless Chrome, a real run from its l
 | What | Figure | Limit |
 |---|---|---|
 | The fight's pack is here | as the game opens, before the first run | before the first fight |
-| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt, 39 at 4; **39.4 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, and there 7.7 on a build without the fight's music | 40 MB |
+| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. Every other sound of the game holds 17.3 beside it, on both builds | 40 MB |
 | Audio thread | 28 ms a second at level 2; the band's fight without the pack 29 in the same sector. A busier half hour: 42 at level 2, 38 to 41 at level 4, so level 4 costs no more than level 2 | 1.5% of a core over a scene without music: not measured against silence |
 | Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
 
@@ -330,7 +330,7 @@ It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of t
 **In the game (Built): ordinary fights,** a sector's waves, their raids and its missions. `conductor.js` works out the number, `audio.js` says who plays:
 
 - The fight's pack is fetched right after the sector's own calm piece and before the next one, and kept as long as the page is open. A fight that starts without it, or whose sounds cannot be unpacked, is the band's to its end.
-- Unpacked are the pieces the next two bars can ask for, no more: the tune and the great run only as their bar nears, and nothing of the calm piece once it is out under a fight. Asked for again it starts on the next bar.
+- Unpacked are the pieces the next two bars can ask for, no more: the tune and the great run only as their bar nears, and nothing of the calm piece once it is out under a fight. A sound still heard is not unpacked a second time, and a piece that would begin after its layer is out is let go at once. The most is 39.4 MB in any usual course of a fight; two fights that overlap in a made-up course of wild orders held 44 for under a second (30 such courses, off line). Asked for again it starts on the next bar.
 - The breathers between waves are the fight's, at the level it falls to. It ends on its chord when it is won, at the open gate, or 6 s after its last enemy.
 - A boss, a fleet battle or any other scene of the band's: its drums come in at once, the recorded fight is out under them in 1.5 s. A fight that goes on afterwards comes in once the band's ending has 1.3 s left.
 - You fall: the recorded fight is out in 1.5 s under the band's lost ending (row 18, with the piano's note, is still to build).
