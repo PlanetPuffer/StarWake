@@ -5420,7 +5420,7 @@ export const SCENARIOS = {
     describe: "the Compact's destroyer as its debug key brings it into a fight (Tab+F4; add --sheet): coming on, its hatches lifting, its eight missiles going up and on their way, its dish and an engine shot off, and its end",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
       ['01-comes', 'c.attacks.rest = 9', 2],
-      ['02-hatches', 'put(90, 120, -560); c.attacks.rest = 0', "c.attacks.salvo.phase === 'lifts' && c.attacks.salvo.t > 0.7", [45, 75, 50], [0, 0, -5]],
+      ['02-hatches', 'put(90, 120, -560); c.attacks.rest = 0', "c.attacks.salvo.phase === 'lifts' && c.attacks.salvo.t < 0.4", [45, 75, 50], [0, 0, -5]],
       ['03-go', '', "c.attacks.salvo.phase !== 'lifts'", [90, 60, 90], [0, 15, 0]],
       ['04-climb', '', 0.4, [150, 60, 90], [0, 30, 0]],
       ['05-on-their-way', '', 2, [170, 90, 130], [0, 40, -80]],
