@@ -343,7 +343,7 @@ Semver: minor. Builds 3, 4 and 5 can run side by side after 2; 6 before 7 and 8.
 
 ## 16. For the owner
 
-1. May the music sit in a folder beside the game's page, so that the game is no longer one single file? Asked on 1 January; proposed: **yes**.
+1. May the music sit in a folder beside the game's page, so that the game is no longer one single file? **Settled (Owner, 1 January): yes.** "Sure it's good to leave next to game."
 
 Settled by the coordinator, free to change: in a pause the music goes on, quiet and dark; flying for the Bloom has its own music in
 place of the four calm pieces, as the owner asked for a unique one.

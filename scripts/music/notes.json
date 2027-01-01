@@ -1,0 +1,45 @@
+{
+ "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
+ "notes": {
+  "Strings_CelloSection_susvib_susvib_A2_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+   "sha256": "ba2c7323517545876964decb3d8816a782e689bd02c9ae7303ea39bf35fe2efc"
+  },
+  "Strings_CelloSection_susvib_susvib_D2_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+   "sha256": "55a98f621acd0b7b07b32350ace5c484c29524e11b232e77f71bc7a5ed6b4af7"
+  },
+  "Strings_CelloSection_susvib_susvib_E3_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_E3_v3_1.wav",
+   "sha256": "de7b659b7fcd4322e2fc28b890cc7e1c59782e2be803a28f6a1e00dc57865c00"
+  },
+  "Strings_CelloSection_susvib_susvib_G1_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+   "sha256": "53d1d3aec96a5c13ee02d0f129a3f27a14f8127d3eee26613bc8f461a93b6049"
+  },
+  "Strings_ViolaSection_susvib_ViolaEns_susvib_B2_v2_1": {
+   "from": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
+   "sha256": "b894c0aed9952825d1bdf9609e25137e84292ee97e6d4dd005bbabab2422a0b5"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_B4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+   "sha256": "6c1eb91b035b01d1b15c160682a79ee881d55920b60c92d1eec69e3080c3a811"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_C4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+   "sha256": "4bd9a03a090361a5772e4932190e739ff757cf6ae0e5dba903604fa2f9cf2813"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_D5_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+   "sha256": "45f21e5ee1c8079876b374e61cda494835fd88f2a8d4339e73e86cdafff3f914"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_Fs3_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+   "sha256": "3dc9c82f9902928ff6d7ef8f0cf6c2065724d946eb12dd0d3d985a1691b036fb"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_G4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+   "sha256": "eefbafc96e8e07fa24c4b178262e0b0be6a646ab18e2900d86e097c99d08fec9"
+  }
+ }
+}
