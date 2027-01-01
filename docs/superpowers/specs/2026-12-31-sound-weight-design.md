@@ -1,0 +1,209 @@
+# Heavier weapons, hits and blasts
+
+**A design, not built.** Nothing in `src/` has changed. 31 December 2026.
+
+The owner: "Right now all the feels too toy like. Especially the shooting sounds, impact sound. Etc." On hearing twelve of the
+game's sounds beside new ones, and one 20 s fight in both: "Yes they sound a lot better." So the way those were made is approved (*Ruling*).
+Everything else here is a *Proposal*.
+
+The samples are in `docs/mockups/soundweight/`. Each sound is worked out ahead as plain samples, in layers: a crack, a body of noise and
+struck metal pushed into saturation, a low blow with overtones a small speaker can play, and a wide tail from a made room. Today's
+sounds are a few oscillators and filtered noise made at the moment of the shot. Music is a separate piece of work; section 6 says where the two meet.
+
+## 1. What was tried
+
+Headless Chrome 159 on a busy Mac (load 12 to 20), the samples' own code, unchanged, in module workers. One run.
+
+| | |
+|---|---|
+| `OfflineAudioContext`, `AudioContext`, `AudioBuffer` in a worker | none of them exists |
+| The 18 sounds (62 takes and 18 tails), one worker | 3.5 s, and 3.5 s again |
+| Two workers, three workers | 1.85 s, 1.34 s |
+| Longest single sound | 0.71 s (large ship explodes) |
+| Memory of the samples | 16.7 MB |
+| Main thread: a finished sound copied into its audio buffers | 2 ms for all 18, 0.3 ms the worst one |
+| Main thread: longest gap between two turns while baking | 6 to 13 ms |
+| Main thread, one shot, today's and new (middle of 400) | pulse 40 and 40 µs, scatter 180 and 40, light hull hit 40 and 40, missile hit 160 and 40 |
+| Saved as 16-bit in the browser's store: write, read, turn back | 63 ms, 10 ms, 163 ms |
+| Code of the 18 sounds and their tools, minified; gzipped | 16.4 KB; 7.2 KB |
+
+The timer is good to about 20 µs a shot. A shot that ducks the mix (large blast, 1.6 and 1.3 ms) was asked for hundreds of times ahead of the clock,
+which piles up ducks as play does not: read nothing into that figure. Not tried: Firefox, Safari, Windows, a slow computer, the game running at the same time.
+
+**So:** a worker cannot use the browser's own audio, and does not need to. The samples' maths (`dsp.js`, `sounds.js`, `rooms.js`, `bake.js`) is already plain
+code with no browser in it, and a worker runs it as it stands.
+
+## 2. What changes, and what stays
+
+The game has 427 sounds (`SOUNDS`). **109 change, 318 stay** (146 of those are on the warnings' bus). The 109 are made from 30 recipes, 18 of them the samples'.
+
+The samples alone would come to some 140 MB if each changed sound had its own. Instead a **recipe** is shared: the same baked takes serve
+several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at their own level. A sound that turns out too like its neighbour gets its own recipe in its build.
+
+*Today* is what the code makes it of now: tone, noise, buzz (a bent tone), clang (struck metal). *Takes* are how many versions of it there are; two in a row are never the same.
+*First* is the order of baking: 1 before all else, 2 in every sector, 3 only where the sector, its boss or your ship can play it. A recipe marked * is one of the approved samples.
+
+| Build | Recipe | What it is | Takes | First | Sounds, and the file each is in | Today |
+|---|---|---|---|---|---|---|
+| 1 | pulse\* | wire bolt | 5 | 1 | weapons: `blaster`, `turretShot`, `twinShot` | tone, noise, buzz |
+| 1 | scatter\* | shock, barrel, breech | 4 | 2 | weapons: `scatter` | tone, noise, clang |
+| 1 | rail\* | snap, rails, wake | 5 | 2 | weapons: `rail` | tone, noise, clang |
+| 1 | needle\* | dry clack | 8 | 2 | weapons: `needle`, `needles`, `spray` | tone, noise |
+| 1 | launch\* | clamp and motor | 3 | 2 | weapons: `seeker`, `penetrator`, `swarm`, `pod` | tone, noise, clang |
+| 1 | cannon | short heavy gun | 4 | 3 | weapons: `massdriver`, `ricochetFire`, `flak`, `stolenShot` | tone, noise, buzz, clang |
+| 1 | mortar | tube cough, low blow | 3 | 3 | weapons: `mortar`, `mortarstrike` | tone, noise |
+| 1 | lance | torn air, held hull | 3 | 3 | devilfishear: `beam`; weapons: `beamsurge` | tone, noise, buzz |
+| 1 | arc | hard sparks | 4 | 3 | weapons: `arc`, `arcburst`, `emp`; sounds: `arcLeap` | tone, buzz, noise |
+| 1 | wet | thick, wet slap | 4 | 3 | weapons: `acidspit`, `tendril` | tone, noise |
+| 2 | shield\* | drum skin and sparks | 4 | 1 | fight: `hit` (shield), `hitYou` (shield) | a helper of its file |
+| 2 | hullLight\* | struck plate | 5 | 1 | fight: `hit` (light), `plateHit`, `dropOnPlate`; sounds: `ricochet` | tone, noise, clang |
+| 2 | hullHeavy\* | hull and groan | 4 | 1 | fight: `hit` (strong), `dropOnYou`, `plateOff`; sounds: `breach`; silent: `broadsideHit` | tone, noise, clang |
+| 2 | youHull\* | from inside your hull | 4 | 1 | fight: `hitYou` (hull) | a helper of its file |
+| 2 | passing\* | motor going by | 3 | 2 | sounds: `closeCall`; rogueguns: `rogueSlugPasses` | noise, tone |
+| 2 | missileHit\* | fire on struck hull | 4 | 2 | fight: `explosion` (missile); town: `rocket` | tone, noise |
+| 2 | smallBlast\* | fire and scraps | 4 | 1 | fight: `explosion` (small) | tone, noise |
+| 2 | bigBlast\* | four blows, hull groan | 3 | 2 | fight: `explosion` (large); silent: `section`, `frameBlows` | tone, noise |
+| 2 | boom\* | far low roll | 2 | 2 | fight: `explosion` (great gun lands) | tone, noise |
+| 3 | foeBolt\* | low rough bolt | 6 | 1 | fight: `foe` (energy); devilfish: `rayGun`; gate: `gateGun` | tone, noise |
+| 3 | foeSlug\* | dull autocannon | 6 | 1 | fight: `foe` (kinetic); swarm: `droneShot`; diver: `diverGuns`; walker: `walkerGuns`, `walkerWheel`; storm: `dartFlies` | buzz, tone, noise |
+| 3 | foeCannon | ship's gun | 4 | 3 | walker: `walkerShot`, `walkerCone`, `walkerFlak`; diver: `diverShot`; silent: `broadside`; rogueguns: `rogueShellFires`; bloomflyers: `strikeShot`, `shutterThrows` | tone, noise, clang |
+| 3 | launch\* | as yours, lower | shared | 2 | rogueguns: `rogueRocketsAway`; walker: `walkerRocket`, `walkerSends`; bulwark: `bulwarkMissile`; groundwar: `greatRocket`; diver: `diverSends` | tone, noise |
+| 3 | jaws | two great blades meeting | 3 | 3 | devilfish: `raySnaps`; swarm: `cageShuts`, `clampTakes`, `droneSnap`, `wallCracks`; satellitesounds: `jawsShut`; sounds: `bladeClack` | tone, noise, clang |
+| 3 | lightning | split air, then a roll | 3 | 3 | groundwar: `arcStrikes`; storm: `boltStrikes`, `chainRuns`, `zapped`, `thunderClaps`; rogueguns: `rogueBoltStrikes`; silent: `boltStrike` | tone, noise, buzz |
+| 3 | foeLance | long tearing shot | 3 | 3 | devilfish: `rayLance`, `rayTight`; sounds: `glassShot`; swarm: `cannonThrows` | tone, noise, buzz, clang |
+| 3 | quake | weight on the ground | 3 | 3 | walker: `walkerStamps`, `walkerStep`, `walkerKnee`; bloomarmy: `podLands`; digger: `diggerLands` | tone, noise, clang |
+| 4 | greatCharge\* | coils rising, then held breath | 3 | 3 | rogueguns: `rogueGreat` | a helper of its file |
+| 4 | greatShot\* | great gun | 3 | 3 | rogueguns: `rogueGreatFires`; satellitesounds: `greatGun`; storm: `greatStrike`; organ: `soundLeaves`; gate: `gateFire`, `gateClaps` | tone, noise, clang |
+| 4 | wave | wall of air through you | 2 | 3 | swarm: `shockBursts`; storm: `surgeGoes`, `pulseGoes`, `bubbleBursts`; gate: `gateRush`; rogueguns: `rogueShock` | tone, noise, buzz |
+| 4 | wreck | a great hull coming apart | 2 | 3 | silent: `capitalBreaks`, `arsenalEnds`; walker: `walkerFalls`; gate: `gateShipDies`, `gateDies`; diver: `diverSinks`; ghost: `ghostEnds`; digger: `diggerDies`; satellitesounds: `satFalls`; communion: `communionTears` | tone, noise, buzz, clang |
+
+One name, several sounds: `hit` goes by shield, light or strong; `hitYou` by shield or hull; `foe` by energy or kinetic; `explosion` by size.
+`explosion` knows only a size (the samples' missile hit is today's at size 7), so a missile's hit cannot be told from a small ship's end: it gets an argument for what blew up.
+
+**To mend in the samples before they are used**
+
+- Rail gun and missile hit are too alike. The rail loses its fire layer and some low (30% to 20%) and keeps the long falling wire; the missile hit keeps the
+  fire and gains struck hull. Gate: `soundcheck --apart` finds them no more alike than the pulse and the scatter.
+- More takes: needle 5 to 8, rail 3 to 5, foe bolt and slug 4 to 6, the great gun's charge 1 to 3, its shot 2 to 3.
+- "You are hit" and the light hull hit have little above 200 Hz: more weight at 200 to 1000 Hz. Gate: with everything under 200 Hz cut,
+  as on a laptop, each loses at most 6 dB of loudness.
+
+**What stays**, by file (`!` turns others down). Warnings, music, comms and menus stay as they are, but for one: the great gun's charge (`rogueGreat`), which is a warning and one of the approved samples. It keeps its place on the warnings' bus. So do abilities and modules, the bosses' long voices
+(hums, hinges, breath, water), arrivals and the town: they are not shots, hits or blasts. A few blows that only one boss has (`sacBurst`, `crystals`, `gateBattery`, `gateSlash`, `walkerPours` and their like)
+also stay at first, as each is that boss's own voice; build 4 listens to each beside the new ones and moves those that sound thin.
+
+| File | Sounds that stay |
+|---|---|
+| airfield | airfieldScramble, airfieldRun |
+| arrivals | arrival!, departure, jumpIn, jumpOut!, dropOut |
+| bloomarmy | podFalls, podOpens, podOut, packHum, podLetsGo |
+| bloomflyers | strikeLine, gunnerLamps, shutterFills, shutterRuns, shutterOpens |
+| bulwark | wallTreads, bulwarkHit, bulwarkFlares |
+| communion | communionOpens!, communionBreath, communionName, communionLight!, communionHint |
+| crescent | crescentCalls!, crescentTurns, crescentWinds!, crescentFires!, crescentSpent, broodStirs, broodOut, thornsLit, thornsThrown, lineThrown, lineHeld, lineLost, cradleShut, raiderOut, raiderClear |
+| devilfish | rayLights!, rayRolls!, rayOpens!, rayHolds!, rayEye!, rayCoils!, rayLash, rayWings!, rayWalls, rayDives!, rayBurns!, rayTightens!, rayWhets!, rayShears!, rayCalls!, rayShuts! |
+| digger | diggerRolls, diggerTears, diggerGrinds, diggerBreaks, diggerDrills, diggerThrown |
+| diver | diverPings, diverWakes!, diverDives, diverBoils!, diverRises, diverOpens!, diverDoors!, diverSwells!, diverSpouts, diverLays!, diverTurns, diverShuts!, diverSteams, diverHouse |
+| dock | refused, buy, fit, levelUp, shipBought, rankUp, order, mend, arm |
+| fight | killed, tell!, inbound!, stand!, snared!, violetNears |
+| gate | gateSignWall!, gateOpenSide, gateSignWheel!, gateSignLid!, gateSignHollow!, gateSignFilled!, gateSignDoor!, gateSignWar!, gateSignFuses!, gateSignStar!, gateSignRope!, gateSignBlade!, gateSignThreads!, gateSignStones!, gateSignKnocks!, gateSignLeap!, gateWreckAnswers, gateSignPetals!, gateSignWhole!, gateStrayTurns!, gateShuts, gateBattery, gateWrings, gateSlash, gateSpouts, gateIsWhole!, gateWakes!, gateUnfolds!, gateBreaks!, gateBares!, gateTears, gateHusk, gateLast!, gateStands, gateBed |
+| ghost | ghostFades, ghostHum!, ghostCough, ghostRises!, ghostGathers!, ghostWall, ghostTears, ghostBehind, ghostWarms, ghostPasses, ghostForced |
+| groundwar | railsRise, arcFills, horn, waveEngines, arcDies |
+| mix | hail! |
+| organ | hornsSwell!, satelliteSeeks, satelliteAims!, jetsCatch, soundNears, hullRings!, keelOpens, railsRun, guardRings, shellDue |
+| rogueguns | rogueLamps!, rogueBolt!, rogueThorns!, rogueSpit!, rogueVolley!, rogueRockets!, rogueCharge!, rogueRocketBurns, rogueEngines, rogueBeamBurns, rogueThrown, rogueLampsBurn, rogueSpits, rogueBurn |
+| satellitesounds | satAlert |
+| silent | lost, gustTell, boltTell, tooDeep, groundTell, doorsOpen, torpedoRun, doorsJam, hullGroan |
+| sounds | overcharged, boost, sacBurst, acidGulp, acidJets, armsGear, orbsDrawn, beamLines, beamsHum, spores, bossSeal, lockTick, lockTone, lockWarn!, missileWarn!, paint, shieldDown!, shellWarn, sacTell!, groan!, siren!, recording, gateChime, dropship, shieldTears, jetsTell, jetLeap, snareTear, heatRoar, bladeShriek, bowDraw, furnaceRoar!, facets, crystals, glassNote!, boostTell!, boostBroken, lockingUp, pickup |
+| storm | gasLaid, gasFeels, gunGlints, dartIn, wireSnaps, ballsOut, ballCrackle, rodsOut, wallLive, wallBuzz, rodBreaks, ringSpins!, furnaceSwells, gasVents!, stormGathers!, fortSpent, fortWakes, coilFalls |
+| swarm | swarmHum, swarmOrders, wallLights!, droneTap, streamDives!, rackDrops, spearDraws!, spearRoars!, cageCloses!, drillWinds!, cannonDraws!, drillTurns!, clampsBlink, clampsOff, swarmRallies!, droneRip, burstLights, burstDives, swarmStops, launchShipIn!, rackEmpties, launchShipOut |
+| takeoff | engineStart, liftOff, intoCloud |
+| town | townSiren, motorWakes, motorRolls, garageLift, garageGate |
+| walker | walkerWakes!, walkerLays!, walkerStops, walkerShutters!, walkerTolls!, walkerFinds!, walkerCrown!, walkerWinds!, walkerRails!, walkerCharges!, walkerSweeps, walkerBelly!, walkerPours, walkerRacks!, walkerGunOut, walkerLifts!, walkerHatches, walkerSwells!, walkerVents, walkerOpens! |
+| warden | wardenRises, wardenLamps |
+| weapons | cloak, uncloak, wingsFold, wingsOpen, wingsLock, repair, overdrive, droneLaunch, flares, nova, refract, starfall, starfallGo, phaseblink, aegisbubble, barrier, tractorclamp, armoursurge, ramprow, talons, siegelock, launchrider, wakewreck, callshoal, regrow, tendrilCreak, gunGrown, gunEaten, shed, mineDrop, mineArm, twinBlast |
+
+The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start and end taking the `lance` recipe.
+
+## 3. How they are made in play
+
+1. **The maths** moves from the mockup to `src/audio/baked/`: no audio API, no `three`, seeded. The mockup then imports it from there.
+2. **The worker.** The game is one HTML file, so `build.mjs` bundles the baker by itself and puts it in as text; the page starts it from a Blob. Two workers (one where
+   the computer has four cores or fewer), started with the first key or click, which is when sound may start at all. Each sends its samples over without a copy and is ended when the list is empty.
+3. **The order.** Pulse, hull and shield hits, you are hit, small blast, foe bolt and slug, then the rest of 1 and 2 in the table. Your own ship's guns jump the queue when it is chosen.
+   The sector's 3s are asked for when the route is picked, so the jump covers them; a boss's before its sector's others.
+4. **Not ready yet: today's sound plays**, at once, at today's level. Never silence, and never a late sound. A run of rapid fire changes over only at a pause of 0.3 s, so a burst never changes voice midway.
+   The same holds for good if a worker cannot start or a recipe throws: it is logged once and the game goes on.
+   The price: today's makers of the changed sounds stay in the code as the stand-in.
+5. **Lengths.** A charge as long as its warning (`seconds`) is baked at the lengths the game's numbers give, and the length is part of its name.
+6. **Keeping and dropping.** Recipes of order 1 and 2 are kept for as long as the page is open. Those of order 3 are kept until the limit is reached, then the one longest unheard goes, never one this sector can play.
+   **The limit: 40 MB** of samples. By the samples' sizes all 30 recipes come to about 30 MB (an estimate: 12 of them are not made yet), so dropping should be rare; it is there so that later additions cannot grow without end.
+   Tails are already at half the rate. If room is needed, takes with nothing over 10 kHz can go to half rate too.
+7. **Not saved in the browser's store.** Reading back is quick, but the whole set is about 6 s of one worker's time and 3.5 s of two (worked out from section 1, not measured), in the background, while the menu is up.
+   Saving would add versions, a full or forbidden store, and a file opened from disk, to win a few seconds nobody waits for. Looked at again if a slow computer needs over 10 s for orders 1 and 2.
+
+## 4. In the mix
+
+- **Same door.** A baked sound goes through `mix.open` with its name, bus, gap and `sure` as today, so the buses, the cap on sounds at once, left and right, and the ducks hold without a second set of rules.
+- **Near and far.** The dry take gets today's volume and dullness by distance. The tail falls off slower (distance to the power 0.6), so far fights are more room than blow, as in the samples. The bus's own room stays on top: that is what the owner heard.
+- **Tails.** A tail takes no place on its bus. A rapid gun has one tail for the burst, drawn back at each new shot. New: at most 8 tails at once, the oldest drawn back over 50 ms, so a fleet battle cannot pile them up.
+- **Levels.** Every take is baked to the same loudness (-16 LUFS over 0.1 s) and `sheet.js` alone says how loud it is. Levels are matched to today's, sound by sound; weight must come from the sound, not from volume.
+- **Dense sound uses up the limiter.** Gate: in the 20 s fight the limiter takes off at most 2 dB more than today, on the middle of the loudest second.
+
+**The warnings are always heard.** In the sample fight the missile warning stood 22.8 dB over the rest in today's sound and 15.9 dB in the new. It must stand at least **20 dB** clear. In this order, until it does:
+
+1. Every heavy sound gives way in the warnings' own range: a dip at 1.3 to 2.4 kHz, baked in.
+2. The `warn` duck also turns `yours` down, to 0.7. Today it does not touch your own guns, and they are now the densest thing there.
+3. Tails fall to half under any warning; the blow itself keeps its level.
+
+Not by making the warning louder. The boss's tell, the lock warning and shield down are measured the same way, each against its figure today: none may lose more than 3 dB, and none may fall under 15 dB or today's figure, whichever is lower.
+
+## 5. What it costs
+
+| | limit | expected |
+|---|---|---|
+| Added download, gzipped | 25 KB | 12 to 15 KB (7.2 KB now for 18) |
+| Samples held | 40 MB | 30 MB |
+| Main thread, a shot | no more than today's for the same sound | the same or less |
+| Main thread, a sound arriving | 1 ms, one sound a frame | 0.3 ms |
+| From first click to orders 1 and 2 ready, this Mac | 4 s | under 3 s |
+| Frames while baking in a fight | `npm run gpuframe` no worse by more than 0.5 ms at the 95th | not measured |
+| Audio thread, fleet battle (`soundcheck --budget`) | no more than today | not measured; fewer nodes a shot, so likely less |
+
+The heat of the computer matters to the owner: the workers run once for a few seconds and then are gone.
+
+## 6. Where it meets the music
+
+The music work owns the music bus's level, its share in every duck, and `BAND`. This work owns all other buses and shares. Three things are shared:
+
+- **The limiter.** Both are measured together, in one fight and one boss fight, before whichever lands second does.
+- **The bottom.** Under 60 Hz the blasts have it. Music that wants deep drums gives way through the `big` duck that is there already.
+- **The great moments.** A boss's great gun holds its breath for 0.1 s before it fires; the music should leave that gap too. This needs one new signal from the sound to the music, built with PR 4.
+
+## 7. Tests
+
+**In Node, no browser** (`npm run t`), since the maths is plain:
+
+- Every recipe, every take: no bad numbers, starts and ends at nothing, peak at most 0.98, loudness within 0.5 dB of -16, its shares of low and air within reach of what it asks, and the same seed gives the same samples.
+- Takes of one recipe differ; rail and missile hit differ by the gate in section 2; the laptop test for the thin ones.
+- Every name in the table has a recipe, every recipe a user, and every sound that stays has none.
+- The bookkeeping with a pretend worker: order, a sound not ready gives today's, no change of voice inside a burst, a worker that fails, the limit, and never dropping what the sector can play.
+- **The warnings:** the 20 s fight added up in plain maths: takes at their sheet levels, distances and duck shares, and the warning's own sweep, its room measured in its own band. Fails under 20 dB.
+  It leaves out the limiter and the bus room, so `soundcheck` measures the real mix in Chrome before each PR and the two are compared once.
+
+**By ear.** Each build makes a film like the samples': old, then new, equally loud, each sound alone and then a fight, under 60 s. The owner hears it before it lands; nothing lands on figures alone.
+
+## 8. Builds
+
+Each its own PR; the game is whole after each. All have these gates: the tests above, the cost table, the warnings at 20 dB, and the owner's ear on the film.
+
+1. **The engine and your guns.** `src/audio/baked/`, the worker in the build, the stand-in, the tail limit, the mended ducks; the recipes of build 1. Extra gate: first shot after the first click is never silent; play with the worker refused. The largest build; if it must be split, pulse alone is the first half.
+2. **Hits and blasts.** What blew up becomes an argument; "you are hit" and light hull hits mended. Extra gate: shield, light, heavy and you told apart with the eyes shut, in the film.
+3. **Everyone else's guns.** Loading by sector begins here. Extra gate: a foe's gun is never taken for yours; a fleet battle's audio cost.
+4. **The great ones.** Great guns, deaths of bosses and capitals, shock waves, the breath before the shot. Extra gate: each boss's warnings by `soundcheck --apart`, and the joint measure with the music.
+
+## 9. For the owner
+
+1. **How loud beside the music and today?** Proposed: as loud as now, only heavier. The film of build 1 has the same fight 2 dB louder at its end to choose from.
+2. **Your guns a little quieter while a missile is coming?** Proposed: yes, to 0.7, only while the warning sounds.
+3. **Abilities and modules (nova, flares, cloak and so on): heavier too?** Proposed: not in these four; ask again once the guns are in and they can be heard side by side.
