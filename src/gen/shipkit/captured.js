@@ -104,8 +104,8 @@ function laps(s, S, { n = 3, t, lift = 1.7 * t, base = 1.15 * t, lit = 0.025, pl
     s.plate((u, w) => P(across(u), w), { t, nu: s.fine ? nu : 2, nv, bevel: 0.07, thin: !s.fine, out: facing(P), paint: (i + salt) % 2 ? BONE : IVORY });
     if (plum.includes(i)) s.plate((u, w) => P(mix(0.06, 0.94, across(u)), mix(0.6, last ? 1.2 : 1.3, w), -t * 0.7), { thin: true, nu: s.fine ? 3 : 2, nv: 1, out: facing(P), paint: PLUM }); // (far off too: it stands out past the lip)
     if (!grown) continue;
-    // Under a grown one lies plum, cut as the plate is, so that no facet of it comes through; the light is a line along its lip.
-    s.plate((u, w) => P(mix(-0.04, 1.04, across(u)), mix(0, last ? 0.97 : 1.3, w), -1.1 * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: PLUM });
+    // Under a grown one lies plum, cut as the plate is, so that no facet of it comes through (higher far off, where the plate's own middle is lower: it reaches as far); the light is a line along its lip.
+    s.plate((u, w) => P(mix(-0.04, 1.04, across(u)), mix(0, last ? 0.97 : 1.3, w), -(s.fine ? 1.1 : 0.45) * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: PLUM });
     if (!last) { const line = min(0.06, 0.7 * t / Math.hypot(...add(P(point, 1), P(point, 0), -1))); s.plate((u, w) => P(mix(0.03, 0.97, across(u)), mix(0.97, 1 + line, w), -0.6 * t), { thin: true, nu: s.fine ? nu : 2, nv: 1, out: facing(P), paint: LIGHT }); }
   }
 }
@@ -180,12 +180,12 @@ function* wing(s, t, { root, tip, chord, high, bow = 0, n = 3 }) {
   yield;
   laps(s, S(-1), { n: 2, t, lift: 0.4 * t, base: 0, plum: [], salt: 6, grown: true });
 }
-/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `last` its width there, a share of the shell's. */
-function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, end = 0.96, last = 0.86, bore = 0 }) {
+/** A nose or a back: shell over and under a dark core, light along the seams at its sides, lapped from `z0` back to `z1`; `bore`, how deep the lit throat is that a nose ends in, as the gunner's guns do; `end`, how far back the dark goes (past 1: into the hull behind), `nv` the steps along a plate (a nose, round along its length, needs two), `last` its width there, a share of the shell's. */
+function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, end = 0.96, last = 0.86, bore = 0, nv = 1 }) {
   cord(s, [...mid(0.04), mix(z0, z1, 0.04)], [...mid(end), mix(z0, z1, end)], r(0.1).map((x) => x * 0.86), r(0.9).map((x) => x * last));
-  laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum: [], salt: 7, nu: 4, nv: 2, grown: true });
+  laps(s, tube(mid, r, [8, 168], [z0, z1]), { n: over, t, plum: [], salt: 7, nu: 4, nv, grown: true });
   yield;
-  laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4, nv: 2, grown: true });
+  laps(s, tube(mid, r, [190, 350], [z0, z1]), { n: under, t, lift: 0.5 * t, base: 0.2 * t, plum: [], salt: 8, nu: 4, nv, grown: true });
   if (bore) s.core([...mid(0), z0 + 0.5 * bore], [r(0)[0] * 0.93, r(0)[1] * 0.93, bore], { nu: 8, nv: 4 });
 }
 
@@ -218,7 +218,7 @@ const GROW = {
   *nose(k, s, t, h) {
     const zc = mix(h.lo[2], h.hi[2], NOSE), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], tip = 0.28 * min(w, high);
     const mid = () => [0, y], r = (v) => [mix(tip, 1.03 * w, v ** 0.6), mix(tip, 1.04 * high, v ** 0.6)], z0 = h.lo[2] + 0.03 * L, z1 = zc + 0.05 * L;
-    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, bore: 0.04 * L, end: 1.35 });
+    yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, bore: 0.04 * L, end: 1.35, nv: 2 });
     lining(s, mid, r, [z0, z1], [0.3 * w, 0.3 * high], mix(z0, z1, 0.6));
   },
   *back(k, s, t, h) {
