@@ -1,5 +1,5 @@
 // What a navy's destroyer is worth to those who meet it in an ordinary sector (docs/superpowers/specs/2026-12-31-destroyers-design.md 3 and its build 5): how far apart the kinds of gun
-// stand in breaking it, that one who sits off does worse than one who fights, and that what curvekit.js takes its harm for is what it does. Measured over more in tools/destroyersectors.mjs.
+// stand in breaking it, that one who sits off does worse than one who fights with the same hand, and that what curvekit.js takes its harm for is what it does. Measured over more in tools/destroyersectors.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DESTROYER_HARM } from './curvekit.js';
@@ -28,9 +28,10 @@ for (const navy of NAVIES) test(`${navy}: what it lands a second on an average h
   assert.ok(Math.abs(is / DESTROYER_HARM[navy] - 1) <= 0.15, `${is.toFixed(2)}, held for ${DESTROYER_HARM[navy]}`);
 });
 
-for (const navy of NAVIES) test(`${navy}: in a sector it comes to, who sits off is shot down more often than a good hand who fights`, () => {
+for (const navy of NAVIES) test(`${navy}: in a sector it comes to, who sits off is shot down more often than who fights with the same hand and ship, and never clears it`, () => {
   const seeds = upTo(60).filter((seed) => wavesWithIt(sectorSim({ navy, number: 8, seed, destroyers: true })).length).slice(0, 12);
-  const died = (how) => seeds.filter((seed) => flySector({ navy, number: 8, seed, destroyers: true, limit: 600, ...how }).died).length;
-  const off = died({ idle: true }), fights = died({ hands: 'good' });
-  assert.ok(seeds.length === 12 && off > fights, `shot down ${off} of 12 sitting off, ${fights} fighting`);
+  const flown = (idle) => seeds.map((seed) => flySector({ navy, number: 8, seed, destroyers: true, limit: 600, hands: 'good', idle })), died = (of) => of.filter((f) => f.died).length, won = (of) => of.filter((f) => f.cleared && !f.died).length;
+  const off = flown(true), fights = flown(false);
+  assert.equal(seeds.length, 12);
+  assert.ok(died(off) > died(fights) && won(off) === 0 && won(fights) >= 6, `shot down ${died(off)} of 12 sitting off, ${died(fights)} fighting; won ${won(off)} and ${won(fights)}`);
 });

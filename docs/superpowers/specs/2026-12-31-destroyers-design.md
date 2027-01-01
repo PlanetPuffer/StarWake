@@ -404,6 +404,54 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 **Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.
 
+## Built: build 5 (a navy's ordinary sectors)
+
+`src/sim/destroyerwaves.js` (`withDestroyers`), the last step of `planWaves` on a random stream of its own; `sectorOptions` in `run.js` switches it (`destroyers: true`). In fleet battles and attacks on a base they stay off.
+
+**Not ready to merge: the curve bands do not hold (below).**
+
+**Rulings as it was built**
+
+- **The sector:** space sectors that end on a last wave. None in a sector with a boss, on a planet's way down or in its sky, in an escort, a defence, an intercept or a raid. (Section 3 also names planets' skies: open.)
+- **How often:** of 100 sectors that can have one, 40 from sector 5 and 60 from sector 8, a quarter of those with two, never both in one wave.
+- **The wave:** one before the last, of weight 9 or more, with that navy's ships in it; never one with a bounty's ace, an elite wave's ships or the rogues, nor the first of a jump trap, which is flown there.
+- **Weight 7.** Whole groups leave till 7 are free, gunboats and frigates first, then the heaviest; what is freed past 7 comes back as darts. A wave with a lone elite is taken only where no other will do, and then it stands in the elite's place.
+- **A sector without one is the same to the last bit** (`simtrace.mjs` against the base: with the switch off, 32 of 32 fights the same; with it on, every one that differs has a destroyer in its first line that does).
+
+**Measured: the whole sector flown, sector 8, the average hand, the pulse gun, 100 sectors each that have one** (`destroyersectors.mjs`), with / without
+
+| Navy | Won | Harm a minute | Its wave, seconds | Its wave's harm | Not cleared in 15 minutes | It stood |
+|---|---|---|---|---|---|---|
+| Hegemony | 47% / 43% | 248 / 215 | 101 / 136 (0.74, 0.62 to 0.87) | 382 / 432 (0.88, 0.45 to 1.52) | 8% / 9% | 47 s |
+| Compact | 10% / 5% | 297 / 301 | 145 / 172 (0.84, 0.70 to 0.99) | 513 / 670 (0.77, 0.62 to 0.94) | 22% / 24% | 63 s |
+
+Its wave is not harder, the Compact's is easier; for the Hegemony's the range is too wide to say. Sectors 5 and 12 and the weak and good hands are not measured yet.
+
+**The curve bands fail: 697 of 1,688** (`npm run bands`), nearly all "no wall" from sector 7 to 8 (at most 8% dearer), at 8 to 12%, and up to 20% in the Compact's border with the Bloom. The step in `curvekit.js`, unaligned, maxed, sectors that end on a last wave:
+
+| Space | Without | Weight 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|
+| Compact | 4.3% | 12.4% | 9.4% | 8.6% | 6.3% |
+| Hegemony | 3.8% | 10.4% | 7.8% | 6.9% | 4.9% |
+| Both | 5.4% | 11.3% | 8.5% | 8.0% | 6.1% |
+| Compact and Bloom | 6.9% | 19.8% | 17.3% | 14.9% | 13.2% |
+
+- **Seven more sectors in twenty have one from 8, and a quarter of those a second**, all at one sector: the step.
+- **In a border with the Bloom weight alone does not do it.** Likely cause, not proved: waves there count more, smaller ships (the Bloom's crowding), so 7 of their weight is worth less than 7 elsewhere.
+- **The model and the flights disagree.** The model has a wave with one far dearer, the flights have it no dearer. Likely cause, not proved: the model takes the same share of shots to hit a destroyer as a dart, and a hull that size takes nearly all. Its harm in the model is measured (`DESTROYER_HARM`), its work is not.
+
+**The kinds of gun** (one against one, the average hand, 24 fights each, seconds, Hegemony's / Compact's): pulse 31.8 / 33.0, beam carbine 31.1 / 33.3, scatter 14.9 / 26.3, needlegun 25.5 / 39.3, acid sprayer 22.4 / 21.6. **The aim of two thirds is missed:** the best kind's time over the slowest's is 0.48 and 0.65. The scatter gun lands every pellet in a hull that size. The test holds today's figures, not the aim. Explosives have no gun and were not measured.
+
+**Who sits off** never clears such a sector, and is shot down more often than a good hand who fights in the same ship (12 sectors each, a test).
+
+**What remains**
+
+- The bands: a ruling between more weight and a measured work in the model, then `npm run bands` and `squadmix` for each side again.
+- The guns: a ruling on the two thirds.
+- Sectors 5 and 12, weak and good hands (`destroyersectors.mjs`, 100 seeds).
+- Switching on in fleet battles and attacks on a base, with the base bands listed under build 4, step 2.
+- The load of a step and a frame with one in a sector; planets' skies; the film, the codex pages and the sounds.
+
 ## 11. Doubts about the drawing
 
 - **The folded fan stands like a glasshouse from the side.** Build 1 lowers it: the drum under it 25% flatter, no lit panes on it when shut. If its approved outline from above changes at all, it goes back to the owner.

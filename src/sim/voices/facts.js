@@ -6,6 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { LINE_END } from '../campaign.js';
 import { forwardOf } from '../flight.js';
+import { isDestroyer } from '../destroyer.js';
 import { deedWith, remembers } from '../memory.js';
 import { STARWAKE_WORDS } from './starwake.js';
 
@@ -152,7 +153,7 @@ export const FACTS = Object.freeze({
   /** No other wingman of yours is flying, named or not. */
   justUs: ({ sim, w }) => sim.wing.every((s) => s === w || !s.alive),
   // The wave coming (`groups`, `index`)
-  few: ({ groups }) => ships(groups) <= FEW,
+  few: ({ groups }) => ships(groups) <= FEW && !groups.some((g) => isDestroyer(g.role)), // (one of those is no small thing)
   second: ({ index }) => index === 1,
   /** The last of them: no planet's fight after it, and nothing calling more. */
   last: ({ sim, index }) => index === sim.waveTotal - 1 && sim.stage === null && !sim.calls,

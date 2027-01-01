@@ -1,6 +1,7 @@
 // The navies' destroyers in ordinary sectors (src/sim/destroyerwaves.js): how often, in which wave, in place of what, and how one comes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FACTS } from '../src/sim/voices/facts.js';
 import { createRng } from '../src/core/rng.js';
 import { isDestroyer } from '../src/sim/destroyer.js';
 import { TWO_FROM } from '../src/sim/destroyerwaves.js';
@@ -39,7 +40,7 @@ test('40 sectors in 100 have one from sector 5, 60 from sector 8, a quarter of t
 });
 
 test('it takes one wave before the last, its own weight of it, and nothing else of the sector changes', () => {
-  let seen = 0, led = 0;
+  let seen = 0, led = 0, small = 0;
   for (const [you, territory] of WHO) for (const s of [5, 8, 12]) for (const twist of [null, 'bounty', 'elite']) for (let seed = 1; seed <= 150; seed++) {
     const was = plan(seed, s, { territory, you, twist, destroyers: null }), now = plan(seed, s, { territory, you, twist });
     const spared = was.slice(0, -1).some((g) => !g.some((x) => x.lead || x.ace || x.elite || x.side === 'rogue') && weigh(g) >= 9 && g.some((x) => x.side !== you && ['hegemony', 'compact'].includes(x.side)));
@@ -57,10 +58,15 @@ test('it takes one wave before the last, its own weight of it, and nothing else 
       assert.ok(!groups.some((g) => g.lead), `${where}: no lone elite beside it`);
       if (was[w].some((g) => g.lead)) { led++; assert.ok(!spared || now.filter((g) => has(g)).length > 1, `${where}: an elite's place only with no other wave for the first`); }
       const ships = was[w].filter((g) => (g.role === 'gunboat' || g.role === 'frigate') && !g.lead);
-      assert.ok(!groups.some((g) => (g.role === 'gunboat' || g.role === 'frigate') && ships.some((x) => x.role === g.role && x.side === g.side && x.count === g.count)) || weigh(ships) > 7 || was[w].some((g) => g.lead), `${where}: gunboats and frigates go first`);
+      if (!was[w].some((g) => g.lead) && ships.length && weigh(ships) <= 7) { small++; assert.ok(!groups.some((g) => g.role === 'gunboat' || g.role === 'frigate'), `${where}: gunboats and frigates go first`); }
     });
   }
-  assert.ok(seen > 1000 && led > 50, `${seen} seen, ${led} in an elite's place`);
+  assert.ok(seen > 1000 && led > 50 && small > 50, `${seen} seen, ${led} in an elite's place, ${small} with small ships`);
+});
+
+test('no wingman calls a wave with one a few', () => {
+  const few = (...roles) => FACTS.few({ groups: roles.map((role) => ({ role, count: 1 })) });
+  assert.ok(few('dart', 'dart') && !few('destroyerhegemony', 'dart') && !few('destroyercompact'));
 });
 
 test('none in Bloom-held or rogue space, or of your own side', () => {
