@@ -15,6 +15,7 @@ import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { SHEATH_FROM } from './run.js';
 import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { OPENING, showControls } from './showpilot.js';
 import { WAR_UNITS, stageUnits } from './warunits.js';
@@ -173,7 +174,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
   else if (section === 'Cruisers') { // jumping in: the Crescent with a wreck on two of its lines
-    const from = new Vector3(0, 0, -1), cruiser = Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
+    const from = new Vector3(0, 0, -1), cruiser = id === 'sheath' ? sim.callRogueCruiser(SHEATH_FROM) : Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
     cruiser.flight.position.setLength(CRUISER_AT);
     if (COVERED[id]) sim.spawnGroup(COVERED[id], new Vector3(0, 0, -AHEAD), Infinity, undefined, designLooks(COVERED[id], sim.raiders)[0]);
   }

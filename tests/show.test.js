@@ -50,7 +50,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set(['airfieldScramble',
   'shot', 'strike', 'throwBack', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
-  'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
+  'lampBurn', 'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */

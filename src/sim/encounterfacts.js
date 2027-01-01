@@ -19,7 +19,7 @@ import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { AIRFIELD } from './airfield.js';
-import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix, SHEATH_FROM } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
@@ -51,11 +51,17 @@ import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
 import { WALKER_FROM } from '../gen/walkerpath.js';
 import { FRONT_FROM } from './fronts.js';
 import { ROGUE_BOSS, ROGUE_FROM } from './roguecard.js';
+import { ENGINES, HULL as HULL_OF_SHEATH, LEAVES, PART_ROLES as SHEATH_ROLES, SHEATH } from './roguecruiser.js';
+import { STAGES } from './roguecruiserguns.js';
+import { PARTS } from '../gen/roguecruiserplan.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
 import { BASE_NAME } from './base.js';
 import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
+
+const SHEATH_PARTS = PARTS.filter((p) => p.off);
+const share = (x) => `${Math.round(x * 100)}%`;
 
 /** A count as the prose writes it. */
 export function countWords(n) {
@@ -488,6 +494,10 @@ const ENTRIES = {
   launcher: { name: 'Blade launcher', description: "One of the two on the Ironmaw's flanks. A blade drops into its mouth and screams up to speed, then it throws three, straight, and feeds its rack up again. It can be broken off, and half of what hits it goes to the hull too. The gear beside it jams it for a while." },
   gear: { name: 'Gear', description: "An exposed gear on the Ironmaw's flank, driving a blade launcher or its jaws. Nothing breaks it: shoot it through and it jams what it drives, stopped, for a few seconds, taking no more damage until it runs again." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
+  sheath: {
+    name: 'Rogue cruiser', description: `The rogues' one big ship. Open, it glides round you, prow on you, pushed by jets from its three fins, and fires what it stole from three navies and the lightning from its own nose; shut, it is a red blade as fast as you. Above ${share(STAGES[0].above)} of its hull it makes one attack at a time, below that it attacks oftener and pairs them, and under ${share(STAGES[1].above)} it only pairs them. Shoot off a fin and it loses that push and has to run sooner; a gun, and its attacks go with it; a peak, and the charge has one beam and no point where two meet; the point, and the lightning is over; an engine, and it runs slower.`,
+    tip: `It leaves below ${share(LEAVES)} of its hull: with ${countWords(ENGINES)} engines shot off it cannot. One that got away comes back whole and tougher: a stripe on its fin for each escape, plates against the weapon that hurt it most, cages round its engines and a bigger bounty; it starts in its second stage, and after three escapes only pairs its attacks. Hit the neck while it is open, and the engines from behind.`,
+  },
   reaver: {
     name: 'Reaver', description: `The rogues' own frigate: a stolen Compact frigate, its shield ring broken off and Hegemony armour bolted round it. It jumps in with a rogue raid and two rogue fighters beside a wreck or a derelict hulk, strips them, bolting each one's plating onto its hull (up to ${countWords(ROLE_STATS.reaver.plating.most)}), and fires one stolen turret whose damage is the last wreck's side's: energy from the Compact's, kinetic from the Hegemony's. Its escorts and its turret turn on any hostile ship that comes within ${ESCORT_REACH} of it, and on whoever hurts it. It never runs, and it carries a big bounty.`,
     tip: `Get to it before it strips the wrecks: each plate standing takes ${Math.round(ROLE_STATS.reaver.plating.cover * 100)}% off every hit on it, and a plate shot away it can only replace from another wreck or hulk. In a wreck field it has hulks all round it. Come within its reach and its escorts come for you.`,
@@ -559,6 +569,7 @@ function statsOf(id) {
     const sum = (k) => parts.reduce((n, s) => n + s[k], 0);
     return { class: 'armoured', hull: sum('hull'), shield: sum('shield'), explodes: false, points: 0 };
   }
+  if (id === SHEATH.design) return { class: ROLE_STATS[id].class, hull: HULL_OF_SHEATH, shield: 0, explodes: false, points: SHEATH_PARTS.reduce((n, p) => n + POINTS[SHEATH_ROLES[p.kind]], 0) };
   if (id === CRESCENT_PLAN.design) return { class: ROLE_STATS[id].class, hull: CRESCENT_PLAN.hull, shield: 0, explodes: false, points: CRESCENT_PLAN.parts.filter((p) => p.vital).length * POINTS[PART_ROLES.winch] }; // its winches', which go with it
   if (Object.hasOwn(CRUISER_PLANS, id)) return { class: ROLE_STATS[id].class, hull: HULL[id], shield: 0, explodes: false, points: Math.round(CRUISER_PLANS[id].parts.filter((p) => p.vital).reduce((n, p) => n + POINTS[NAVY_ROLES[p.kind]], 0) * PAYS[id]) };
   const sat = satelliteOf(id);
@@ -662,6 +673,7 @@ function foundOf(id, section) {
     const space = SIDES[CRUISER_PLANS[id].side].short;
     return { from: NAVY_FROM, places: [`The last wave of a sector in ${space} space with no boss, for a Compact or Hegemony pilot whose rival it is, or one of no side`, `A fleet battle against the ${space}, from sector ${BATTLE_FROM}`] };
   }
+  if (id === SHEATH.design) return { from: SHEATH_FROM, places: ['With a rogue raid, or lying dark out on the edge of it: never in a fleet battle, over a planet or in rogue space'] };
   if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss', `${BASE_NAME}, in any attack by the Bloom larger than a raid`] };
   if (section === 'Bosses') {
     if (id === 'greatgate') return { from: ENDS_FROM, places: ["The last sector of the story in the log; the route card says so"] };
@@ -801,7 +813,7 @@ function partsOf(id) {
   if (id === 'divercore') return [{ role: 'divergun', ...ENTRIES.divergun, weaknesses: weaknessesOf(ROLE_STATS.divergun) }];
   if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
-  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : satelliteOf(id) ? satelliteOf(id)[0].parts.map((p) => NAVY_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
+  const roles = [...new Set(id === SHEATH.design ? SHEATH_PARTS.map((p) => SHEATH_ROLES[p.kind]) : id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : satelliteOf(id) ? satelliteOf(id)[0].parts.map((p) => NAVY_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
