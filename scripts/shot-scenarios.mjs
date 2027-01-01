@@ -3567,17 +3567,17 @@ const DESTROYER_SHOT = (name, ships, [eye, at, fov = 40], { beside = null, quali
   return '${name}';
 })()` }, { shot: name }];
 /**
- * The Hegemony's destroyer as its debug key brings it into a fight (Tab+F2), flown by the sim round you, who stand where you are put: moments of what it does,
+ * A navy's destroyer as its debug `key` brings it into a fight (the Hegemony's by Tab+F2, the Compact's by Tab+F4), flown by the sim round you, who stand where you are put: moments of what it does,
  * each `[name, page code done first, seconds stepped (or 'until ...', page code), eye, at, fov]`, seen from your seat (`eye` null) or from `eye`, both in its own frame.
  * In the page code `c` is the sim's ship, `put(x, y, z)` stands you there off it in its frame, `hit(at, out, damage)` a shot of yours landing at `at` of its hull from `out`, and `still` true holds it in place as it is.
  */
-const DESTROYER_FLIES = (moments) => [
+const DESTROYER_FLIES = (moments, key = 'Tab+F2') => [
   { call: JUMP(6, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) }), '!starwake.sim.home') },
   { call: `(() => { const sim = starwake.sim; sim.invincible = true; sim.killAllEnemies(); starwake.advance(1); document.getElementById('hud').style.display = 'none'; return 'alone'; })()` },
-  { key: 'Tab+F2', until: "starwake.sim.enemies.some((e) => e.plates) || new Promise((ok) => setTimeout(() => ok(starwake.sim.enemies.some((e) => e.plates)), 4000))", max: 3 },
+  { key, until: "starwake.sim.enemies.some((e) => e.role.startsWith('destroyer')) || new Promise((ok) => setTimeout(() => ok(starwake.sim.enemies.some((e) => e.role.startsWith('destroyer'))), 4000))", max: 3 },
   { call: `(() => {
     const sw = starwake, { sim, view, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, up = new V(0, 1, 0), stood = f.position.clone(), look = new V();
-    const c = sim.enemies.find((e) => e.plates); if (!c) return 'FAIL: it did not come';
+    const c = sim.enemies.find((e) => e.role.startsWith('destroyer')); if (!c) return 'FAIL: it did not come';
     window.__d = { c, stood, V,
       step() {
         for (const e of sim.enemies) if (e.alive && e !== c && e !== this.friend) e.alive = false;
@@ -5415,6 +5415,21 @@ export const SCENARIOS = {
       ['16-breaks', '', 1.6, [190, 60, 20]],
       ['17-apart', '', 2.5, [210, 70, 20]],
     ])],
+  },
+  'destroyer-salvo': {
+    describe: "the Compact's destroyer as its debug key brings it into a fight (Tab+F4; add --sheet): coming on, its hatches lifting, its eight missiles going up and on their way, its dish and an engine shot off, and its end",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES([
+      ['01-comes', 'c.attacks.rest = 9', 2],
+      ['02-hatches', 'put(90, 120, -560); c.attacks.rest = 0', "c.attacks.salvo.phase === 'lifts' && c.attacks.salvo.t > 0.7", [45, 75, 50], [0, 0, -5]],
+      ['03-go', '', "c.attacks.salvo.phase !== 'lifts'", [90, 60, 90], [0, 15, 0]],
+      ['04-climb', '', 0.4, [150, 60, 90], [0, 30, 0]],
+      ['05-on-their-way', '', 2, [170, 90, 130], [0, 40, -80]],
+      ['06-from-your-seat', '', 1.5],
+      ['07-dish-gone', "put(200, 120, -60); hit(c.pieces.list.find((p) => p.does === 'dish').at.toArray(), [0, 1, 0], c.dmg.hullMax * 0.6)", 0.7, [80, 60, 60], [0, 5, 0]],
+      ['08-engine-gone', "hit(c.pieces.list.find((p) => p.does === 'engine').at.toArray(), [0, 0, 1], c.dmg.hullMax * 0.6)", 0.7, [60, 35, 130], [0, 0, 30]],
+      ['09-dying', 'put(200, 40, -120); hit([0, 0, 0], [1, 0, 0], 1e6)', 1.5, [170, 60, 20]],
+      ['10-apart', '', 4, [200, 70, 20]],
+    ], 'Tab+F4')],
   },
   'destroyer-looks': {
     describe: "what burns along its railgun's way, and its great missile's opening, each at the same moments from a pilot's place 200, 400 and 600 off",

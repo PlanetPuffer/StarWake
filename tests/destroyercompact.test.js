@@ -1,9 +1,12 @@
 // The Compact's destroyer in the sim (docs/superpowers/specs/2026-12-31-destroyers-design.md, build 3): its flight, its parts and small guns, its eight missiles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { SALVO, harmOf, shareOut } from '../src/sim/destroyercompact.js';
 import { TURN_GAP } from '../src/sim/destroyer.js';
+import { createOrdnance } from '../src/sim/ordnance.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
@@ -203,4 +206,23 @@ test("your own side's fires at your foes without waiting for you, and its missil
   assert.ok(sent > 0, 'it fires');
   assert.ok(hurt > 0, 'they get there');
   assert.equal(harmed, 0);
+});
+test('a step with its eight in the air allocates no more than with eight of any other missile', () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc'), pool = createOrdnance(40), t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -600), velocity: new Vector3(40, 0, 0) } };
+  const { speed, turnRate, life, leap, steers } = SALVO;
+  const plain = { kind: 'missile', pos: new Vector3(), vel: new Vector3(), via: new Vector3(0, 60, 0), speed, turnRate, life, damage: 3, target: t, targetId: 1, owner: 'enemy', side: 'compact', source: 7 }, its = { ...plain, leap, steers };
+  const round = (one) => { for (let i = 0; i < 8; i++) { one.vel.set(0, speed, 0); pool.spawn(one); } for (let i = 0; i < 700; i++) pool.step(DT); };
+  for (let i = 0; i < 30; i++) { round(plain); round(its); }
+  const bytes = (one) => {
+    let each = Infinity;
+    for (let k = 0; k < 8; k++) {
+      gc();
+      const was = process.memoryUsage().heapUsed;
+      for (let i = 0; i < 10; i++) round(one);
+      each = Math.min(each, (process.memoryUsage().heapUsed - was) / 7000);
+    }
+    return each;
+  }, usual = bytes(plain), here = bytes(its);
+  assert.ok(here < usual + 20, `${here} bytes a step, ${usual} with the others`);
 });

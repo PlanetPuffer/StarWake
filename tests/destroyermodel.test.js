@@ -109,7 +109,7 @@ test('each shot has its own way out: a hatch for each of eight missiles, a cell 
 });
 
 test('a drone hung in its cell is at most 400 triangles', () => {
-  const alone = drawn({ ...DESTROYERS.compact, fittings: [], draw: racked });
+  const alone = drawn({ ...DESTROYERS.compact, fittings: [], cuts: undefined, draw: racked }); // (the hull's break is not the drone's)
   assert.ok(triangles(alone) > 0 && triangles(alone) <= 400, `${triangles(alone)}`);
 });
 

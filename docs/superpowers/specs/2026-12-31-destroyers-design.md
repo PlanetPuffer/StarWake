@@ -250,6 +250,40 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 **Left for later builds:** its own sounds and the rest of its comms (6), the guide page's words on its three attacks (6), its weight, cap and sectors (5), fleets and bases (4).
 - **Two looks made again** (1 January 2027). *The slug's line* (`src/render/burningline.js`, one draw of 1,201 strips a line): a thin thread of white-hot metal that cools through orange to a dull red and breaks up from the muzzle on into small soft embers, never further off the lane than the 2.5 it harms, gone as the harm ends. *The missile's opening*: a hard flash 54 across for 0.15 s, 40 bolts flung out in a ring, the shell thrown after them, and the six flying out as six lights to a flower 32 out in 0.4 s and back over 0.6 s (`PETAL.flower` in `bigmissile.js`). *(Ruling)* The flower is flown, not only drawn: what is seen, shot at, marked and hit is one place. It lies on top of the way each steers, so they arrive when and where they would have. A pilot who flies on or turns is hit as before (98, 2 of 100), and one who shoots as often (40, with 60 brought down whole), but for 10.3 a missile over all instead of 7.6, since the six are no longer bunched in front of the shots that opened them; accepted. On a pilot who flies in it may open far nearer than 250: of 52 opened within 180 of him 28 hurt him, for 9.2 each, against 26 and 13.0 had it stayed whole, so the flower is as wide there. `npm run shot -- destroyer-looks --gpu`: both from 200, 400 and 600 off.
 
+## Built: build 3 (begun: the ship and C1)
+
+The Compact's destroyer flies and sends its eight missiles. **How it is met today:** by the debug key Tab+F4 alone, in space. C2, C3, C4 and C5 are not built: until then it makes C1 alone, and its drones hang in their cells.
+
+- **Where:** `src/sim/destroyercompact.js` (its flight, the choice of attack, the salvo), `destroyerflight.js` (the flight both navies share), `destroyer.js` (boxes, parts, ports, turns, `inOrder`, `stepTurn`), `ordnance.js` (the jump, the steering that ends), `src/render/destroyerview.js` (its hatches).
+- **To see it:** `npm run shot -- destroyer-salvo --sheet`.
+
+**Rulings as it was built**
+- The jump comes when 40% of the way left at the launch is still to go. It moves the missile 45 in the 0.2 s, straight on, and is cut short at 120 off its mark, or not made.
+- A missile counts its own jump in when it leads its mark. Without that it passed ahead of everyone who flew straight on.
+- It steers for 4 s from the end of its climb. So one who still turns after that is missed.
+- The shares: the one it is after gets three, you never more than three while another is in reach, the rest go by turns to the others. What nobody else can take goes back to the one it is after. A lone mark gets all eight, which share 27.
+- With the dish gone, a missile still climbing turns for 1 s after its climb. The ship's death or its jump away counts as the dish gone.
+- With no room for eight in the pool of missiles it does not launch.
+- It never backs off, as the other navy's (build 2): who comes nearer than 450 is not kept away.
+- The Bloom neither takes one nor wakes its wreck.
+
+**How often C1 hits** (`salvoshots.mjs`, 100 salvos each, from 450 to 850 off on any course, harm before the sector's scale; the cap is 27)
+
+| Pilot | Salvos that went | Hurt | Struck, of eight | Harm a salvo | At most |
+|---|---|---|---|---|---|
+| flies straight on | 97 | 46 | 3.7 | 12.6 | 27 |
+| turns hard, the nearest 2 s off | 95 | 5 | 0.4 | 1.2 | 27 |
+| shoots them, average hand, stock gun | 96 | 17 | 0.3 | 1.1 (7.0 shot down) | 13.5 |
+| lets go his flares | 96 | 26 | 0.5 | 1.8 | 6.8 |
+
+Those it misses on a straight course fly away from it: 950 is as far as a missile goes. **With the dish gone**: one who flies straight on is hurt by 13 of 99, one who turns by none, one who shoots by 4 of 100, one who uses flares by 9 of 97.
+
+**How long it lasts** (`pieces.mjs duel`, sector 8, 12 seeds, from the first hit): an average hand 12.3 s, a good one 2.7 s. The Hegemony's: 14.1 and 2.9 s. **Both are under what section 2 aims at** (20 to 40, 12 to 25). No figure was changed for it: the hull is the owner's to raise (build 5 sets it with the sectors).
+
+**Time of a step** (ms, mean): empty space 0.012, one Compact's 0.017, one of each 0.018.
+
+**Not built for either navy:** the pay for each part shot off (section 2).
+
 ## 11. Doubts about the drawing
 
 - **The folded fan stands like a glasshouse from the side.** Build 1 lowers it: the drum under it 25% flatter, no lit panes on it when shut. If its approved outline from above changes at all, it goes back to the owner.
