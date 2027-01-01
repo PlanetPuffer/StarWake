@@ -252,7 +252,9 @@ The Hegemony's destroyer flies and fights. **How it is met today:** by the debug
 
 ## Built: build 3 (begun: the ship and C1)
 
-The Compact's destroyer flies and sends its eight missiles and, after each salvo and alone beyond 900, its penetrating one (C2). **How it is met today:** by the debug key Tab+F4 alone, in space. C3, C4 and C5 are not built: its drones hang in their cells.
+The Compact's destroyer flies and sends its eight missiles and, after each salvo and alone beyond 900, its penetrating one (C2). **How it is met today:** by the debug key Tab+F4 alone, in space. C5 is not built: its drones hang in their cells.
+
+**C3, yours turned back**, and **C4, jamming**, stand beside its attacks while its dish does. C3 measured (`tests/tools/salvoshots.mjs --attack turnback`, 100 tries each, sent at 145 from 180 to 500 off): one alone is turned in 91 or 92; of two, one is turned in 93 and the other strikes; one from within 170 is never turned. Of the turned ones 35 in a hundred strike a pilot who flies straight on, 47 one who turns hard from 2 s off, none one who lets his flares go, for its cap of 27. C4: your radar is snow within 900, but for that ship's mark and the missiles on you.
 
 - **Where:** `src/sim/destroyercompact.js` (its flight, the choice of attack, the salvo), `destroyerflight.js` (the flight both navies share), `destroyer.js` (boxes, parts, ports, turns, `inOrder`, `stepTurn`), `ordnance.js` (the jump, the steering that ends), `src/render/destroyerview.js` (its hatches).
 - **To see it:** `npm run shot -- destroyer-salvo --sheet`.
