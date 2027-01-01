@@ -143,6 +143,18 @@ test('in the path of one that walks, stunned or not, one gets out of its way, or
   }
 });
 
+test('one that runs at the gate of one that walks at him is stopped before it and put aside, not thrown', () => {
+  for (const seed of [2, 3, 6]) for (const aside of [-2, 0, 2]) {
+    const { step, b } = walking(seed), one = b.pack.bells.find((o) => !o.bulwark && o.ship.alive), p = b.ship.flight.position, f = one.ship.flight, x = -Math.sin(b.yaw), z = -Math.cos(b.yaw);
+    f.position.x = p.x + x * (BULWARK.nose + 5) - z * aside;
+    f.position.z = p.z + z * (BULWARK.nose + 5) + x * aside;
+    f.velocity.set(-x * 12, 0, -z * 12);
+    let most = 0;
+    for (let i = 0; i < 5 / DT && b.ship.alive && one.ship.alive; i++) { const was = f.position.clone(); step(); most = Math.max(most, Math.hypot(f.position.x - was.x, f.position.z - was.z) / DT); }
+    assert.ok(most < 22, `seed ${seed}, ${aside} aside: ${most.toFixed(1)}`);
+  }
+});
+
 test('one left outside the wall, off round it, comes in by the gap after his pack', () => {
   for (const seed of [12, 17, 18]) {
     let put = null, came = null;

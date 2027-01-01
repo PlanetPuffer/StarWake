@@ -33,7 +33,7 @@ const OFF = 7;                            // units a second: so fast at most it 
 const SHIFTS = 14;                        // units a second: so fast at most the place one comes down at goes aside from a bulwark
 const CLIMB = 1.1, LEAP = 7;              // s one takes from the open pod to its place, and how high it goes over the shell's lip on the way
 
-const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x: 0, z: 0, i: 0, nx: 0, nz: 0 }, _o = { far: 0, near: 0, nx: 0, nz: 0 }, _v = { x: 0, z: 0 }, _q = { x: 0, z: 0 };
+const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3(), _p = { x: 0, z: 0, i: 0, nx: 0, nz: 0 }, _o = { far: 0, near: 0, nx: 0, nz: 0, ox: 0, oz: 0 }, _v = { x: 0, z: 0 }, _q = { x: 0, z: 0 };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
@@ -140,12 +140,15 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   function keepsOff(b, p, v) {
     const clear = Math.min(clearAt(p.x, p.z), Math.max(CLEAR.last, b.path.room));
     for (const o of solid) {
-      const { far, near, nx, nz } = ways.offOne(o, p.x, p.z, _o, v.x, v.z);
+      const { far, near, nx, nz, ox, oz } = ways.offOne(o, p.x, p.z, _o, v.x, v.z);
       if (far >= clear) continue;
       const turn = o.body.turn * ((p.x - o.body.x) * nz - (p.z - o.body.z) * nx); // (its side comes round at him so fast)
-      const into = Math.max(0, turn - v.x * nx - v.z * nz) * Math.min(1, (clear - far) / 2) + Math.min(OFF, 4 * (clear - far)) + 12 * Math.max(0, CLEAR.last - near); // (the nearer the harder, whatever pushes it in)
+      const into = Math.max(0, turn - v.x * nx - v.z * nz) * Math.min(1, (clear - far) / 2) + Math.min(OFF, 4 * (clear - far));
       v.x += into * nx;
       v.z += into * nz;
+      const on = Math.max(0, -v.x * ox - v.z * oz) * Math.max(0, Math.min(1, (clear - near) / 2)) + 12 * Math.max(0, CLEAR.last - near); // (straight off where it is: to the side of one that walks at him it is no farther, however hard he is pushed; the nearer the harder, whatever pushes it in)
+      v.x += on * ox;
+      v.z += on * oz;
     }
   }
   /** How `b`, `left` to go to its place, comes on: how long since it was last any nearer (`stands`), while it is far behind. One that is stunned is waited for. */

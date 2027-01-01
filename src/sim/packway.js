@@ -37,7 +37,7 @@ export function onto(from, to, far) {
 const grounds = new Map();
 const cost = new Float32Array(ACROSS * ACROSS), long = new Float32Array(ACROSS * ACROSS), room = new Float32Array(ACROSS * ACROSS), from = new Int32Array(ACROSS * ACROSS), seen = new Uint32Array(ACROSS * ACROSS), done = new Uint32Array(ACROSS * ACROSS);
 const heap = new Int32Array(8 * MOST + 16), keys = new Float32Array(8 * MOST + 16), trail = new Int32Array(MOST + 8);
-const _way = noWay(), _off = { far: 0, near: 0, nx: 0, nz: 0 };
+const _way = noWay(), _off = { far: 0, near: 0, nx: 0, nz: 0, ox: 0, oz: 0 };
 let look = 0, held = 0; // which search a square was last met in; how many wait in the heap
 const mid = (k) => (k + 0.5) * CELL - HALF, cellOf = (v) => Math.min(ACROSS - 2, Math.max(1, Math.floor((v + HALF) / CELL)));
 
@@ -85,13 +85,15 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
     }
     return least;
   }
-  /** How far (x, z) is from body `o`, and the way off it, into `out`: `far`, `nx`, `nz`; `near`: how far as it stands now, one still coming down not yet. Before one that walks that is to the side he goes to, at (`vx`, `vz`), if he does. */
+  /** How far (x, z) is from body `o`, and the way off it, into `out`: `far`, `nx`, `nz`; `near`: how far as it stands now, one still coming down not yet, and (`ox`, `oz`) straight off it there. Before one that walks the way off it is to the side he goes to, at (`vx`, `vz`), if he does. */
   function offOne({ body: o }, x, z, out, vx = 0, vz = 0) {
     const dx = x - o.x, dz = z - o.z, on = dx * o.fx + dz * o.fz, across = dz * o.fx - dx * o.fz, a = on > o.nose ? on - o.nose : on < -o.stern ? on + o.stern : 0, c = across - Math.max(-o.half, Math.min(o.half, across));
     const far = (out.far = hypot2(a, c)), before = o.nose > o.front && on > o.front, goes = vz * o.fx - vx * o.fz, side = (before && Math.abs(goes) > 1 ? goes : across) < 0 ? -1 : 1;
     out.near = o.comes ? CLEAR.last : before ? hypot2(on - o.front, c) : far;
     const ka = before || far < 1e-6 ? 0 : a / far, kc = before || far < 1e-6 ? side : c / far;
     out.nx = ka * o.fx - kc * o.fz; out.nz = ka * o.fz + kc * o.fx;
+    const ja = before ? (on - o.front) / hypot2(on - o.front, c) : ka, jc = before ? c / hypot2(on - o.front, c) : kc;
+    out.ox = ja * o.fx - jc * o.fz; out.oz = ja * o.fz + jc * o.fx;
     return out;
   }
   const _s = { x: 0, z: 0, short: false };

@@ -5,6 +5,7 @@ import { offWall } from '../gen/baseplan.js';
 import { openAt } from './basevehicles.js';
 import { refitHull } from './boss.js';
 import { hypot2 } from './hypot.js';
+import { CLEAR } from './packway.js';
 import { SKYGUN, createSkyguns, laidOn } from './skygun.js';
 
 /** So many of a pod's soldiers have to stay behind for one (baseattack.js podsFor); and no more of them are out at once. */
@@ -26,6 +27,7 @@ const PARTS = [[0, 6.6], [8, 3], [11.8, 2.4], [-5.4, 2.6]]; // its ground plan: 
 const WALL_HALF = 5, GAP = 16;            // units: half the wall with what stands out of it; how far about its middle the gap in it is open
 const LEADS = 7, THERE = 0.5, CLOSE = 0.9, TURNED = 1e-6;           // units: it steers for a place so far on along its lane; and is at one it goes to
 const BACKS = 13, BACK = 2, FORTH = 10, ON = 3, GRAZE = 0.1, AT_ONCE = 4, CREEPS = 0.1; // held in a tight bend: so many places behind it, so far apart, by so many on its lane before it are looked at for a way round, with so much to spare, so many a step
+const PASS = 2 * CLEAR.last + 4;         // units between two that are planted: a soldier's way goes through there, and its squares join
 const ROOM = 1, EVERY = 1;                // units: so much more room than it needs it wants for its way to its place, looked at so often along that: it goes by it to within THERE, and back
 const OFFS = [17, 20, 24, 29], ONS = [3, 9]; // units: how far to the side of its lane its place may be, and how far on along that it turns off
 const TRIES = 2 * OFFS.length * ONS.length, FARTHER = 12, AGAIN = 3; // places looked at; then so many units farther on, or so many s later where it has come no farther
@@ -68,6 +70,17 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const dx = x - ox, dz = z - oz, on = dx * fx + dz * fz;
     return hypot2(Math.max(0, on - front, -stern - on), Math.max(0, Math.abs(dz * fx - dx * fz) - half));
   }
+  /** Whether one corner at least of a body standing as `a` ({ x, z, yaw }) is nearer than PASS to one standing as `c`. */
+  function corners(a, c) {
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw), { front, stern, half } = SKYGUARD;
+    for (let k = 0; k < 4; k++) {
+      const on = k & 1 ? front : -stern, by = k & 2 ? half : -half;
+      if (offBody(a.x + on * fx - by * fz, a.z + on * fz + by * fx, c.x, c.z, -Math.sin(c.yaw), -Math.cos(c.yaw), SKYGUARD) < PASS) return true;
+    }
+    return false;
+  }
+  /** Whether planted at its spot it would leave no way for a soldier between it and another that has chosen one: two such are a wall to who is by them. */
+  const shuts = (b) => list.some((o) => o.skyguard && o !== b && o.ship.alive && o.leg !== 'lane' && (corners(b.spot, o.spot) || corners(o.spot, b.spot)));
   /** Whether another body is in its way at (x, z), going by (`sx`, `sz`); both 0: is there at all, or is to be: a digger's way under, the place another of them has chosen. */
   function taken(b, x, z, sx, sz) {
     const r = PARTS[0][1], still = sx === 0 && sz === 0;
@@ -207,7 +220,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const at = along(pack.lane, s.far, b.i), ax = at.x, az = at.z, nx = at.nx, nz = at.nz; // (copied: packOff goes along a lane too)
     s.ax = ax; s.az = az; s.x = ax + nx * off; s.z = az + nz * off;
     s.yaw = Math.atan2(ax - s.x, az - s.z);
-    if (packOff(b, s.x, s.z) > SKYGUARD.near || !offLanes(s.x, s.z) || taken(b, s.x, s.z, 0, 0)) return false;
+    if (packOff(b, s.x, s.z) > SKYGUARD.near || !offLanes(s.x, s.z) || taken(b, s.x, s.z, 0, 0) || shuts(b)) return false;
     const way = (s.way = Math.atan2(-nz, nx)), by = wrap(s.yaw - way);
     return turnFits(pack, ax, az, way, by, ROOM) && rollFits(pack, ax, az, s.yaw, Math.abs(off), ROOM);
   }
@@ -236,7 +249,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
         ok = Boolean(m);
         if (m && sees(m, x, z, b.pack)) {
           const p = b.ship.flight.position; // (it has rolled on meanwhile, and another may have chosen it)
-          if ((p.x - s.ax) * Math.sin(s.way) + (p.z - s.az) * Math.cos(s.way) >= 0 && !taken(b, x, z, 0, 0)) return true;
+          if ((p.x - s.ax) * Math.sin(s.way) + (p.z - s.az) * Math.cos(s.way) >= 0 && !taken(b, x, z, 0, 0) && !shuts(b)) return true;
           ok = false;
         }
       }

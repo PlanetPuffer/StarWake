@@ -8,7 +8,7 @@ import { BASES, EVERYTHING, baseSim, baseWith, crossed } from './basefightkit.js
 import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { laneFor, openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
-import { onto } from '../src/sim/packway.js';
+import { CLEAR, onto } from '../src/sim/packway.js';
 import { WAYS, WAYS_BY_GARAGE, offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { axleOf, gunWay } from '../src/sim/skygun.js';
@@ -601,9 +601,13 @@ test('with its way back shut it plants itself again where it is, and leaves once
   solid.length = 0;
   r.run(() => r.b.phase === 'goes' && r.b.leg === 'lane');
 });
-test('two of them never choose one place', () => {
+test('two of them never choose one place, nor two with no way for a soldier between them', () => {
   const free = placed(), other = { skyguard: true, leg: 'turns', ship: { alive: true, flight: { position: new Vector3(360, 0, -200) } }, spot: { ...free } };
-  const apart = (s) => Math.hypot(s.x - free.x, s.z - free.z);
+  const apart = (s) => Math.hypot(s.x - free.x, s.z - free.z), edge = ({ x, z, yaw }) => [1, -1].flatMap((side) => [-SKYGUARD.stern, 0, SKYGUARD.front].map((on) => [x - Math.sin(yaw) * on + side * SKYGUARD.half * Math.cos(yaw), z - Math.cos(yaw) * on - side * SKYGUARD.half * Math.sin(yaw)]));
   assert.ok(apart(placed({ list: [other] })) > 13);
+  for (let off = -30; off <= 30; off += 3) for (const along of [0, 12]) {
+    const spot = { ...free, x: free.x + off, z: free.z + along }, s = placed({ list: [{ ...other, spot }] }), gap = Math.min(...edge(s).flatMap(([x, z]) => edge(spot).map(([u, w]) => Math.hypot(x - u, z - w))));
+    assert.ok(gap > 2 * CLEAR.last, `the other ${off}, ${along} off it: ${gap.toFixed(1)} between them`);
+  }
   assert.ok(apart(placed({ list: [{ ...other, ship: { ...other.ship, alive: false } }] })) < 1e-6, 'a dead one keeps none');
 });
