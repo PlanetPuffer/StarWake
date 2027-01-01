@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
-import { BREACH, SALVO, TURNBACK, harmOf, shareOut } from '../src/sim/destroyercompact.js';
+import { BREACH, SALVO, SNOW, TURNBACK, harmOf, shareOut } from '../src/sim/destroyercompact.js';
 import { TURN_GAP } from '../src/sim/destroyer.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
 import { incomingMissiles, missileWarning } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
@@ -51,7 +52,7 @@ function under(off, { held = true, guns = false, options = {} } = {}) {
 const ahead = (far) => [0, 0, -far];
 /** A squadmate of yours `off` from the ship, held there. */
 function mate(s, off) {
-  const at = s.home.clone().add(new Vector3(...off)), m = s.sim.spawnEnemy('strafer', at, new Quaternion(), { side: 'hegemony', friendly: true });
+  const at = s.home.clone().add(new Vector3(...off)), m = s.sim.spawnEnemy('strafer', at, new Quaternion(), { side: 'hegemony' });
   const hold = () => { m.flight.position.copy(at); m.flight.velocity.set(0, 0, 0); m.dmg.hull = m.dmg.hullMax; };
   return { m, hold };
 }
@@ -399,4 +400,68 @@ test('it begins none within 1.5 s of a missile first coming at you, and its turn
   assert.equal(s.events.filter(SEEN).length, 1);
   s.until(() => turnedOf(s).length, 2);
   assert.equal(s.sim.ordnance.comesFrom(s.ship.id), false);
+});
+
+// C4: your radar jammed while its dish stands.
+const undish = (s) => s.shoot([0, 10, -13], [0, 1, 0], s.ship.dmg.hullMax * 0.3);
+const JAMS = (e) => e.type === 'destroyerSnow', said = (s) => s.events.filter(JAMS).map((e) => messageFor(e, s.sim)?.news?.text ?? null);
+const IN = 'OUR RADAR IS JAMMED · BREAK THAT DISH', BACK = 'ITS DISH IS DOWN · OUR RADAR IS BACK';
+const quiet = (s) => { s.ship.attacks.rest = s.ship.attacks.turnback.wait = Infinity; return s; };
+
+test('within 900 of it, its dish standing, your radar is jammed; beyond that it is clear at once; both are said once a fight, in the comms alone', () => {
+  const s = quiet(under(ahead(SNOW.range + 40)));
+  s.step(0.2);
+  assert.equal(s.sim.snow, null);
+  for (const far of [-30, 30, -30]) {
+    s.at.copy(s.home).add(new Vector3(0, 0, -SNOW.range - far));
+    s.step(0.1);
+    assert.equal(s.sim.snow, far < 0 ? s.ship : null, `${SNOW.range + far} off`);
+    assert.equal(s.ship.attacks.jams, far < 0, 'as its dish shows');
+  }
+  assert.deepEqual(said(s), [IN]);
+  for (const e of s.events.filter(JAMS)) assert.ok(!messageFor(e, s.sim).centre);
+});
+test('its dish off, or its death, clears your radar in that very step; the dish is said to be down, once', () => {
+  const s = quiet(under(ahead(400)));
+  s.step(0.1);
+  assert.equal(s.sim.snow, s.ship);
+  let late = 0;
+  const drain = s.sim.drainEvents;
+  s.sim.drainEvents = () => { const out = drain(); if (out.some((e) => e.type === 'pieceOff') && s.sim.snow) late++; return out; };
+  assert.deepEqual(undish(s), ['dish']);
+  assert.deepEqual([s.sim.snow, late, s.ship.attacks.jams], [null, 0, false]);
+  s.step(1);
+  assert.deepEqual(said(s), [IN, BACK]);
+  const d = quiet(under(ahead(400)));
+  d.step(0.1);
+  d.ship.dmg.shield = 0; d.ship.dmg.hull = 0.01;
+  for (let i = 0; d.ship.alive && i < 9; i++) d.shoot([0, 5, 30], [0, 1, 0], 400);
+  assert.ok(!d.ship.alive);
+  assert.equal(d.sim.snow, null);
+});
+test('of two the nearest jams, and once its dish is off the other does, with no word of a clear radar between; your own navy’s jams nobody', () => {
+  const s = quiet(under(ahead(400))), two = s.sim.spawnEnemy('destroyercompact', s.home.clone().add(new Vector3(300, 0, 200)), new Quaternion(), { side: 'compact' });
+  two.attacks.rest = two.attacks.turnback.wait = Infinity; two.small.left.fill(Infinity);
+  const own = s.sim.spawnEnemy('destroyercompact', s.at.clone().add(new Vector3(0, 150, 0)), new Quaternion());
+  own.side = s.me.side; own.friendly = true;
+  own.attacks.rest = Infinity; own.small.left.fill(Infinity);
+  s.step(0.1);
+  assert.equal(s.sim.snow?.id, s.ship.id);
+  assert.deepEqual([s.ship, two, own].map((d) => d.attacks.jams), [true, false, false]);
+  assert.deepEqual(undish(s), ['dish']);
+  assert.equal(s.sim.snow?.id, two.id);
+  assert.deepEqual(said(s), [IN]);
+});
+test('jammed, the radar holds that ship alone, at the rim past its range, and the missiles that come at you; the warnings of those stand', () => {
+  const s = quiet(under(ahead(SNOW.range - 20))), out = createBlips(), { sim, me } = s;
+  sim.spawnEnemy('strafer', s.at.clone().add(new Vector3(200, 0, 0)), new Quaternion(), { side: 'compact' });
+  s.step(0.1);
+  sim.ordnance.spawn({ kind: 'missile', pos: s.at.clone().add(new Vector3(0, 100, -300)), vel: new Vector3(0, 0, 95), turnRate: 1, life: 8, damage: 1, target: me, targetId: me.id, owner: 'enemy', source: 77777, side: 'compact' });
+  s.step(DT);
+  const coming = incomingMissiles(sim), n = radarBlips(sim, me.flight, coming, out);
+  assert.equal(coming.length, 1);
+  assert.ok(missileWarning(coming), 'its warning is as ever');
+  assert.deepEqual(out.slice(0, n).map((b) => [b.shape === 'homing', b.pinned]), [[false, true], [true, false]]);
+  undish(s);
+  assert.ok(radarBlips(sim, me.flight, incomingMissiles(sim), out) > 1, 'all there again');
 });

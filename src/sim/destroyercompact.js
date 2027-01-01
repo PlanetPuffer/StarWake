@@ -30,8 +30,10 @@ const EIGHT = SALVO.hatches.length, OVER = 1e-9;
 const _from = new Vector3(), _via = new Vector3(), _vel = new Vector3(), _back = new Vector3(), marks = [], shares = [];
 
 /** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone; and its dish's turning: `phase` null or 'lights' (`t` seconds left) at the `missile` of that `serial`, `wait` seconds to the next. */
-export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 } });
+export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 } });
 /** Whether its dish still stands. */
+/** Its jamming: your radar is snow while you are so near one of them and its dish stands (world.js `jams`). */
+export const SNOW = Object.freeze({ range: 900 });
 export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
 
 /** How many of the eight go for each of `n` marks, whom it is after first and you (if you are one) at `you` (-1: you are none), into `out`. */

@@ -2067,6 +2067,7 @@ export function createHud(root) {
       const me = view.poseOf(p);
       radar.place(radarPlace(sim, me, place));
       radar.front(radarFront(sim, me, front));
+      radar.snow(Boolean(sim.snow));
       radar.update(blips, radarBlips(sim, me, incoming, blips, taken), sidesPresent(sim), p.side, links, radarLinks(sim, me, links), taken.named);
       const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
       const { enemies } = sim, arrowed = enemies.length + (swarming(sim) ? 1 : 0); // a Swarm's middle too, no ship of its own

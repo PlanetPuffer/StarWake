@@ -787,6 +787,7 @@ export function messageFor(ev, sim) {
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
     case 'starwakeCommunion': return ev.what === 'opens' && !ev.before ? { news: news('plain', 'STRANGE SIGHTS · PAUSE TO SHOW LESS OF THEM') } : null;
+    case 'destroyerSnow': return { news: ev.on ? news('bad', 'OUR RADAR IS JAMMED · BREAK THAT DISH') : news('good', 'ITS DISH IS DOWN · OUR RADAR IS BACK') };
     case 'missileTurned': return ev.first ? { news: news('bad', 'IT TURNED OUR MISSILE') } : null;
     case 'destroyerCharge': return ev.first ? { news: news('bad', `${ev.friendly ? 'OUR' : 'THEIR'} DESTROYER DROPS A CHARGE · ITS RING IS FLAT · CLIMB OR DIVE`, { key: 'seismic' }) } : null;
     case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };

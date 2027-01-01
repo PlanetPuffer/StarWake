@@ -117,7 +117,7 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
-import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback } from './destroyercompact.js';
+import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW, dishStands } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -312,7 +312,7 @@ export const EVENT_TYPES = [
   'digger', // the Bloom's (digger.js), by `what`: it 'rolls', 'tips', 'cuts', is 'under', the ground 'breaks' over it, it 'rises', 'drills', is thrown 'out', 'stands' there, 'dies'
   'bulwarkFlares', 'bulwarkMissile', 'bulwarkHit', 'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentFires', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'destroyerDish', 'missileTurned', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'destroyerRail', 'destroyerSlug', 'destroyerCradle', 'destroyerHatches', 'destroyerDish', 'missileTurned', 'destroyerSnow', 'missileOpens', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'strikeCue', 'strike', 'gunnerLamps', 'shutterRuns', 'shutterOpens', 'throwBack', 'shutterFills', 'shutterFed', // the Bloom's middle-sized flyers' (bloomflyers.js)
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'oldShipUses', 'raiderPlateOff',
@@ -1440,6 +1440,7 @@ export function createSim({
     falseShots: null, // what a Ghost's false ghosts have fired (ghostfalse.js), once any has: they are drawn, and nothing here ever meets them
     ordnance: createOrdnance(MAX_ORDNANCE),
     slugLanes: [], // the lanes of the Hegemony's destroyers' railguns, a ship's own, and one that burns on after its ship (see hegemonyattacks.js)
+    snow: null, // the Compact's destroyer that jams your radar now, if one does (see `jams`)
     lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // an Ovarch's acid (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
@@ -5610,7 +5611,7 @@ export function createSim({
   /** What `ship` was at ends as it leaves the field, dead or away, before it is cleared from it: its attack and its side's turn (another destroyer may attack), what its tether holds, and what it rides. */
   function letsGo(ship) {
     if (ship.plates) dropAttacks(ship);
-    else if (ship.turns) { dropSalvo(ship); sim.ordnance.blind(ship.id, SALVO.blind); }
+    else if (ship.turns) { dropSalvo(ship); sim.ordnance.blind(ship.id, SALVO.blind); if (sim.snow === ship) jams(ship); }
     ship.turns?.end(ship.id, sim.time);
     if (ship.ai?.held) tractorLetGo(ship, 'down');
     if (ship.role === 'rider' && ship.latch) release(ship);
@@ -7135,8 +7136,10 @@ const at = new Vector3(), turn = new Quaternion();
   /** A shot from `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
   function losePiece(ship, amount, from, at, by) {
     const off = from && hurtPiece(ship, amount, from, at);
-    if (off?.does === 'dish') sim.ordnance.blind(ship.id, SALVO.blind); // (it steered them)
+    const jammed = sim.snow === ship;
+    if (off?.does === 'dish') { sim.ordnance.blind(ship.id, SALVO.blind); jams(); } // (it steered them, and jammed your radar)
     if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
+    if (jammed && !sim.snow) snowSaid(ship, false);
   }
   /** What a destroyer's plates let through of the blow that lands at `at` (damage.js `catches`): the one over that place is worn, or blown off. */
   const platesMeet = (ship, at, by) => (blow) => {
@@ -7560,7 +7563,7 @@ const at = new Vector3(), turn = new Quaternion();
   const notStructure = (a) => !a.structure;
   /** What a destroyer's attacks need of the world (hegemonyattacks.js): its slug meets every ship of every side, and only a planet, a moon or a great hull stops it. */
   const _hatch = new Vector3();
-  const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false }; // (`told`: what has been said of the Compact's destroyers this fight)
+  const _about = new Vector3(), _aside = new Vector3(), _round = new Vector3(), turning = { ship: null, range: 0, clear: 0, best: null, fresh: false }, told = { turned: false, jammed: false, clear: false }; // (`told`: what has been said of the Compact's destroyers this fight)
   /** Who sent missile `o`, if it is one `ship`'s dish may turn: a small ship hostile to it, no part of a big one, nothing of the Bloom's. Else null. */
   function senderFor(ship, o) {
     for (const s of smallMarks(ship)) if (s.id === o.source) return s.alive && !s.mount && !s.grounded && !s.ofPost && s !== sim.boss && s.side !== 'bloom' ? s : null;
@@ -7679,7 +7682,30 @@ const at = new Vector3(), turn = new Quaternion();
       stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship));
       stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !arriving(ship));
     }
-    if (!any) told.turned = false; // (the next is another fight)
+    if (!any) told.turned = told.jammed = told.clear = false; // (the next is another fight)
+    jams();
+  }
+  /** Which of the Compact's destroyers jams your radar: the nearest that has you in reach, its dish standing. Never `gone`, which leaves the field. */
+  function jams(gone = null) {
+    let near = null, most = SNOW.range * SNOW.range;
+    for (const ship of sim.enemies) {
+      if (ship.role !== 'destroyercompact') continue;
+      ship.attacks.jams = false;
+      if (!player.alive || !ship.alive || ship === gone || ship.friendly || arriving(ship) || !dishStands(ship)) continue;
+      const far = ship.flight.position.distanceToSquared(player.flight.position);
+      if (far < most) { most = far; near = ship; }
+    }
+    sim.snow = near;
+    if (!near) return;
+    near.attacks.jams = true;
+    snowSaid(near, true);
+  }
+  /** Your radar is jammed (`on`), or clear again as `ship`'s dish came off: each told once a fight. */
+  function snowSaid(ship, on) {
+    const what = on ? 'jammed' : 'clear';
+    if (told[what]) return;
+    told[what] = true;
+    emit({ type: 'destroyerSnow', id: ship.id, on, pos: ship.flight.position.clone() });
   }
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,

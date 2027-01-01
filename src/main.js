@@ -939,6 +939,7 @@ function route(ev, cleared, arrivals) {
     case 'destroyerHatches':
     case 'destroyerDish':
     case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'destroyerSnow': if (ev.on) audio.tell(1.5, heard(ev.pos, FULL)); break; // (a stand-in for its static)
     case 'missileTurned': audio.foe('explosive', heard(ev.pos)); break;
     case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
     case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)

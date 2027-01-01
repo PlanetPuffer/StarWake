@@ -16,9 +16,10 @@ const { EMBERS } = await import('../src/render/burningline.js');
 const { inOneGo } = await import('../src/core/steps.js');
 
 const EYE = new THREE.Vector3();
-function drawn(side = 'hegemony') {
+/** One drawn, `far` from you. */
+function drawn(side = 'hegemony', far = 450) {
   const sim = openSpace(arena()), root = new THREE.Group(), all = createDestroyers(root, new THREE.Vector3(0, 0, -1)), actors = inOneGo(buildActors(sim, root, null, null, all));
-  const ship = sim.spawnEnemy(`destroyer${side}`, new THREE.Vector3(0, 0, -450).add(sim.player.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side });
+  const ship = sim.spawnEnemy(`destroyer${side}`, new THREE.Vector3(0, 0, -far).add(sim.player.flight.position), new THREE.Quaternion(0, 1, 0, 0), { side });
   const frame = () => { sim.step(DT, controls(sim)); sim.player.dmg.hull = sim.player.dmg.hullMax; const events = actors.sync(DT, 1, sim.time); all.update(DT, sim.time, 'high', EYE); return events; };
   frame();
   const shoot = (at, out, damage) => {
@@ -95,7 +96,7 @@ test('one that waits has its ring, drum and lamps wait with it, to be made ready
 });
 
 test("the Compact's dish stands up, lights and turns to the missile it is about to turn back, wherever that is, and folds again after", () => {
-  const { sim, all, ship, frame } = drawn('compact'), { dish } = all.ships[0].fittings;
+  const { sim, all, ship, frame } = drawn('compact', 3000), { dish } = all.ships[0].fittings;
   assert.deepEqual([dish.open, dish.heat], [0, 0], 'folded and dark till then');
   const away = (o) => { const q = o.pos.clone().sub(ship.flight.position).applyQuaternion(ship.flight.quaternion.clone().invert()); return Math.abs(Math.atan2(Math.sin(Math.atan2(-q.x, -q.z) - dish.yaw), Math.cos(Math.atan2(-q.x, -q.z) - dish.yaw))); };
   for (const [x, z] of [[300, -60], [-60, 320]]) {
@@ -111,4 +112,14 @@ test("the Compact's dish stands up, lights and turns to the missile it is about 
     for (let i = 0; i < 4 / DT; i++) frame();
     assert.deepEqual([dish.open, dish.heat], [0, 0], 'folded again');
   }
+});
+
+test("while it jams your radar the Compact's dish stands, its face low and steady on you", () => {
+  const { sim, all, ship, frame } = drawn('compact', 700), { dish } = all.ships[0].fittings;
+  ship.attacks.rest = ship.attacks.turnback.wait = Infinity;
+  for (let i = 0; i < 2 / DT; i++) frame();
+  assert.equal(sim.snow, ship);
+  const { open, heat } = dish;
+  assert.ok(open === 1 && heat > 0.1 && heat < 0.6, `${open} ${heat}`);
+  for (let i = 0; i < 1 / DT; i++) { frame(); assert.ok(Math.abs(dish.heat - heat) < 0.02); }
 });
