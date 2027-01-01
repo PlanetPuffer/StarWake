@@ -2,13 +2,17 @@
 // your capital, nobody flying, wins no battle by itself. The ships alone are in orderskit.js's tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { repairJobs } from '../src/sim/battlerepairs.js';
 import { allLevels } from '../src/sim/capitalstate.js';
+import { capitalsOf } from './battlekit.js';
 import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 // Three patches win by the most: nothing stops them (`fleetwar.mjs --buy elite+bombers+fix-hull+fix-hull+fix-hull`).
 const BUY = ['elite', 'bombers', 'fix-hull', 'fix-hull', 'fix-hull'];
 const RANK = 3; // the rank that opens both
+/** Nothing of yours is broken that crews can mend: a small gun is not. */
+const sound = (r) => repairJobs(capitalsOf(r.sim).ours).every((j) => j.kind === 'hull');
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}, ${r.mended} patches`;
 
@@ -19,10 +23,14 @@ for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony'
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
     for (const r of runs) assert.equal(r.away, 2, 'both got out');
-    // Patches are sold once something of yours is broken: all three of them then, and none where nothing breaks, as the Meridian while its
-    // Vigil burns the missiles fired at it. What patches can do is held flying for the Hegemony.
-    for (const r of runs) assert.ok(r.mended === 3 || r.hurt.bay + r.hurt.engine + r.hurt.defence === 0, `${said(r)}, though something broke`);
-    if (side === 'hegemony') assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought');
+    // Patches are sold once something of yours is broken that crews mend: all three of them then, and none where nothing is, as the Meridian while
+    // its Vigil burns the missiles fired at it, or some battles where a destroyer covers it. What patches can do is held flying for the Hegemony, over the battles that had them.
+    for (const r of runs) assert.ok(r.mended === 3 || sound(r), `${said(r)}, though something broke`);
+    if (side === 'hegemony') {
+      const patched = runs.filter((r) => r.mended === 3);
+      assert.ok(patched.length >= 3, 'patches bought');
+      assert.ok(mean(patched.map((r) => r.margin)) <= 0.25, `mean margin with patches ${mean(patched.map((r) => r.margin)).toFixed(3)}`);
+    }
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
 }

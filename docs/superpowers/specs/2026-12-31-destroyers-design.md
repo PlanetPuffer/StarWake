@@ -400,7 +400,13 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - **A raid is a little harder a minute** (8 to 12%) and sooner over, so a whole one does you 1 to 7% more harm. In sector 12 it is just past the aim by the minute, not by the fight.
 - **An assault is a little easier.** The 3 places it fills hold the heavies and light ships that would else be there: some 3.7 raiders up, not 4.2.
-- A siege was not measured.
+- **Sieges,** the usual base, 48 fights a row, won with it and (without it); things broken of yours the same way. They too are a little easier with it, never harder by more than one fight in 48:
+
+  | Hands | sector 8 | sector 12 |
+  |---|---|---|
+  | weak, in space | 90% (77%); 6.8 (7.9) | 92% (92%); 6.3 (8.0) |
+  | average, in space | 98% (94%); 3.9 (5.4) | 100% (94%); 4.2 (4.5) |
+  | average, above while the ground fights too | 98% (94%); 1.4 (2.5) | 96% (98%); 2.0 (1.9) |
 
 **The base bands with it on:** under build 5.
 
