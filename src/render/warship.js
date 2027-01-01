@@ -237,7 +237,7 @@ export function createWarship(design, { paints = {} } = {}) {
   veiled.forEach((m, i) => { m.visible = false; m.renderOrder = 0.5 + 0.5 * i; });
   if (veiled.length) { object.add(...veiled); flame.renderOrder = 2; } // after them, for its light to lie over what is seen through
 
-  const fittings = Object.fromEntries(design.fittings.map((f) => [f.name, { open: 0, heat: 0, spent: 0, gone: false, yaw: f.yaw ?? 0, pitch: 0, kick: 0 }]));
+  const fittings = Object.fromEntries(design.fittings.map((f) => [f.name, { open: 0, heat: f.heat ?? 0, spent: 0, gone: false, yaw: f.yaw ?? 0, pitch: 0, kick: 0 }]));
   const state = { ...restState(), ...design.rest, fittings }, dials = design.fittings.map((f) => fittings[f.name]);
   const pose = () => {
     for (let i = 0; i < dials.length; i++) { const f = dials[i]; u.uDial.value[i].set(f.open, f.heat, f.spent, f.gone ? 1 : 0); }
@@ -339,6 +339,7 @@ export function createWarship(design, { paints = {} } = {}) {
     mend(name) {
       const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
       u.uWound.value[i].w = 0;
+      if (sites[i].rides) moves.hide(sites[i].rides, false);
       if (fittings[name]) { fittings[name].gone = false; pose(); }
       for (let n = fires.length - 1; n >= 0; n--) if (fires[n].at === wound.at) fires.splice(n, 1);
     },
