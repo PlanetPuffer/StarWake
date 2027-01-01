@@ -1,6 +1,6 @@
 // What a navy's destroyer is worth to those who meet it in an ordinary sector (docs/superpowers/specs/2026-12-31-destroyers-design.md 3 and its build 5): how far apart the kinds of gun
 // stand in breaking it, that one who sits off does worse than one who fights with the same hand, and that what curvekit.js takes its harm for is what it does. Measured over more in tools/destroyersectors.mjs.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESTROYER_HARM } from './curvekit.js';
 import { difficulty } from '../src/sim/run.js';

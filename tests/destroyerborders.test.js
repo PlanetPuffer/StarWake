@@ -4,7 +4,7 @@
 // What its own fire lands a second is held closer, in tests/destroyersectorfights.test.js: a Hegemony's of double harm fails there, not here.
 // Over the seeds from 1, 1001, 2001 and 3001 the harm is 0.67 0.57 0.59 0.55 for the Hegemony's, 0.90 0.77 0.72 1.06 for the Compact's and
 // 1.05 0.78 0.79 1.08 beside the Bloom; with a destroyer of double harm 0.81 0.72 0.75 0.67, 1.13 1.00 0.93 1.41 and 1.33 0.94 0.97 1.36.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flySector, sectorSim, wavesWithIt } from './destroyersectorkit.js';
 

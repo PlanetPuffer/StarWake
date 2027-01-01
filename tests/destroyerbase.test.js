@@ -1,5 +1,5 @@
 // A navy's destroyer in an attack on your base (the destroyers design, §3): over the planet, as one of its raiders (src/sim/baseraiders.js BIG).
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DESTROYERS, REACH, isDestroyer } from '../src/sim/destroyer.js';
