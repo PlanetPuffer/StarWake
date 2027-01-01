@@ -444,9 +444,10 @@ const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
  */
 export const DESTROYER_HARM = Object.freeze({ hegemony: 1.13, compact: 1.57 });
 /**
- * How much less work a navy's destroyer is than its hull and shield say, as more of what an average hand fires lands in so big a hull: what it takes of him for so much of soak, over what a gunboat, a frigate
+ * How much less work a navy's destroyer is than its hull and shield say: what it takes of him for so much of soak, over what a gunboat, a frigate
  * and its navy's cruiser take, the mean of the three. Measured, all four the same way: one alone, 350 off as the fight begins, the pulse gun, and the whole fight's time with its misses before the first hit, 48 fights each:
- * 3.68 s for 100 of soak to 3.95, 4.49 and 4.52 (the Hegemony's), 3.62 to 3.60, 5.29 and 5.37. `node tests/tools/destroyerduel.mjs --work 1 --hands average --seeds 48`; tests/destroyersectorfights.test.js holds them to it.
+ * 3.68 s for 100 of soak to 3.95, 4.49 and 4.52 (the Hegemony's), 3.62 to 3.60, 5.29 and 5.37. Begun 200 or 600 off it is less, 0.66 and 0.70, 0.64 and 0.51 (`--start`).
+ * `node tests/tools/destroyerduel.mjs --work 1 --hands average --seeds 48`; tests/destroyersectorfights.test.js holds them to it.
  */
 export const DESTROYER_WORK = Object.freeze({ destroyerhegemony: 0.85, destroyercompact: 0.76 });
 /** The share of its time a gunner's guns fire: all but one breath a round. */

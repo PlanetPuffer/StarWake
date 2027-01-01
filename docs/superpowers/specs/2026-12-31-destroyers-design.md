@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** builds 1 to 3 of section 10 and the fleet battles of build 4 are built (see the "Built" sections). No run brings one yet: only the debug keys Tab+F2, Tab+F4 and Tab+X do. Bases, ordinary sectors, pages and sounds are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 to 3 of section 10, the fleet battles of build 4 and the ordinary sectors of build 5 are built (see the "Built" sections). Only ordinary sectors bring them in a run; in fleet battles they are still off. Bases, pages and sounds are not finished. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -46,7 +46,7 @@ All *(Proposed)* but the counts, which are the owner's.
 
 | Where | From | How many | In place of |
 |---|---|---|---|
-| Ordinary sectors in a navy's space, with a wave in space; planet skies high enough for it; never in a ground fight | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 8 of its wave's weight, gunboats and frigates first |
+| Ordinary sectors in a navy's space, with a wave in space; never in a ground fight, so never in a planet's sky (see build 5) | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 8 of its wave's weight, gunboats and frigates first |
 | Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
 | Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 14 of weight each (`DESTROYER_WEIGHT.theirs`) |
 | Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | none: your capital's `BATTLE_ESCORT` pair comes too. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
@@ -54,8 +54,8 @@ All *(Proposed)* but the counts, which are the owner's.
 
 - **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.
 - **Cap:** `WAVE_CAP` 1. The first of two may still be alive when the second comes. In a fleet battle three a side, five in all at the most.
-- **How the draw gets to 40 and 60.** They are the result, not a first throw that is then refused. One throw a sector at 0.40 (0.60 from 8). It then takes a wave that weighs at least 9, so that 2 are left beside it: by `waveSize` the four waves weigh 9, 10, 12, 13 at sector 5 and 10, 12, 13, 15 from 6, so there is always one before the last. A wave without a lone elite is taken first. Where every one has an elite, it takes that elite's place: the elite flies as a plain ship. A second throw, at 0.25 from sector 8, gives the second one another wave by the same rule.
-- **What leaves the wave:** whole groups until 7 are free, gunboats and frigates first, then the heaviest; what is freed over 7 comes back as darts.
+- **How the draw gets to 40 and 60.** They are the result, not a first throw that is then refused. One throw a sector at 0.40 (0.60 from 8). It then takes a wave that weighs at least 10, so that 2 are left beside it: by `waveSize` the four waves weigh 9, 10, 12, 13 at sector 5 and 10, 12, 13, 15 from 6, so there is always one before the last. A wave without a lone elite is taken first. Where every one has an elite, it takes that elite's place: the elite flies as a plain ship. A second throw, at 0.25 from sector 8, gives the second one another wave by the same rule.
+- **What leaves the wave:** whole groups until 8 are free, gunboats and frigates first, then the heaviest; what is freed over 8 comes back as darts.
 - **Counted** with `planWaves`, 2,000 seeds a line, boss-less sectors of a navy's space, before groups are taken out:
 
 | Sector | Has one | Has two | Took an elite's place (of all sectors; with a bounty) |
@@ -470,7 +470,8 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 | Hegemony | 3.95 | 4.49 | 4.52 | 3.68 | 0.85 |
 | Compact | 3.60 | 5.29 | 5.37 | 3.62 | 0.76 |
 
-- It is the whole fight's time, the way to it and the misses too. The flown waves above imply far less: 0.08 to 0.17.
+- **The factor leans on how far off the fight begins**, as it is the whole fight's time, the way to it too, and that weighs more on a small ship. Begun 350 off, 0.85 and 0.76; 200 off, 0.66 and 0.64; 600 off, 0.70 and 0.51 (`--start`). Timed from the first hit it would be over 1: 1.22 and 1.11 (the reviewer's runs, 24 fights each).
+- 350 is the distance the tool has always used, and of the three the one that lowers the work least. The flown waves above imply far less: 0.08 to 0.17.
 - With it, 628 of 1,688 bands fail at weight 7. The step from 7 to 8 by weight, as in the table above, with it: Compact 9.6, 7.0, 6.6, 4.6%; Hegemony 8.8, 6.4, 5.8, 3.9%; both 9.2, 6.8, 6.6, 4.9%; Compact and Bloom 16.8, 14.7, 12.6, 11.2%; Hegemony and Bloom 14.9, 12.8, 10.9, 9.4%.
 - **So the weight is 8.** It is enough in every navy's space. At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
 
