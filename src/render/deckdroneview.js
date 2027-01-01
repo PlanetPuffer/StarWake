@@ -2,8 +2,8 @@
 // racks, flying, adrift and breaking up, and one for their lights, so that none is ever seen to change as it leaves its cell.
 import * as THREE from 'three';
 import { DECK_PAINTS, DESTROYERS } from '../gen/shipkit/destroyers.js';
-import { DRONE_UNIT } from '../gen/warships/swarm.js';
-import { DRONES, risen } from '../sim/deckdrones.js';
+import { DECK_DRONE_UNIT } from '../gen/warships/swarm.js';
+import { DRONES, OUT, risen } from '../sim/deckdrones.js';
 import { get, use, want } from './kitbuild.js';
 import { WRECK_LIFE, droneLights, hullMaterial, lightsMaterial } from './swarmlook.js';
 
@@ -14,7 +14,7 @@ const RISE = 9;          // how far inside the hull a new one starts
 const LAMPS = { idle: 0.35, warns: 0.8, warms: 2 }; // how lit its gun is, how long before a shot it brightens (s), and how fast a new one's light (a second)
 const ADRIFT = { lasts: 16, fades: 2, spin: 0.35 }; // one gone dead tumbles so long (s), shrinking over its last
 const NAMES = ['rack-r', 'rack-l'], SIDES = [1, -1];
-const FORE = new THREE.Vector3(0, 0, -1), OUT = SIDES.map((s) => new THREE.Quaternion().setFromUnitVectors(FORE, new THREE.Vector3(s, 0, 0)));
+const FORE = new THREE.Vector3(0, 0, -1);
 const SPECS = [{ swarm: 'deck' }], UNIT = DESTROYERS.compact.unit;
 const _at = new THREE.Vector3(), _q = new THREE.Quaternion(), _size = new THREE.Vector3(), _m = new THREE.Matrix4(), _nose = new THREE.Vector3();
 
@@ -36,7 +36,7 @@ export function createDeckDrones(root) {
       return g.setIndex(built.geometry.index).setAttribute('light', light).setAttribute('broken', broken);
     });
     const points = droneLights(FLASH).setAttribute('light', light);
-    const hulls = new THREE.InstancedMesh(shapes[0], hullMaterial(DECK_PAINTS, DECK_PAINTS.lamp), MOST), lights = new THREE.InstancedMesh(points, lightsMaterial(DECK_PAINTS.fire, DECK_PAINTS.lamp, LAMPS.idle), MOST);
+    const hulls = new THREE.InstancedMesh(shapes[0], hullMaterial(DECK_PAINTS, DECK_PAINTS.lamp, LAMPS.idle), MOST), lights = new THREE.InstancedMesh(points, lightsMaterial(DECK_PAINTS.fire, DECK_PAINTS.lamp, LAMPS.idle), MOST);
     lights.instanceMatrix = hulls.instanceMatrix;
     hulls.name = 'deck drones';
     lights.name = 'deck drone lights';
@@ -55,7 +55,7 @@ export function createDeckDrones(root) {
   /** One more this frame, at `at` turned `q`, `size` of its own: its gun `lit`, its engines at `burn`, with `power` or none, `age` s broken up by its own `number`. */
   function put(at, q, size, lit, burn, power, age, number, eye) {
     if (n === MOST) return;
-    set.hulls.setMatrixAt(n, _m.compose(at, q, _size.setScalar(DRONE_UNIT * size)));
+    set.hulls.setMatrixAt(n, _m.compose(at, q, _size.setScalar(DECK_DRONE_UNIT * size)));
     set.light.setXYZW(n, lit, 0, burn, power);
     set.broken.setXY(n, age, number);
     nearest = Math.min(nearest, at.distanceTo(eye));
@@ -78,7 +78,7 @@ export function createDeckDrones(root) {
   }
   function fly({ drone: { deck }, pose }, eye) {
     _nose.copy(FORE).applyQuaternion(pose.quaternion);
-    const left = Math.max(0, 1 - deck.t), soon = deck.there ? Math.max(0, 1 - deck.next / LAMPS.warns) : 0; // (out of its cell its lamp is as hot as the rack's were)
+    const left = deck.out ? 0 : 1 - (deck.way - deck.from) / (DRONES.out - deck.from), soon = deck.there ? Math.max(0, 1 - deck.next / LAMPS.warns) : 0; // (as it leaves its cell its lamp is as hot as the rack's were, and cools on the way out)
     const push = deck.out ? Math.max(0, deck.vel.dot(_nose)) : deck.pace;
     put(pose.position, pose.quaternion, 1, LAMPS.idle + (1 - LAMPS.idle) * Math.max(left, soon), 0.25 + 0.6 * Math.min(1, push / DRONES.speed), 1, 0, 0, eye);
   }

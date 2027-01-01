@@ -47,7 +47,7 @@ void main() {
   }
 #endif`;
 const FRAGMENT = `
-uniform float uLantern; uniform vec3 uTell; uniform vec3 uBrace;
+uniform float uLantern; uniform float uIdle; uniform vec3 uTell; uniform vec3 uBrace;
 varying vec3 vPaint, vFinish, vEdge; varying vec4 vLight; varying float vLit, vKind, vNose, vBurnt;
 void main() {`;
 
@@ -72,19 +72,19 @@ function patch(shader) {
         totalEmissiveRadiance += paint * mix(${FILL[0]}, ${FILL[1]}, smoothstep(25.0, 160.0, length(vViewPosition))) * mix(vLit, 1.0, 0.25) * (0.45 + 0.55 * facing) * (0.4 + 0.6 * vLight.w)
           + ${glsl(RIM)} * 0.32 * pow(saturate(1.0 - facing), 2.5) * vLight.w;
         totalEmissiveRadiance += ${glsl(SIGNAL)} * 0.5 * vLight.y * vLight.w * (0.3 + 0.7 * facing);
-        totalEmissiveRadiance += uTell * 0.55 * vLight.x * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
+        totalEmissiveRadiance += uTell * 0.55 * max(0.0, vLight.x - uIdle) * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
         totalEmissiveRadiance += vec3(2.4, 0.6, 0.08) * vBurnt * pow(max(0.0, vNose), 3.0);
         if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.05 + rubbed) * vFinish.z; // as any boss's hull braces
       }`)
     .replace('#include <aomap_fragment>', 'if (vKind < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 
-/** The hulls' material in `paints`: `u` its own uniforms (a command drone's: `light`, `uLantern`, `uBrace`); its gun lights in `tell`. */
-export function hullMaterial(paints, tell = TELL) {
+/** The hulls' material in `paints`: `u` its own uniforms (a command drone's: `light`, `uLantern`, `uBrace`); its gun lights in `tell`, which light the barrel only past `idle`. */
+export function hullMaterial(paints, tell = TELL, idle = 0) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => color(paints[s] ?? paints.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector3(...(FINISH[s] ?? [1, 0, 0]))) },
-    uPiece: { value: DRONE_PIECES.map((p) => new THREE.Vector3(...p)) }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) }, uLantern: { value: 0 }, uTell: { value: color(tell) }, uBrace: { value: new THREE.Color(0, 0, 0) },
+    uPiece: { value: DRONE_PIECES.map((p) => new THREE.Vector3(...p)) }, light: { value: new THREE.Vector4(0, 0, 0.3, 1) }, uLantern: { value: 0 }, uTell: { value: color(tell) }, uIdle: { value: idle }, uBrace: { value: new THREE.Color(0, 0, 0) },
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'swarm hull';

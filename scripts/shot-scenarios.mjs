@@ -5473,7 +5473,7 @@ export const SCENARIOS = {
     },
   },
   'destroyer-drones': {
-    describe: "the Compact's destroyer's drones (add --gpu --sheet): hung in their racks, a rack warning, three on their way out, six at their places, one near by from its side and its front, one firing at you from your seat, the racks empty, the new ones coming up, and the ship dead with its drones dark and adrift",
+    describe: "the Compact's destroyer's drones (add --gpu --sheet): hung in their racks, a rack warning, three on their way out, six at their places, one near by from its side and its front, its bolt leaving the muzzle, the racks empty, the new ones coming up, and the ship dead with its drones dark and adrift",
     steps: () => {
       const RACK = [[74, 14, -8], [26, -1, 11], 38], DRONE = '__d.frame = { position: __d.one.flight.position, quaternion: __d.one.flight.quaternion, up: new V(0, 1, 0) }';
       return [...launchRun('hegemony', 1), ...DESTROYER_FLIES([
@@ -5481,17 +5481,17 @@ export const SCENARIOS = {
         ['02-warns', 'c.attacks.rest = 0; c.attacks.turnback.wait = 999; put(230, 40, -60)', 'c.attacks.racks.at >= 0 && c.attacks.racks.t < 0.05', ...RACK],
         ['03-leaves', '', '__d.drones().length && __d.drones()[0].deck.way > 30', ...RACK],
         ['04-on-their-way', '', '__d.drones()[0].deck.way > 52', [95, 45, 75], [40, 0, 11]],
-        ['05-six-at-their-places', '', '__d.drones().filter((e) => e.deck.there).length === 6', [190, 130, 250], [0, 0, 0], 62],
+        ['05-six-at-their-places', '', '__d.drones().filter((e) => e.deck.there).length === 6', [150, 100, 200], [0, 0, 0], 50],
         ['06-one-from-its-side', `__d.one = __d.drones()[0]; ${DRONE}`, '__d.one.deck.next > 1 && __d.one.deck.next < 1.5', [13, 4, -3], [0, 0, 0]],
         ['07-one-from-its-front', '', 0.02, [4, 3, -13], [0, 0, 0]],
-        ['08-fires-at-you', "__d.frame = null; { const at = __d.one.deck.place.clone().applyQuaternion(c.flight.quaternion.clone().invert()).multiplyScalar(1.5); put(at.x, at.y, at.z); } document.getElementById('hud').style.display = ''", '__d.one.deck.next > 2.9 && __d.one.deck.next < 3.1'],
-        ['09-racks-empty', "document.getElementById('hud').style.display = 'none'", 0.02, ...RACK],
+        ['08-its-bolt-leaves', "{ const at = __d.one.deck.place.clone().applyQuaternion(c.flight.quaternion.clone().invert()).multiplyScalar(1.5); put(at.x, at.y, at.z); }", '__d.one.deck.next > 3.14', [24, 9, -2], [0, 0, -8], 50],
+        ['09-racks-empty', '__d.frame = null', 0.02, ...RACK],
         // All six shot down; you away, so that the new ones stay in.
         ['10-new-ones-start', 'put(0, 60, -900)', '__d.downs() && c.attacks.racks.list[0].t > 17.5', ...RACK],
         ['11-new-ones-half-up', '', 'c.attacks.racks.list[0].t > 18.5', ...RACK],
         ['12-they-sit', '', 'c.attacks.racks.list[0].full', ...RACK],
-        ['13-ship-dead', 'put(230, 40, -60)', "(__d.died ||= __d.drones().length >= 3 && __d.drones().every((e) => e.deck.there) && (hit([0, 0, 0], [1, 0, 0], 1e6), true)) && !c.alive && (__d.out = (__d.out ?? 0) + 1) > 60", [190, 90, 170], [30, 0, 0], 55],
-        ['14-adrift', '', 3, [190, 90, 170], [30, 0, 0], 55],
+        ['13-ship-dead', 'put(230, 40, -60)', "(__d.died ||= __d.drones().length >= 3 && __d.drones().every((e) => e.deck.there) && (hit([0, 0, 0], [1, 0, 0], 1e6), true)) && !c.alive && (__d.out = (__d.out ?? 0) + 1) > 60", [-190, 60, 120], [40, 0, 0], 60],
+        ['14-adrift', '', 3, [-190, 60, 120], [40, 0, 0], 60],
       ], 'Tab+F4', 'belt')];
     },
   },

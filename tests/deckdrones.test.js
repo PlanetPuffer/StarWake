@@ -9,7 +9,7 @@ import { BOXES } from '../src/sim/destroyer.js';
 import { MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createDestroyers } from '../src/render/destroyerview.js';
-import { DRONE_GUN, DRONE_UNIT } from '../src/gen/warships/swarm.js';
+import { DECK_DRONE_UNIT, DRONE_GUN } from '../src/gen/warships/swarm.js';
 import { Object3D } from 'three';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
@@ -179,7 +179,7 @@ test('your own navy\'s go for your foes and never for you, and nothing is said o
 });
 
 test('its bolt leaves the muzzle it is drawn with', () => {
-  assert.equal(DRONES.muzzle, DRONE_GUN * DRONE_UNIT);
+  assert.equal(DRONES.muzzle, DRONE_GUN * DECK_DRONE_UNIT);
 });
 
 test('six are drawn in the racks and as many when three are out, none in an empty cell; its ship dead, all are still there', () => {
@@ -191,7 +191,7 @@ test('six are drawn in the racks and as many when three are out, none in an empt
   assert.equal(hulls(), 6);
   Object.assign(racks.list[0], { full: false, t: 0 });
   assert.equal(hulls(), 3);
-  const pose = view.drone({ flight, deck: { out: true, there: false, t: 0, next: 0, pace: 0, vel: new Vector3() } });
+  const pose = view.drone({ flight, deck: { out: true, from: 0, way: 0, there: false, t: 0, next: 0, pace: 0, vel: new Vector3() } });
   assert.equal(hulls(), 4);
   racks.list[0].t = DRONES.again - DRONES.rises / 2;
   assert.equal(hulls(), 7, 'the new ones half up');
@@ -199,6 +199,23 @@ test('six are drawn in the racks and as many when three are out, none in an empt
   assert.equal(hulls(), 7, 'dark and adrift');
   view.off(of, 'rack-l');
   assert.equal(hulls(), 7, 'its rack torn off, they go along');
+  view.dispose();
+});
+
+test('the light at its muzzle is full as it leaves its cell, fades all along its way out, and is gone once it is out', () => {
+  const view = createDestroyers(new Object3D(), new Vector3(1, 0, 0)), { ship, io } = sixOut(), eye = new Vector3(0, 0, 200);
+  const e = ship.attacks.racks.list[0].out[0], lit = [];
+  view.drone(e);
+  for (let i = 0; i < 600 && !e.deck.there; i++) {
+    view.drones.update(DT, eye);
+    lit.push([e.deck.out, view.drones.meshes[0].geometry.attributes.light.getX(0)]);
+    stepRacks(ship, DT, io);
+  }
+  const way = lit.filter(([out]) => !out).map(([, v]) => v), idle = lit.at(-1)[1];
+  assert.equal(way[0], 1);
+  assert.ok(way.every((v, i) => !i || v < way[i - 1]), 'it only fades');
+  assert.ok(way.at(-1) < idle + 0.05, `${way.at(-1)} as it is out, ${idle} at rest`);
+  assert.ok(lit.every(([out, v]) => !out || v === idle));
   view.dispose();
 });
 

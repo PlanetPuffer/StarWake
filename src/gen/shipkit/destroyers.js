@@ -272,10 +272,10 @@ function* hegemony(k, rig) {
 // ---------- the Compact's ----------
 
 const DECK = 0.96, PAIRS = [[0.66, 3.35], [1.94, 3.35], [0.66, 4.7], [1.94, 4.7]], GREAT = { y: 0.94, z: 1.45, w: 2.3 }; // the missile deck: its eight hatches, a pair each, and the great one ahead of them
-const BERTHS = [0.3, 2.35, 4.4], RACK_Y = -0.15, rackAt = (z) => (z < 1 ? 5.2 : z < 3 ? 5.08 : 4.94); // the racked drones, bow to stern, and how far out the hull's side is there
+const BERTHS = [0.3, 2.35, 4.4], WIDE = 1.108, RACK_Y = -0.15, RACK_X = 4.96, LEAN = 0.0633; // the racked drones, bow to stern; how wide a cell is inside (corner to corner, so that two share a wall); how far out a rack stands at its middle, and how far it turns with the hull's side, which draws in to the stern (radians)
 
 /**
- * The drone of its racks, nose -z, in DRONE_UNITs: the Swarm's (gen/warships/swarm.js drawDrone), plainer, for six of them
+ * The drone of its racks, nose -z, in DECK_DRONE_UNITs: the Swarm's (gen/warships/swarm.js drawDrone), plainer, for six of them
  * and the hull are held to the hull's triangles. Its gun and its four arms are tagged as the Swarm's are, to break up alike.
  * From afar (`k.fine` false): its block, its barrel and lit slit, its engines on a cross.
  */
@@ -286,7 +286,7 @@ export function drawDeckDrone(k) {
     block([0.5, 0.5, 2.2], [0, 0, -2.1], 'dark', ['dark', null]);
     block([0.74, 0.2, 0.86], [0, 0, -1.4], 'lamp', [null, null]);
     for (const b of SIDES) for (const t of [-0.2, 0.2]) k.drape([[[-x, -b * y - t, 0.9], [x, b * y - t, 0.9]], [[-x, -b * y + t, -0.3], [x, b * y + t, -0.3]]], { paint: 'metal' }); // a girder's two faces
-    for (const a of SIDES) for (const b of SIDES) block([0.8, 0.8, 2], [a * x, b * y, 0.18], 'body');
+    for (const a of SIDES) for (const b of SIDES) block([0.8, 0.72, 2], [a * x, b * y, 0.18], 'body');
     return;
   }
   k.tag(1, () => {
@@ -304,23 +304,23 @@ export function drawDeckDrone(k) {
 
 /** Six-sided cells down each flank as on the Swarm's own ship, a drone in each (drawn by themselves: render/deckdroneview.js), in a rack let on to the hull; a lamp over each cell. Shot up, its cells are gone and its back plate bare and torn. */
 function* racks(k, rig) {
-  const long = BERTHS.at(-1) - BERTHS[0] + 2.3, mid = (BERTHS[0] + BERTHS.at(-1)) / 2, turn = Math.atan2(rackAt(BERTHS.at(-1)) - rackAt(BERTHS[0]), BERTHS.at(-1) - BERTHS[0]);
+  const long = BERTHS.at(-1) - BERTHS[0] + 2.56, mid = (BERTHS[0] + BERTHS.at(-1)) / 2, turn = -LEAN;
   for (const s of SIDES) {
     if (s !== SIDES[0]) yield; // a side a slice
     sided(k, s, () => {
       const name = `rack-${END[s > 0 ? 0 : 1]}`;
-      swung(k, [rackAt(mid) - 0.12, RACK_Y, mid], turn, () => {
-        box(k, [0.18, 0.56, 0.4], [0.72, -0.72, 0.3 - long / 2], 'patch');
-        box(k, [1.2, 0.24, long], [0.29, -1.02, 0], 'patch', { cut: 0.07 });
-        box(k, [0.16, 1.9, long - 0.2], [0, 0, 0], 'dark', { cut: 0 });
-        rig.act(name, {}, () => { box(k, [0.18, 0.56, 0.4], [0.72, 0.72, long / 2 - 0.3], 'patch'); box(k, [1.2, 0.24, long], [0.29, 1.02, 0], 'patch', { cut: 0.07 }); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.02, 0], 'accent', { cut: 0 }); });
-        rig.act(name, { when: 'gone' }, () => split(k, face([-0.02, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 1.8, D: 0.2, salt: 31 }));
+      swung(k, [RACK_X, RACK_Y, mid], turn, () => {
+        box(k, [0.18, 0.56, 0.4], [0.72, -0.86, 0.3 - long / 2], 'patch');
+        box(k, [1.2, 0.24, long], [0.29, -1.16, 0], 'patch', { cut: 0.07 });
+        box(k, [0.16, 2.18, long - 0.2], [0, 0, 0], 'dark', { cut: 0 });
+        rig.act(name, {}, () => { box(k, [0.18, 0.56, 0.4], [0.72, 0.86, long / 2 - 0.3], 'patch'); box(k, [1.2, 0.24, long], [0.29, 1.16, 0], 'patch', { cut: 0.07 }); box(k, [0.1, 0.12, long - 0.5], [0.88, 1.16, 0], 'accent', { cut: 0 }); });
+        rig.act(name, { when: 'gone' }, () => split(k, face([-0.02, 0, 0], [0, 0, -1], [0, 1, 0]), { L: long - 0.4, H: 2.08, D: 0.2, salt: 31 }));
       });
       BERTHS.forEach((z, i) => {
-        const c = Math.cos(turn), sn = Math.sin(turn), d = z - mid, at = [rackAt(mid) - 0.12 + d * sn, RACK_Y, mid + d * c];
+        const c = Math.cos(turn), sn = Math.sin(turn), d = z - mid, at = [RACK_X + d * sn, RACK_Y, mid + d * c];
         const stand = (draw) => swung(k, at, turn, draw);
-        rig.act(name, {}, () => stand(() => k.turned(([a, b, e]) => [e, b, -a], () => k.drum([0, 0], [[-0.1, 0.96, 0.94, 'iron'], [0.84, 0.96, 0.94, 'iron'], [0.84, 0.82, 0.8, 'soot'], [0.09, 0.82, 0.8, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }))));
-        rig.act(`cells-${END[s > 0 ? 0 : 1]}`, { delay: i / 2 }, () => stand(() => box(k, [0.05, 0.1, 0.5], [0.9, 0.88, 0], 'lamp', { cut: 0 })));
+        rig.act(name, {}, () => stand(() => k.turned(([a, b, e]) => [e, b, -a], () => k.drum([0, 0], [[-0.1, WIDE + 0.075, 1.06, 'iron'], [0.84, WIDE + 0.075, 1.06, 'iron'], [0.84, WIDE, 0.95, 'soot'], [0.09, WIDE, 0.95, 'soot'], [0.09, 0.02, 0.02, 'soot']], { seg: 6, both: false }))));
+        rig.act(`cells-${END[s > 0 ? 0 : 1]}`, { delay: i / 2 }, () => stand(() => box(k, [0.05, 0.1, 0.5], [0.9, 1.01, 0], 'lamp', { cut: 0 })));
       });
     });
   }
@@ -525,7 +525,7 @@ export const MUZZLES = Object.freeze({
   hegemony: { gun: world([0, AXIS, TIP - 0.86]), missile: world([0, -1.1, -7.7]), charge: world([0, 1.42 - FALL * 4.05, 9.25]) },
   compact: {
     hatches: PAIRS.flatMap(([x, z]) => SIDES.map((s) => world([s * x, DECK + 0.7, z]))), great: world([0, GREAT.y + GREAT.w * 0.8, GREAT.z]),
-    drones: SIDES.flatMap((s) => BERTHS.map((z) => world([s * (rackAt(z) + 0.1), RACK_Y, z]))), dish: world([0, FAN.at[1], FAN.at[2] - 0.8]),
+    drones: SIDES.flatMap((s) => BERTHS.map((z) => world([s * (RACK_X + 0.22 - (z - BERTHS[1]) * Math.tan(LEAN)), RACK_Y, z + 0.014]))), dish: world([0, FAN.at[1], FAN.at[2] - 0.8]),
   },
 });
 /** About as much of its paint given off as its navy's guard ships do. */
