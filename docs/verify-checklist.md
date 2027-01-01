@@ -473,8 +473,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
       with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
-      and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
-      your own autopilot home from past the edge. Does a fight by the star still feel fair (none of them hiding in it)?
+      and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat. Does a fight by the star still feel fair (none of them hiding in it)?
 
 ## The HUD
 
@@ -622,8 +621,8 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 - [ ] A straight-down sector by hand (take a `STRAIGHT DOWN` card): you arrive beside the planet, not facing it; is the
       turn down obvious, and does the squadron's wing come down with you?
 - [ ] A two- or three-wave planet sector: the descent marker reads `OPENS AFTER THE WAVES` until the last is down.
-- [ ] A boss-less planet surface by hand: climbing to the ceiling, the phase line warns `CEILING · IT TURNS YOU BACK`
-      and the ship is turned back down (`LEAVING THE SECTOR — TURNING BACK`); once the last target falls, the clear, the
+- [ ] A boss-less planet surface by hand: climbing to the ceiling, the phase line warns `CEILING · NO WAY HIGHER`
+      and the ship stops climbing there, its nose still yours (`EDGE OF THE SECTOR · NO WAY FARTHER`); once the last target falls, the clear, the
       supply drop and the gate in the air ahead, under the fog; is it easy to find in thick fog (the gate marker)?
 
 ## Boss arrival spot

@@ -193,7 +193,7 @@ test('on a boss-less surface the phase line never says to climb: the ceiling war
   const standing = { total: 5, left: 3, done: false }, done = { total: 4, left: 0, done: true };
   const leg = (player, objective, phase = 'surface') => phaseLabel({ phase, stage: 'surface', endsOnSurface: true, terrain, player, objective });
   assert.equal(leg(at(163.6), standing), 'TARGETS 2/5 · ALT 124');
-  assert.equal(leg(at(600 - CEILING_WARN + 1), standing), 'CEILING · IT TURNS YOU BACK');
+  assert.equal(leg(at(600 - CEILING_WARN + 1), standing), 'CEILING · NO WAY HIGHER');
   assert.equal(leg(at(163.6), done), 'TARGETS 4/4 · ALT 124', 'cleared, a step before its gate');
   assert.equal(leg(at(163.6), done, 'gate'), 'GATE OPEN');
 });

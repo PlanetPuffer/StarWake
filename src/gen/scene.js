@@ -41,8 +41,8 @@ export const STAR_HEAT_RANGE = 1.6;
 export const RING_INNER = 1.35;
 export const RING_OUTER = 2.3;
 /**
- * A sector's arena: ships are turned back past its radius from its centre. A sector's own is its plan's `arena`;
- * this is every sector's but a fleet battle's, which is BATTLE_ARENA_RADIUS.
+ * A sector's arena: past its radius from its centre enemies and wingmen are turned back, and you can go no farther
+ * (softedge.js). A sector's own is its plan's `arena`; this is every sector's but a fleet battle's, which is BATTLE_ARENA_RADIUS.
  */
 export const ARENA_RADIUS = 1600;
 export const BATTLE_ARENA_RADIUS = 2600;

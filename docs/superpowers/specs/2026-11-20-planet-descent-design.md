@@ -74,7 +74,7 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
 
 ### The surface
 
-- **Area.** 4000 × 4000 units, with a soft wall at the edge that turns you back like the boundary does. The
+- **Area.** 4000 × 4000 units, with a soft wall at the edge that takes your outward speed and never turns you, as in space. The
   terrain is a heightfield from layered noise seeded by the sector and shaped by the biome. It is streamed in
   chunks around the camera and drawn to a fog distance of about 1500. The ceiling is at 900 above the mean
   ground; climbing above it starts the climb-out.
