@@ -145,7 +145,7 @@ export const RECIPES = {
     return held(mix(s, [zap(s, 1500 * n, 290 * n, 0.08, 0.24, r, 0.008), 1], [coil(r, s, 145 * n, 0.34, 0.02), 0.8], [sub(s, 104, 56, 0.05, 0.24, 1), 0.5]), 0.5);
   } },
   lightning: { takes: 3, room: 'open', wet: -8, low: 0.34, air: 0.05, tail: 2.4, make(r) { // split air, its far parts after it, and the roll
-    const s = 1.3, x = mix(s, [filter(roll(r, s, 420, 70, 0.3, 1.6, 0.03, 7), 'low', 150, 0.7), 0.7], [hum(r, s, 104 * r.about(0.04), 1, 0.4, 0.02), 0.35], [sub(s, 88, 27, 0.35, 1.4, 1.4), 1.1]);
+    const s = 1.3, x = mix(s, [filter(roll(r, s, 420, 70, 0.3, 1.6, 0.03, 7), 'low', 150, 0.7), 0.5], [hum(r, s, 180 * r.about(0.04), 1, 0.4, 0.02), 1], [sub(s, 88, 27, 0.35, 1.4, 1), 0.8]);
     put(x, clap(r, 0.009, 2600), 0.8);
     for (const [at, loud, top] of [[r.in(0.06, 0.1), 0.45, 900], [r.in(0.24, 0.34), 0.35, 600]]) put(x, filter(roll(r, 0.6, top, 90, 0.2, 0.5, 0.05, 9), 'low', 150, 0.7), loud, at);
     return held(x, 0.5);

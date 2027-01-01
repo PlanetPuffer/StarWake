@@ -22,21 +22,22 @@ function told(name) {
   });
   return [0, 1, 2].map((j) => of.reduce((n, v) => n + v[j], 0) / of.length);
 }
-/** Yours of each kind, the nearest first, and what theirs is beside all of them (`low`, `dull`), and beside the nearest (`short`). */
+/** Yours of each kind, the nearest first, and what theirs is beside all of them (`low`, `dull`, `octave`: that far off in pitch, up or down), and beside the nearest (`short`). */
 const YOURS = {
-  foeBolt: [['blaster', 'twinShot'], []], // the approved sample: duller at the top, but its middle lies higher and it lasts longer
+  foeBolt: [['blaster', 'twinShot', 'turretShot'], ['octave']], // the approved sample: told apart by its pitch, not by being lower
   foeSlug: [['massdriver', 'ricochetFire'], ['low', 'dull', 'short']],
   foeCannon: [['massdriver', 'flak'], ['low', 'dull']], // a ship's gun: longer than a fighter's
   launch: [['seeker', 'penetrator'], ['low', 'dull']], // yours slowed down, so longer, though let go sooner
 };
 const THEIRS = Object.keys(USERS).slice(Object.keys(USERS).indexOf('foe.energy'));
 
-for (const [recipe, [yours, rules]] of Object.entries(YOURS)) test(`${recipe}: beside yours, ${rules.join(', ') || 'printed only'}`, () => {
+for (const [recipe, [yours, rules]] of Object.entries(YOURS)) test(`${recipe}: beside yours, ${rules.join(', ')}`, () => {
   const mine = yours.map((name) => [name, told(name)]);
   for (const name of THEIRS.filter((n) => USERS[n].recipe === recipe)) for (const [nth, [other, [low, air, long]]] of mine.entries()) {
     const [f, high, s] = told(name);
     if (process.env.PRINT) console.log(`${name.padEnd(17)}${other.padEnd(13)}${f.toFixed(0)}/${low.toFixed(0)} Hz  ${(100 * high).toFixed(0)}/${(100 * air).toFixed(0)}%  ${s.toFixed(3)}/${long.toFixed(3)} s`);
     if (rules.includes('low')) assert.ok(f < low, `${name}, ${other}: ${f} Hz, yours ${low}`);
+    if (rules.includes('octave')) assert.ok(Math.abs(Math.log2(f / low)) >= 1, `${name}, ${other}: ${f} Hz, yours ${low}`);
     if (rules.includes('dull')) assert.ok(high < air * 0.9, `${name}, ${other}: ${high} over 1 kHz, yours ${air}`);
     if (rules.includes('short') && nth === 0) assert.ok(s < long, `${name}, ${other}: ${s} s, yours ${long}`);
   }

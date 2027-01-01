@@ -200,6 +200,8 @@ const WIRED = {
   foeSlug: [['foe', 'kinetic'], ['droneShot'], ['diverGuns'], ['walkerGuns'], ['walkerWheel'], ['dartFlies']],
   foeCannon: [['walkerShot'], ['walkerCone'], ['walkerFlak'], ['diverShot'], ['broadside'], ['rogueShellFires', 0], ['strikeShot'], ['shutterThrows']],
   launch: [['rogueRocketsAway', 3], ['walkerRocket'], ['walkerSends'], ['bulwarkMissile'], ['greatRocket'], ['diverSends']],
+  zap: [['boltStrikes', true], ['zapped'], ['ballCrackle'], ['chainRuns'], ['rogueShock']],
+  lightning: [['boltStrikes', false], ['rogueBoltStrikes'], ['arcStrikes'], ['thunderClaps'], ['boltStrike'], ['surgeGoes'], ['bubbleBursts'], ['greatStrike']],
 };
 const PLAIN = [['foe', 'explosive'], ['foe', 'acid'], ['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
 
@@ -341,6 +343,7 @@ const PICKED = {
 
 // The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
 // (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
+// From foeCannon on they have not heard them: the prints hold what was measured.
 test("the hits, the blasts and others' guns sound as the samples the owner approved", () => {
   const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
   assert.deepEqual(Object.fromEntries(Object.keys(HITS).map((name) => { const { takes, tail } = bake(name); return [name, [...takes, ...tail].map(print)]; })), HITS);
@@ -357,6 +360,9 @@ const HITS = {
   boom: ['79f2569070a5', 'a85decc9bbf9', 'b841c08b3872', 'c6507d44b570'],
   foeBolt: ['03ef4e371b11', 'b56fd7108312', '13df1096e169', 'c845410fdcd7', 'e1ac4e0bacbb', '58a245cff427'],
   foeSlug: ['9b6ce24ffe98', 'be460a79676a', '3f39d822b7b5', '26412a88196b', '1414322a1761', '7449ee6d48b9'],
+  foeCannon: ['12dea16a5155', 'f170949de4a2', '778f9b169120', '15028120ca23', '82eef4c19b7e', '4b7f2ecb9c88'],
+  zap: ['37ea6d196763', '93df976f0a12', '30c2026da075', '6d31716b86c9', 'a179dda967e3', '3911911e5061'],
+  lightning: ['002d0974abcd', 'b16b551fbb91', 'bf47eca9cf99', '1e4607119601', '79303221f4b5'],
 };
 
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {

@@ -1,4 +1,5 @@
 // The two great weapons of a battle on the ground (sim/vehicles.js `greatrockets`, `arcgun`): entries of sounds.js. Each warning climbs through the `seconds` of its sign and ends as it comes.
+import { thunder } from './weapons.js';
 
 export const GROUNDWAR_SOUNDS = Object.freeze({
   /** Rails rising: a heavy jack taking the load, steam let go, and a tick to every lamp, each a little higher. */
@@ -13,14 +14,13 @@ export const GROUNDWAR_SOUNDS = Object.freeze({
     k.burst(t + 0.05, 1.9, 0.12, 'bandpass', 900, 2400, out, { q: 1.4, a: 0.3 }); } },
   /** An arc gun's horns filling: a whine in two voices that draw together as it rises. */
   arcFills: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
-    k.tone('sawtooth', 210, 1500, t, seconds, 0.05, out, { a: seconds * 0.9 });
-    k.tone('sine', 330, 1530, t, seconds, 0.09, out, { a: seconds * 0.9 });
-    k.burst(t, seconds, 0.03, 'bandpass', 900, 5200, out, { q: 4, a: seconds * 0.9 }); } },
-  /** …and its stroke: one flat hard slap, and the hum of what it leaves running down. */
+    k.tone('sine', 105, 383, t, seconds, 0.07, out, { a: seconds * 0.9 });
+    k.tone('sine', 210, 1500, t, seconds, 0.035, out, { a: seconds * 0.9 });
+    k.tone('sine', 330, 1530, t, seconds, 0.11, out, { a: seconds * 0.9 }); } },
+  /** …and its stroke: one clap of thunder, and the hum of what it leaves running down. */
   arcStrikes: { bus: 'guns', takes: 0, dur: 0.8, play(k, t, out) {
-    k.burst(t, 0.07, 0.4, 'bandpass', 3400, 1300, out, { q: 0.7 });
-    k.tone('thump', 210, 60, t, 0.2, 0.3, out, { slide: 0.08 });
-    k.buzz('square', 124, 62, 1.02, 0.5, t + 0.03, 0.72, 0.09, out, { a: 0.01 }); } },
+    thunder(k, t, 0.75, 0.4, out);
+    k.tone('triangle', 124, 62, t + 0.03, 0.72, 0.1, out, { a: 0.01 }); } },
   /** A place has fallen: a horn over the whole field, two notes up for `yours`, one long low one for theirs. */
   horn: { bus: 'warn', takes: 1, dur: (yours) => (yours ? 1.9 : 2.3), play(k, t, out, yours) {
     for (const [f, from, long] of yours ? [[294, 0, 0.6], [440, 0.5, 1.4]] : [[98, 0, 2.3]]) {
@@ -35,5 +35,5 @@ export const GROUNDWAR_SOUNDS = Object.freeze({
   /** Whoever it filled for has got away: the whine lets go and falls. */
   arcDies: { bus: 'warn', takes: 0, dur: 0.6, play(k, t, out) {
     k.tone('sine', 1300, 180, t, 0.58, 0.07, out, { a: 0.01 });
-    k.tone('sawtooth', 900, 120, t, 0.5, 0.025, out, { a: 0.01 }); } },
+    k.tone('triangle', 900, 120, t, 0.5, 0.03, out, { a: 0.01 }); } },
 });

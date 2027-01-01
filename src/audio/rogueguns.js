@@ -4,7 +4,7 @@ import { GREAT, SHOCK } from '../sim/roguecruiserguns.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { growl, swallow } from './fight.js';
 import { STORM_SOUNDS } from './storm.js';
-import { crackle } from './weapons.js';
+import { zaps } from './weapons.js';
 
 const LOW = 0.8;       // its pitch beside its first owner's
 const BEATS = 1.055;   // a second voice this far off each tone, beating against it: the roughness
@@ -81,13 +81,12 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
       at += long;
     }
   }),
-  /** The great shot: one deep blow out of a tired barrel, its iron ringing and grating after it. */
+  /** The great shot: one deep blow out of a tired barrel, its iron ringing after it. */
   rogueGreatFires: { bus: 'blasts', takes: 0, dur: 1.42, sure: true, play(k, t, out) {
     k.burst(t, 0.05, 0.34, 'highpass', 4200, 1400, out);
     k.tone('thump', 120, 24, t, 0.9, 0.62, out, { slide: 0.3 });
     k.burst(t, 1.4, 0.3, 'lowpass', 900, 60, out, { deep: true });
     k.clang(196, t + 0.01, 1.1, 0.06, out);
-    crackle(k, t + 0.06, 0.45, 11, 0.13, out, 1400);
   } },
   /** Its slug going by you: air torn, its note dropping as it passes. */
   rogueSlugPasses: { bus: 'hits', takes: 0, dur: 0.62, sure: true, play(k, t, out) {
@@ -110,7 +109,6 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
       const at = t + i * 0.16;
       k.tone('thump', 105 - 14 * i, 34, at, 0.3, 0.36, out);
       k.burst(at, 0.75, 0.22, 'bandpass', 1900 - 300 * i, 240, out, { q: 0.8, a: 0.03 });
-      crackle(k, at + 0.03, 0.4, 8, 0.11, out, 2400);
     }
   } },
   /** A great rocket burning its way at you, one stretch of it: a rough, fluttering roar. Asked again for as long as one flies. */
@@ -126,23 +124,17 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     for (const [f, v] of [[41, 0.14], [44.5, 0.11], [65, 0.07]]) k.buzz('sawtooth', f, f * 1.18, 1.51, 1.8, t, seconds, v, out, { ...held, slide: 2 });
     k.burst(t, seconds, 0.2, 'lowpass', 240, 620, out, { deep: true, ...held });
   } },
-  /** One of the charge's two beams burning, `seconds` of it at the most: a howl on its own note (`which`), held, and the light tearing the air. */
+  /** One of the charge's two beams burning, `seconds` of it at the most: a howl on its own note (`which`), held, with one clear voice high over it that wavers. */
   rogueBeamBurns: { bus: 'blasts', takes: 2, dur: (seconds) => seconds + LET_GO, sure: true, play(k, t, out, seconds, which) {
     const f = which ? 277 : 208, held = { a: 0.02, rel: LET_GO };
-    k.buzz('sawtooth', f, f, 1.01, 1.1, t, seconds, 0.075, out, held);
-    k.tone('square', f * 1.5, f * 1.5 * 1.012, t, seconds, 0.022, out, held);
-    k.burst(t, seconds, 0.07, 'bandpass', which ? 3400 : 2700, 2000, out, { ...held, q: 2.5 });
-    crackle(k, t, seconds, Math.round(seconds * 9), 0.09, out, 3000);
+    for (const [n, v] of [[0.5, 0.08], [1, 0.09], [3, 0.09], [3.035, 0.03]]) k.tone('sine', f * n, f * n, t, seconds, v, out, held);
   } },
   /** The thorns leave it. */
   rogueThrown: { bus: 'ships', takes: 0, dur: 0.8, play: (k, t, out) => CRESCENT_SOUNDS.thornsThrown.play(stolen(k), t, out) },
-  /** The lamps burning, `seconds` of them: the Vigil's light on a hull, at the pitch its growl climbed to, searing and spitting. One for the pair. */
+  /** The lamps burning, `seconds` of them: the Vigil's light on a hull, at the pitch its growl climbed to, searing: one chord, held. One for the pair. */
   rogueLampsBurn: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + LET_GO, play(k, t, out, seconds) {
     const rough = stolen(k), held = { a: 0.03, rel: LET_GO };
-    rough.buzz('sawtooth', 196, 196, 1.5, 0.9, t, seconds, 0.09, out, held);
-    rough.tone('triangle', 392, 392, t, seconds, 0.07, out, held);
-    rough.burst(t, seconds, 0.11, 'bandpass', 4200, 2400, out, { ...held, q: 2 });
-    crackle(rough, t, seconds, 10, 0.14, out, 3200);
+    for (const [f, v] of [[98, 0.08], [196, 0.09], [784, 0.07]]) rough.tone('sine', f, f, t, seconds, v, out, held);
   } },
   /** Its nose's thread bursting into lightning: the Storm Fort's bolt. */
   rogueBoltStrikes: { bus: 'blasts', takes: 0, dur: 0.9, play: (k, t, out) => STORM_SOUNDS.boltStrikes.play(stolen(k), t, out, false) },
@@ -151,14 +143,12 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     const rough = stolen(k), n = Math.round(seconds * 5);
     for (let i = 0; i < n; i++) swallow(rough, t + ((seconds - 0.13) * (i + 0.4 * (i % 2 && i < n - 1))) / (n - 1), out, 290 + 40 * (i % 3), 0.13, 1 - (0.6 * i) / n);
   } },
-  /** Lightning in a hull: the Storm Fort's arc striking, then a short crackle with each bite, each fainter than the last. */
+  /** Lightning in a hull: the Storm Fort's arc striking, then a zap with each bite, each fainter than the last. */
   rogueShock: { bus: 'hits', takes: 0, sure: true, dur: SHOCK.time + 0.2, play(k, t, out) {
     const rough = stolen(k), bites = Math.round(SHOCK.time / SHOCK.beat);
     STORM_SOUNDS.boltStrikes.play(rough, t, out, true);
     for (let i = 1; i <= bites; i++) {
-      const at = t + i * SHOCK.beat, loud = 0.8 ** (i - 1);
-      crackle(rough, at, 0.12, 5, 0.3 * loud, out, 3300);
-      rough.buzz('square', 100, 90, 2.02, 2.4, at, 0.12, 0.06 * loud, out, { a: 0.01 });
+      zaps(rough, t + i * SHOCK.beat, 1500, 0.16, 0.2 * 0.8 ** i, out);
     }
   } },
   /** A lamp burning a missile out of the air: a short sear. */

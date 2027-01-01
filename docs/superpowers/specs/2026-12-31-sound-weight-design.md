@@ -256,10 +256,39 @@ Why the old ones scratched (dry takes, equally loud; the liked guns are pulse, c
 Splinters of noise at 2.6 to 7 kHz thrown at random (the jumps and the roughness), a hiss that never fell, and one recipe played 3 and 5 to 7 times in a row for the burst
 and the EMP. Clipping was not it.
 
-**What else scratches the same way**, through `crackle` (`src/audio/weapons.js`, the same splinters), found by reading, not measured or changed:
-- `src/audio/storm.js`: ten sounds, among them `zapped`; the 26 splinters in 0.9 s are the worst.
-- `src/audio/rogueguns.js`: the Storm Fort's lightning in a hull, and four others.
-- `src/audio/groundwar.js`, an arc gun's horns filling: no splinters, but a sawtooth up to 1.5 kHz and hiss up to 5.2 kHz.
+**What else scratched the same way, and what it is now** (build 3). Each cell: over 3 kHz once 30 ms have gone; how like noise; roughness; jumps, the mean of its takes.
+The plain one is heard till the recipe is baked; a held one has no recipe, because it lasts as long as the game says.
+
+| | before | baked | plain now |
+|---|---|---|---|
+| `chainRuns` | -14.1 dB, 0.44, 3.9, 8 | -37.6 dB, 0.00, 2.6, 2 | -42.8 dB, 0.00, 3.0, 0 |
+| `boltStrikes`, small | -14.7 dB, 0.49, 4.3, 1 | -57.3 dB, 0.00, 2.6, 1 | -53.3 dB, 0.00, 2.6, 0 |
+| `zapped` | -19.9 dB, 0.19, 2.8, 2 | -55.9 dB, 0.00, 2.5, 1 | -51.6 dB, 0.00, 2.5, 0 |
+| `ballCrackle` | -15.6 dB, 0.36, 6.4, 7 | -55.7 dB, 0.00, 2.4, 1 | -49.4 dB, 0.00, 0.7, 0 |
+| `rogueShock` | -9.0 dB, 0.37, 3.2, 9 | -35.1 dB, 0.00, 1.5, 0 | -43.8 dB, 0.00, 1.6, 0 |
+| `boltStrikes`, great | -23.9 dB, 0.41, 3.4, 6 | -79.5 dB, 0.03, 1.7, 1 | -48.9 dB, 0.01, 1.7, 0 |
+| `surgeGoes` | -11.1 dB, 0.42, 1.1, 2 | -81.9 dB, 0.01, 1.6, 1 | -47.3 dB, 0.01, 1.8, 3 |
+| `thunderClaps` | -27.7 dB, 0.41, 3.7, 8 | -80.3 dB, 0.02, 1.8, 1 | -45.6 dB, 0.01, 1.9, 3 |
+| `greatStrike` | -28.1 dB, 0.18, 1.9, 10 | -81.6 dB, 0.00, 1.5, 1 | -47.2 dB, 0.01, 1.9, 1 |
+| `bubbleBursts` | -14.3 dB, 0.31, 1.2, 0 | -79.6 dB, 0.01, 1.7, 0 | -41.6 dB, 0.00, 0.7, 0 |
+| `rogueBoltStrikes` | -28.5 dB, 0.38, 3.5, 5 | -77.1 dB, 0.03, 1.4, 3 | -54.5 dB, 0.01, 1.5, 0 |
+| `arcStrikes` | -22.4 dB, 0.35, 1.8, 7 | -74.2 dB, 0.04, 1.6, 3 | -49.2 dB, 0.01, 1.7, 2 |
+| `boltStrike` | -24.0 dB, 0.36, 1.5, 0 | -81.1 dB, 0.02, 1.7, 1 | -48.6 dB, 0.01, 2.0, 1 |
+| `stormGathers` | -5.5 dB, 0.34, 1.2, 10 | - | -45.0 dB, 0.00, 0.7, 0 |
+| `coilFalls` | -11.5 dB, 0.13, 4.2, 54 | - | -44.8 dB, 0.00, 1.7, 0 |
+| `rogueBeamBurns` | -12.6 dB, 0.13, 0.7, 33 | - | -59.2 dB, 0.00, 0.1, 0 |
+| `rogueBeamBurns`, great | -11.3 dB, 0.09, 0.9, 0 | - | -49.2 dB, 0.00, 0.1, 0 |
+| `rogueLampsBurn` | -13.3 dB, 0.25, 1.0, 111 | - | -60.4 dB, 0.00, 2.7, 0 |
+| `arcFills` | -15.0 dB, 0.00, 1.1, 0 | - | -36.7 dB, 0.00, 1.0, 0 |
+| `arcDies` | -22.8 dB, 0.00, 0.3, 0 | - | -35.9 dB, 0.00, 0.2, 0 |
+| `boltTell` | - | - | -51.3 dB, 0.00, 0.9, 2 |
+
+- Two recipes make thirteen of them: `zap` the small ones, `lightning` the great ones. Each is as loud as before, within 0.1 LU of the plain one it took the place of.
+- The held ones (`stormGathers`, `coilFalls`, `rogueBeamBurns`, `rogueLampsBurn`, `arcFills`, `boltTell`) are one clear note and low ones under 400 Hz. Two equal voices over that beat against each other, which counts as jumps.
+- `crackle` (`src/audio/weapons.js`) stays for the plain scatter gun, the plain starfall and a wreck in your wake: none is electric. `gasFeels` in `storm.js` is gas, with ticks of noise in it: not electric, not changed.
+
+**Jumps: the samples the owner approved set the limit, not the liked guns** (*Ruling*). A small electric sound has at most the arc burst's (2), a great one at most the EMP's
+from its blow on (3), a run one more for each blow after the first. The other three keep the liked guns' worst. `tests/electric.test.js` holds all of it.
 
 # Second half: menus, messages, abilities and the rest
 
@@ -402,6 +431,15 @@ Build 2, hits and blasts: the nine recipes of order 2, and everything of its row
   both; the limiter takes off 3.8 and 3.6 dB in the middle of that second. Audio thread 20.7 and 22.2 ms a second (21.3 with build 1 alone), main thread 1.1 and 0.9. So the audio thread does 1.5 ms a second more than the old sounds, over the "no more than today" of section 5.
 - Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.
 - Recordings (`soundrecord.mjs`, films with `--sound`) wait for the baked sounds (`audio.baking`).
+
+Build 3, everyone else's guns and the electric sounds (the jaws, their lance and the quake are still to come):
+
+- Six recipes in `src/audio/baked/recipes.js`: `foeBolt`, `foeSlug`, `foeCannon` (a ship's or a walker's gun), `launch` slowed down (rockets), `zap` and `lightning` (section 10). The same recipe at another pitch for each who fires it.
+- **Never taken for yours** (*Ruling*, `tests/foeguns.test.js`; `PRINT=1` prints the table). The middle of a shot's power, theirs against the nearest of yours of that kind:
+  - `foeBolt` stays as the owner approved it. It is not lower than yours but higher, by an octave or more: 431 Hz (366 and 345 from a ray and a gate) against 162. Held against your bolts (blaster, twin shot, turret); your rail, one great
+    shot and not a run of bolts, lies at 307, so only half an octave off.
+  - `foeSlug` is lower, duller and shorter. Its approved take has 2.3 dB more on top than the sample the owner heard, for a laptop: accepted.
+  - `foeCannon` and their `launch` are lower and duller. Longer than yours, which is free: a ship's gun is longer than a fighter's.
 
 Build 6, messages and warnings:
 
