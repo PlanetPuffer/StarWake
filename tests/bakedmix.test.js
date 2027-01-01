@@ -97,10 +97,21 @@ for (const [name, { low, air }] of Object.entries(RECIPES)) test(`${name}: as lo
   }
 });
 
+/** How far each two of `names` are apart, dry first takes, the nearest pair first. */
+const apart = (names) => {
+  const all = names.map((name) => thirds([baked(name).takes[0], baked(name).takes[0]]));
+  return names.flatMap((a, i) => names.slice(i + 1).map((b, j) => [differ(all[i], all[i + 1 + j]), a, b])).sort((x, y) => x[0] - y[0]);
+};
+
 test('your guns are told apart, and the rail from a missile\'s hit', () => {
-  const names = Object.keys(RECIPES), all = Object.fromEntries([...names, 'missileHit'].map((name) => [name, thirds([baked(name).takes[0], baked(name).takes[0]])]));
-  const pairs = names.flatMap((a, i) => names.slice(i + 1).map((b) => [differ(all[a], all[b]), a, b])).sort((x, y) => x[0] - y[0]), [nearest, a, b] = pairs[0];
+  const [[nearest, a, b]] = apart(Object.keys(RECIPES).filter((name) => RECIPES[name].gun));
   assert.ok(nearest >= 10, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
-  const hit = differ(all.rail, all.missileHit);
-  assert.ok(hit >= nearest - 1, `rail and missile hit ${hit.toFixed(1)} dB, the nearest guns ${nearest.toFixed(1)}`); // build 2 parts them further
+  const [[hit]] = apart(['rail', 'missileHit']);
+  assert.ok(hit >= nearest - 1, `rail and missile hit ${hit.toFixed(1)} dB, the nearest guns ${nearest.toFixed(1)}`);
+});
+
+const HITS_APART = 6.5; // dB: the approved samples' nearest two, a heavy hit and one of your own hull, are 7.6 apart
+test('a hit on a shield, a light and a heavy hull, on your own hull, and a near miss are told apart', () => {
+  const [[nearest, a, b]] = apart(['shield', 'hullLight', 'hullHeavy', 'youHull', 'passing']);
+  assert.ok(nearest >= HITS_APART, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
 });

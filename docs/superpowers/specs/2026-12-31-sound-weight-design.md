@@ -88,6 +88,8 @@ One name, several sounds: `hit` goes by shield, light or strong; `hitYou` by shi
 - Rail gun and missile hit are too alike. The rail loses its fire layer and some low (30% to 20%) and keeps the long falling wire; the missile hit keeps the
   fire and gains struck hull (build 2). Gates, in the distance of `measure.js` between dry first takes: your guns at least 10 dB apart from each other; rail and missile hit, until build 2,
   no nearer than the nearest pair of guns less 1 dB.
+  From build 2, hits and the near miss (shield, light, heavy, you, passing) at least 6.5 dB apart from each other: the approved samples' nearest,
+  heavy and you, are 7.6, both being your hull or a big one.
 - More takes: needle 5 to 8, rail 3 to 5, foe bolt and slug 4 to 6, the great gun's charge 1 to 3, its shot 2 to 3.
 - "You are hit" and the light hull hit have little above 200 Hz: more weight at 200 to 1000 Hz. Gate: with everything under 200 Hz cut,
   as on a laptop, each loses at most 6 dB of loudness.
