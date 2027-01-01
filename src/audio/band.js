@@ -10,6 +10,7 @@ const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const CLEAR = 15000, MUFFLED = 750; // Hz: the band as it is, and with your hull nearly gone
 const HEARTBEAT = 1.05, SECOND = 0.24; // s: from a beat of your heart to the next, and to its second knock
 const STEPPED = 1.6, LEFT = 1.6, ENDED = 0.8; // s of a fade: a stage's change; a scene left for another; one left for its ending
+const DRUMS = ['kick', 'hat', 'taiko', 'tick', 'heart']; // the layers that play no notes
 const SOON = 0.05; // s from being asked for to the first note, so it is never late
 const LATE = 1; // s unplayed (the music turned to nothing) after which an ending or a fill asked for is let go
 
@@ -159,6 +160,7 @@ export function createBand(kit, out, score = SCORE) {
   let bar = 0, step = 0, at = Infinity; // where the players are, and the clock time of their next step (never, until it starts)
   let ends = 0; // the clock time the last ending is out
   let left = 0; // and the desk last left
+  let under = 0; // s the music before it takes to go out, as the band comes in
   let fresh = false; // a new sector's music was asked for over another's, which has yet to fade
 
   /** Whether what is asked for is a stage that does not wait for the bar (score.js `now`), not a change within it. */
@@ -170,6 +172,11 @@ export function createBand(kit, out, score = SCORE) {
     if (state && next && next.scene === state.scene && !urgent()) level(layers, at, STEPPED);
     else {
       turnOver(layers, at, LEFT);
+      if (under > 0) for (const [name, g] of Object.entries(desk.layer)) if (!DRUMS.includes(name)) { // in another key: what has notes comes as that one goes
+        g.gain.cancelScheduledValues(at);
+        g.gain.setTargetAtTime(0, at, 0.01);
+        g.gain.setTargetAtTime((layers[name] ?? 0) * BAND[name], at + 0.3 * under, 0.25 * under);
+      }
       bar = step = 0;
     }
     state = next;
@@ -208,8 +215,8 @@ export function createBand(kit, out, score = SCORE) {
       step = 0;
       at = t + SOON;
     },
-    /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */
-    set(to) { next = same(to, state) && !fresh ? undefined : to; },
+    /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. `over`: the seconds another music still takes to go out; the drums come in over it at once, the rest as it goes. */
+    set(to, over = 0) { under = over; next = same(to, state) && !fresh ? undefined : to; },
     /** The drums fill what is left of the bar. */
     fill() { if (state) fill ??= 'due'; },
     /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. Nothing playing, there is none, unless `over` other music. */

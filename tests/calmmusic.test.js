@@ -149,7 +149,7 @@ test('through a fight the sector\'s piece stays unpacked, and comes back after i
   const { calm, sounds, to } = await player(async (bytes) => { asked++; return { of: ownerOf(bytes) }; });
   calm.play(PACKS[0]);
   await to(20);
-  calm.play(null);
+  calm.leave(20);
   await to(50);
   assert.deepEqual(calm.held(), [PACKS[0]]);
   const before = asked;
@@ -213,7 +213,7 @@ test('a sound that is over is let go, not held until its layer ends', async () =
   await to(4.5 * PACKS[0].bar);
   const [first] = sources;
   first.onended();
-  calm.play(null);
+  calm.leave(20);
   await to(40);
   assert.ok(ended.length && !ended.includes(first), 'a source that had ended was still held');
 });

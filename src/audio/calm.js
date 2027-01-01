@@ -8,7 +8,8 @@ const SOON = 0.1;       // s from a piece being ready to its first note
 const SEAM = 0.02;      // s two pieces of a layer cross over in
 const AHEAD = 2;        // bars before it is heard that a piece is unpacked
 const WAITS = 11, YOUNG = 7; // bars into a bed: a swell starts over its end; before YOUNG it need not wait for that, the bed falls into its own end
-const QUIET = 0.25;     // how loud what leaves for a fight is (12 dB down) when the fight's music may come in
+const QUIET = 0.25;     // how loud what is called away is after 0.4 of a bar (12 dB down), out after one
+const ENDS = [[1, 0.7], [2, 0]]; // and a swell called away for a fight, by bars of the fight's: it ends its phrase
 const FALL = 2;         // bars anything leaving falls over
 const BED = 18;         // bars from a swell's start to the next bed, if the pack does not say
 const RISE = [[4, 0.37], [12, 1]];                              // the tick's loudness by beats: as a piece starts,
@@ -171,14 +172,30 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     piece.all.go(t, way);
     leaving.push({ piece, end: way.at(-1)[0] });
   }
+  /** `piece` is called away at `t`. A swell sounding, and its horn, go out over two bars of `theirs` s, if there is such; all else within a bar, its beat first. */
+  function callAway(piece, t, theirs) {
+    const soon = [[t + 0.4 * bar, QUIET], [t + bar, 0]];
+    if (!theirs || piece.swell === null || timeOf(piece.swell.start) > t) return leave(piece, t, soon);
+    const slow = ENDS.map(([bars, loud]) => [t + bars * theirs, loud]);
+    for (const x of piece.takes) {
+      if (timeOf(x.start) > t) { // not begun, though it may be on its way to: it stays away
+        x.to.go(t, [[t + SEAM, 0]]);
+        x.out = x.start;
+      } else if (x.name === 'swell' || x.name === 'horn') x.to.go(t, slow);
+      else if (!LOOPS.includes(x.name)) x.to.go(t, soon);
+    }
+    piece.tick.go(t, soon);
+    piece.air.go(t, slow);
+    leaving.push({ piece, end: slow.at(-1)[0] });
+  }
   /** What `pack` starts with. */
   const firstOf = (pack) => [...loopsOf(pack), 'bed'].map((name) => soundOf(pack, name, 0));
 
   return {
-    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it; null, what plays falls at once. */
+    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it. */
     play(pack) {
       wanted = pack;
-      if (!pack || pack === last) return;
+      if (pack === last) return;
       last = pack;
       letGo();
     },
@@ -186,15 +203,16 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
     near(on) { near = on; },
     /** Whether what is to play cannot: one of its first sounds would not be unpacked. */
     broken: () => Boolean(wanted && wanted !== now?.pack && firstOf(wanted).some((s) => s.failed)),
-    /** Whether another music may come in at `clock`: nothing plays, or what does is leaving, and quiet. */
-    low: (clock) => !now && leaving.every(({ piece }) => piece.all.value(clock) <= QUIET),
+    /** What plays is called away at `clock`, for a fight whose bar is `theirs` s, or, without, for an ending or for nothing. The seconds till all of it is out. */
+    leave(clock, theirs = 0) {
+      wanted = null;
+      if (now) callAway(now, clock, theirs);
+      now = null;
+      return Math.max(0, ...leaving.map(({ end }) => end - clock));
+    },
     /** Lays out and starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
       if (origin !== null && !now && !leaving.length && !wanted) return;
-      if (now && !wanted) {
-        leave(now, clock, [[clock + 0.4 * bar, QUIET], [clock + bar, 0]]);
-        now = null;
-      }
       const coming = wanted && wanted !== now?.pack && firstOf(wanted).every((s) => s.buffer);
       if (coming && origin === null) {
         bar = wanted.bar;

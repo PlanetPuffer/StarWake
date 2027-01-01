@@ -23,7 +23,7 @@ import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { createPacks } from './packs.js';
-import { SECTOR } from './score.js';
+import { SECTOR, partOf } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { CALM, createTurns } from './turns.js';
@@ -304,8 +304,7 @@ function buildSound(ctx, { every, later, shelf, yours, packs }) {
       if (band.resting(clock)) calm.play(packs.of(music.piece));
       return;
     }
-    calm.play(null);
-    if (calm.low(clock)) band.set(asked);
+    band.set(asked, calm.leave(clock, asked && !quiet ? 240 / partOf(asked).bpm : 0));
   }
   const queue = () => {
     const clock = ctx.currentTime;
@@ -683,7 +682,7 @@ function buildSound(ctx, { every, later, shelf, yours, packs }) {
     drumFill() { if (stopTicking) band.fill(); },
     endMusic(won, side) {
       if (!stopTicking) return;
-      if (stretch === 'pack') calm.play(null); // and comes back once the ending is out
+      if (stretch === 'pack') calm.leave(ctx.currentTime); // and comes back once the ending is out
       band.end(won, side, stretch === 'pack');
     },
     /** What music is heard: the calm pieces by name, `band`, both while one gives way to the other, or nothing. */

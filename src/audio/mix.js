@@ -8,8 +8,8 @@ import { KINDS } from './volume.js';
  * sent to the room's echo.
  */
 export const BUSES = Object.freeze({
-  music: { level: 0.36, cap: Infinity, room: 0.22 },
-  recorded: { level: 1, cap: Infinity, room: 0 }, // the music that was played in a hall of its own (calm.js)
+  music: { level: 0.64, cap: Infinity, room: 0.22 },
+  recorded: { level: 0.7, cap: Infinity, room: 0 }, // the music that was played in a hall of its own (calm.js)
   yours: { level: 1, cap: 10, room: 0.05 },   // your guns, missiles, modules and abilities
   guns: { level: 1, cap: 9, room: 0.08 },     // everyone else's
   hits: { level: 1, cap: 8, room: 0.04 },

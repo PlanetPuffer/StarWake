@@ -55,7 +55,7 @@ async function flown(t, { answer = async (file) => ({ ok: true, arrayBuffer: asy
   const noted = async (end) => { while (ctx.currentTime < end) { await to(ctx.currentTime + 0.025); for (; seen < sources.length; seen++) if (sources[seen].began !== undefined) paths.set(sources[seen], chain(sources[seen])); } };
   const product = (way, at) => way.reduce((v, n) => v * valueAt(n.gain, at), 1);
   const recorded = () => [...paths].filter(([n]) => n.buffer?.piece).map(([n, way]) => ({ way, began: n.began, ends: Math.min(n.ends ?? Infinity, n.began + PIECE.duration - n.offset) }));
-  const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => Boolean(n.buffer?.piece) === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(2) : way.filter((n) => built.has(n)), at)));
+  const loud = (own, at) => Math.max(0, ...[...paths].filter(([n]) => Boolean(n.buffer?.piece) === own && n.began <= at && at < (n.ends ?? n.began + PIECE.duration)).map(([, way]) => product(own ? way.slice(1) : way.filter((n) => built.has(n)), at)));
   return { audio, ctx, asked, timer, to: noted, product, recorded, calm: (at) => loud(true, at), band: (at) => loud(false, at) };
 }
 
@@ -91,6 +91,23 @@ test('calm flight is the recorded piece; a fight is the band, and after it the p
   let both = 0, longest = 0;
   for (const x of at) longest = Math.max(longest, both = calm(x) > 0.25 * most[0] && band(x) > 0.25 * most[1] ? both + 0.4 : 0);
   assert.ok(longest <= 2 * BAR, `both musics stood over -12 dB for ${longest.toFixed(1)} s`);
+});
+
+test("called away for a fight: a swell ends its phrase over two bars of the fight's beat, a bed is gone in one of its own; the fight's drums wait for neither", async (t) => {
+  const theirs = 240 / 96;
+  for (const swelling of [true, false]) {
+    const { audio, to, calm, band } = await flown(t);
+    audio.setNear(swelling);
+    await to(40);
+    audio.setScene(WAVE);
+    await to(50);
+    const before = calm(39.9), share = (bars) => calm(40 + bars * theirs) / before, over = [0.1, 0.5, 1, 1.5].map(share);
+    assert.ok(before > 0.3, `nothing played before: ${before}`);
+    assert.ok([0.15, 0.2, 0.25, 0.3, 0.35].some((s) => band(40 + s) > 0), 'the fight waited');
+    if (swelling) assert.ok(over[2] > 0.5 && over[3] > 0.25 && over.every((v, i) => !i || v <= over[i - 1] + 1e-9), `a swell's fall: ${over}`);
+    else assert.ok(over[2] < 0.01, `a bed's fall: ${over}`);
+    assert.ok(share(2.05) < 0.01, `still there after two bars: ${share(2.05)}`);
+  }
 });
 
 test('what music is heard can be asked: a piece by its name, the band, and both while one gives way to the other', async (t) => {

@@ -185,6 +185,12 @@ test('a hit on you and your kill are heard though the hits are full', () => {
   }
 });
 
+test('the band and the recorded calm music meet: the band up by 5 dB at most, the recordings down by 4 at most', () => {
+  const db = (share) => 20 * Math.log10(share);
+  assert.ok(db(BUSES.music.level / 0.36) <= 5.01 && db(BUSES.recorded.level) >= -4, `${BUSES.music.level}, ${BUSES.recorded.level}`);
+  assert.ok(db(BUSES.music.level / 0.36) - db(BUSES.recorded.level) >= 8, 'a fight falls away from the swell before it');
+});
+
 test('warnings never give way, and nothing turns up', () => {
   for (const { after, ...turn } of Object.values(DUCKS)) {
     assert.ok(!('warn' in turn) && after > 0);
