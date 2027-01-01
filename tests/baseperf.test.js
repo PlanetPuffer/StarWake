@@ -73,7 +73,7 @@ function overhead(seed, by) {
   const full = () => fight.cruiser?.alive && (by || big()) && places() >= RAIDERS_MOST && fight.ships.ships.length >= 8 && fight.landings.filter((k) => k.ship.alive).length >= (by ? 6 : 2);
   for (let t = 0; t < 200 && !full(); t += DT) {
     for (const e of theirs()) e.dmg.hull = e.dmg.hullMax;
-    if (!by && t > BIG.after && !big()) for (const e of fight.fliers.slice(RAIDERS_MOST - BIG.room)) e.alive = false; // nobody of theirs falls here: so there is room for it
+    if (!by && t > BIG.after.siege && !big()) for (const e of fight.fliers.slice(RAIDERS_MOST - BIG.room)) e.alive = false; // nobody of theirs falls here: so there is room for it
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }

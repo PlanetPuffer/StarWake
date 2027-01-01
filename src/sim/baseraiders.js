@@ -25,10 +25,10 @@ export const RAIDER_PAY = 0.15;
 /** So many of those that leave you alone go for your satellite, while it stands. */
 export const ON_SAT = 2;
 /**
- * A navy's destroyer among them (the destroyers design, §3): one, from sector `from`, `after` so many s, in place of its heavies and the room
- * of `room` raiders. While it waits nobody else is sent till there is so much. It comes in `far` out, `high` over the planet and `aside`, and fights up there only: it never goes down after you.
+ * A navy's destroyer among them (the destroyers design, §3): one, from sector `from`, `after` so many s by the size of the attack, in place of its heavies and the room
+ * of `room` raiders. While it waits nobody else is sent till there is so much. A raid has places for hardly more than it and may be over in 45 s: there it is the first to come, or it mostly never would. It comes in `far` out, `high` over the planet and `aside`, and fights up there only: it never goes down after you.
  */
-export const BIG = Object.freeze({ from: 7, after: 45, room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
+export const BIG = Object.freeze({ from: 7, after: Object.freeze({ raid: 0, assault: 45, siege: 45 }), room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
 /** Whether the attack brings it. `destroyers: false` is for the tests and tools that fly it without, to compare. */
 export const bringsDestroyer = ({ by, destroyers = true }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
 const NOBODY = Object.freeze([]);

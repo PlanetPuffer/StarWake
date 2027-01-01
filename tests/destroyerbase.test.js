@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DESTROYERS, REACH } from '../src/sim/destroyer.js';
+import { DESTROYERS, REACH, isDestroyer } from '../src/sim/destroyer.js';
 import { createRng } from '../src/core/rng.js';
 import { BIG, HEAVIES, RAIDERS_UP, RAIDER_FIRE, RAIDER_HULL, RAIDER_PAY, bringsDestroyer, createRaiders } from '../src/sim/baseraiders.js';
 import { CAIRN } from '../src/sim/basespace.js';
-import { BASES, baseSim, crossed } from './basefightkit.js';
+import { BASES, baseSim, crossed, usualAt } from './basefightkit.js';
+import { flyBaseFight } from './basepilots.js';
 import { madeBy } from './madekit.js';
 import { DT, controls } from './simkit.js';
 
@@ -19,7 +20,7 @@ const bigs = (sim) => sim.enemies.filter((e) => e.alive && e.role.startsWith('de
 /** The others are taken off as they come, so that there is room and it is left alone; your own ships do no harm. */
 const alone = (sim) => () => { for (const e of sim.enemies) if (!e.friendly && e.raider && !e.role.startsWith('destroyer')) e.alive = false; for (const w of sim.wing) if (w.ai) w.ai.power = 0; };
 /** Flown till it is there, for `most` s. */
-function comes(o, most = BIG.after + 20) {
+function comes(o, most = BIG.after.assault + 20) {
   const at = over(o), clear = alone(at.sim);
   for (let t = 0; t < most && bigs(at.sim).length === 0; t += DT) { clear(); at.sim.step(DT, controls(at.sim)); at.seen.push(...at.sim.drainEvents()); }
   return { ...at, clear, big: bigs(at.sim)[0] };
@@ -29,7 +30,7 @@ test('a navy brings one from sector 7, after a while, and only where the attack 
   for (const by of ['hegemony', 'compact']) {
     const side = by === 'compact' ? 'hegemony' : 'compact', { sim, big, go, clear } = comes({ by, side });
     assert.equal(big?.role, `destroyer${by}`);
-    assert.ok(sim.time >= BIG.after && sim.time < BIG.after + 15, `${sim.time}`);
+    assert.ok(sim.time >= BIG.after.assault && sim.time < BIG.after.assault + 15, `${sim.time}`);
     assert.ok(Math.abs(big.flight.position.distanceTo(CAIRN)) > 300, 'high over it');
     big.alive = false;
     go(25, clear);
@@ -41,15 +42,23 @@ test('a navy brings one from sector 7, after a while, and only where the attack 
   assert.equal(comes({ destroyers: false }).big, undefined);
 });
 
+// (A raid holds four raiders at most and is over in 40 s to a good pilot at sector 7: one that came later, for the room of three, came to 2 of 64.)
+test('a raid really gets its own, and is not over before it: it is the first of them to come', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const r = flyBaseFight({ kind: 'space', size: 'raid', hands: 'good', sector: 7, seed, base: usualAt(7) });
+    assert.ok(isDestroyer(r.up.kinds[0] ?? ''), `seed ${seed}: ${r.up.kinds.join(', ')}`);
+  }
+});
+
 test('it takes the room of three raiders and the place of their heavies', () => {
   for (const size of ['raid', 'assault']) {
     const { sim, go } = over({ size, seed: 2 }), { most } = RAIDERS_UP[size];
     let with_ = 0, heavy = new Set(), high = 0;
     const before = new Set();
-    go(BIG.after + 50, () => {
+    go(BIG.after.assault + 50, () => {
       const up = sim.enemies.filter((e) => e.alive && e.raider && !e.escortMade), ship = bigs(sim)[0];
       for (const w of sim.wing) if (w.ai) w.ai.power = 0;
-      if (sim.time > 20 && sim.time < 20.1 || (!ship && sim.time > BIG.after)) for (const e of up) e.alive = false;
+      if (sim.time > 20 && sim.time < 20.1 || (!ship && sim.time > BIG.after.assault)) for (const e of up) e.alive = false;
       if (!ship) return void up.forEach((e) => before.add(e)); // (who was there as it came fights on)
       with_++;
       for (const e of up) if (HEAVIES[e.role] && !before.has(e)) heavy.add(`${e.role} at ${sim.time.toFixed(1)}`);
@@ -96,7 +105,7 @@ test('fought below too, it stays up there as you left it, and never comes down',
   const o = { kind: 'both', base: BASES.full, sector: 8 };
   assert.equal('destroyer' in baseSim({ ...o, destroyers: false }).baseFight.handBack(), false, 'nothing of it without the option');
   let sim = crossed(baseSim(o), o), clear = alone(sim);
-  goes(sim)(BIG.after + 40, () => { if (bigs(sim).length === 0) clear(); });
+  goes(sim)(BIG.after.assault + 40, () => { if (bigs(sim).length === 0) clear(); });
   const [big] = bigs(sim);
   assert.ok(big, 'it came');
   const engine = big.pieces.list.find((p) => p.does === 'engine');

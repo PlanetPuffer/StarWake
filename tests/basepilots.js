@@ -16,6 +16,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { POD_TIME } from '../src/sim/podtime.js';
 import { DOWN_TO, OVER as PLANET } from '../src/sim/basespace.js';
 import { HEAVIES, MANY, ON_YOU } from '../src/sim/baseraiders.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { PILOTS, baseSim, crossed } from './basefightkit.js';
 import { DUEL_HANDS } from './duelkit.js';
@@ -207,7 +208,7 @@ function killerOf(sim, ship, kills) {
   return last?.of === ship.id && sim.baseFight.ships.has(last.by) ? 'ships' : 'guns';
 }
 
-/** A step of the fight counted into `up`: of its steps (`of`), their raiders that are up, those with `none`, those with a heavy one (`heavy`), the raiders that go for you (`onYou`), the base's ships within 350 of you (`near`), and which `kinds` came. In space too the steps with fewer than MANY of the base's ships up (`few`), and those of them, and of the rest, with more raiders that have no choice but you than may go for you (`fewPast`, `manyPast`: baseraiders.js ON_YOU). */
+/** A step of the fight counted into `up`: of its steps (`of`), their raiders that are up, those with `none`, those with a heavy one (`heavy`; their destroyer is one: it stands in the heavies' place, see baseraiders.js send), the raiders that go for you (`onYou`), the base's ships within 350 of you (`near`), and which `kinds` came. In space too the steps with fewer than MANY of the base's ships up (`few`), and those of them, and of the rest, with more raiders that have no choice but you than may go for you (`fewPast`, `manyPast`: baseraiders.js ON_YOU). */
 function countUp(up, sim) {
   const { fliers, ships, inSpace } = sim.baseFight;
   let n = 0, heavy = 0, bound = 0;
@@ -215,7 +216,7 @@ function countUp(up, sim) {
   for (const e of fliers) {
     if (!e.alive) continue;
     n++;
-    if (HEAVIES[e.role]) heavy = 1;
+    if (HEAVIES[e.role] || isDestroyer(e.role)) heavy = 1;
     if (!sideQuarry(e, sim)) up.onYou++;
     if (!QUARRY_ROLES.includes(e.role)) bound++;
     if (up.kinds.at(-1) !== e.role) up.kinds.push(e.role);
