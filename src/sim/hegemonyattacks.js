@@ -71,7 +71,7 @@ export function leadOf(lane, mark, out) {
 /**
  * `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none. `io`: `time()`, `sector()`, `scale(ship)` (of its harm), `stops(from, to, out, ship)` (a
  * planet, a moon or a great hull on a line, with where), `cuts(from, to, width)` (rocks), `warns(ship, lane, seconds)`, `fires(ship, lane)`, `ships(each, ship)` (with `ship`, the part it goes for too), `reaches(ship, from, to)` (whether its fire comes to its mark at `to`), `meets(who, from, to, width)` (how far along, or null) and `hurt(who, amount, at, back, ship)`;
- * `friend(ship)` (you, if of its side, or null); for its charge `foes(ship)` (its side's, no part of a great ship), `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`;
+ * `friend(ship)` (you, if of its side, or null); for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`;
  * for its great missile `lights(ship, at, seconds)`, `launches(ship, from, vel, via)` (whether one left) and `comes(ship)` (whether any of it still comes at someone).
  */
 export function stepAttacks(ship, mark, dt, io, able = true) {

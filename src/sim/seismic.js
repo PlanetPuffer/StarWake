@@ -3,7 +3,6 @@
 // Nothing sets it off but its fuse, and nothing stops it: not the death of its ship either. Nothing is made a step.
 import { Quaternion, Vector3 } from 'three';
 import { SWAY } from './destroyer.js';
-import { arriving } from './hyperspace.js';
 
 /** Who brings it: one `near` to `far` behind the ship, within `cone` (a cosine) of straight astern, for `dwell` s. Then `fuse` and `hush` (s), the ring's `speed` and `reach`, how far off its plane it cuts (`half`), its harm, how fast the charge leaves its ship astern (`rolls`) and how fast it still goes once it has slowed (`drifts`), and where it leaves (`from`, the ship's own frame). */
 export const SEISMIC = Object.freeze({
@@ -18,13 +17,13 @@ export const createCharge = (ship) => ({ ship, phase: null, t: 0, r: 0, scale: 1
 let _c = null, _io = null, _from = 0, _seen = false; // whose ring is asked about, and how far out its edge was a step ago
 /** How long a foe of `charge`'s ship has been close astern, after `dt` more. */
 export function watchAstern(charge, dt, io) {
-  _c = charge; _seen = false;
+  _c = charge; _io = io; _seen = false;
   _aft.set(0, 0, 1).applyQuaternion(charge.ship.flight.quaternion);
-  for (const who of io.foes(charge.ship)) astern(who);
+  io.ships(astern);
   charge.behind = _seen ? charge.behind + dt : 0;
 }
 function astern(who) {
-  if (_seen || !who.alive || who.hull || arriving(who)) return;
+  if (_seen || who === _c.ship || who.hull || !_io.against(_c.ship, who)) return;
   const p = who.flight.position, q = _c.ship.flight.position, x = p.x - q.x, y = p.y - q.y, z = p.z - q.z, dd = x * x + y * y + z * z, on = x * _aft.x + y * _aft.y + z * _aft.z; // (by number: one handed back from a call is made on the heap)
   _seen = dd >= SEISMIC.near ** 2 && dd <= SEISMIC.far ** 2 && on > 0 && on * on >= dd * SEISMIC.cone ** 2;
 }
