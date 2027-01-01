@@ -85,8 +85,7 @@ for (const side of SIDES) {
       for (const v of geometry.index.array) for (let k = part.getX(v); k >= 0; k = uAt.value[k].w) assert.ok(uAt.value[k].w > -1.5, `${name}: the piece thrown is hidden`);
       const box = geometry.boundingBox, reach = Math.max(...size), stood = box.clone().applyMatrix4(new THREE.Matrix4().makeScale(unit, unit, unit)), long = Math.max(...box.getSize(new V()).toArray()) * unit;
       assert.ok(stood.distanceToPoint(new V(...at)) <= reach, `${name}: thrown from ${stood.distanceToPoint(new V(...at)).toFixed(0)} off it, its half ${reach.toFixed(0)}`);
-      assert.ok(long >= reach && long <= (name === 'gun' ? 12 : 3) * reach, // (the gun is thrown whole, barrel and all, from its muzzle)
-        `${name}: ${long.toFixed(0)} long, its half ${reach.toFixed(0)}`);
+      assert.ok(long >= reach && long <= 3 * reach, `${name}: ${long.toFixed(0)} long, its half ${reach.toFixed(0)}`);
       piece.dispose();
       all.dispose();
     }

@@ -56,10 +56,10 @@ function panes(k, x, y, z, w, n, back, tall = 0.17) {
 
 /** What glows once `name` is at work, a box seen from the side `way`: dull red at rest, the burnt face over it drawn in behind the lamp as it opens. */
 function ember(k, rig, name, delay, size, at, way) {
-  rig.act(name, { delay }, () => box(k, size, at, 'lamp', { cut: 0 }));
+  rig.act(name, { when: 'always', delay }, () => box(k, size, at, 'lamp', { cut: 0 })); // the hull's own: it stays when the fitting is shot off
   const n = way.findIndex(Boolean), u = (n + 1) % 3, v = (n + 2) % 3, half = size.map((q) => q / 2 + 0.01);
   const corner = (a, b) => { const p = [...at]; p[n] += way[n] * (half[n] + 0.02); p[u] += way[n] * a * half[u]; p[v] += b * half[v]; return p; };
-  rig.act(name, { how: 'slide', delay, way: way.map((q) => q * -0.07) }, () => k.drape([[corner(-1, -1), corner(1, -1)], [corner(-1, 1), corner(1, 1)]], { paint: 'mark' }));
+  rig.act(name, { when: 'always', how: 'slide', delay, way: way.map((q) => q * -0.07) }, () => k.drape([[corner(-1, -1), corner(1, -1)], [corner(-1, 1), corner(1, 1)]], { paint: 'mark' }));
 }
 /** A seismic charge: a banded ball, a pale eye in its end, always lit. */
 function charge(k, [x, y, z], r = 0.62) {
