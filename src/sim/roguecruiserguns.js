@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { GUNS, NOSE_BORE, PEAKS, UNIT, aimOf, boreOf, clear, muzzleAt, noseAt, noseClear, peakAt, peakClear, peaksReach } from '../gen/roguecruiserplan.js';
 import { markFor, holdMark, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { createForeteller } from './foretell.js';
-import { FLASH, addLine } from './lineshot.js';
+import { FLASH, addLine, dropLines } from './lineshot.js';
 import { opensIn } from './roguecruiserback.js';
 import { FLIGHT, charge, kick, lightsIn, meeting } from './roguecruiserflight.js';
 import { fireKind, hostile } from './sides.js';
@@ -53,11 +53,11 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
  * A stolen gun of the Bloom's throws a row of thorns, as the Crescent does from a whole horn: the row is seen where it will come, following for
  * `light` s and laid still for `hold`; then `count` leave the one muzzle, spread, and close again to `wide` across at its mark, `flies` s on (sooner from
- * nearer than `speed` takes that long). `spread`: how much harder they leave to either side than they would to get there straight.
+ * nearer than `speed` takes that long). `spread`: how much harder they leave to either side than they would to get there straight. `joined`, `third`: a thorn's harm with another attack beside it, and with two: as heavy as alone, they took more than a third of a whole ship together.
  */
-export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, radius: 1 });
-/** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where it meets them as they turn then (so whoever keeps changing that is missed), `wild` radians off at most. */
-export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, radius: 0.6, wild: 0.02, look: 0.25 });
+export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, joined: 6, third: 3, radius: 1 });
+/** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where it meets them as they turn then (so whoever keeps changing that is missed), `wild` radians off at most. `joined`: a blob's harm with another attack beside it, or the two took up to half a whole ship. */
+export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, joined: 0.35, radius: 0.6, wild: 0.02, look: 0.25 });
 /** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
 export const STAGES = Object.freeze([
   { above: 0.7, rest: [5, 5], pairs: 0, charges: 3 }, { above: 0.4, rest: [3, 3], pairs: 2, charges: 3 }, { above: 0, rest: [2.5, 3], pairs: 1, charges: 2 },
@@ -85,7 +85,7 @@ export function attacks(io) {
   return {
     charge: {
       tell: WARNS, lasts: 0, shuts: ['lamps', 'great', 'volley', 'rockets', 'thorns', 'spit'],
-      when: (c) => glides(c) || (!c.fly.leaving && (c.fly.charges || c.fly.charging)),
+      when: (c) => glides(c) || c.fly.charges || c.fly.charging,
       can: (c) => PEAKS.some((p) => !c.gone.has(p.name)),
       at: (c, mark, taken, alone) => io.launches(c, mark, alone ? 0 : FEELS),
       begin(c, a) { a.gun = PEAK; charge(c.fly); },
@@ -341,11 +341,12 @@ export function createRogueGuns(world) {
     /** The row `a` has laid, thrown: each thorn that is clear of the ship. */
     throws(c, a) {
       const { row } = c.arms, { flies } = row, from = io.muzzle(c, a.gun, row.at, new Vector3());
+      const harm = [ROW.damage, ROW.joined, ROW.third][a.mates];
       let thrown = 0;
       for (let k = 0; k < ROW.count; k++) {
         if (!io.thornClear(c, a.gun, k)) continue;
         const w = io.aside(k), vel = _way.copy(row.at).sub(from).addScaledVector(row.across, w * ROW.spread).divideScalar(flies);
-        if (io.fires(c, from, vel, { damage: ROW.damage, radius: ROW.radius, life: flies * 1.3, kind: 'rowthorn', pull: row.across.clone().multiplyScalar((-2 * (ROW.spread - 1) * w) / flies ** 2) })) thrown++;
+        if (io.fires(c, from, vel, { damage: harm, radius: ROW.radius, life: flies * 1.3, kind: 'rowthorn', pull: row.across.clone().multiplyScalar((-2 * (ROW.spread - 1) * w) / flies ** 2) })) thrown++;
       }
       a.struck = thrown > 0;
       if (thrown) emit({ type: 'sheath', what: 'thorns', id: c.id, gun: a.gun, thrown, pos: from, ...whose(a) });
@@ -374,7 +375,7 @@ export function createRogueGuns(world) {
       const at = _side.set(wild(), wild(), wild()).multiplyScalar(far).add(to);
       if (!io.clear(c, a.gun, at)) return;
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
-      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
+      io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: a.mates > 0 ? SPIT.joined : SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
     },
     /** The volley's fan for `mark`, laid into `arms.fan` with the guns not in `taken`: whether two lanes of it or more are clear as it is begun, in `wait` s, and as they are fired down, the ship flying on and turning as it is. Those guns are then in there. */
     fans(c, mark, taken, wait = 0) {
@@ -615,14 +616,14 @@ export function createRogueGuns(world) {
     if (STAGES[stageOf(c)].pairs === 1) for (let i = from.length - 1; i >= 0; i--) for (let k = from[i].often ?? 1; k > 1; k--) from.push(from[i]);
     return rng.pick(from);
   }
-  const attack = (name, mark, wait, lies = false) => ({ name, mark, wait, lies, strays: false, begun: false, struck: false, lines: [], shots: null, gun: -1, t: 0 });
+  const attack = (name, mark, wait, mates, lies) => ({ name, mark, wait, mates, lies, strays: false, begun: false, struck: false, lines: [], shots: null, gun: -1, t: 0 });
   function begin(c, o, mark) {
     const { arms } = c;
     arms.last = o.key;
     arms.count++;
     arms.alone = o.parts.length > 1 ? 0 : arms.alone + 1;
     arms.yours = mark === sim.player;
-    arms.now = o.parts.map((name, i) => attack(name, mark, o.tell + i * o.apart - rows[name].tell, o.lies === name));
+    arms.now = o.parts.map((name, i) => attack(name, mark, o.tell + i * o.apart - rows[name].tell, o.parts.length - 1, o.lies === name));
     holdMark(c, 'great', sim.time);
     showsTill(c, 'great', sim.time + o.tell);
   }
@@ -630,8 +631,14 @@ export function createRogueGuns(world) {
   function ends(c, a) {
     if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, pos: c.flight.position.clone(), ...whose(a) });
   }
+  /** Its ship turns to leave by its hull: what `a` has not fired yet is dropped, whatever it is. What burns or flies goes on, and while it does, this is true. */
+  function drops(a) {
+    for (let i = 0; i < a.lines.length; i++) dropLines(sim.lines, a.lines[i].ship, a.lines[i]);
+    return a.shots ? io.hunts(a) : a.lines.some((l) => sim.lines.includes(l));
+  }
   /** Attack `a` of `c`'s a step on: false once it is over, or cannot be begun. */
   function goesOn(c, a, dt) {
+    if (c.fly.leaving) return drops(a);
     const row = rows[a.name], able = row.when(c);
     if (!a.begun) {
       if (!able || !row.can(c) || (!row.loose && !a.mark.alive)) return false;

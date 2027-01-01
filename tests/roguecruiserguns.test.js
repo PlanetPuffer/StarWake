@@ -870,25 +870,61 @@ test('a rocket is shot down by twenty of your fire and no less, and one that is 
   });
   assert.equal(drawn.left, 0, 'flares');
 });
-test('it does not shut its fins on an attack of its own, whatever calls it away: due to go as each begins, it is open till that is fired out, and shuts the moment it is', () => {
+test('it does not shut its fins on an attack of its own, whatever calls it away: due to go as each begins, it fires that out, open till it has, and shuts the moment it has', () => {
   const held = {}, fires = (c) => c.arms.now.some((a) => !a.shots); // (rockets once out need neither its guns nor its glide)
   for (const seed of [71, 72, 73, 74]) for (const left of [1, 0.6, 0.3]) {
-    let of = null, since = 0, over = 0, fired = false;
+    let of = null, since = 0, over = 0, fired = false, parts = [];
     fight({ seed, left, s: 80, each({ c, t }) {
       const { arms, fly } = c, was = fired;
       fired = fires(c);
-      if (of === null && arms.now.length && !arms.last.includes('charge')) { of = arms.last; since = t; over = 0; fly.owes = 0; fly.stay = 0; }
+      if (of === null && arms.now.length && !arms.last.includes('charge')) { of = arms.last; parts = [...arms.now]; since = t; over = 0; fly.owes = 0; fly.stay = 0; }
       if (of === null) return;
       assert.ok(fly.state === 'glide' || !was && !fired, `${of}: shuts ${(t - since).toFixed(2)} s into it`);
       if (fired) return;
       if (fly.state === 'glide') return assert.ok(++over <= 1, `${of}: over, and still open`);
-      const k = (held[of] ??= { n: 0, most: 0 });
-      k.n++; k.most = Math.max(k.most, t - since); of = null;
+      const k = (held[of] ??= { n: 0, struck: 0, most: 0 });
+      k.n++; if (parts.every((a) => a.struck)) k.struck++; k.most = Math.max(k.most, t - since); of = null;
     } });
   }
   const says = JSON.stringify(held);
   for (const name of ['lamps', 'lightning', 'volley', 'lightning spit', 'lightning volley', 'rockets spit']) assert.ok(held[name]?.n >= 2, `${name}: ${says}`);
-  assert.ok(Object.values(held).every((k) => k.most < 7), says);
+  assert.ok(Object.values(held).every((k) => k.most < 7 && k.struck === k.n), says);
+});
+
+/** What it does once its hull is down, a battle's attacks each cut short by it, `at` of the way through what they take: how many of each, whoever fired on, and what flew on. */
+function hurtAway(at, s = 90) {
+  const cut = {}, late = [], flew = new Set();
+  for (let seed = 1; seed <= 12; seed++) for (const left of [0.9, 0.5, 0.3]) {
+    let of = null, since = 0, down = false, out = 0, c = null;
+    fight({ seed, left, s, empty: true, extra(sim) {
+      if (sim.projectiles.counts === undefined) for (const pool of [sim.projectiles, sim.ordnance]) {
+        const { spawn } = pool;
+        pool.counts = true;
+        pool.spawn = (o) => { if (o.owner === 'enemy' && c?.fly.leaving) late.push(`${of}: ${o.kind}`); return spawn.call(pool, o); };
+      }
+      if (down) c.dmg.hull = 0.14 * c.dmg.hullMax;
+      return {};
+    }, each(x) {
+      c = x.c;
+      const { arms, fly } = c;
+      if (of === null && arms.now.length) { of = arms.last; since = x.t; out = at * (of.includes('rockets') ? 3.2 : 2.6); }
+      if (of !== null && !down && !arms.now.length) of = null; // (over before its time: the next, then)
+      if (of !== null && !down && x.t - since >= out) { down = true; cut[of] = (cut[of] ?? 0) + 1; return; }
+      if (!fly.leaving) return;
+      for (const e of x.evs) if (e.what === 'strikes') late.push(`${of}: ${e.attack} strikes`);
+      for (const l of x.sim.lines) if (c.parts.includes(l.ship)) { if (l.phase === 'burn') flew.add('line'); else late.push(`${of}: a line in its ${l.phase}`); }
+      for (const a of arms.now) if (a.shots) flew.add('rockets');
+    } });
+  }
+  return { cut, late, flew };
+}
+test('as it turns to leave by its hull it drops what it has not fired yet, whatever it is, and what is in the air flies on', () => {
+  const warned = hurtAway(0.5), firing = hurtAway(1);
+  for (const { cut, late } of [warned, firing]) {
+    for (const name of ['lamps', 'great', 'volley', 'rockets', 'thorns', 'lightning', 'spit']) assert.ok(Object.keys(cut).some((k) => k.split(' ').includes(name)), `${name}: ${JSON.stringify(cut)}`);
+    assert.deepEqual([...new Set(late)], []);
+  }
+  assert.deepEqual([...firing.flew].sort(), ['line', 'rockets']);
 });
 
 /** What may come between it and the end of an attack it has begun at you: each done to `sim` once, and, where it goes on (`true`), every step from then. */

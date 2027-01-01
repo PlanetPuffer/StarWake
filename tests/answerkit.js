@@ -7,6 +7,8 @@ import { sample } from './sample.js';
 import { arena, controls, DT, openSpace } from './simkit.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { FRESH } from '../src/sim/roguecruiserback.js';
+import { difficulty } from '../src/sim/run.js';
+import { squadronSim } from './handskit.js';
 
 /** Seconds from a warning to what an average hand does about it; seconds after an attack that what it threw still counts; the share of a whole ship that is no hit but a graze. */
 const LATE = 0.45, LANDS = 2.5, GRAZE = 0.02;
@@ -50,10 +52,11 @@ export function pilot(flies = 'straight', does = null) {
  * its hull and nothing of it lost, each as [its parts' names, what share of a whole ship it took]. `opens`: as it is met
  * first, in its first stage.
  */
-export function answered({ flies, does = null, left, opens = false, seed, sector = 11 }) {
-  const all = [], sim = openSpace(arena({}, {}, seed)), c = sim.callRogueCruiser(sector, opens ? { back: FRESH } : {}), { dmg } = sim.player, whole = dmg.hullMax + dmg.shieldMax, sticks = pilot(flies, does);
+export function answered({ flies, does = null, left, opens = false, seed, sector = 11, level = null }) {
+  const all = [], ship = level && squadronSim({ level, wing: 0 }).ship, sim = openSpace(arena({}, {}, seed, { ...(ship && { ship }) })), c = sim.callRogueCruiser(sector, opens ? { back: FRESH } : {}), { dmg } = sim.player, whole = dmg.hullMax + dmg.shieldMax, sticks = pilot(flies, does);
   let now = null, over = 0;
   sim.invincible = false;
+  sim.difficulty = difficulty(sector); // (empty space is no sector, and would hurt them by none's)
   for (let t = 0; t < 170; t += DT) {
     c.dmg.hull = left * c.dmg.hullMax;
     for (const p of c.parts) p.dmg.hull = p.dmg.hullMax;

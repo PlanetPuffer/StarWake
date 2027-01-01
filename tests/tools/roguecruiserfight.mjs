@@ -5,13 +5,13 @@
 //   node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] (how it comes) [--seeds 48] [--from 1] [--whole] (every wave, not from the one it comes in on)
 //     [--dodge] (they pull up or down out of what is laid on them, as a person does; without, they never dodge) [--wing 0] [--aim all|hull|engines|guns] (what of it they shoot; `engines`: those till two are off and it cannot leave, then all) [--without 0] (only those with it) [--rival hegemony] (that navy's cruiser instead, in its own space, not the Compact's: they fly for it; without: broken up as it comes) [--rows] (a line a fight)
 //     [--back 0,1:explosive,3:explosive] (its meetings: how often it has got away and what it is plated against, `:none` for nothing; the same sectors for each) [--guns pulse,rail,beamcarbine] [--second seeker|penetrator|none]
-//   node tests/tools/roguecruiserfight.mjs --held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good] [--sectors 7,9,12] [--seeds 8] [--seconds 150] [--dodge] [--by] [--back 0] [--guns pulse]
+//   node tests/tools/roguecruiserfight.mjs --held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good] [--sectors 9] (whose harm and weapons it has) [--seeds 8] [--seconds 150] [--dodge] [--by] [--back 0] [--guns pulse]
 import { Vector3 } from 'three';
 import { forwardOf, rightOf, upOf } from '../../src/sim/flight.js';
 import { shipHit } from '../../src/sim/boss.js';
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
-import { SHEATH_FROM, createRun, sectorOptions } from '../../src/sim/run.js';
+import { SHEATH_FROM, createRun, difficulty, sectorOptions } from '../../src/sim/run.js';
 import { FRESH, mergeSheath } from '../../src/sim/roguecruiserback.js';
 import { STAGES, stageOf } from '../../src/sim/roguecruiserguns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
@@ -131,6 +131,7 @@ function held(k, who, number, seed, seconds, back, gun) {
   const sim = openSpace(createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS }, loadout: loaded(p.level, gun), ship: shipAt(number, p.level, seed), raiders: 'rogue' }));
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
+  sim.difficulty = difficulty(number); // (empty space is no sector, and would hurt you by none's)
   const c = sim.callRogueCruiser(number, { back }), fly = FLIERS[who] ? (s) => controls(s, FLIERS[who](s)) : handOf(p, gun, seed), w = watch(), d = sim.player.dmg;
   const share = [0.9, 0.55, 0.28][k];
   for (let t = 0; t < seconds + 30; t += DT) {
@@ -191,7 +192,7 @@ function flown(sim, hands, seed, gun, spared = false) {
 
 const MEETINGS = list('back', '0'), ARMS = list('guns', 'pulse'), label = (said, gun) => `${MEETINGS.length > 1 || said !== '0' ? `back ${said} ` : ''}${ARMS.length > 1 || gun !== 'pulse' || SECOND !== 'seeker' ? `${gun}+${SECOND} ` : ''}`;
 if (flag('held')) {
-  for (const number of list('sectors', '7,9,12').map(Number)) for (const who of list('pilots', 'straight,circles,weaves,weak,average,good')) for (const k of list('stages', '1,2,3')) for (const met of MEETINGS) for (const gun of ARMS) {
+  for (const number of list('sectors', '9').map(Number)) for (const who of list('pilots', 'straight,circles,weaves,weak,average,good')) for (const k of list('stages', '1,2,3')) for (const met of MEETINGS) for (const gun of ARMS) {
     const all = {};
     for (let i = 0; i < SEEDS; i++) add(all, held(k - 1, who, number, FROM + i, +opt('seconds', 150), memoryOf(met), gun));
     console.log(`s${number} ${who.padEnd(8)} ${label(met, gun)}stage ${k}: ${said(all)}${flag('by') ? `\n     ${kinds(all)}` : ''}`);
