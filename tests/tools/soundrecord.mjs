@@ -3,7 +3,7 @@
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
-//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--balance]
+//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--fight synth-fight] [--balance]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
@@ -12,7 +12,7 @@
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
-// --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --balance: no file, but the same flight recorded five times over,
+// --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --fight: this style in every ordinary fight. --balance: no file, but the same flight recorded five times over,
 // whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -22,20 +22,20 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
-import { CALM } from '../../src/audio/turns.js';
+import { CALM, FIGHTS as STYLES } from '../../src/audio/turns.js';
 import { seedFor } from '../../src/gen/scene.js';
 import { OFFLINE, RECORDED } from '../../scripts/film/sound.mjs';
 import { balance, MUTED, stages, table } from './soundbalance.mjs';
 import { pageScript } from './soundpage.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
-const SONGS = Object.fromEntries(CALM.map(({ name, file }) => [name, file]));
+const SONGS = Object.fromEntries([...CALM, ...STYLES].map(({ name, file }) => [name, file]));
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
 for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
-if (opt.calm && !SONGS[opt.calm]) throw new Error(`no calm piece ${opt.calm}: ${Object.keys(SONGS).join(', ')}`);
-/** Page code: whichever calm piece a sector draws, this one comes. */
-const CALMED = (file) => `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-calm\\.[^/]*pack/.test(url) ? new URL('music/${file}', document.baseURI) : url, ...o); }`;
+for (const kind of ['calm', 'fight']) if (opt[kind] && !(SONGS[opt[kind]] && opt[kind].endsWith(`-${kind}`))) throw new Error(`no piece ${opt[kind]}: ${Object.keys(SONGS).join(', ')}`);
+/** Page code: whichever piece of a kind, `calm` or `fight`, is drawn, this one comes. */
+const ONLY = (kind, file) => `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-${kind}\\.[^/]*pack/.test(url) ? new URL('music/${file}', document.baseURI) : url, ...o); }`;
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
@@ -495,7 +495,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   for (const cut of (opt.balance ?? opt.only ?? 'all').split(',')) {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
     try {
-      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(opt.calm ? [CALMED(SONGS[opt.calm])] : []), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...['calm', 'fight'].filter((kind) => opt[kind]).map((kind) => ONLY(kind, SONGS[opt[kind]])), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
       const faults = new Set();
       tab.on('pageerror', (e) => faults.add(e.message));
       tab.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) faults.add(m.text()); }); // (the web fonts are refused)
@@ -535,6 +535,6 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       await browser.close();
     }
   }
-  if (opt.balance) { const { spans, ...pcms } = cuts; console.log(`${scene} ${name}${opt.calm ? `, ${opt.calm}` : ''}\n${table(balance(pcms, spans))}`); }
+  if (opt.balance) { const { spans, ...pcms } = cuts; console.log(`${scene} ${name}${[opt.calm, opt.fight].filter(Boolean).map((x) => `, ${x}`).join('')}\n${table(balance(pcms, spans))}`); }
 }
 if (bad) process.exitCode = 1;
