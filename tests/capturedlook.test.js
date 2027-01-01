@@ -1,20 +1,25 @@
 // How a captured ship reads (render/raiderlook.js, gen/shipkit/captured.js): nothing of it adrift, its struts not the
-// sky's black, and the lot of them as light as the Bloom's own flyers. The last is measured in the game's own picture,
-// so it needs Chrome (scripts/studio/tones.mjs).
+// sky's black, and its paints as light as the Bloom's own flyers'. The last is reckoned from the paints and the share of
+// each the game gives off; the pictures themselves are scripts/modelcheck.mjs's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { checkModel } from '../scripts/studio/check.js';
 import { MODELS } from '../scripts/studio/kitmodels.js';
-import { tones } from '../scripts/studio/tones.mjs';
 import { CAPTURED_PALETTE } from '../src/gen/fusion.js';
+import { SLOTS } from '../src/gen/shipkit/kit.js';
+import { raiderLook } from '../src/render/raiderlook.js';
 
 const captured = MODELS.filter((m) => m.name.startsWith('captured '));
 const ADRIFT = 0.1; // how far off a lump may stand before it is seen to
 const MENDED = /^captured (warden|buzzsaw hegemony|courier rogue)/;
 
 test('no lump of a mended one stands further off than its builder’s own ship has one', () => {
-  const most = (m) => Math.max(0, ...checkModel(m).findings.filter((f) => f.kind === 'loose').map((f) => f.by));
+  const seen = new Map(); // (a builder's own ship stands beside several)
+  const most = (m) => {
+    if (!seen.has(m.name)) seen.set(m.name, Math.max(0, ...checkModel(m).findings.filter((f) => f.kind === 'loose').map((f) => f.by)));
+    return seen.get(m.name);
+  };
   const looked = captured.filter((m) => MENDED.test(m.name));
   assert.ok(looked.length >= 5, `${looked.length} looked at`);
   for (const m of looked) {
@@ -32,15 +37,26 @@ test('its struts are not the black of the sky', () => {
   }
 });
 
-const SHARE = 0.15; // how far the set's median may stand from the Bloom's own, as a share of it
+/** How light (CIE L*) each paint of `look` reads with `sky` of the star's light on it: what the shaders add of it (uShare, uFill) counted with that. */
+function lightness(look, sky) {
+  const u = { uFill: { value: 0 }, uShare: { value: SLOTS.map(() => 0) } };
+  look.dress({ hull: { material: { userData: { u } } }, moves: { hide() {} } });
+  return (...slots) => slots.reduce((sum, slot) => {
+    const { r, g, b } = look.paints[slot], y = (0.2126 * r + 0.7152 * g + 0.0722 * b) * (sky + u.uFill.value + u.uShare.value[SLOTS.indexOf(slot)]);
+    return sum + 116 * Math.cbrt(y) - 16;
+  }, 0) / slots.length;
+}
 
-test('the set reads as light as the Bloom’s striker and gunner, under each sky', async () => {
-  const theirs = MODELS.filter((m) => m.name === 'striker bloom' || m.name === 'gunner bloom');
-  assert.equal(theirs.length, 2);
-  const got = await tones('scripts/studio/kitmodels.js', [...captured, ...theirs]);
-  const ours = got.slice(0, captured.length), bloom = got.slice(captured.length);
-  for (const sky of ['rose', 'blue', 'dark']) {
-    const mid = ours.map((r) => r.half[sky]).sort((a, b) => a - b)[ours.length >> 1], their = (bloom[0].half[sky] + bloom[1].half[sky]) / 2;
-    assert.ok(Math.abs(mid / their - 1) <= SHARE, `${sky}: the set ${mid}, the Bloom ${their}`);
+// The captured lightness as a share of the Bloom flyer's. Its old hull's bone lies open, about as light as the Bloom's
+// shell; the shell grown on it and its plum struts lie among lumps and in the hull's shadow, so they are painted lighter
+// than the Bloom's to read the same in the picture.
+const BANDS = { bone: [0.92, 1.15], shell: [1.25, 1.75], plum: [1.5, 5] };
+
+test('its bone, shell and plum are as light beside the Bloom’s striker and gunner as the picture needs', () => {
+  const ours = raiderLook({ captured: 'nose', parts: [] }, { ...CAPTURED_PALETTE }, 'courier');
+  for (const role of ['striker', 'gunner']) for (const sky of [0.25, 1]) { // a dim star and a bright one
+    const mine = lightness(ours, sky), theirs = lightness(raiderLook({ parts: [] }, {}, role), sky), shell = theirs('body', 'patch');
+    const got = { bone: mine('primer', 'iron') / shell, shell: mine('body', 'patch') / shell, plum: mine('dark') / theirs('dark') };
+    for (const [name, [low, high]] of Object.entries(BANDS)) assert.ok(got[name] >= low && got[name] <= high, `${role}, sky ${sky}: ${name} ${got[name].toFixed(2)}, ${low} to ${high}`);
   }
 });
