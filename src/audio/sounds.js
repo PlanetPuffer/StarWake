@@ -7,13 +7,14 @@
 //   gap     seconds at least between two of it, or a function of its first argument
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
 //           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
-//           from its start) or null. One that turns others down is heard though its bus is full
+//           from its start; what it cuts, round `at` Hz) or null. One that turns others down is heard though its bus is full
 //   sure    heard though its bus is full, in place of the quietest there; or a function of its first argument
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { AIRFIELD_SOUNDS } from './airfield.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { LOCKS, lockOf } from './baked/users.js';
 import { BLOOM_ARMY_SOUNDS } from './bloomarmy.js';
 import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { BULWARK_SOUNDS } from './bulwark.js';
@@ -150,7 +151,7 @@ export const SOUNDS = Object.freeze({
    * Called every frame an enemy locks or paints you: a low, harsh two-note beep, quicker and higher as its
    * `progress` (0–1) rises, so it is never taken for your own lock's tick.
    */
-  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: 'warn', hold: 0.35, play(k, t, out, progress) {
+  lockWarn: { bus: 'warn', takes: 1, dur: 0.1, gap: between(0.3, 0.08), duck: (progress) => ({ kind: 'lock', wait: 0, hold: 0.35, at: LOCKS[lockOf(progress)].at }), play(k, t, out, progress) {
     const f = 380 + 420 * progress;
     k.tone('sawtooth', f, f, t, 0.05, 0.03, out);
     k.tone('sawtooth', f * 1.5, f * 1.5, t + 0.05, 0.05, 0.025, out); } },
@@ -161,9 +162,12 @@ export const SOUNDS = Object.freeze({
   missileWarn: { bus: 'warn', takes: 1, dur: 0.08, gap: (urgent) => (urgent ? 0.09 : 0.22), duck: 'warn', hold: 0.3, play(k, t, out) {
     k.tone('sine', 2400, 1300, t, 0.08, 0.06, out); } },
   paint: { bus: 'warn', takes: 0, dur: 0.06, play(k, t, out) { k.tone('triangle', 1300, 1700, t, 0.06, 0.05, out); } },
-  shieldDown: { bus: 'warn', takes: 0, dur: 0.34, duck: 'warn', play(k, t, out) {
+  shieldDown: { bus: 'warn', takes: 0, dur: 0.34, duck: 'bared', play(k, t, out) {
     k.tone('square', 880, 860, t, 0.12, 0.06, out);
     k.tone('square', 440, 430, t + 0.16, 0.18, 0.06, out); } },
+  /** Your hull falls under a quarter (lowhull.js): three even calls on one low note, where your shield going down is two that fall. */
+  lowHull: { bus: 'warn', takes: 0, dur: 0.68, duck: 'warn', play(k, t, out) {
+    for (const [at, long] of [[0, 0.11], [0.2, 0.11], [0.4, 0.27]]) k.tone('triangle', 311, 305, t + at, long, 0.09, out); } },
   /** A shell coming in for its marked ring: a whistle falling till it bursts. */
   shellWarn: { bus: 'warn', takes: 0, dur: 0.75, play(k, t, out) {
     k.tone('sine', 1700, 480, t, 0.75, 0.07, out);
@@ -187,9 +191,9 @@ export const SOUNDS = Object.freeze({
   siren: { bus: 'warn', takes: 0, dur: 1, duck: 'warn', play(k, t, out) {
     for (let i = 0; i < 2; i++) k.tone('sawtooth', 420, 880, t + i * 0.55, 0.45, 0.035, out); } },
   /** A rival's hail, by its `side`. */
-  hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', play: playHail },
+  hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', message: true, play: playHail },
   /** A recording out of a satellite begins: one soft low note, swelling and dying away. */
-  recording: { bus: 'warn', takes: 0, dur: 1.2, play(k, t, out) {
+  recording: { bus: 'warn', takes: 0, dur: 1.2, message: true, play(k, t, out) {
     k.tone('sine', 294, 294, t, 1.2, 0.07, out, { a: 0.25 });
     k.tone('sine', 588, 588, t, 0.8, 0.012, out, { a: 0.2 }); } },
   /** The gate opens: four rising sines. */

@@ -137,13 +137,13 @@ export const WALKER_SOUNDS = Object.freeze({
     k.burst(t + 0.15, 1.4, 0.18, 'bandpass', 520, 120, out, { q: 5, a: 0.2 });
     k.tone('thump', 80, 32, t + 0.55, 0.5, 0.34, out, { slide: 0.2 }); } },
   /** Its house falling open: plates sliding, and the core's hum let out. */
-  walkerOpens: { bus: 'blasts', takes: 0, dur: 2.12, duck: 'warn', hold: 1, play(k, t, out) {
+  walkerOpens: { bus: 'blasts', takes: 0, dur: 2.12, duck: 'blow', hold: 1, play(k, t, out) {
     for (let i = 0; i < 3; i++) k.clang(210 - 24 * i, t + 0.3 * i, 0.5, 0.12, out);
     k.burst(t, 1.4, 0.14, 'bandpass', 240, 520, out, { q: 4, a: 0.5 });
     k.tone('triangle', 110, 165, t + 0.5, 1.6, 0.12, out, { a: 0.6 });
     k.tone('sine', 330, 495, t + 0.5, 1.6, 0.07, out, { a: 0.6 }); } },
   /** It falls, `seconds` from its core going to the ground: every joint groaning, then all of it coming down. */
-  walkerFalls: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 2.53, duck: 'warn', hold: 1.5, play(k, t, out, seconds) {
+  walkerFalls: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 2.53, duck: 'blow', hold: 1.5, play(k, t, out, seconds) {
     k.burst(t, seconds, 0.3, 'bandpass', 640, 110, out, { q: 6, a: 0.3 });
     k.buzz('sawtooth', 92, 34, 1.02, 0.9, t, seconds, 0.13, out, { a: 0.3 });
     k.tone('thump', 84, 20, t + seconds, 1.4, 0.7, out, { slide: 0.4 });

@@ -50,6 +50,21 @@ const SLOW = 15, HOLD = 250;           // and brake for one this slow within so 
 const FILLS = 8, SHAKES = 1.5;         // they let the boost fill between shakes at what rides them: so long of every so many seconds held (`tires`)
 const HEARD = 1;                       // and turn to a call this long after it
 
+/** A hand's aim, a step at a time: `(sim, want) => aim`, which trails where he wants to point (`want`, moved by his wander) and is kept between steps. */
+export function handAim({ wander, lag }, seed) {
+  const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
+  const aim = new Vector3(), right = new Vector3(), up = new Vector3();
+  let started = false;
+  return (sim, want) => {
+    const { quaternion } = sim.player.flight, t = sim.time;
+    const wave = (a, b, i) => (Math.sin(a * t + phase[i]) + Math.sin(b * t + phase[i + 1])) / 2;
+    want.addScaledVector(rightOf(quaternion, right), Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(upOf(quaternion, up), Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
+    if (!started) forwardOf(quaternion, aim);
+    started = true;
+    return aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
+  };
+}
+
 /**
  * The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to
  * whoever is on a mate who calls (aid.js), HEARD seconds after the call; `hunts`: they run a sector's last ones down
@@ -58,9 +73,8 @@ const HEARD = 1;                       // and turn to a call this long after it
  * `takes(foe)`: whether they will go for that one just now (surfacekit.js); `spot(foe, from)`: where on it they aim, its middle if not told (a ring's is a hole: gateways.js). `foe()` of what it returns: who that is.
  */
 export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, tires = false, takes = () => true, spot = (e) => e.flight.position, bolt = TUNING_DEFAULTS.boltSpeed } = {}) {
-  const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
-  const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
-  let foe = null, pass = 0, circled = 0, vain = 0, left = 0, shotAt = null, started = false;
+  const aims = handAim({ wander, lag }, seed), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3();
+  let foe = null, pass = 0, circled = 0, vain = 0, left = 0, shotAt = null;
   const fly = (sim) => {
     const p = sim.player, f = p.flight, dist = (e) => spot(e, f.position).distanceTo(f.position), t = sim.time;
     if (foe && (!targetable(foe) || foe.friendly || !takes(foe))) foe = null;
@@ -80,14 +94,7 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
     // A shut shell takes little: a hunter flies round to its mouth.
     const round = hunts && d < SHELL_RANGE && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;
     if (round) want.copy(foe.flight.position).addScaledVector(mouth, ROUND_AT).sub(f.position).normalize();
-    rightOf(f.quaternion, right);
-    upOf(f.quaternion, up);
-    const lead = nose.copy(want), off = forwardOf(f.quaternion, new Vector3()).angleTo(lead);
-    const wave = (a, b, i) => (Math.sin(a * t + phase[i]) + Math.sin(b * t + phase[i + 1])) / 2;
-    want.addScaledVector(right, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(up, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
-    if (!started) aim.copy(forwardOf(f.quaternion, rel));
-    started = true;
-    aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
+    const off = forwardOf(f.quaternion, nose).angleTo(want), aim = aims(sim, want);
     if (pass > 0) pass -= DT;
     else if (d < PASS_NEAR && (!hunts || closing(f, foe) > CLOSING)) pass = PASS_TIME;
     if (hunts) {

@@ -170,6 +170,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/starwakejump.mjs [seeds] [row,row]`: the last duel's second place alone, inside the jump (`src/sim/starwakejump.js`, `starwakejumpgreat.js`), for tuning it: how many of each pilot, ship and gun leave it
   alive, with how much hull, after how long, what did them harm, how near it flies, touches of the wall and seconds in the dark. `mix.jump: true` begins the duel there. The way out of each attack, for hands and film: `tests/jumpways.js`.
   `npm run film -- starwake-jump <out folder> --stills`; `npm run gpuframe -- --scenes starwakejump,jumpround,jumpstair,jumpremembers`.
+- `node tests/tools/destroyershots.mjs [--shots 100]`: the seismic ring and the great missile of the Hegemony's destroyer (`src/sim/seismic.js`, `src/sim/bigmissile.js`): how many hurt a pilot who does not answer, weaves, climbs or dives, turns hard or shoots it, and the harm each.
+- `node tests/tools/railshots.mjs [--shots 100] [--speed 60]`: the railgun of the Hegemony's destroyer (`src/sim/hegemonyattacks.js`): how many of its shots hit a pilot that flies straight on, weaves or leaves the lane, from 300 and 600, and the harm a shot.
+  For a change to its aim, its lead or its warning. `npm run shot -- destroyer-rail --gpu`: one shot seen from the side, from your fleeing ship, and its line across and along; `destroyer-looks --gpu`: what burns along its way, and the great missile's opening, from 200, 400 and 600 off. `npm run gpuframe -- --scenes destroyerrail,destroyerring,destroyersix`: the frame just after the slug, with the ring out, and with the great missile just opened.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
   (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it; `--noboost`, you never boost. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
@@ -320,13 +323,15 @@ whole. Each tool's own header says more.
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
   game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
+- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, in plain maths, in seconds: for a
+  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
   film of your guns. Needs ffmpeg.
-- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
+- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>|plain] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
-  battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
+  battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]

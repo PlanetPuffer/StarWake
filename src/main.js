@@ -14,7 +14,7 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
@@ -79,9 +79,11 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
+import { sectorSounds } from './audio/baked/users.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
+import { createLowHull } from './audio/lowhull.js';
 import { createSheathEar } from './audio/sheathear.js';
 import { createGroaning, lineNear, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
@@ -181,7 +183,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearDigger = createDiggerEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
+const hearJump = createJumpEar(audio), hearHull = createLowHull(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearDigger = createDiggerEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -308,6 +310,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  audio.expect(sectorSounds(sim)); // (one shown at once, or again after the other place of an attack)
   carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
@@ -497,6 +500,7 @@ function announceSector() {
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
+  audio.expect(sectorSounds(next)); // the jump covers their making
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
@@ -930,10 +934,17 @@ function route(ev, cleared, arrivals) {
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
-    case 'ordnanceHit': audio.explosion(ev.smoke ? 0.3 : 0.8, heard(ev.pos)); break;
+    case 'ordnanceHit': audio.explosion(ev.smoke ? 0.3 : 0.8, heard(ev.pos, { what: ev.smoke ? null : 'missile' })); break;
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
+    case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerCharge': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // (stand-ins, till its own sounds are made)
+    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
+    case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
+    case 'destroyerRing':
+    case 'destroyerSlug': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
@@ -955,7 +966,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
+      else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos, { what: ev.great ? 'great' : ev.kind === 'rocket' ? 'missile' : null }));
       break;
     case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
@@ -1072,6 +1083,8 @@ function frame(dt, alpha, interval = null) {
   const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
   const [alarm] = alarming(incoming);
   if (alarm) audio.missileWarn(alarm.urgent);
+  audio.sayWaiting();
+  if (mode !== 'paused') hearHull(p, dt, mode === 'playing' && liveRun());
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {
     const model = bayModel(run, sim, progress);
@@ -1848,6 +1861,18 @@ function rogueCruiserComes() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
+/** Debug: a Hegemony destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer() {
+  const p = sim.player, into = view;
+  if (!p.alive) return;
+  if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
+  view.whenReady('destroyer', () => {
+    const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
+    sim.warpIn(sim.spawnEnemy('destroyerhegemony', pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side: 'hegemony' }));
+    hud.debug('DESTROYER INBOUND');
+  }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 let swarmsBrought = 0;
 function spawnBossAhead(role) {
@@ -2284,6 +2309,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
+  destroyer: callDestroyer,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

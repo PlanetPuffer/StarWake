@@ -8,13 +8,19 @@ import { bake } from '../src/audio/baked/bake.js';
 import { loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { ORDER, USERS } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
+import { createSim } from '../src/sim/world.js';
+import { ATTACKS } from '../src/sim/fortattacks.js';
+import { KEEP } from '../src/sim/walkerkeep.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
+import { warSim } from './groundwarkit.js';
+import { walkerGround } from './walkerkit.js';
+import { wardenSim } from './wardenkit.js';
 
 for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked, no two takes alike, the same every time`, () => {
   const { takes, tail } = bake(name), again = bake(name);
@@ -27,8 +33,17 @@ for (const name of Object.keys(RECIPES)) test(`${name}: clean, as loud as asked,
   takes.forEach((x, i) => { assert.deepEqual(x, again.takes[i]); for (const y of takes.slice(i + 1)) assert.notDeepEqual(x, y); });
 });
 
+test("a flak ring's ticks are as long as the game gives you, the Keep's and the Storm Fort's", () => {
+  for (const [{ warn }, recipe] of [[KEEP.flak, 'findsKeep'], [ATTACKS.flak, 'findsFort']]) {
+    assert.equal(FINDS[recipe], warn);
+    assert.equal(USERS[userOf('walkerFinds', warn)].recipe, recipe);
+    const [x] = bake(recipe).takes, last = x.findLastIndex((v) => Math.abs(v) > 0.05) / 48000;
+    assert.ok(last > warn * 0.93 && last <= warn, `its last tick ends at ${last.toFixed(2)} s`);
+  }
+});
+
 test('every user has a recipe, a sound of the game and a level, and every recipe a user', () => {
-  for (const [name, { recipe }] of Object.entries(USERS)) assert.ok(RECIPES[recipe] && SOUNDS[name] && BAKED_SHEET[name], name);
+  for (const [name, { recipe }] of Object.entries(USERS)) assert.ok(RECIPES[recipe] && SOUNDS[soundOf(name)] && BAKED_SHEET[name], name);
   assert.deepEqual(Object.keys(BAKED_SHEET), Object.keys(USERS));
   assert.deepEqual(Object.keys(RECIPES).filter((name) => !Object.values(USERS).some(({ recipe }) => recipe === name)), []);
   assert.deepEqual(ORDER.filter((name) => !RECIPES[name]), []);
@@ -89,7 +104,7 @@ function playing(guns = null) {
   audio.resume();
   let seen = nodes.length;
   const shots = () => { const now = nodes.slice(seen).filter((n) => n.began !== undefined); seen = nodes.length; const baked = now.filter((n) => n.playbackRate?.value !== 1 && n.playbackRate).length; return [now.length - baked, baked]; };
-  return { audio, shots, clock, bring: () => give(workers[0]), asked: () => workers[0].asked };
+  return { audio, shots, clock, bring: () => give(workers[0]), bringAll: () => { for (const w of workers) while (!w.gone) give(w); }, asked: () => workers[0].asked };
 }
 
 test('your own guns are asked for before the rest, chosen before the sound is on or after', () => {
@@ -103,8 +118,58 @@ test('your own guns are asked for before the rest, chosen before the sound is on
   assert.deepEqual(asked(), ['cannon', 'lance', 'pulse']);
 });
 
+/** What no weapon or hit plays: a message, a warning or a signal, by its arguments, and where it can be heard: 'all', or the name of its place. */
+const SIGNALS = [
+  ['missileWarn', [], 'all'], ['lockWarn', [0], 'all'], ['lockWarn', [1], 'all'], ['shieldDown', [], 'all'], ['lowHull', [], 'all'], ['lockTone', [], 'all'], ['paint', [], 'all'],
+  ['hail', ['compact'], 'all'], ['hail', ['hegemony'], 'all'], ['swarmOrders', [], 'all'], ['siren', [], 'all'],
+  ['recording', [], 'voyage'], ['townSiren', [], 'attack'], ['horn', [true], 'front'], ['horn', [false], 'front'],
+  ['walkerFinds', [KEEP.flak.warn], 'keep'], ['walkerFinds', [ATTACKS.flak.warn], 'fort'], ['wardenLamps', [0.5], 'warden'],
+];
+const PLACES = {
+  voyage: { voyage: {}, enemies: [] }, attack: { baseFight: {}, groundFight: {}, enemies: [] }, front: { front: {}, groundFight: {}, enemies: [] },
+  keep: { walker: { id: 'keep' }, enemies: [] }, fort: { fort: {}, enemies: [] }, warden: { enemies: [{ role: 'dart' }, { role: 'warden' }] },
+};
+
+test('every signal is the baked one from its first time, those of a place once its sector is made', () => {
+  for (const [name, args, where] of SIGNALS) {
+    const { audio, shots, bringAll } = playing();
+    bringAll();
+    if (where !== 'all') {
+      const made = sectorSounds(PLACES[where]);
+      assert.ok(made.includes(userOf(name, ...args)), `${name}: not of ${where}`);
+      audio.expect(made);
+      bringAll();
+    }
+    shots();
+    audio[name](...args);
+    const [plain, baked] = shots();
+    assert.ok(plain === 0 && baked >= 2, `${name}(${args}): ${plain} plain, ${baked} baked`);
+  }
+  assert.deepEqual(sectorSounds({ enemies: [{ role: 'dart' }], walker: { id: 'siege' } }), [], 'a sector with none of them asks for nothing');
+});
+
+test("a sector's own are asked for before what every sector needs, and once the sound is on if it was not", () => {
+  const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names, _, soon) => (soon ? asked.unshift(...names) : asked.push(...names)), ready: () => undefined };
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
+  audio.carry(['beam']);
+  audio.expect(['townSiren']);
+  assert.deepEqual(asked, []);
+  audio.resume();
+  assert.deepEqual(asked, ['lance', 'townSiren', ...ORDER]);
+  audio.expect(['horn.ours', 'horn.theirs']);
+  assert.deepEqual(asked.slice(0, 2), ['hornOurs', 'hornTheirs']);
+});
+
+test('the game says itself what of a place a sector has: a keep that walks, a fort and a warden', () => {
+  assert.ok(sectorSounds(walkerGround({ seed: 2, sector: 8, walker: 'keep' })).includes('walkerFinds.keep'));
+  assert.ok(sectorSounds(createSim({ seed: 3, surface: { biome: 'city', walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } })).includes('walkerFinds.fort'));
+  assert.ok(sectorSounds(wardenSim().sim).includes('wardenLamps'));
+  const fought = sectorSounds(warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }));
+  assert.deepEqual(['horn.ours', 'horn.theirs', 'walkerFinds.keep'].filter((name) => !fought.includes(name)), []);
+});
+
 test('the first shot is the plain one; the baked takes over at a pause, never in a burst, and never beside it', () => {
-  const { audio, shots, clock, bring } = playing();
+  const { audio, shots, clock, bring } = playing(['blaster']);
   audio.blaster(0);
   const [plain, none] = shots();
   assert.ok(plain > 0 && none === 0);
@@ -120,18 +185,67 @@ test('the first shot is the plain one; the baked takes over at a pause, never in
   assert.deepEqual(shots(), [0, 2]);
 });
 
+/** Which sounds of the game play recipe `of`, by [name, its arguments]; and those of the same names that keep the plain one. */
+const WIRED = {
+  shield: [['hit', 'shield', null], ['hit', 'shield', 'strong'], ['hitYou', true], ['dropOnYou', true]],
+  hullLight: [['hit', 'light', null], ['hit', 'armoured', null], ['plateHit'], ['dropOnPlate'], ['ricochet']],
+  hullHeavy: [['hit', 'light', 'strong'], ['dropOnYou', false], ['plateOff'], ['breach', 0], ['broadsideHit']],
+  youHull: [['hitYou', false]],
+  passing: [['closeCall'], ['rogueSlugPasses']],
+  missileHit: [['explosion', 0.8, { what: 'missile' }], ['rocket']],
+  smallBlast: [['explosion', 0.2], ['explosion', 4], ['explosion', 20]],
+  bigBlast: [['explosion', 21], ['explosion', 60], ['section'], ['frameBlows', true]],
+  boom: [['explosion', 4, { what: 'great' }]],
+};
+const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
+
+/** What sound `name` plays with its recipes `ready` or not: the recipes of its takes (a tail has none), and whether any of it is the plain one. */
+function heardOf([name, ...args], ready) {
+  const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), asked = [];
+  const shelf = { want: (names) => asked.push(...names), ready: (of) => (ready ? { takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { of: 'tail', duration: 1 }, rapid: false } : null) };
+  const audio = createAudio(Ctx, { volume: { music: 0, effects: 1, off: false }, every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  clock().currentTime = 1;
+  const from = nodes.length;
+  audio[name](...args);
+  const began = nodes.slice(from).filter((n) => n.began !== undefined), baked = began.filter((n) => n.buffer?.of);
+  return { recipes: [...new Set(baked.map((n) => n.buffer.of))].filter((of) => of !== 'tail'), plain: began.some((n) => !baked.includes(n)), asked };
+}
+for (const [of, sounds] of Object.entries(WIRED)) test(`${of}: what plays it does once it is baked, and the plain sound before, asking for it`, () => {
+  for (const sound of sounds) {
+    const before = heardOf(sound, false), after = heardOf(sound, true);
+    assert.ok(before.plain && before.recipes.length === 0 && before.asked.includes(of), `${sound} before`);
+    assert.deepEqual([after.recipes, after.plain], [[of], false], `${sound} after`);
+  }
+});
+test('a hit on living flesh, a weak or a sealed one, and an arc of a breach and an empty frame stay plain', () => {
+  for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
+});
+
 test('what is many shots or a long burst is as many takes, and as long, as the plain one', () => {
   const { Ctx, nodes } = fakeContext(), ctx = new Ctx(), takes = [0, 1, 2].map(() => ({ duration: 0.2 })), shelf = { want() {}, ready: () => ({ takes, tail: { duration: 1 }, rapid: false }) };
   const voices = createVoices(ctx, { tail: () => null }, shelf, () => 0.5);
   // The EMP and the arc burst are one take each: their recipes are one event (a pull and its wave; three strikes in one take).
-  for (const [name, x, count] of [['swarm', 0, 6], ['swarm', 1, 12], ['emp', 0, 1], ['emp', 1, 1], ['arcburst', undefined, 1], ['blaster', 1, 1]]) {
+  for (const [name, x, count] of [['swarm', 0, 6], ['swarm', 1, 12], ['emp', 0, 1], ['emp', 1, 1], ['arcburst', undefined, 1], ['blaster', 1, 1], ['broadsideHit', undefined, 3]]) {
     const voice = voices.of(name, Infinity), rate = voices.rate(voice, x), from = nodes.length, { dur } = SOUNDS[name];
     voices.play(voice, 1, rate, x, ctx.destination, 'yours', 1);
     const played = nodes.slice(from).filter((n) => n.playbackRate);
     assert.equal(played.length, count, name);
     assert.ok(played.every((n, i) => i === 0 || n.buffer !== played[i - 1].buffer), `${name}: the same twice running`);
-    if (voice.run) assert.ok(Math.abs(voices.long(voice, rate, x) - (typeof dur === 'function' ? dur(x) : dur)) < 0.1, `${name}: ${voices.long(voice, rate, x)} s`);
+    if (voice.run?.hold) assert.ok(Math.abs(voices.long(voice, rate, x) - (typeof dur === 'function' ? dur(x) : dur)) < 0.1, `${name}: ${voices.long(voice, rate, x)} s`);
   }
+});
+
+test('hits on the hull after a run of them on the shield are the new ones at once', () => {
+  const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer();
+  const shelf = { want() {}, ready: (of) => ({ takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { of: 'tail', duration: 1 }, rapid: false }) };
+  const audio = createAudio(Ctx, { volume: { music: 0, effects: 1, off: false }, every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  for (const t of [1, 1.2, 1.4]) { clock().currentTime = t; audio.hit('shield', null); }
+  clock().currentTime = 1.6;
+  const from = nodes.length;
+  audio.hit('light', null);
+  assert.ok(nodes.slice(from).some((n) => n.buffer?.of === 'hullLight'));
 });
 
 test('a recipe not baked for everyone is asked for the first time a sound wants it, once, before those waiting', () => {
@@ -149,6 +263,7 @@ test('tails: eight at most, one a burst for a rapid gun, half as loud under a wa
   assert.ok(gone(first) && !gone(next));
   const more = Array.from({ length: 8 }, () => mix.tail('guns', 0.2, 2, { near: 0.5 }));
   assert.ok(gone(next) && !more.some(gone));
+  for (const g of [first, next]) assert.ok(Math.abs(g.gain.events.find(({ v }) => v === 0).over * 3 - 0.05) < 1e-9, 'cut, not drawn back');
   assert.equal(mix.playing(0.2), 0);
   mix.duck('warn', 0.2, 1);
   assert.equal(more[0].gain.events.at(-1).v, more[0].gain.value / 2);
@@ -175,8 +290,8 @@ test('nothing is baked that will not be heard: with effects off, or for a gun ou
   assert.equal(asked.length, before);
 });
 
-test('a group at 0 silences the tails of its sounds, and one with every baked gun at 0 bakes nothing', () => {
-  for (const name of Object.keys(USERS)) assert.equal(Object.values(KINDS).filter((k) => k.buses.includes(SOUNDS[name].bus)).length, 1, name);
+test('a group at 0 silences the tails of its sounds, and with every group that has baked sounds at 0 nothing is baked', () => {
+  for (const name of Object.keys(USERS)) assert.equal(Object.values(KINDS).filter((k) => k.buses.includes(SOUNDS[soundOf(name)].bus)).length, 1, name);
   const { Ctx } = fakeContext(), ctx = new Ctx(), mix = createMix(ctx, ctx.destination);
   const into = (g) => g.to[0].gain.events.at(-1).v; // the volume of the bus a tail leads into
   const tail = mix.tail('guns', 0, 2, { near: 1 });
@@ -186,17 +301,17 @@ test('a group at 0 silences the tails of its sounds, and one with every baked gu
   assert.ok(mix.tail('yours', 0.1, 2, { near: 1 }));
 
   const asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined }, timer = fakeTimer();
-  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0 };
+  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0, hits: 0, warn: 0 };
   const audio = createAudio(Ctx, { volume, every: timer.every, later: timer.later, shelf });
   audio.resume();
   audio.blaster(0);
   assert.deepEqual(asked, []);
-  audio.setVolume({ ...volume, guns: 1 });
+  audio.setVolume({ ...volume, hits: 1 });
   assert.ok(asked.includes('pulse'));
 });
 
 test("allies' shots do not keep your own gun on the plain sound", () => {
-  const { audio, shots, clock, bring } = playing();
+  const { audio, shots, clock, bring } = playing(['blaster']);
   audio.blaster(0);
   for (let i = 1; i < 20; i++) { // they fire without a pause from before it is baked
     clock().currentTime = i / 10;
@@ -218,6 +333,24 @@ const PICKED = {
   arc: ['1c1e72b9f7c7', 'e12289a32206', '7ae71880275f', '16cb76245b36', 'c0d2aa20ffe4', '9b92152dd471'],
   arcburst: ['2463ba52c4e2', '091d88500d77', '843f79c5ef3f'],
   emp: ['fbb8a4fb3ee4', '9713a06ab3c6'],
+};
+
+// The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
+// (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
+test('the hits and blasts sound as the samples the owner approved', () => {
+  const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
+  assert.deepEqual(Object.fromEntries(Object.keys(HITS).map((name) => { const { takes, tail } = bake(name); return [name, [...takes, ...tail].map(print)]; })), HITS);
+});
+const HITS = {
+  shield: ['e909863a780f', '060a2e653037', '5552351cd629', '1bb09976e5bf', 'd8be023d2500', '9054119fc178'],
+  hullLight: ['9baacb48f275', 'e279339a34f4', '41247973d23e', 'dfeccf063df9', 'e476b14f0bf5', 'f44b6bf5d8f3', '667a5dac2c2b'],
+  hullHeavy: ['53fc7192dbcd', '52b0497a34da', '0b7a3102ccab', '4de7e1bebeca', '87b5ac9fb868', 'e948a5e1ef81'],
+  youHull: ['1cfd1f1538eb', '417c10eb53a3', '896528261448', '6e137f1709ad', '65f3102edf78', '5b3249852c69'],
+  passing: ['469b011bd2aa', 'c76960678b66', '2aef4d107319', 'a3d901853231', '7e9dcd1dff06'],
+  missileHit: ['92cb93b75e20', '304cc5cc9c54', 'f0521e03db01', '9d2b5c32c1ab', '77e8676c3a2c', 'd9afa3fa8fbc'],
+  smallBlast: ['ada8e071d902', '7bde11f1edcb', '18c4d516112a', '3f6b935925f6', '5c66c85d35b7', '73710e3a8484'],
+  bigBlast: ['07b51c8225b3', '1ec477571fd5', '6a1f7165f25b', '622a79fcd7d4', 'a1b839b4f080'],
+  boom: ['79f2569070a5', 'a85decc9bbf9', 'b841c08b3872', 'c6507d44b570'],
 };
 
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {

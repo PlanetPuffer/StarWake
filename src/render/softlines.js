@@ -49,6 +49,7 @@ export function createSoftLines(scene, max, name) {
   scene.add(mesh);
   let n = 0;
   return {
+    mesh,
     begin() { n = 0; },
     /**
      * One from `from` to `to` in `color`, `strong` times: half as wide as `wide` at `from` and `tip` at `to`, and never under `hair` of half the
@@ -56,11 +57,12 @@ export function createSoftLines(scene, max, name) {
      */
     add(from, to, color, strong, { wide = 0, tip = wide, hair = 0, near = 0, tail = 0, runs = 0 }) {
       if (n >= max || strong <= 0) return;
-      aFrom.setXYZ(n, from.x, from.y, from.z);
-      aTo.setXYZ(n, to.x, to.y, to.z);
-      aTone.setXYZ(n, color.r * strong, color.g * strong, color.b * strong);
-      aWide.setXYZW(n, wide, tip, hair, near);
-      aEnds.setXY(n++, tail, runs);
+      const i = n * 3, j = n * 4, k = n++ * 2, f = aFrom.array, t = aTo.array, c = aTone.array, w = aWide.array, e = aEnds.array; // (set by hand: a call for each makes its numbers on the heap)
+      f[i] = from.x; f[i + 1] = from.y; f[i + 2] = from.z;
+      t[i] = to.x; t[i + 1] = to.y; t[i + 2] = to.z;
+      c[i] = color.r * strong; c[i + 1] = color.g * strong; c[i + 2] = color.b * strong;
+      w[j] = wide; w[j + 1] = tip; w[j + 2] = hair; w[j + 3] = near;
+      e[k] = tail; e[k + 1] = runs;
     },
     end(time) {
       strip.instanceCount = n;
