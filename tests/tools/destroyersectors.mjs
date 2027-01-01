@@ -1,8 +1,8 @@
 // What a navy's destroyer (src/sim/destroyerwaves.js) costs in the ordinary sectors it comes to: the same sectors flown with it and without, of those alone that have one: won, hull and shield lost a minute, and the
-// time and harm of the very wave it comes in, and what curvekit.js takes that wave's work for, over the same without (its DESTROYER_WORK: no less than is flown). For a change to its weight, hull, attacks or odds. The design's line (docs/superpowers/specs/2026-12-31-destroyers-design.md, 3): no wave over 10% harder.
+// time and harm of the very wave it comes in, and what curvekit.js takes that wave for, work, threat and room, over the same without (its DESTROYER_STANDS: no less than is flown). For a change to its weight, hull, attacks or odds. The design's line (docs/superpowers/specs/2026-12-31-destroyers-design.md, 3): no wave over 10% harder.
 //   node tests/tools/destroyersectors.mjs [--navies hegemony,compact] [--sectors 5,8,12] [--hands weak,average,good] [--seeds 100] [--from 1] [--guns pulse] [--idle] (one who sits off and shoots at nobody)
 import { holdSlot } from '../../scripts/test-slots.mjs';
-import { flySector, modelWork, sectorSim, wavesWithIt } from '../destroyersectorkit.js';
+import { flySector, modelCost, sectorSim, wavesWithIt } from '../destroyersectorkit.js';
 
 await holdSlot();
 const args = process.argv.slice(2), idle = args.includes('--idle');
@@ -26,5 +26,5 @@ for (const navy of opt('navies', 'hegemony,compact').split(',')) for (const numb
   const of = (i, f) => pairs.map((p) => f(p.runs[i], p)), wave = (k) => (r, p) => sum(p.at.map((w) => r.waves[w][k])), share = (i, k) => `${Math.round(100 * mean(of(i, (r) => (k(r) ? 1 : 0))))}%`;
   const won = (r) => r.cleared && !r.died, rate = (i) => ((60 * sum(of(i, (r) => sum(r.waves.map((w) => w.harm))))) / sum(of(i, (r) => r.t))).toFixed(0), two = (k) => pairs.map((p) => p.runs.map((r) => wave(k)(r, p)));
   const up = of(0, (r) => r.up).flat();
-  console.log(`${navy} sector ${number} ${idle ? 'sits off' : hands} ${gun}: won ${share(0, won)} with, ${share(1, won)} without; lost a minute ${rate(0)}, ${rate(1)}; its wave: ${mean(of(0, wave('time'))).toFixed(0)} s, ${mean(of(1, wave('time'))).toFixed(0)} s, over ${ratio(two('time'))}; harm ${mean(of(0, wave('harm'))).toFixed(0)}, ${mean(of(1, wave('harm'))).toFixed(0)}, over ${ratio(two('harm'))}; the model's work over ${modelWork({ navy, number, seeds }).toFixed(2)}; it stood ${mean(up).toFixed(0)} s, still there ${share(0, (r) => r.stands)}; not cleared ${share(0, (r) => !r.cleared)}, ${share(1, (r) => !r.cleared)}`);
+  console.log(`${navy} sector ${number} ${idle ? 'sits off' : hands} ${gun}: won ${share(0, won)} with, ${share(1, won)} without; lost a minute ${rate(0)}, ${rate(1)}; its wave: ${mean(of(0, wave('time'))).toFixed(0)} s, ${mean(of(1, wave('time'))).toFixed(0)} s, over ${ratio(two('time'))}; harm ${mean(of(0, wave('harm'))).toFixed(0)}, ${mean(of(1, wave('harm'))).toFixed(0)}, over ${ratio(two('harm'))}; the model's over ${Object.entries(modelCost({ navy, number, seeds })).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ')}; it stood ${mean(up).toFixed(0)} s, still there ${share(0, (r) => r.stands)}; not cleared ${share(0, (r) => !r.cleared)}, ${share(1, (r) => !r.cleared)}`);
 }

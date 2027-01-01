@@ -24,14 +24,21 @@ export function sectorSim({ navy, number, seed, destroyers, hands = 'average', g
 }
 /** The waves of it a destroyer comes in. */
 export const wavesWithIt = (sim) => sim.waves.flatMap((groups, w) => (groups.some((g) => isDestroyer(g.role)) ? [w] : []));
-/** What curvekit.js takes the work of the waves a destroyer comes in for, in the sectors of `seeds`: with it, over the same waves without. */
-export function modelWork({ navy, number, seeds }) {
-  const work = (groups) => groups.reduce((n, g) => n + groupCost(g, 'energy').soak, 0), all = [0, 0];
+/** What curvekit.js takes the waves a destroyer comes in for, in the sectors of `seeds`: with it, over the same waves without, `{ work, threat, room }`. */
+export function modelCost({ navy, number, seeds }) {
+  const all = [true, false].map(() => ({ work: 0, threat: 0, room: 0 }));
   for (const seed of seeds) {
-    const [now, was] = [true, false].map((destroyers) => sectorSim({ navy, number, seed, destroyers }));
-    for (const w of wavesWithIt(now)) [now, was].forEach((sim, i) => { all[i] += work(sim.waves[w]); });
+    const both = [true, false].map((destroyers) => sectorSim({ navy, number, seed, destroyers }));
+    for (const w of wavesWithIt(both[0])) both.forEach((sim, i) => {
+      for (const g of sim.waves[w]) {
+        const c = groupCost(g, 'energy');
+        all[i].work += c.soak;
+        all[i].threat += c.threat;
+        all[i].room += c.slots;
+      }
+    });
   }
-  return all[0] / all[1];
+  return Object.fromEntries(Object.keys(all[0]).map((k) => [k, all[0][k] / all[1][k]]));
 }
 
 const VAIN = 8, OFF = 4; // seconds without a mark made on the destroyer it flies at before it flies straight off for so long and comes at it anew
