@@ -194,10 +194,13 @@ export function createMix(ctx, destination) {
     tail.out.gain.setTargetAtTime(0, t, TAILS.back / 3);
     over.push({ end: t + TAILS.back, out: tail.out });
   };
+  /** Whether a sound of the fight this near is heard at all. */
+  const hears = (near = 1) => near >= 0.02 && effects > 0;
   return {
+    hears,
     /** Where the tail of a sound on bus `name` plays, or null out of hearing. It takes no place on its bus. A `gun`'s has one for its whole burst. */
     tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null }) {
-      if (near < 0.02 || effects === 0) return null;
+      if (!hears(near)) return null;
       for (const tail of tails.filter((other) => other.end <= t)) over.push(tail);
       tails = tails.filter((other) => other.end > t);
       const before = gun && tails.find((other) => other.gun === gun);

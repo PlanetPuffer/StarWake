@@ -176,7 +176,8 @@ function repeat(fn, ms) {
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
 function buildSound(ctx, every, shelf, yours) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
-  shelf.want([...new Set([...yours, ...ORDER])], (ears, rate) => {
+  let carried = yours, effects = false; // your guns' recipes, and whether any sound but the music is turned up: nothing is baked before
+  shelf.want([], (ears, rate) => {
     const b = ctx.createBuffer(ears.length, ears[0].length, rate);
     ears.forEach((x, i) => b.copyToChannel(x, i));
     return b;
@@ -415,11 +416,19 @@ function buildSound(ctx, every, shelf, yours) {
   const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
-  const last = {}; // when each sound last began
+  const last = {}, own = {}; // when each sound last began, and when yours did
   return {
     /** What is heard (mix.js `hear`). */
-    hear: mix.hear,
-    carry: (recipes) => shelf.want(recipes, undefined, true),
+    hear(volume, what, atOnce) {
+      const on = volume.effects > 0;
+      if (on && !effects) shelf.want([...new Set([...carried, ...ORDER])]);
+      effects = on;
+      mix.hear(volume, what, atOnce);
+    },
+    carry(recipes) {
+      carried = recipes;
+      if (effects) shelf.want(recipes, undefined, true);
+    },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
@@ -442,12 +451,13 @@ function buildSound(ctx, every, shelf, yours) {
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
-      const voice = voices.of(name, t - (last[name] ?? -Infinity)), rate = voice ? voices.rate(voice, a) : 1;
+      const voice = mix.hears(place?.near) ? voices.of(name, t - (own[name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
       const level = (voice ? at(BAKED_SHEET[name], a) : levelOf(name, a, b)) * (place?.level ?? 1);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
+      if (!place?.theirs) own[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
       if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
       else recipe.play(kit, t, out, a, b);

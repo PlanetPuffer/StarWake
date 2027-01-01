@@ -153,3 +153,36 @@ test('tails: eight at most, one a burst for a rapid gun, half as loud under a wa
   assert.equal(mix.tail('guns', 0.3, 2, { near: 1 }).gain.value, 0.5);
   assert.equal(mix.tail('guns', 1.5, 2, { near: 1 }).gain.value, 1);
 });
+
+test('nothing is baked that will not be heard: with effects off, or for a gun out of hearing', () => {
+  const heard = (effects) => {
+    const { Ctx } = fakeContext(), timer = fakeTimer(), asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined };
+    const audio = createAudio(Ctx, { volume: { music: 1, effects, off: false }, every: timer.every, later: timer.later, shelf });
+    audio.carry(['beam']);
+    audio.resume();
+    return { audio, asked };
+  };
+  const off = heard(0);
+  off.audio.blaster(0);
+  off.audio.massdriver(0);
+  assert.deepEqual(off.asked, []);
+  off.audio.setVolume({ effects: 1 });
+  assert.ok(off.asked.includes('lance') && off.asked.includes('pulse'), 'turned up, yours and the rest are asked for');
+  const { audio, asked } = heard(1), before = asked.length;
+  audio.massdriver(0, { near: 0.01, side: 0, level: 1, theirs: true });
+  assert.equal(asked.length, before);
+});
+
+test("allies' shots do not keep your own gun on the plain sound", () => {
+  const { audio, shots, clock, bring } = playing();
+  audio.blaster(0);
+  bring();
+  for (let t = 1; t < 2; t += 0.1) {
+    clock().currentTime = t;
+    audio.blaster(0, { near: 0.5, side: 0, level: 1, theirs: true });
+  }
+  shots();
+  clock().currentTime = 2;
+  audio.blaster(0);
+  assert.ok(shots()[1] > 0);
+});

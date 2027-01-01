@@ -1,6 +1,6 @@
 // Which of the game's sounds play a baked recipe (recipes.js), and how: `rate` of its pitch and speed, `sink` the share of that a
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
-// long burst, is a `run` of takes: how many at level 1 and 5, `gap` seconds apart, each `fall` as loud as the last and, with `hold`, let go after so long.
+// long burst, is a `run` of takes: how many at level 1 and 5, `gap` seconds apart and, with `hold`, each let go after so long.
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
@@ -16,7 +16,7 @@ export const USERS = Object.freeze({
   spray: use('needle', 0.8, 0.08),
   seeker: use('launch', 1, 0.08),
   penetrator: use('launch', 0.8, 0.08),
-  swarm: use('launch', 1.25, 0.08, { n: [6, 12], gap: 0.05, fall: 1, hold: 0.2 }),
+  swarm: use('launch', 1.25, 0.08, { n: [6, 12], gap: 0.05, hold: 0.2 }),
   pod: use('launch', 1.1, 0.08),
   massdriver: use('cannon', 1, 0.08),
   ricochetFire: use('cannon', 1.22, 0.08),
