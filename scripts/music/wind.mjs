@@ -49,7 +49,7 @@ export const floor = saws({ spread: 9, drive: 2.4, rise: 0.05, fall: 0.12 }, 100
 export const drone = saws({ spread: 5, drive: 1.1, rise: 1.2, fall: 0.5 }, 1101);
 export const pulse = saws({ spread: 6, drive: 1.6, rise: 0.006, fall: 0.05 }, 1201);
 
-/** Notes `{ at, v, kind }`: `drop`, a sub that falls away under a blow; `riser`, `long` seconds of air drawn up to a moment; `breath`, players taking one. */
+/** Notes `{ at, v, kind }`: `drop`, a sub that falls away under a blow; `riser`, `long` seconds of air drawn up to a moment. */
 export const air = (notes, length) => {
   const seats = [[-5, 9], [0, 8], [5, 9]].map(([x, z]) => ({ x, z, buf: new Float32Array(length) })), rnd = chance(1301);
   for (const { at, v, kind, long = 1 } of notes) {
@@ -65,10 +65,10 @@ export const air = (notes, length) => {
       const { buf } = seats[s];
       let a = 0, b = 0;
       for (let i = 0; i < long * RATE && start + i < length; i++) {
-        const u = i / (long * RATE), f = kind === 'riser' ? 300 * 20 ** u : 1500 + 900 * u, g = 2 * Math.sin(Math.PI * Math.min(f, 7500) / RATE), q = kind === 'riser' ? 0.5 : 0.9;
-        const hi = rnd.noise() - a - q * b;
+        const u = i / (long * RATE), g = 2 * Math.sin(Math.PI * 300 * 20 ** u / RATE);
+        const hi = rnd.noise() - a - 0.5 * b;
         b += g * hi; a += g * b;
-        buf[start + i] += b * v * (kind === 'riser' ? u ** 2.2 * Math.min(1, (1 - u) * long / 0.03) : Math.sin(Math.PI * u) ** 2 * 0.6);
+        buf[start + i] += b * v * u ** 2.2 * Math.min(1, (1 - u) * long / 0.03);
       }
     }
   }

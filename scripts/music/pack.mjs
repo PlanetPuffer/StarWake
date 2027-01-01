@@ -10,9 +10,16 @@ export function pack(list, sounds) {
 }
 
 const SEAM = 2880; // 60 ms
-/** `n` samples of `x` from `a` as a round that has no end: its last moment is crossed into what came before its first, so what rang on rings into it. */
+/** `n` samples of `x` from `a` as a round that has no end: its last moment is crossed into what came before its first, so what rang on rings into it.
+ *  Those two may be the same notes a round apart or strangers: as alike as they are, so much softer are they crossed, and the loudness stays. */
 export function looped(x, a, n) {
-  const y = x.slice(a, a + n);
-  for (let i = 0; i < SEAM; i++) { const u = Math.PI / 2 * (i + 1) / SEAM; y[n - SEAM + i] = y[n - SEAM + i] * Math.cos(u) + x[a - SEAM + i] * Math.sin(u); }
+  const y = x.slice(a, a + n), out = y.subarray(n - SEAM), to = x.subarray(a - SEAM, a), by = (p, q) => p.reduce((s, v, i) => s + v * q[i], 0);
+  const alike = Math.max(-0.5, by(out, to) / (Math.sqrt(by(out, out) * by(to, to)) || 1));
+  for (let i = 0; i < SEAM; i++) { const u = Math.PI / 2 * (i + 1) / SEAM, c = Math.cos(u), s = Math.sin(u); out[i] = (out[i] * c + to[i] * s) / Math.sqrt(1 + 2 * alike * c * s); }
   return y;
+}
+/** Two ears as one, as loud in each as the two were. */
+export function folded([l, r]) {
+  const one = l.map((x, i) => (x + r[i]) / 2), power = (x) => x.reduce((s, v) => s + v * v, 0), g = Math.sqrt((power(l) + power(r)) / 2 / power(one)), ear = one.map((x) => x * g);
+  return [ear, ear];
 }

@@ -7,15 +7,15 @@ export function hand(time, CHORDS, last) {
   const near = (tones, midi) => { for (let d = 0; d < 7; d++) for (const m of [midi - d, midi + d]) if (tones.includes((((m - 2) % 12) + 12) % 12)) return m; return midi; };
 
   /** Notes `[beat, midi, beats]` as one phrase from `lo` loud to `hi` in its middle and back, joined, in seconds; each long note swells a little too. */
-  function phrase(notes, lo, hi, { up = 0, touch = 1, peak = 0.62 } = {}) {
+  function phrase(notes, lo, hi, { up = 0, peak = 0.62 } = {}) {
     const a = notes[0][0], z = notes.at(-1)[0] + notes.at(-1)[2];
     const loud = (b) => { const u = (b - a) / (z - a); return lo + (hi - lo) * Math.sin(Math.PI / 2 * Math.min(1, u < peak ? u / peak : (1.25 - u) / (1.25 - peak))) ** 1.3; };
-    return notes.map(([b, m, l]) => ({ at: time(b), to: time(b + l * touch), midi: m + up, v: loud(b), w: loud(b + l) * (l >= 3 ? 1.06 : 0.97) }));
+    return notes.map(([b, m, l]) => ({ at: time(b), to: time(b + l), midi: m + up, v: loud(b), w: loud(b + l) * (l >= 3 ? 1.06 : 0.97) }));
   }
   /** Chords as inner parts, each keeping near its `homes` note: one phrase a part. */
-  const inner = (from, to, homes, v, { touch = 0.97, climb = 0 } = {}) => homes.map((home) => spans(from, to).map(([a, b, [, tones]]) => {
+  const inner = (from, to, homes, v, { touch = 0.97 } = {}) => homes.map((home) => spans(from, to).map(([a, b, [, tones]]) => {
     const u = (x) => (x - from) / (to - from);
-    return { at: time(a), to: time(a + (b - a) * touch), midi: near(tones, Math.round(home + climb * u(a))), v: v(u(a)), w: v(u(Math.min(b, to))) };
+    return { at: time(a), to: time(a + (b - a) * touch), midi: near(tones, home), v: v(u(a)), w: v(u(Math.min(b, to))) };
   }));
   /** The low strings' figure, a bar of sixteenths: threes and a four against the beat. Which tone of the chord over its low note, and how hard. */
   const FIGURE = [[2, 1], [0, 0.45], [0, 0.5], [3, 0.95], [0, 0.45], [0, 0.55], [1, 0.9], [0, 0.45], [0, 0.5], [0, 0.6], [3, 1], [0, 0.45], [0, 0.55], [2, 0.9], [1, 0.6], [0, 0.65]];

@@ -341,7 +341,7 @@ whole. Each tool's own header says more.
   what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. Each scene prints second by second what music the game plays.
 - `npm run music <name> -- --notes <folder> [--rate 64] [--work <folder>]`: makes one pack of recorded music from its score in `scripts/music/` and puts it in `music/`
   in place of the last; then name the new file in `src/audio/turns.js`. Needs ffmpeg and the recorded notes, which are not in the repository (`scripts/music/notes.json` lists those used).
-  A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; `tests/fightmusic.test.js` holds them.
+  A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds the score and the seams.
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

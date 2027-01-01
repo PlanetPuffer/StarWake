@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { RATE, biquad, convolve, db } from './dsp.mjs';
 import { LU, glued, integrated, loudness, trimmed, write } from './last.mjs';
-import { looped, pack } from './pack.mjs';
+import { folded, looped, pack } from './pack.mjs';
 
 const DRY = { farHorn: 0.3, voices: 0.4, violins: 0.85, violas: 0.85, metal: 0.6 }, SPARE = 0.1, PIECE = 4, BAR_S = 30 / 13;
 
@@ -67,8 +67,10 @@ if (!isMainThread) {
     // A flight that went through it alone first, then again with the battle, is pressed twice: once at the loudness it had alone.
     if (ONCE !== undefined) { const start = setting(ONCE); for (const layer of Object.keys(busses)) busses[layer] = glued(busses[layer], start); }
     // A fight's layers come and go, so they are not pressed: glue would pump to players who are silent. They add up to the loudest level's loudness.
+    // What a fight plays once has its players' first breath, before its beat, in the spare of its first piece.
+    const spare = Math.round(SPARE * RATE), front = ({ loop }) => (LEVELS && !loop ? spare : 0);
     const cut = (bus, { from, bars, loop }) => {
-      const a = Math.round(from * BAR_S * RATE), n = Math.round(bars * BAR_S * RATE);
+      const before = front({ loop }), a = Math.round(from * BAR_S * RATE) - before, n = Math.round(bars * BAR_S * RATE) + before;
       return bus.map((x) => (loop ? looped(x, a, n) : Float32Array.from({ length: n }, (_, i) => (x[a + i] ?? 0) * Math.min(1, (n - i) / (1.5 * RATE)))));
     };
     const whole = (levels) => {
@@ -81,22 +83,19 @@ if (!isMainThread) {
     for (const [layer, { of = layer }] of Object.entries(LAYERS)) {
       const bus = busses[of];
       layers[layer] = cut((LEVELS ? trimmed : glued)(bus, start), LAYERS[layer]);
-      if (LAYERS[layer].mono) { // as loud as its two ears were
-        const [l, r] = layers[layer], one = l.map((x, i) => (x + r[i]) / 2), power = (x) => x.reduce((s, v) => s + v * v, 0), g = Math.sqrt((power(l) + power(r)) / 2 / power(one));
-        layers[layer] = [one.map((x) => x * g), one.map((x) => x * g)];
-      }
+      if (LAYERS[layer].mono) layers[layer] = folded(layers[layer]);
       if (values.work) write(join(work, `${layer}.wav`), layers[layer]);
       console.log(layer.padEnd(7), `${LU(Math.max(...loudness(...layers[layer]))).toFixed(1)} LUFS at its loudest, peak ${(20 * Math.log10(layers[layer].reduce((m, x) => x.reduce((k, v) => Math.max(k, Math.abs(v)), m), 0))).toFixed(1)} dBFS`);
     }
 
-    const spare = Math.round(SPARE * RATE), sounds = [], list = { bar: BAR_S, spare: SPARE, piece: PIECE, ...TOLD, layers: {} };
+    const sounds = [], list = { bar: BAR_S, spare: SPARE, piece: PIECE, ...TOLD, layers: {} };
     for (const [layer, ears] of Object.entries(layers)) {
-      const { from, bars, every = 0, rate = 24000, bed, loop, mono, kbit = values.rate } = LAYERS[layer], n = ears[0].length, pieces = [];
+      const { from, bars, every = 0, rate = 24000, bed, loop, mono, kbit = values.rate } = LAYERS[layer], first = front({ loop }), n = ears[0].length - first, pieces = [];
       for (let bar = 0; bar < bars; bar += PIECE) {
-        const a = Math.round(bar * BAR_S * RATE) - spare, z = Math.min(n, Math.round((bar + PIECE) * BAR_S * RATE)) + spare, at = loop ? (i) => (i + n) % n : (i) => i;
+        const a = Math.round(bar * BAR_S * RATE) - spare, z = Math.min(n, Math.round((bar + PIECE) * BAR_S * RATE)) + spare, at = loop ? (i) => (i + n) % n : (i) => i + first;
         write(join(work, 'piece.wav'), ears.map((x) => Float32Array.from({ length: z - a }, (_, i) => x[at(a + i)] ?? 0)));
         // bitexact: the same sound gives the same bytes, with no name of the encoder and no chance number in them
-        const sound = execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(work, 'piece.wav'), '-map_metadata', '-1', '-ar', String(rate), '-ac', mono ? '1' : '2', '-c:a', 'libopus', '-b:a', `${kbit}k`, '-fflags', '+bitexact', '-flags:a', '+bitexact', '-f', 'ogg', 'pipe:1'], { maxBuffer: 1 << 26 });
+        const sound = execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(work, 'piece.wav'), '-map_metadata', '-1', '-ar', String(rate), ...(mono ? ['-af', 'pan=mono|c0=c0'] : []), '-c:a', 'libopus', '-b:a', `${kbit}k`, '-fflags', '+bitexact', '-flags:a', '+bitexact', '-f', 'ogg', 'pipe:1'], { maxBuffer: 1 << 26 });
         pieces.push(sounds.push(sound) - 1);
       }
       list.layers[layer] = { from, bars, every, rate, bed, loop, mono, pieces };

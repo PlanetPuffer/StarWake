@@ -93,7 +93,7 @@ const ONE = { from: 9, bars: 8, every: 8, loop: true }, TWO = { from: 9, bars: 1
 export const LAYERS = {
   bed: { ...ONE, kbit: 28 }, pulse: { ...ONE, mono: true, kbit: 18 }, run: { ...ONE, mono: true, kbit: 20 }, strings: { ...TWO, kbit: 36 }, soft: { ...ONE, kbit: 32 }, drums: { ...ONE, rate: 48000, kbit: 56 },
   brass: { ...TWO, kbit: 32 }, tune: { ...TWO, kbit: 40 }, heart: { ...ONE, mono: true, kbit: 16 }, choir: { ...ONE, kbit: 28 },
-  lead: { from: 1, bars: 2, kbit: 40 }, fill: { from: 5, bars: 2, kbit: 40 }, big: { of: 'fill', from: 9, bars: 4, rate: 48000, kbit: 48 }, end: { from: 1, bars: 3, kbit: 40 }, hold: { from: 1, bars: 4, mono: true, kbit: 24 },
+  lead: { from: 1, bars: 2, kbit: 40 }, fill: { from: 5, bars: 2, rate: 48000, kbit: 48 }, big: { of: 'fill', from: 9, bars: 4, rate: 48000, kbit: 48 }, end: { from: 1, bars: 3, kbit: 40 }, hold: { from: 1, bars: 4, mono: true, kbit: 24 },
 };
 // Who plays at each level, dB; beside them while hurt; and what is played once, with the bars it takes before the beat it leads to.
 // The sample's glue lifted its quieter stretches: here the numbers do.
