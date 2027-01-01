@@ -18,7 +18,11 @@ const { FIGHT_TITLE = 'THE SAME FIGHT', LONG, NONE = {}, PAIRS, SAMPLES, MINE = 
 const chosen = { name: 'set', setup: (b) => { b.onResolve({ filter: /^\.\/(items|sounds)\.js$/ }, ({ path }) => ({ path: join(set, path) })); } };
 mkdirSync(out, { recursive: true });
 function ffmpeg(args, input) {
-  const done = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...args], { input, maxBuffer: 1e8 });
+  let done;
+  for (let go = 0; go < 3; go++) { // it has hung for ever while being fed (twice in some 300)
+    done = spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', ...args], { input, maxBuffer: 1e8, timeout: 90000, killSignal: 'SIGKILL' });
+    if (!done.error) break;
+  }
   if (done.status !== 0) throw new Error(`ffmpeg: ${done.stderr}`);
 }
 const woven = (ears) => { const x = new Float32Array(ears[0].length * 2); for (let i = 0; i < ears[0].length; i++) { x[2 * i] = ears[0][i]; x[2 * i + 1] = ears[1][i]; } return Buffer.from(x.buffer); };

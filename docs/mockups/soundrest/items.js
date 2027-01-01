@@ -18,7 +18,7 @@ const run = (n, from, gap, name, place) => Array.from({ length: n }, (_, i) => [
 
 /** As in ../soundweight; the last is how loud it is on the film, LUFS, where that is not -17. */
 export const SAMPLES = [
-  ['menu', 'MENU: MOVE, CHOOSE, BACK', 0.5, 2, [...run(4, 0, 0.13, 'menuMove'), [0.75, 'menuChoose'], [1.3, 'menuBack']], -23],
+  ['menu', 'MENU: MOVE, CHOOSE, BACK', 1.5, 2, [...run(4, 0, 0.13, 'menuMove'), [0.75, 'menuChoose'], [1.3, 'menuBack']], -23],
   ['levelUp', 'BUY AN UPGRADE', 1.3, 0.9, [[0, 'levelUp']], -20],
   ['refused', 'CANNOT AFFORD', 0.6, 0.6, [[0, 'refused']], -21],
   ['launch', 'LAUNCH', 3, 4, [[0, 'engineStart']]],
