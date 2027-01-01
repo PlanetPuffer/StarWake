@@ -12,7 +12,7 @@ import { USERS, soundOf } from '../../src/audio/baked/users.js';
 const ASKED = {
   'lockWarn.0': [[0]], 'lockWarn.1': [[1 / 3]], 'lockWarn.2': [[2 / 3]], 'lockWarn.3': [[1]], 'hail.compact': [['compact']], 'hail.hegemony': [['hegemony']],
   'horn.ours': [[true]], 'horn.theirs': [[false]], 'walkerFinds.keep': [[1.3]], 'walkerFinds.fort': [[1]], wardenLamps: [[0.5]],
-  'foe.energy': [['energy']], 'foe.kinetic': [['kinetic']], rogueRocketsAway: [[2], [3]],
+  'foe.energy': [['energy']], 'foe.kinetic': [['kinetic']], rogueRocketsAway: [[2], [3]], 'boltStrikes.small': [[true]], 'boltStrikes.great': [[false]],
   'hit.shield': [['shield', null], ['shield', 'strong']], 'hit.light': [['light', null]], 'hit.heavy': [['light', 'strong']],
   'hitYou.shield': [[true]], 'hitYou.hull': [[false]], 'dropOnYou.shield': [[true]], 'dropOnYou.hull': [[false]], breach: [[0]], frameBlows: [[true]],
   'explosion.missile': [[0.3], [0.8], [2]], 'explosion.small': [[0.2], [0.6], [1.5], [4], [8], [14], [20]], 'explosion.large': [[21], [30], [40], [66]], 'explosion.great': [[1], [1.5], [4]],

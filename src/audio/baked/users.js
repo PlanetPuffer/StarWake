@@ -1,7 +1,9 @@
 // Which of the game's sounds play a baked recipe (recipes.js), and how: `rate` of its pitch and speed, `sink` the share of that a
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
-// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long.
+// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long; with
+// `fall`, each that much as loud as the one before.
 // A sound of several kinds has an entry for each, `name.kind` (see `userOf`).
+import { SHOCK } from '../../sim/roguecruiserguns.js';
 import { BIG } from '../fight.js';
 
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
@@ -111,6 +113,19 @@ export const USERS = Object.freeze({
   bulwarkMissile: use('launch', 0.7, 0, { n: 1, gap: 0, hold: 0.4 }),
   greatRocket: use('launch', 0.52, 0, { n: 1, gap: 0, hold: 1.4 }),
   diverSends: use('launch', 0.6, 0, { n: 1, gap: 0, hold: 0.7 }),
+  'boltStrikes.small': use('zap'), // electric from here: the small a clean zap, the great thunder
+  zapped: use('zap', 1.15),
+  ballCrackle: use('zap', 1.3),
+  chainRuns: use('zap', 0.85, 0, { n: 4, gap: 0.11, fall: 0.85 }), // a zap for each, one on the next's heels
+  rogueShock: use('zap', 0.92, 0, { n: 1 + Math.round(SHOCK.time / SHOCK.beat), gap: SHOCK.beat, fall: 0.8 }), // and a bite at each beat
+  'boltStrikes.great': use('lightning'),
+  rogueBoltStrikes: use('lightning', 1.08),
+  arcStrikes: use('lightning', 1.2),
+  thunderClaps: use('lightning', 0.9),
+  boltStrike: use('lightning', 0.85),
+  surgeGoes: use('lightning', 0.78),
+  bubbleBursts: use('lightning', 0.74),
+  greatStrike: use('lightning', 0.62),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -124,6 +139,7 @@ const KINDS = {
   foe: (kind) => (kind === 'energy' || kind === 'kinetic' ? `foe.${kind}` : null), // others' missiles and the Bloom's acid are not guns of these kinds
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
+  boltStrikes: (small) => (small ? 'boltStrikes.small' : 'boltStrikes.great'),
   explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
   frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
   breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow

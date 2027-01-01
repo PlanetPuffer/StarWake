@@ -540,6 +540,19 @@ export const BAKED_SHEET = Object.freeze({
   bulwarkMissile: 0.0864,
   greatRocket: 0.54,
   diverSends: 0.212,
+  'boltStrikes.small': 0.214,
+  zapped: 0.251,
+  ballCrackle: 0.164,
+  chainRuns: 0.323,
+  rogueShock: 0.188,
+  'boltStrikes.great': 0.441,
+  rogueBoltStrikes: 0.44,
+  arcStrikes: 0.422,
+  thunderClaps: 0.53,
+  boltStrike: 0.65,
+  surgeGoes: 0.739,
+  bubbleBursts: 0.725,
+  greatStrike: 1.04,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {
