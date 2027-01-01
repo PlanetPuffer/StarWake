@@ -2365,10 +2365,10 @@ const screens = createScreens(document.getElementById('screen'), {
 });
 let heldIn = null; // the mode the loop was stopped in for the settings page
 // The corner button's page holds whatever runs behind it (aboard, the warp): nothing moves on while it is open.
-const settingsButton = createSettingsButton(document.getElementById('btn-corner'), (button) => {
+const settingsButton = createSettingsButton(document.getElementById('btn-corner'), () => {
   heldIn = loop.paused ? null : mode;
   loop.setPaused(true);
-  screens.openSettings(button);
+  screens.openSettings(); // no opener: left focused, the button would take the next Space and open the page again
 });
 
 /**

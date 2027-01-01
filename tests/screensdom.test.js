@@ -14,6 +14,7 @@ installDom();
 const { createScreens, sideCards } = await import('../src/ui/screens.js');
 const { createSettingsButton } = await import('../src/ui/settingsbutton.js');
 const { leavesSettings } = await import('../src/ui/settings.js');
+const { pressAction } = await import('../src/input/bindings.js');
 
 /** The page template's `#screen` element, as FakeElements: its tags, ids, classes, data and hidden, and its text. */
 function screenMarkup() {
@@ -352,7 +353,51 @@ test('the corner button says when the sound is off, and names the key, on screen
   assert.equal(button.attrs['aria-label'], 'Settings');
   assert.ok(!button.classList.contains('off'));
   button.click();
-  assert.deepEqual(pressed, [button]);
+  assert.equal(pressed.length, 1);
+});
+
+/** The piece of main.js that `pattern` captures, run against `world`: a name `world` has not got throws. */
+function fromMain(pattern, world, params = '') {
+  const body = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').match(pattern)?.[1];
+  assert.ok(body, `main.js has no ${pattern}`);
+  return new Function('world', `with (world) { return function (${params}) {${body}\n}; }`)(world);
+}
+const CORNER_PRESS = /createSettingsButton\(.*=> \{(\n[^]*?)\n\}\);/;
+
+test('Back to where the corner button was used leaves no focus on it, or on the page, for Space to press', () => {
+  const button = new FakeElement('button'), root = screenMarkup();
+  const screens = createScreens(root, {});
+  createSettingsButton(button, fromMain(CORNER_PRESS, { screens, loop: { paused: false, setPaused() {} }, mode: 'aboard', heldIn: null }, 'button'));
+  screens.hide();
+  button.focus(); // as a mouse press leaves it
+  button.click();
+  assert.equal(screens.inSettings, true);
+  assert.equal(screens.back(), true);
+  assert.equal(document.activeElement, null);
+});
+
+test('main.js holds the loop while the corner button\'s page is open, and lets go only what it stopped, on the same screen', () => {
+  for (const [paused, modeAfter, want] of [[false, 'aboard', false], [true, 'aboard', true], [false, 'hangar', true]]) {
+    const loop = { paused, setPaused(p) { this.paused = p; } };
+    const world = { screens: { openSettings() {} }, loop, mode: 'aboard', heldIn: null };
+    fromMain(CORNER_PRESS, world)();
+    assert.equal(loop.paused, true);
+    world.mode = modeAfter;
+    fromMain(/\n  onSettingsClose\(\) \{(\n[^]*?)\n  \},/, world)();
+    assert.equal(loop.paused, want, `${paused} ${modeAfter}`);
+  }
+});
+
+test('with the page open, main.js hears only the keys that leave it and the sound\'s', () => {
+  const heard = [];
+  const world = {
+    HTMLInputElement: class {}, input: { isDown: () => false }, debugCommand: () => null, pressAction, leavesSettings,
+    screens: { inSettings: true, back: () => heard.push('back') }, toggleSound: () => heard.push('sound'), mode: 'aboard',
+  };
+  // Anything past the page's own branch would reach for a name the world has not got, and throw.
+  const keydown = fromMain(/window\.addEventListener\('keydown', \(e\) => \{(\n  if \(e\.repeat\)[^]*?)\n\}\);/, world, 'e');
+  for (const code of ['Space', 'Enter', 'KeyW', 'KeyV', 'Digit1', 'KeyM', 'Escape']) keydown({ code });
+  assert.deepEqual(heard, ['sound', 'back']);
 });
 
 test('the settings page opens over a covered screen or the run-over screen, and Back gives it back as it was', () => {

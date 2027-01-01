@@ -7,7 +7,7 @@ export function createSettingsButton(button, onPress) {
   note.className = 'note';
   button.textContent = 'Settings';
   button.appendChild(note);
-  button.addEventListener('click', () => onPress(button));
+  button.addEventListener('click', () => onPress());
   return {
     set(off) {
       button.classList.toggle('off', off);

@@ -94,7 +94,8 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
   const runOver = createRunOver(summary, { onContinue, onCapital, onBase });
   const inner = root.querySelector('.screen-inner');
 
-  /** The settings page over the screen as it is, or over whatever covers it; `opener` takes the focus on the way back. */
+  /** The settings page over the screen as it is, or over whatever covers it; `opener` takes the focus on the way back,
+   *  and with none it is left nowhere. */
   function openSettings(opener) {
     if (settings.isOpen) return;
     from = { name: shown, heading: title.textContent, sub: sub.textContent, hidden: root.hidden, scroll: root.scrollTop, opener };
@@ -108,7 +109,8 @@ export function createScreens(root, { onStart, onResume, onLoadout, onEndRun, on
     face(from.name, from.heading, from.sub);
     root.hidden = from.hidden;
     root.scrollTop = from.scroll;
-    from.opener.focus();
+    if (from.opener) from.opener.focus();
+    else document.activeElement?.blur();
     return true;
   }
 
