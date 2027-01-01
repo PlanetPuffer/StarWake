@@ -325,10 +325,10 @@ whole. Each tool's own header says more.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
   film of your guns. Needs ffmpeg.
-- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
+- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>|plain] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
-  battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
+  battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
