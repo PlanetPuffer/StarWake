@@ -5997,11 +5997,14 @@ export const SCENARIOS = {
     ],
   },
   pause: {
-    describe: 'the pause screen with its two volumes: the sound off, on, and turned down (take it narrow too, --size 390x800)',
+    describe: 'the title and the pause screen, and the settings page from each: its three tabs (take it at --size 1440x900 and 1920x1080)',
     steps: ({ side, sector }) => [
+      { shot: '1-title' }, { click: '#btn-settings' }, { wait: 300 }, { shot: '2-title-settings' }, { key: 'Escape' },
       { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, ...launchFromDock(sector),
-      { key: 'Escape' }, { wait: 400 }, { shot: 'off' }, { key: 'KeyM' }, { shot: 'on' },
-      { call: `(() => { for (const [name, to] of [['music', 35], ['effects', 70]]) { const s = document.querySelector('#volume [name=' + name + ']'); s.value = to; s.dispatchEvent(new Event('input')); } return JSON.stringify(starwake.audio.volume); })()` }, { shot: 'down' },
+      { key: 'Escape' }, { wait: 400 }, { shot: '3-paused' }, { key: 'KeyM' }, // M: sound on, for the page
+      { click: '#btn-settings' }, { wait: 300 }, { shot: '4-sound' },
+      { click: '#set-tab-graphics' }, { shot: '5-graphics' },
+      { click: '#set-tab-controls' }, { shot: '6-controls' },
     ],
   },
   dock: {

@@ -1393,26 +1393,16 @@ body[data-mode="cityview"] #dock { display: none; }
 .set-foot { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 18px; }
 .set-foot button { min-width: 160px; }
 .set-foot span { font: 12px var(--font-mono); color: var(--hud-soft); }
+/* Controls: a button per action, its key on the right; the waiting one lit. */
 #controls { display: grid; gap: 12px; }
 .controls-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--hud-soft); }
 .controls-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(10, auto); grid-auto-flow: column; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
-.controls-key { box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 9px 12px; letter-spacing: 0.08em; text-align: left; white-space: nowrap; }
+.controls-key { box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 7px 12px; letter-spacing: 0.08em; text-align: left; white-space: nowrap; }
 .controls-bound { font-family: var(--font-mono); color: var(--ink); text-transform: none; }
 .controls-key[aria-pressed="true"] { border-color: var(--hull); color: var(--hull); }
 .controls-key[aria-pressed="true"] .controls-bound { color: var(--hull); animation: pulse 1.2s ease-in-out infinite; }
 .controls-status { min-height: 1.4em; font: 12px var(--font-mono); color: var(--ink); }
 .controls-foot { display: flex; justify-content: flex-end; }
-
-/* The pause screen's Controls section: a button per action, its key on the right; the waiting one lit. */
-#controls { display: grid; gap: 14px; width: min(620px, 100%); max-height: 70vh; overflow-y: auto; text-align: left; }
-.controls-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--hud-dim); }
-.controls-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
-.controls-key { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px; letter-spacing: 0.08em; }
-.controls-bound { font-family: var(--font-mono); color: var(--ink); text-transform: none; }
-.controls-key[aria-pressed="true"] { border-color: var(--hull); color: var(--hull); }
-.controls-key[aria-pressed="true"] .controls-bound { color: var(--hull); animation: pulse 1.2s ease-in-out infinite; }
-.controls-status { min-height: 1.4em; font: 12px var(--font-mono); color: var(--ink); }
-.controls-foot { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 
 /* Side choice: a card per playable side, its paint as swatches over its name, story, fight and refit. */
 #sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
