@@ -714,4 +714,15 @@ Weak pilots so win 77 in 100 assaults (74 on main) and 49 in 100 sieges (50 on m
 **What drives for the base** (a rocket carrier, a repair rig) is a body the Bloom's ground units go round, as a bulwark is: where it stands, and where it is going to
 once it drives (as one that is still coming down), a square of 0.6 of its radius to each side; on its own spot it is none, since nobody comes there. It is never taken to be farther on than it is, as a
 bulwark that walks is, because it makes way: it brakes for whoever is across its way, 4 units short of him, and after 2 s lays another; of two that wait for each other the later one pulls aside at once
-(`givesWay`, `src/sim/groundcrew.js`; `crew`, `src/sim/packs.js`). Over 180 battles, before: seeds 51 and 167 had a digger in one; after: none stands in another.
+(`givesWay`, `src/sim/groundcrew.js`; `crew`, `src/sim/packs.js`). From a bulwark it keeps farther
+off than from others (its plan's `ground`, 13.5), since that is longer than its radius. Each goes round in its own way:
+
+- A sky guard waits for what will be gone by itself (`passing`, `src/sim/packway.js`: it drives or walks). What stands it goes round as it does a building: straight back, a turn, straight on to its
+  lane, or by two corners 14 to 26 to a side, and a turn in, each leg with room by the walls and by every body that stands (`wayRound`, `src/sim/skyguard.js`). With no such way, looked through twice, it
+  plants itself where it is and shoots from there; each time it lifts it looks again. (Not on a digger's way under: there it goes on looking.)
+- A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room (`aside`, `src/sim/bulwark.js`).
+  With no such place it walks straight on.
+- A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
+
+Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of sector 10 by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,
+3.8 deep at most; after: none stands in another.
