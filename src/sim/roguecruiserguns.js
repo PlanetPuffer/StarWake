@@ -665,6 +665,11 @@ export function createRogueGuns(world) {
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
+    /** Whether an attack under way still needs it open (rockets once out need neither their gun nor the glide). */
+    fires(c) {
+      for (let i = 0; i < c.arms.now.length; i++) if (!c.arms.now[i].shots) return true;
+      return false;
+    },
     step(c, dt) {
       const { arms, fly } = c, { pose } = arms, able = glides(c);
       watch(sim.player);

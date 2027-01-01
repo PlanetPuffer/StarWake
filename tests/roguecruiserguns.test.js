@@ -870,6 +870,26 @@ test('a rocket is shot down by twenty of your fire and no less, and one that is 
   });
   assert.equal(drawn.left, 0, 'flares');
 });
+test('it does not shut its fins on an attack of its own, whatever calls it away: due to go as each begins, it is open till that is fired out, and shuts the moment it is', () => {
+  const held = {}, fires = (c) => c.arms.now.some((a) => !a.shots); // (rockets once out need neither its guns nor its glide)
+  for (const seed of [71, 72, 73, 74]) for (const left of [1, 0.6, 0.3]) {
+    let of = null, since = 0, over = 0, fired = false;
+    fight({ seed, left, s: 80, each({ c, t }) {
+      const { arms, fly } = c, was = fired;
+      fired = fires(c);
+      if (of === null && arms.now.length && !arms.last.includes('charge')) { of = arms.last; since = t; over = 0; fly.owes = 0; fly.stay = 0; }
+      if (of === null) return;
+      assert.ok(fly.state === 'glide' || !was && !fired, `${of}: shuts ${(t - since).toFixed(2)} s into it`);
+      if (fired) return;
+      if (fly.state === 'glide') return assert.ok(++over <= 1, `${of}: over, and still open`);
+      const k = (held[of] ??= { n: 0, most: 0 });
+      k.n++; k.most = Math.max(k.most, t - since); of = null;
+    } });
+  }
+  const says = JSON.stringify(held);
+  for (const name of ['lamps', 'lightning', 'volley', 'lightning spit', 'lightning volley', 'rockets spit']) assert.ok(held[name]?.n >= 2, `${name}: ${says}`);
+  assert.ok(Object.values(held).every((k) => k.most < 7), says);
+});
 test('a salvo is over when its rockets are, not when its guns or its glide are: both guns shot off as they fly, or it shut, it warns of nothing with them still after you', () => {
   for (const [how, does] of [['guns', (sim, c) => STEEL.forEach((name) => { const p = c.parts.find((q) => q.of === name); p.dmg.hull = 0; p.alive = false; c.gone.add(name); })], ['shuts', (sim, c) => { c.fly.owes = 0; c.fly.stay = 0; }]]) {
     let done = null, seen = 0, late = 0, over = 0;
