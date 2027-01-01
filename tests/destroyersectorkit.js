@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
+import { fillTerritory } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { isDestroyer } from '../src/sim/destroyer.js';
 import { createSim } from '../src/sim/world.js';
@@ -14,11 +15,14 @@ import { DT, controls } from './simkit.js';
 const DEEP = 1e5; // the hull they fly with, so that one who would have died flies on and the waves after can be compared
 const ITS_TRACKS = ['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'];
 
-/** Sector `number` of `navy`'s space from `seed`, for a Wayfarer of `hands`' level with `gun`; `destroyers`: with them. */
-export function sectorSim({ navy, number, seed, destroyers, hands = 'average', gun = 'pulse' }) {
-  const level = PILOTS[hands].level, item = (id) => ({ id, level }), start = startingProgress(seed), side = navy === 'hegemony' ? 'compact' : 'hegemony';
+/**
+ * Sector `number` from `seed`, for a Wayfarer of `hands`' level with `gun`; `destroyers`: with them. In `navy`'s space, flown for the other one; `beside` 'bloom', at its border with the Bloom; `beside`
+ * 'navy', at the border between the two, where `navy` says nothing and who flies there has no side (territory.js fillTerritory). `wing`: a squadron sector of so many places.
+ */
+export function sectorSim({ navy, beside = null, wing = 0, number, seed, destroyers, hands = 'average', gun = 'pulse' }) {
+  const level = PILOTS[hands].level, item = (id) => ({ id, level }), start = startingProgress(seed), side = beside === 'navy' ? null : navy === 'hegemony' ? 'compact' : 'hegemony';
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, wayfarer: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(ITS_TRACKS.map((t) => [t, level])) } } }, 'wayfarer');
-  const { sector, ...rest } = sectorOptions({ ...createRun(seed, [], 'wayfarer', side, {}, 0), sector: number, boss: null, planet: false, twist: null, territory: { kind: 'rival', sides: [navy] } });
+  const { sector, ...rest } = sectorOptions({ ...createRun(seed, [], 'wayfarer', side, {}, 0), sector: number, boss: null, planet: false, twist: null, territory: fillTerritory(beside ? 'border' : 'rival1', side), ...(wing && { mix: { kind: 'squadron', role: 'attack', wing } }) });
   return createSim({ ...rest, sector: { ...sector, destroyers }, ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
 /** The waves of it a destroyer comes in. */
