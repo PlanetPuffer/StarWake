@@ -91,7 +91,7 @@ const SEEN = { vertexShader: `attribute float aKind; varying float vKind; varyin
 void main() { vKind = aKind; vec4 p = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vTo = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
 fragmentShader: `uniform float uLamp; uniform vec3 uTone; varying float vKind; varying vec3 vN, vTo;
 void main() {
-  vec3 n = normalize(vN), to = normalize(vTo); float lit = 0.3 + 0.7 * max(0.0, dot(n, vec3(0.3, 0.9, 0.3))), rim = pow(1.0 - max(0.0, dot(n, to)), 3.0);
+  vec3 n = normalize(vN), to = normalize(vTo); float lit = 0.3 + 0.7 * max(0.0, dot(n, vec3(0.3, 0.9, 0.3))), rim = pow(1.0 - clamp(dot(n, to), 0.0, 1.0), 3.0);
   vec3 tone = vKind > 0.75 ? uTone * (uLamp > 0.5 ? 1.8 : 0.08) : vKind > 0.25 ? vec3(0.62, 0.6, 0.58) * (lit + 0.5 * rim) : vec3(0.05, 0.048, 0.05) * lit + 0.05 * rim;
   gl_FragColor = vec4(tone, 1.0);
 }` };
