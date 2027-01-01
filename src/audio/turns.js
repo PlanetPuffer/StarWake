@@ -1,4 +1,4 @@
-// Whose turn it is: the calm pieces, and the bag they are drawn from (the music design, §5).
+// The pieces of recorded music, and whose turn it is: the calm ones, the bag they are drawn from (the music design, §5), and the fight's.
 
 /** The calm pieces: each one's pack in `music/`, and how many of the bag's cards are its. */
 export const CALM = Object.freeze([
@@ -7,6 +7,9 @@ export const CALM = Object.freeze([
   { name: 'piano-calm', file: 'piano-calm.e02cb734.pack', cards: 1 },
   { name: 'title-calm', file: 'title-calm.5b74a01d.pack', cards: 1 },
 ]);
+
+/** The fight's. */
+export const FIGHT = Object.freeze({ name: 'orchestra-fight', file: 'orchestra-fight.dc4cd5cc.pack' });
 
 /** `draw()`, the next of `pieces`: a bag of their cards, shuffled by `rng` (core/rng.js) so that none comes twice running, while there is another. */
 export function createTurns(pieces, rng) {

@@ -1,17 +1,17 @@
 // A calm piece into a recorded fight and out again, as the game's own players lay it (src/audio/calm.js, fightmusic.js), off line from the real packs, to listen to: 80 s in which the fight
 // climbs 0 to 4, you are hurt and healed, and it ends. One gain for all of it, its true peak at -2 dB, 4 s of fading at the end. Says the largest fall in half a second and, from a second
 // playing that stays on each level, how loud that is.
-//   node tests/tools/fightrecord.mjs <fight.pack> <out.m4a>      needs ffmpeg
+//   node tests/tools/fightrecord.mjs <out.m4a>      needs ffmpeg
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { calmPack, halves, largestFall, packOf, playScene } from '../fightscene.js';
+import { calmPack, fightPack, halves, largestFall, playScene } from '../fightscene.js';
 
 const RATE = 48000, SECONDS = 80, FADE = 4, PEAK = -2;
-const [file, out] = process.argv.slice(2);
-if (!file || !out) throw new Error('node tests/tools/fightrecord.mjs <fight.pack> <out.m4a>');
-const fight = packOf(file), calm = calmPack(), work = mkdtempSync(join(tmpdir(), 'fightrecord-'));
+const [out] = process.argv.slice(2);
+if (!out) throw new Error('node tests/tools/fightrecord.mjs <out.m4a>');
+const fight = fightPack(), calm = calmPack(), work = mkdtempSync(join(tmpdir(), 'fightrecord-'));
 const ffmpeg = (...args) => {
   const { status, stderr } = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-y', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status) throw new Error(stderr.slice(-2000));

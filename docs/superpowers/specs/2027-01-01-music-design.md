@@ -90,7 +90,7 @@ What is played once starts `spare` (0.1 s) before its beat, at the very start of
 ### One file or not
 
 **(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and has a folder `music/` beside it, 5.8 MB with the four calm pieces. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+So the page stays one file and has a folder `music/` beside it, 7.0 MB with the four calm pieces and the fight's. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
 Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
@@ -278,13 +278,13 @@ One level up a bar, and a drum fill under a step to 3 or 4; down one level every
 
 **In the mix (Proposed).** Today's ducks stay (`mix.js`): the music gives way to warnings, speech and big blasts, and to warnings also their own range (section 6, "Under a warning", Built). Blasts have what lies under 60 Hz.
 
-**(Built, not yet in the game) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
+**(Owner approved the recording, 1 January 2027; its pack is in `music/`.)** **(Built, not yet in the game) The player of a fight's layers,** `src/audio/fightmusic.js`, with what it shares with the calm pieces' in `src/audio/recorded.js`: one clock of bars, the gains, and the pieces unpacked two bars ahead.
 It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of the joins, the five levels, hurt and "what nobody planned" from that. Where the tables left room:
 
 - The steps are 1, 2 and 3 on a bar each; 3 and 4 have a fill under them. Level 4 waits as a whole, its loudnesses too, for the tune's phrase (every 8 bars from the fight's first), so it comes at most 8 bars after level 3.
 - With a fight's music off or asleep, "one layer a bar" is one level a bar, from the bed and the pulse.
 - After a fight's last chord the calm piece comes one bar later, at whatever bar that is: the clock is one, its phrases start anew.
-- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, a new one under an old one's end pushes it out in a bar.
+- A change is settled a quarter second before its bar, from what is asked then; a fight's first bar and the step a fill runs to a second before, so that no long frame leaves a hole there. Over, or another fight's music asked for, still turns such a bar into the last chord till 0.13 s before it. The clock has jumped when it is two bars late, not one: pieces are laid two bars ahead, so less is not heard. A fight called off without an end is out in 1.5 s, a new one under an old one's end pushes it out in a bar.
 - A leaving layer goes down in loudness only, not darker as it goes: neither the approved recording nor the calm pieces do it. Hurt at level 4, nine layers play at once, one over section 11's eight.
 
 ## 8. Bosses

@@ -151,10 +151,13 @@ test('the clock jumped: what played goes, and it starts again as if just turned 
 });
 
 test('a piece that is not there in time: its layer falls and comes back on a bar; one that never comes leaves the rest playing', async () => {
-  for (const late of [13, Infinity]) {
-    const slow = made.fight.layers.strings.pieces[1], s = await play(at(40), fightAt(2), { wait: (bytes, t) => (bytes === slow && (t < at(20) || late === Infinity) ? late : 0.05) }), what = `${late} s`;
+  for (const [late, hitch] of [[13], [Infinity], [13, 0.1], [13, 0.06], [13, 0.03]]) { // `hitch`: a long frame ends so long before its bar
+    const from = at(12) - hitch - 0.4, step = (t) => (t >= from && t < from + 0.025 ? 0.4 - (t - from) : 0.025);
+    const slow = made.fight.layers.strings.pieces[1], s = await play(at(40), fightAt(2), { step, wait: (bytes, t) => (bytes === slow && (t < at(20) || late === Infinity) ? late : 0.05) }), what = `${late} s, a long frame to ${hitch} s before`;
     const strings = tone(s, 'fight:strings'), i = Math.round(s.bars.timeOf(12) * 100);
     assert.ok(strings[i - 60] > 0.5 * LOUD.strings && strings[i + 20] < SILENT, `${what}: gone by its bar`);
+    const [a, z] = [11.5, 12.5].map((b) => Math.round(s.bars.timeOf(b) * RATE)), sharp = Math.max(...clicks(s.left.subarray(a, z), RATE, 2700).slice(5)); // the first are the cut made here
+    assert.ok(sharp < 0.001, `${what}: its sound ends before it is silent, a click of ${sharp.toFixed(4)}`);
     const { strings: _, ...rest } = made.fight.levels[2];
     atLevel(s, 30, late === Infinity ? rest : made.fight.levels[2], what);
     atLevel(s, 34, made.fight.levels[2], `${what}, its next piece`);
@@ -232,10 +235,30 @@ test('one long frame before a bar moves neither the fight\'s first bar nor a ste
   }
 });
 
+test('over in the last second before a bar that is laid out already, its first or one a fill runs to: the last chord is on that bar all the same', async () => {
+  for (const before of [0.9, 0.5, 0.3, 0.2]) for (const [bar, level] of [[8, 0], [11, 3], [16, 4]]) {
+    const s = await play(at(bar + 8), (t, g) => { g.pack = t >= at(6.5); g.level = t < at(8.2) ? 0 : level; g.over = t >= at(bar) - before; }), what = `over ${before} s before bar ${bar}`;
+    near(onset(s, 'fight:end', bar - 0.9), bar, 0.02, what);
+    assert.equal(s.levels.at(-1).level, null);
+    whole(s, what);
+  }
+});
+
+test('hurt in the last second before a bar that is laid out already: the heart on its beat, however slow to unpack, but none before the fight has landed', async () => {
+  const slow = { wait: (bytes) => (made.sounds(bytes).name.startsWith('fight') ? 0.35 : 0) };
+  const s = await play(at(20), fightAt(4, (t, g) => { g.hurt = t >= at(16) - 0.9; }), slow);
+  near(onset(s, 'fight:heart', 10), Math.ceil(s.bars.at(at(16) - 0.9 + 0.14) * 4) / 4, 0.02, 'before the tune');
+  whole(s, 'before the tune');
+  const early = await play(at(14), (t, g) => { g.pack = t >= at(6.5); g.level = 1; g.hurt = t >= at(6.6); });
+  assert.ok(onset(early, 'fight:heart', 5) >= early.fight.land() - 0.02, `the heart at ${onset(early, 'fight:heart', 5)}`);
+  whole(early, 'before it landed');
+});
+
 test('however short the fight, the calm piece comes a bar after its chord, whole; and none of a fight\'s sounds are kept once it is no more asked for', async () => {
   for (let long = 0; long < 8; long++) {
     const s = await play(at(26), (t, g) => { g.pack = t >= at(6.5) && t < at(22); g.over = t >= at(8.5 + long); }), end = 9 + long, calm = s.ctx.starts.find((x) => x.name === 'calm:bed:0' && s.bars.at(x.t) > end - 0.5);
     near(s.bars.at(calm.t) * BAR, (end + 1) * BAR, 0.0101, `over in bar ${8 + long}`);
+    near(calm.offset, made.calm.spare, 0.0101, `over in bar ${8 + long}: from its start`);
     assert.equal(s.fight.count(made.fight), 0);
     whole(s, `over in bar ${8 + long}`);
   }

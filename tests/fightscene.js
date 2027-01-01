@@ -5,13 +5,14 @@ import { createCalm } from '../src/audio/calm.js';
 import { createFight } from '../src/audio/fightmusic.js';
 import { readPack } from '../src/audio/pack.js';
 import { createBars } from '../src/audio/recorded.js';
-import { CALM } from '../src/audio/turns.js';
+import { CALM, FIGHT } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 import { createOffline } from './offlineaudio.js';
 
 /** A pack file, read. */
 export const packOf = (file) => { const b = readFileSync(file); return readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-export const calmPack = () => packOf(new URL(`../music/${CALM[0].file}`, import.meta.url));
+const ours = ({ file }) => packOf(new URL(`../music/${file}`, import.meta.url));
+export const calmPack = () => ours(CALM[0]), fightPack = () => ours(FIGHT);
 
 /** Plays `seconds` of music: `script(t, game)` sets what the game is at each step of `step` s (a number, or what gives the next): `{ pack, level, hurt, paused, over }`, as fightmusic.js is told it.
  *  `wait`, the seconds a piece takes to unpack, or what gives them by its bytes and the time; Infinity, it cannot be. */
@@ -50,26 +51,19 @@ export async function playScene({ calm: quiet, fight: loud, sounds, rate, second
 // ---- sounds made for hearing: a tone for each layer, with a stroke on every beat of what is struck
 
 export const RATE = 8000;
-/** The head of the pack `orchestra-fight`, as far as its player reads it. */
-const loop = (bars) => ({ bars, every: bars, loop: true }), once = (bars) => ({ bars, every: 0, loop: false });
-const HEAD = {
-  bar: 30 / 13, spare: 0.1, piece: 4, hurt: { heart: 5, choir: 5 }, before: { lead: 1, fill: 1, big: 2 },
-  levels: [{ bed: 9, pulse: 8 }, { bed: 11, run: 9 }, { bed: 8, run: 5, strings: 3, soft: -2 }, { bed: 2, run: 2, strings: 2, soft: 1, drums: 1, brass: 2 }, { bed: 0, run: 0, strings: -1, soft: 0, drums: 0, brass: -2, tune: 0 }],
-  layers: { bed: loop(8), pulse: loop(8), run: loop(8), strings: loop(16), soft: loop(8), drums: loop(8), brass: loop(16), tune: loop(16), heart: loop(8), choir: loop(8), lead: once(2), fill: once(2), big: once(4), end: once(3), hold: once(4) },
-};
 /** How loud each is, near enough the real one's. */
 const LOUD = { bed: 0.02, pulse: 0.014, run: 0.03, strings: 0.045, soft: 0.05, drums: 0.11, brass: 0.08, tune: 0.11, heart: 0.04, choir: 0.03, lead: 0.05, fill: 0.08, big: 0.09, end: 0.07, hold: 0.04 };
 const CALM_LOUD = { air: 0.02, tick: 0.02, bed: 0.05, first: 0.03, second: 0.03, swell: 0.07, horn: 0.04 };
 
 /** Packs and the sounds behind their pieces; `hz`, the tone of each layer: `fight:bed`, `calm:bed`. */
 export function madeSounds() {
-  const fight = { ...HEAD, layers: {} }, head = calmPack(), calm = { ...head, layers: {} }, behind = new Map(), hz = {};
+  const real = fightPack(), fight = { ...real, layers: {} }, head = calmPack(), calm = { ...head, layers: {} }, behind = new Map(), hz = {};
   const add = (pack, kind, name, layer, loud) => {
     const long = layer.bars * pack.bar, key = `${kind}:${name}`, tone = Math.round(100 * (Object.keys(hz).length + 1) * long) / long; // whole turns in the layer's bars: a round joins the last
     hz[key] = tone;
     pack.layers[name] = { ...layer, rate: RATE, pieces: Array.from({ length: Math.ceil(layer.bars / pack.piece) }, (_, n) => { const bytes = new ArrayBuffer(1); behind.set(bytes, { key, tone, loud, layer, pack, n }); return bytes; }) };
   };
-  for (const [name, loud] of Object.entries(LOUD)) add(fight, 'fight', name, HEAD.layers[name], loud);
+  for (const [name, loud] of Object.entries(LOUD)) add(fight, 'fight', name, real.layers[name], loud);
   for (const [name, layer] of Object.entries(head.layers)) add(calm, 'calm', name, layer, CALM_LOUD[name]);
   const made = new Map();
   /** The sound: what loops is a steady tone; what is played once is a breath, a quarter as loud, and from its bar on the tone. */

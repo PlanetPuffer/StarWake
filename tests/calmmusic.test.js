@@ -5,13 +5,13 @@ import { readFileSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, createTurns } from '../src/audio/turns.js';
+import { CALM, FIGHT, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 
-test('each calm pack is there and whole, and its pieces cover its layers\' bars', () => {
-  for (const piece of CALM) {
+test('each pack is there and whole, and its pieces cover its layers\' bars', () => {
+  for (const piece of [...CALM, FIGHT]) {
     const bytes = bytesOf(piece), pack = readPack(bytes);
     for (const [name, { bars, pieces }] of Object.entries(pack.layers)) {
       assert.equal(pieces.length, Math.ceil(bars / pack.piece), name);

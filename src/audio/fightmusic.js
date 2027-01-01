@@ -112,7 +112,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     for (const name of new Set(['pulse', ...[hurt, ...near].flatMap(Object.keys)])) {
       if (name in (levels[fight.level] ?? {})) continue;
       need(name, pieceAt(fight, name, b + 1));
-      if (name in hurt) need(name, pieceAt(fight, name, b)); // from any beat
+      if (name in hurt) for (const n of [b - 1, b]) need(name, pieceAt(fight, name, n)); // from any beat, of the bar that plays as well
       else if (level >= STRUCK - 1 && !(name in levels[top - 1])) need(name, pieceAt(fight, name, phraseAfter(fight, b)));
     }
     for (const name of ['end', 'hold', ...(level > 0 && level < top ? ['fill'] : []), ...(level >= STRUCK - 1 && level < top ? ['big'] : [])]) need(name, 0);
@@ -287,8 +287,8 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       if (now) {
         if (now.level >= 0 && now.hurt !== told.hurt) setHurt(now, clock);
         setPaused(now, clock);
-        const b = Math.floor(bars.at(clock)) + 1, left = timeOf(b) - clock, soon = now.level < 0 || now.next?.bar === b ? SURE : NEAR;
-        if (b > now.decided && left >= LEAST && (left <= soon || left - 1.5 * frame < LEAST)) settle(now, b);
+        const b = Math.floor(bars.at(clock)) + 1, left = timeOf(b) - clock, laid = b === now.decided, soon = laid || now.level < 0 || now.next?.bar === b ? SURE : NEAR;
+        if ((!laid || told.over || told.pack !== now.pack) && left >= LEAST && (left <= soon || left - 1.5 * frame < LEAST)) settle(now, b);
       }
       if (now) feed(now.takes, now.pack, clock);
       for (let i = leaving.length - 1; i >= 0; i--) {
