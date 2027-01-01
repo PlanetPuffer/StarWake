@@ -358,3 +358,9 @@ export const SOUND_OF = Object.freeze({
   pulse: 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'massdriver', acidsprayer: 'spray',
   seeker: 'seeker', penetrator: 'penetrator', swarm: 'swarm', lance: 'beam', flak: 'flak', mines: 'mineDrop', emp: 'emp', siegemortar: 'mortar', sporepod: 'pod',
 });
+
+/** The names of the sounds a loadout fires: its guns', and its abilities' (each ability's sound is named as it is). */
+export const yourSounds = ({ primary, secondaries, abilities }) => [
+  ...[primary, ...secondaries].map((item) => SOUND_OF[item?.id]),
+  ...Object.values(abilities ?? {}).map((pick) => pick?.id),
+].filter(Boolean);

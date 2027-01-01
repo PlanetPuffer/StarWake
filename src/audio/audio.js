@@ -11,7 +11,7 @@
 
 import { TUNNEL } from './arrivals.js';
 import { createShelf } from './baked/shelf.js';
-import { ORDER } from './baked/users.js';
+import { ORDER, USERS } from './baked/users.js';
 import { createVoices } from './baked/voice.js';
 import { createBand } from './band.js';
 import { LINES } from './fight.js';
@@ -50,6 +50,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   let menu = null; // what a menu is making heard, 'dock' (its own sounds), 'music' or a run's 'ending' (both), until it has lingered
   let forget = NOOP; // cancels the timer that ends it
   let awake = false; // whether the sound was, when last settled
+  let yours = []; // the recipes your ship's guns play, asked for before the rest
   let music = null, scene = QUIET, hurt = false; // this sector's music, where it stands and your hull: for a sound built mid-sector
   function start() {
     if (sound || silent(audio.volume) || typeof Ctx !== 'function') return;
@@ -59,7 +60,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     } catch {
       return; // refused: silent
     }
-    sound = buildSound(ctx, every, shelf);
+    sound = buildSound(ctx, every, shelf, yours);
     if (music) sound.setMusic(music.seed, music.environment);
     sound.setScene(scene);
     sound.setHurt(hurt);
@@ -90,6 +91,11 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   }
   const audio = {
     volume,
+    /** What your ship now carries, by its sounds' names: made first, so its first shot is already the heavy one. */
+    carry(names) {
+      yours = [...new Set(names.flatMap((name) => USERS[name]?.recipe ?? []))];
+      sound?.carry(yours);
+    },
     resume: () => setPlaying(true),
     suspend: () => setPlaying(false),
     /** The run is over, its summary up: what the music ends on is heard out, under the sounds of what the run gained. */
@@ -168,9 +174,9 @@ function repeat(fn, ms) {
 }
 
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
-function buildSound(ctx, every, shelf) {
+function buildSound(ctx, every, shelf, yours) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
-  shelf.want(ORDER, (ears, rate) => {
+  shelf.want([...new Set([...yours, ...ORDER])], (ears, rate) => {
     const b = ctx.createBuffer(ears.length, ears[0].length, rate);
     ears.forEach((x, i) => b.copyToChannel(x, i));
     return b;
@@ -413,6 +419,7 @@ function buildSound(ctx, every, shelf) {
   return {
     /** What is heard (mix.js `hear`). */
     hear: mix.hear,
+    carry: (recipes) => shelf.want(recipes, undefined, true),
     playing: (bus) => mix.playing(ctx.currentTime, bus),
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
