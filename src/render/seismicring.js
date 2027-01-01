@@ -39,7 +39,11 @@ void main() {
   gl_Position = projectionMatrix * p;
 }`;
 const FRAGMENT = `uniform float uLight, uTime, uSlit; uniform vec3 uTone; varying float vIn, vEdge, vShare, vAlong; varying vec3 vAt;
-float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }
+float at(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float grain(vec2 p) { // (smooth from one point to the next: one value a square shows as a chequered floor)
+  vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
+  return mix(mix(at(i), at(i + vec2(1.0, 0.0)), f.x), mix(at(i + vec2(0.0, 1.0)), at(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   float in_ = clamp(vIn, -1.0, 1.0); // (seen edge-on its triangles are slivers, and a multisampled one reads its numbers from beyond its own ends)
   if (uSlit > 0.0) {

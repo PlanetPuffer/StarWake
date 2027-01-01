@@ -3643,7 +3643,7 @@ const RAIL_SHOTS = [
   ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
 /** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once. Every eye stands by the charge, in its ring's plane (x aside, y off the plane, z astern), so that edge-on is edge-on. */
-const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
+const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.able = ['charge']; c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
 const CHARGE_LAMPS = "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.48", CHARGE_HUSH = "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.12";
 const CHARGE_AT = (r) => `c.attacks.charge.phase === 'ring' && c.attacks.charge.r >= ${r}`;
 const CHARGE_EYE = `const q2 = c.attacks.charge, side = new V().crossVectors(q2.up, q2.aft); d.frame = { position: q2.at, up: q2.up, quaternion: c.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().makeBasis(side, q2.up, q2.aft)) }`;
