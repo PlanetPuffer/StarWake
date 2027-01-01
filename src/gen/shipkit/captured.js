@@ -15,7 +15,7 @@ const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass
 const boned = ({ role, side }) => (role === 'minelayer' ? { accent: 'primer' } : role === 'pulsedrone' && side !== 'rogue' ? { accent: 'primer', dark: 'iron' } : null);
 // ---------- the hull it lies on ----------
 const hulls = new Map();
-/** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what moves there (`hinge`), what stands on it or moves (`held`) and how many triangles it is (`count`). */
+/** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what of it a lost back is (`back`, `drives`: STERN), what moves there (`hinge`), what stands on it or moves (`held`) and how many triangles it is (`count`). */
 function* survey(spec) {
   const id = `${spec.role} ${spec.side} ${spec.alt ?? false}`;
   if (hulls.has(id)) return hulls.get(id);
@@ -67,7 +67,7 @@ function* survey(spec) {
   const high = (x) => { const s = section(0, x); return s ? s[1][1] - s[0][1] : 0; }, whole = high(0.02 * hi[0]);
   let body = 0.15 * hi[0];
   while (body < hi[0] && high(body) > 0.45 * whole) body += 0.04 * hi[0]; // out to where it is a wing, thin beside the body
-  const hull = { reach, crossing, section, lo, hi, body: min(body, hi[0]), held, count, hinge };
+  const hull = { back: BACK, ...STERN[spec.role], reach, crossing, section, lo, hi, body: min(body, hi[0]), held, count, hinge };
   hulls.set(id, hull);
   return hull;
 }
@@ -180,11 +180,13 @@ function* pod(s, t, { mid, r, z0, z1, over = 3, under = 2, plum = [1], end = 0.9
 
 // ---------- the whole ship ----------
 const NOSE = 0.3, BACK = 0.28; // how much of its length a lost nose and a lost back are
+/** A hull whose back is two drives side by side behind broad shoulders loses only those (`back`, of its length), and grows a throat where each was (`drives`, how far out). */
+const STERN = { tether: { back: 0.17, drives: 0.55 } };
 /** What of `h` is lost with each part, `gone(x, y, z)`. */
 const LOST = {
   wing: (h) => (x) => x > 1.05 * h.body,
   nose: (h) => { const z0 = mix(h.lo[2], h.hi[2], NOSE); return (x, y, z) => z < z0 && abs(x) < 1.05 * h.body; },
-  back: (h) => { const z1 = mix(h.hi[2], h.lo[2], BACK); return (x, y, z) => z > z1 && abs(x) < 1.05 * h.body; },
+  back: (h) => { const z1 = mix(h.hi[2], h.lo[2], h.back); return (x, y, z) => z > z1 && abs(x) < 1.05 * h.body; },
 };
 const winged = (h) => h.hi[0] > 1.5 * h.body;
 /** The parts `spec`'s ship could have lost: a wing if it has any, its nose, its back, but none that a turret stands on or that comes off by itself (sim/pieces.js). Which of them it does is said in gen/fusion.js. */
@@ -207,11 +209,11 @@ const GROW = {
     lining(s, mid, r, [z0, z1], [0.3 * w, 0.3 * high], mix(z0, z1, 0.6));
   },
   *back(k, s, t, h) {
-    const zc = mix(h.hi[2], h.lo[2], BACK), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, throat = 0.8 * min(w, high);
-    const mid = () => [0, y], r = (v) => [w * (1.04 - 0.12 * v), high * (1.04 + 0.04 * v)], deep = z1 - 0.03 * L - 0.45 * throat;
+    const zc = mix(h.hi[2], h.lo[2], h.back), [l, u] = h.section(2, zc, h.body), w = (u[0] - l[0]) / 2, high = (u[1] - l[1]) / 2, y = (u[1] + l[1]) / 2, L = h.hi[2] - h.lo[2], z1 = h.hi[2] - 0.02 * L, z0 = zc - 0.05 * L, thin = h.drives ? 2.2 * t : 0, throat = 0.8 * (min(w, high) - 0.5 * thin); // (two drives lie close under their shell: it thins by its own lips' height, and is no wider than they were)
+    const mid = () => [0, y], r = (v) => [w * (1.04 - 0.12 * v) - thin * v, high * (1.04 + 0.04 * v) - thin * v], deep = z1 - 0.03 * L - 0.45 * throat;
     yield* pod(s, t, { mid, r, z0, z1, over: 2, under: 1, plum: [0], end: (deep - z0) / (z1 - z0), last: 0.6 });
-    lining(s, mid, r, [z0, z1], [0.88 * throat, 0.88 * throat], deep);
-    iris(k, s, [0, y, z1 - 0.03 * L], throat);
+    lining(s, mid, r, [z0, z1], [(h.drives ?? 0) + 0.88 * throat, 0.88 * throat], deep);
+    for (const x of h.drives ? [h.drives, -h.drives] : [0]) iris(k, s, [x, y, z1 - 0.03 * L], throat);
   },
 };
 
@@ -225,7 +227,7 @@ export function* capturedSteps(k, spec, lost, middle) {
   const old = function* (on) { yield* on.repainted({ ...OLD, ...boned(spec) }, function* () { made = yield* raiderSteps(on, spec); }); };
   if (LOST[lost]) yield* cut(k, gone, old); else yield* old(k);
   yield;
-  const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? BACK + 0.04 : 0.12) * L;
+  const from = h.lo[2] + (lost === 'nose' ? NOSE + 0.04 : 0.16) * L, to = h.hi[2] - (lost === 'back' ? h.back + 0.04 : 0.12) * L;
   laps(s, round(h, [0, 0], [28, 152], [from, to], 0.02 * middle), { n: small ? 2 : 3, t, plum: [1] });
   yield;
   if (winged(h)) for (const sign of lost === 'wing' ? [-1] : [1, -1]) {
