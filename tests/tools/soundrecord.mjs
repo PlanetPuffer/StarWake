@@ -32,6 +32,7 @@ import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './g
 const SONGS = Object.fromEntries(CALM.map(({ name, file }) => [name, file]));
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
 for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
+if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
 if (opt.calm && !SONGS[opt.calm]) throw new Error(`no calm piece ${opt.calm}: ${Object.keys(SONGS).join(', ')}`);
 /** Page code: whichever calm piece a sector draws, this one comes. */
 const CALMED = (file) => `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-calm\\.[^/]*pack/.test(url) ? new URL('music/${file}', document.baseURI) : url, ...o); }`;
