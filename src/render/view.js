@@ -584,6 +584,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
+      for (const side of sim.destroyersDue) yield* destroyers.prepare(side);
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);

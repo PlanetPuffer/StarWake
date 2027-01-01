@@ -24,7 +24,7 @@ export const createCradle = () => ({ phase: null, t: 0 });
 /** Whether `ship` may light its cradle at `mark` (a flight): near and far enough, on any side, nothing great between, and not flying off faster than what it sends can follow. */
 export function cradleFits(ship, mark, io) {
   const from = ship.flight.position, far = from.distanceTo(mark.position);
-  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && arrives(ship.flight, mark) && !io.stops(from, mark.position, _way, ship);
+  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && arrives(ship.flight, mark) && io.reaches(ship, from, mark.position);
 }
 
 /**

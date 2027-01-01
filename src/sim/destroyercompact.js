@@ -31,7 +31,7 @@ const EIGHT = SALVO.hatches.length, OVER = 1e-9;
 const _from = new Vector3(), _via = new Vector3(), _vel = new Vector3(), _back = new Vector3(), marks = [], shares = [];
 
 /** One ship's: seconds to its next warning, the attack it is at and the last it made, and its salvo and its penetrating missile: `phase` null, 'lifts' (`t` seconds left) or 'out', while one still comes at someone; and its dish's turning: `phase` null or 'lights' (`t` seconds left) at the `missile` of that `serial`, `wait` seconds to the next. */
-export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 }, racks: createRacks() });
+export const createAttacks = () => ({ rest: TURN_GAP, now: null, last: null, shots: 0, part: null, jams: false, salvo: { phase: null, t: 0 }, breach: { phase: null, t: 0 }, turnback: { phase: null, t: 0, wait: 0, missile: null, serial: 0 }, racks: createRacks() });
 /** Its jamming: your radar is snow while you are so near one of them and its dish stands (world.js `jams`). */
 export const SNOW = Object.freeze({ range: 900 });
 
@@ -55,7 +55,8 @@ export const harmOf = (n) => Math.min(SALVO.damage, SALVO.most / n);
 
 /** An attack out of its deck, `name` in its `attacks`, by `figures`: a hatch at `at` lifts, `sends` lets go what was under it (false: nothing), and it is over once none of them comes at anyone. */
 const fromDeck = (name, figures, at, sends) => Object.freeze({
-  fits: (ship, mark, io) => ship.flight.position.distanceTo(mark.position) <= figures.range && !io.stops(ship.flight.position, mark.position, _back, ship),
+  breaks: true,
+  fits: (ship, mark, io) => ship.flight.position.distanceTo(mark.position) <= figures.range && io.reaches(ship, ship.flight.position, mark.position),
   starts(ship, mark, io) {
     Object.assign(ship.attacks[name], { phase: 'lifts', t: figures.warns });
     io.lifts(ship, name, _from.fromArray(at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), figures.warns);

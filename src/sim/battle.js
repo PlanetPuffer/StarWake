@@ -6,6 +6,7 @@
 // what each ship goes for is fleetjobs.js; the world flies it (see world.js openBattle). Pure: it draws nothing.
 import { BAY, CAPITALS, ENGINE, silenced, works } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
+import { DESTROYERS } from './destroyer.js';
 
 /** The capital side `side` fights a battle in: its own (CAPITALS), the Meridian standing in for a side with none yet. */
 export const battleDesign = (side) => CAPITALS[side] ?? 'meridian';
@@ -29,6 +30,16 @@ export const BATTLE_ESCORT = Object.freeze([Object.freeze({ role: 'gunboat', cou
 /** An escort ship jumps in this far off its capital's flank toward the foe, and this far apart along it. */
 export const BATTLE_ESCORT_OUT = 400;
 export const BATTLE_ESCORT_SPREAD = 160;
+
+/**
+ * The navies' destroyers (the destroyers' design, §3): so many seconds into the battle each of a side's jumps in, as the
+ * escort does, the first in the gunboat's and the frigate's place, each later one in that of DESTROYER_WEIGHT of its
+ * reserve (see fleetjobs.js makeRoom).
+ */
+export const DESTROYERS_AT = Object.freeze([0, 45, 120]);
+export const DESTROYER_WEIGHT = 7;
+/** How many destroyers a side has in sector `s`: the rival's 2, your own (`yours`) 1, one more each from sector 9; the Bloom none. */
+export const destroyersOf = (side, s, yours) => (DESTROYERS[side] ? (yours ? 1 : 2) + (s >= 9 ? 1 : 0) : 0);
 
 /** A fleet ship's fire does this many times as much to a ship of the other fleet (the fleet war design, §3: ships must die); to you, your mates and named pilots what it does anywhere. */
 export const FLEET_FIRE = 3;

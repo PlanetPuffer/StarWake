@@ -10,6 +10,7 @@ import { QUARRY_EVERY, onDuty } from './ai.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
 import { harmShare } from './bossquarry.js';
 import { vitalPart } from './cruiser.js';
+import { atCapital } from './destroyer.js';
 import { arriving } from './hyperspace.js';
 import { FACING_AWAY, facing } from './targeting.js';
 
@@ -73,6 +74,26 @@ export function fleetGroups(side, extra = 0) {
     ...Object.entries(FLEET).flatMap(([job, n]) => Array.from({ length: n + (job === 'swarm' ? extra : 0) }, () => group(job))),
     ...FLEET_LAST.map((job) => group(job, true)),
   ];
+}
+
+/**
+ * Takes `weight` of ships (each `weighs(role)`) out of the reserve `groups` for a destroyer: whole groups, never the last
+ * twelve, those of gunboats and frigates first, then the heaviest, of the job with most groups aboard; what that frees
+ * over `weight` comes back as darts.
+ */
+export function makeRoom(groups, weight, weighs) {
+  const heft = (g) => g.ships.reduce((n, s) => n + weighs(s.role), 0), heavy = (g) => g.ships.some((s) => HEAVY.has(s.kind));
+  const like = (g) => groups.reduce((n, x) => n + (x.job === g.job && !x.last), 0);
+  const before = (a, b) => heavy(a) - heavy(b) || heft(a) - heft(b) || like(a) - like(b);
+  const dart = groups.flatMap((g) => g.ships).find((s) => s.kind === 'swarm');
+  let left = weight;
+  while (left > 0) {
+    const g = groups.reduce((best, x) => (!x.last && (!best || before(x, best) > 0) ? x : best), null);
+    if (!g) return;
+    groups.splice(groups.indexOf(g), 1);
+    left -= heft(g);
+  }
+  if (left < 0) groups.push({ job: 'swarm', last: false, ships: Array.from({ length: -left }, (_, i) => ({ ...dart, lead: i === 0 })) });
 }
 
 /** Whether group `g` can go: an attack only with a ship to make it (not its darts alone). */
@@ -215,31 +236,37 @@ function nearestOf(ship, list, match) {
 }
 
 /**
- * Every fleet ship's task a step on, before it thinks: `now` the sim's time, `you` the player and `open` the world's word
- * on a part. A ship on a goal (a heavy one's part, a hunter's bomber, breaker or raider) holds it (its `ai.quarry`, which
+ * Every fleet ship's task a step on, before it thinks: `now` the sim's time, `you` the player, `open` the world's word
+ * on a part and `sees(e, part)` whether a shot of `e`'s comes to it. A ship on a goal (a heavy one's part, a hunter's bomber, breaker or raider) holds it (its `ai.quarry`, which
  * ai.js leaves to its task) until it is gone; a hunter sent after you (`chase`) holds you while you can be fought. Hit
  * from within TURN_REACH it turns on who hit it for TURN_TIME, or until they are down, docked or away; then it goes back,
  * deaf for DEAF_TIME. The rest fight whoever is near what they keep: a swarm the middle, the guards their capital, a run's
  * darts the ship they fly with. With nobody there each waits at its post (see postOf).
  */
-export function stepTasks(war, now, you, open) {
+export function stepTasks(war, now, you, open, sees) {
   const [a, b] = war.fleets, from = a.cap.flight.position, to = b.cap.flight.position;
   war.middle.position.copy(from).add(to).multiplyScalar(0.5);
   a.post.position.copy(to).sub(from).normalize().multiplyScalar(GUARD_POST).add(from);
   b.post.position.copy(from).sub(to).normalize().multiplyScalar(GUARD_POST).add(to);
   for (const fleet of war.fleets) for (const e of fleet.ships) {
-    if (e.alive && !e.dock && !arriving(e)) e.ai.quarry = goal(e, war, fleet, now, you, open);
+    if (e.alive && !e.dock && !arriving(e)) e.ai.quarry = goal(e, war, fleet, now, you, open, sees);
   }
 }
 
 /** What fleet ship `e` goes for this step (see stepTasks): a ship, a part, you, or null for its post. */
-function goal(e, war, fleet, now, you, open) {
+function goal(e, war, fleet, now, you, open, sees) {
   const t = e.task, hit = t.hitBy;
   t.hitBy = null;
+  if (t.kind === 'destroyer') { // on whom it began an attack till that is over; its turn at the capital come, a part, whoever hits it
+    const q = e.ai.quarry;
+    if (e.attacks.now !== null && q && (q.mount ? q.alive : fair(q))) return q;
+    const at = atCapital(e.attacks) ? inSight(e, t, open, sees, now) : null;
+    if (at) return at;
+  }
   const on = stillOn(e, t, now);
   if (on) return on;
   const held = t.lure?.alive ? t.lure : HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'avenge' ? avenged(e, t, fleet, now) : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
-  return turnOn(e, t, held ? hit : null, now) ?? held ?? company(e, t, war, fleet, now);
+  return turnOn(e, t, held || t.kind === 'destroyer' ? hit : null, now) ?? held ?? company(e, t, war, fleet, now);
 }
 
 /** Whom ship `e`, turned by state `t` (`{ on, until, deaf }`), is still on at `now`; null once done, when it goes back deaf for DEAF_TIME. */
@@ -277,6 +304,19 @@ function part(e, t, you, open) {
   if (berth && open(berth)) return (t.mark = berth);
   if (t.mark?.alive && open(t.mark)) return t.mark;
   return (t.mark = partFor(t.kind, cap, e.flight.position, open));
+}
+
+/**
+ * The part destroyer `e`, which stands off and fires straight, holds: while it stands open in its sight, else the nearest
+ * that does, as a breaker's are chosen, looked for every QUARRY_EVERY. Null with none.
+ */
+function inSight(e, t, open, sees, now) {
+  const cap = t.foe;
+  if (!cap.alive || cap.hullBar.hp <= 0) return null;
+  if (t.mark?.mount && t.mark.alive && open(t.mark) && sees(e, t.mark)) return t.mark;
+  if (now < t.look) return null;
+  t.look = now + QUARRY_EVERY;
+  return (t.mark = partFor('break', cap, e.flight.position, (p) => open(p) && facing(p, e.flight.position) && sees(e, p)));
 }
 
 /** The bomber, breaker or raider hunter `e` holds: until it is gone or makes for a bay, then the nearest, looked for every QUARRY_EVERY. */
