@@ -1,0 +1,67 @@
+// A pilot who answers the rogues' cruiser: flies on straight, or holds one steady turn, and does one thing 0.45 s after the
+// first warning that lies still, the time a hand of average speed takes, till the attack is over. Ends in `.js`, so not a test.
+import { Vector3 } from 'three';
+import { arena, controls, DT, openSpace } from './simkit.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { FRESH } from '../src/sim/roguecruiserback.js';
+
+/** Seconds from a warning to what an average hand does about it; seconds after an attack that what it threw still counts; the share of a whole ship that is no hit but a graze. */
+const LATE = 0.45, LANDS = 2.5, GRAZE = 0.02;
+const way = (q, aside, up) => forwardOf(q, new Vector3()).addScaledVector(rightOf(q, new Vector3()), aside).addScaledVector(upOf(q, new Vector3()), up).normalize();
+/** What they do till then: `q` is how they lie. */
+export const FLIES = {
+  straight: () => ({ throttle: 1 }),
+  turning: (q) => ({ throttle: 1, aimDir: way(q, 0.5, 0) }),
+};
+/** What they change to: `on` is how they lay as they began, `side` (1 right, -1 left) the other way than they turned, or if they flew straight the side the cruiser is not on. A break is made once and flown on along. */
+const breaks = (x, y) => (q, on, side) => ({ throttle: 1, boost: true, aimDir: new Vector3(x * side, y, 0).applyQuaternion(on) });
+export const ANSWERS = {
+  'breaks aside, boosting': breaks(1, 0),
+  'breaks up, boosting': breaks(0, 1),
+  'turns back on round, boosting': (q, on, side) => ({ throttle: 1, boost: true, aimDir: way(q, side, 0) }),
+};
+/** Whether attack `a` has shown where it will strike: its lines lie still, or it has none that follow. */
+const lies = (a) => a.begun && !a.lines?.some((l) => l.phase === 'follow') && (a.name !== 'lightning' || a.lines.length > 0);
+
+/** What the sticks do, step by step: whoever `flies` so till 0.45 s after the first warning of an attack that lies still, then does as `does` says till a second after it is over (null: flies on). */
+export function pilot(flies = 'straight', does = null) {
+  let of = null, still, t, over, count, since, on, side;
+  return (sim) => {
+    const c = sim.waveCruiser, arms = c?.arms, going = arms?.now ?? [], { quaternion: q, position } = sim.player.flight;
+    if (sim !== of) { of = sim; still = new Map(); t = 0; over = 0; count = 0; since = null; on = null; }
+    t += DT;
+    if (going.length && arms.count !== count) { count = arms.count; since = null; }
+    for (const a of going) if (!still.has(a) && lies(a)) still.set(a, t);
+    over = going.length ? 0 : over + DT;
+    if (over > 1) since = null;
+    if (since === null && going.some((a) => t - still.get(a) >= LATE - 1e-9)) {
+      since = t; on = q.clone();
+      side = flies === 'straight' && rightOf(q, new Vector3()).dot(c.flight.position.clone().sub(position)) < 0 ? 1 : -1;
+    }
+    return since === null || !does ? FLIES[flies](q) : ANSWERS[does](q, on, side);
+  };
+}
+
+/**
+ * One fight of 170 s: every attack on a pilot who `flies` so and answers with `does` (null: with nothing), with `left` of
+ * its hull and nothing of it lost, each as [its parts' names, what share of a whole ship it took]. `opens`: as it is met
+ * first, in its first stage.
+ */
+export function answered({ flies, does = null, left, opens = false, seed, sector = 11 }) {
+  const all = [], sim = openSpace(arena({}, {}, seed)), c = sim.callRogueCruiser(sector, opens ? { back: FRESH } : {}), { dmg } = sim.player, whole = dmg.hullMax + dmg.shieldMax, sticks = pilot(flies, does);
+  let now = null, over = 0;
+  sim.invincible = false;
+  for (let t = 0; t < 170; t += DT) {
+    c.dmg.hull = left * c.dmg.hullMax;
+    for (const p of c.parts) p.dmg.hull = p.dmg.hullMax;
+    dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
+    sim.step(DT, controls(sim, sticks(sim)));
+    sim.drainEvents();
+    over = c.arms?.now.length ? 0 : over + DT;
+    if (c.arms?.now.length && c.arms.count !== now?.count) all.push(now = { count: c.arms.count, key: c.arms.last, yours: c.arms.yours, took: 0 });
+    if (now && over < LANDS) now.took += Math.max(0, whole - dmg.hull - dmg.shield) / whole;
+  }
+  return all.filter((k) => k.yours).map((k) => [k.key, +k.took.toFixed(4)]);
+}
+/** What share of `tries` it came through clean. */
+export const clean = (tries) => tries.filter(([, took]) => took <= GRAZE).length / tries.length;
