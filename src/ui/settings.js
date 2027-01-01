@@ -3,7 +3,9 @@
 // is in the page template; this makes a row for each slider, shows what the settings now are and says what was asked
 // for. Nothing is kept here: a press is handed to main.js, which sets it back through `setVolume` and the rest.
 // Tab and the arrows reach everything: Up and Down go from control to control, Left and Right too but on a slider,
-// which they move, and on the tabs, which they turn. Escape (main.js, `leavesSettings`) leaves the page.
+// which they move, and on the tabs, which they turn. Escape (main.js, `leavesSettings`) leaves the page. A short window
+// scrolls the rows: the edge that hides more of them fades (the browser brings a focused control clear of it, by
+// the styles' scroll padding).
 import { KINDS, silent } from '../audio/volume.js';
 import { keyText } from '../input/bindings.js';
 import { createControls } from './controls.js';
@@ -83,6 +85,16 @@ export function createSettings(root, on, keys = window) {
     else if (b.classList.contains('set-back')) on.onBack();
   });
 
+  const body = root.querySelector('.set-body');
+  const edges = () => {
+    body.classList.toggle('more-above', body.scrollTop > 0);
+    body.classList.toggle('more-below', body.scrollTop + body.clientHeight < body.scrollHeight - 1);
+  };
+  body.addEventListener('scroll', edges);
+  if (globalThis.ResizeObserver) {
+    const sizes = new ResizeObserver(edges);
+    for (const e of [body, ...panels]) sizes.observe(e);
+  }
   function select(name) {
     controls.close(); // a rebind waiting for a key is dropped
     for (const tab of tabs) {

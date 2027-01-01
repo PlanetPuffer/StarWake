@@ -72,6 +72,7 @@ test("the settings page's sound line names the bound key", () => {
   };
   part('div', { id: 'set-sliders' });
   part('section', { id: 'controls' });
+  part('div', {}).className = 'set-body';
   const key = part('kbd', { 'data-sound-key': '' });
   const page = createSettings(root, {}, new EventTarget());
   withBound([['sound', 'KeyU']], () => {
