@@ -196,22 +196,28 @@ test('a freighter and a cruiser are cut by it in the world, where it meets them,
   assert.equal(JSON.stringify(capital.hullBar), whole, 'the capital ship');
   assert.ok(!s.charge.met.has(capital.id) && s.charge.met.has(cruiser.id));
 });
-test('it lets none go whose ring would cut one of its own, for 6 s with nothing else to make', () => {
-  const rolls = (at, way = [0, 0, 0], side = 'hegemony') => {
-    const s = behind(), e = s.sim.spawnEnemy('strafer', s.home.clone(), new Quaternion(), 1, { side });
-    e.stun = 99; e.dmg.hull = e.dmg.hullMax = 1e6;
-    for (let t = 0; t < 10; t += DT) {
-      e.flight.position.copy(s.home).add(new Vector3(...at)); e.flight.velocity.set(...way);
-      s.step(DT);
-      if (s.charge.phase) return t;
-    }
-    return null;
+test('its own side\'s ships in its ring do not hold it back, and are cut in full', () => {
+  const rolled = (friend) => {
+    const s = behind(), { e, took } = s.put('strafer', 0, 0), place = () => { if (s.charge.phase === null) e.flight.position.copy(s.home).add(new Vector3(200, friend ? 0 : 900, 0)); e.flight.velocity.set(0, 0, 0); };
+    place();
+    let t = 0;
+    for (; s.charge.phase === null && t < 10; t += DT) s.step(DT, place);
+    s.step(6, place);
+    return { t, took: took() / s.sim.difficulty.damage };
   };
-  const soon = rolls([200, 60, 0]);
-  assert.ok(soon < 1.5, `over its plane: ${soon}`);
-  assert.ok(rolls([200, 0, 0], [0, 0, 0], 'rogue') < 1.5, 'no friend of its');
-  assert.ok(Math.abs(rolls([200, 0, 0]) - soon - 6) < 0.1, 'in it');
-  assert.ok(Math.abs(rolls([200, 200, 0], [0, -60, 0]) - soon - 6) < 0.1, 'coming into it');
+  const alone = rolled(false), { t, took } = rolled(true);
+  assert.equal(t, alone.t);
+  near(took, SEISMIC.damage, 0.01, 'harm');
+});
+test('one of your own side lets none go while its ring would cut you', () => {
+  const s = behind([200, 0, 0], 'compact');
+  s.ship.side = s.me.side; s.ship.friendly = true;
+  const foe = s.put('strafer', 0, 0, 0, 'hegemony'), follow = () => { if (s.charge.phase === null) foe.e.flight.position.copy(s.home).add(new Vector3(60, 0, 150)); };
+  follow();
+  s.step(10, () => { follow(); assert.equal(s.charge.phase, null); });
+  s.at.y += 300;
+  s.step(1, follow);
+  assert.equal(s.charge.phase, 'roll');
 });
 test('never the same attack twice running while another fits, and its charge before its railgun', () => {
   const made = (last, behindIt, ahead) => {

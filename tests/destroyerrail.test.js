@@ -82,9 +82,8 @@ test('one of your own side does you half', () => {
   assert.ok(Math.abs(s.lost - 13.5 * scale) < 0.01, `${s.lost / scale}`);
 });
 test('the slug goes through its friends and breaks small rocks, each ship once, and a planet stops it', () => {
-  const s = facing();
+  const s = facing(), near = onLane(s, 'strafer', 150), far = onLane(s, 'strafer', 900);
   s.until('hold');
-  const near = onLane(s, 'strafer', 150), far = onLane(s, 'strafer', 900);
   const rock = s.sim.asteroids.find((a) => a.hp !== Infinity && !a.structure);
   s.step(0.85, () => { near.hold(); far.hold(); });
   rock.pos.copy(s.lane.from).addScaledVector(s.lane.dir, 250);
@@ -212,40 +211,41 @@ test('no ship of yours loses more than 27 to one shot, sitting in all of it', ()
     assert.ok(s.lost > 0 && s.lost <= 27 * s.sim.difficulty.damage + 0.01, `${frame}: ${s.lost / s.sim.difficulty.damage}`);
   }
 });
-/** What a destroyer held with its nose on a mark `far` off begins in `seconds`, and after how many, with `who` (its role, side, place and way) near; `own`: you fly for its side, and sit 120 before it. */
-function begins(far, who, { seconds = 12, own = false, last = null } = {}) {
-  const sim = openSpace(arena({}, {}, 5, { ship: shipStats({ ...startingProgress(1), side: own ? 'hegemony' : 'compact' }) })), home = sim.player.flight.position.clone();
-  const put = (role, side, at, way = [0, 0, 0]) => {
-    const e = sim.spawnEnemy(role, home.clone(), new Quaternion(), 1, { side }), pos = home.clone().add(new Vector3(...at)), vel = new Vector3(...way);
-    e.dmg.hull = e.dmg.hullMax = 1e6;
-    if (!e.attacks) e.stun = 99;
-    return () => { e.flight.position.copy(pos); e.flight.quaternion.identity(); e.flight.velocity.copy(vel); return e; };
+test('its own side\'s ships in the lane do not hold it back, and are cut in full', () => {
+  const warned = (friends) => {
+    const s = facing(), all = friends.map((far) => {
+      const e = s.sim.spawnEnemy('strafer', s.at.clone(), new Quaternion(), 1, { side: 'hegemony' });
+      e.dmg.hull = e.dmg.hullMax = 900; e.dmg.shield = e.dmg.shieldMax = 0; e.stun = 99;
+      return { e, hold() { e.flight.position.copy(s.ship.flight.position).lerp(s.at, far); e.flight.velocity.set(0, 0, 0); } };
+    }), hold = () => all.forEach((f) => f.hold());
+    hold();
+    let at = null, t = 0;
+    while (s.lane.phase !== 'wait' && t < 15) { s.step(DT, hold); t += DT; if (at === null && s.lane.phase === 'follow') at = t; }
+    return { at, took: all.map(({ e }) => (900 - e.dmg.hull) / s.sim.difficulty.damage) };
   };
-  const holds = [put('destroyerhegemony', 'hegemony', [0, 0, 0]), ...who.map((w) => put(...w))], { attacks } = holds[0]();
-  if (own) holds.push(put('gunboat', 'rogue', [0, 0, -far]));
-  attacks.rest = 0; attacks.last = last;
-  for (let t = 0; t < seconds; t += DT) {
-    for (const hold of holds) hold();
-    sim.player.flight.position.copy(home).add(new Vector3(0, 0, own ? -120 : -far)); sim.player.flight.velocity.set(0, 0, 0);
-    sim.step(DT, controls(sim));
-    if (attacks.now) return [attacks.now, t];
-  }
-  return [null, seconds];
-}
-test('it begins no shot down a lane one of its own is in, or will be, and makes another meanwhile', () => {
-  const now = (...who) => begins(450, who, { seconds: 1 })[0];
-  assert.equal(now(), 'railgun');
-  assert.equal(now(['strafer', 'hegemony', [0, 0, -250]]), 'missile', 'one before the mark');
-  assert.equal(now(['strafer', 'hegemony', [0, -8, -900]]), 'missile', 'one past it');
-  assert.equal(now(['strafer', 'hegemony', [-200, 0, -250], [80, 0, 0]]), 'missile', 'one on its way in');
-  assert.equal(now(['strafer', 'hegemony', [90, 0, -250]]), 'railgun', 'one beside it');
-  assert.equal(now(['strafer', 'rogue', [0, 0, -250]]), 'railgun', 'one of nobody it knows');
+  const alone = warned([]), { at, took } = warned([0.4, 0.7]);
+  assert.equal(at, alone.at);
+  for (const harm of took) assert.ok(Math.abs(harm - RAILGUN.damage) < 0.01, `${took}`);
 });
-test('with nothing else to make it waits 6 s for its own side\'s ships and no more, and for you as long as you are there', () => {
-  const [made, after] = begins(250, [['strafer', 'hegemony', [0, 0, -180]]]);
-  assert.equal(made, 'railgun');
-  assert.ok(Math.abs(after - 6) < 0.1, `${after}`);
-  assert.deepEqual(begins(250, [], { own: true, seconds: 20 }), [null, 20]);
+test('one of your own side begins no shot down a lane you are in, or will be, and makes another meanwhile', () => {
+  /** What it begins within `seconds` at a rogue `far` ahead of it, with you at `you`, going `way`. */
+  const begins = (far, you, way = [0, 0, 0], seconds = 1) => {
+    const sim = openSpace(arena({}, {}, 5, { ship: shipStats({ ...startingProgress(1), side: 'hegemony' }) })), home = sim.player.flight.position.clone();
+    const put = (role, side) => { const e = sim.spawnEnemy(role, home.clone().setY(900), new Quaternion(), 1, { side }); e.dmg.hull = e.dmg.hullMax = 1e6; return e; };
+    const ship = put('destroyerhegemony', 'hegemony'), foe = put('gunboat', 'rogue'), me = sim.player;
+    foe.stun = 99; ship.attacks.rest = 0;
+    for (let t = 0; t < seconds && !ship.attacks.now; t += DT) {
+      for (const [e, at, vel] of [[ship, [0, 0, 0], [0, 0, 0]], [foe, [0, 0, -far], [0, 0, 0]], [me, you, way]]) { e.flight.position.copy(home).add(new Vector3(...at)); e.flight.velocity.set(...vel); }
+      ship.flight.quaternion.identity();
+      sim.step(DT, controls(sim));
+    }
+    return ship.attacks.now;
+  };
+  assert.equal(begins(450, [150, 0, -250]), 'railgun', 'you beside it');
+  assert.equal(begins(450, [0, 0, -250]), 'missile', 'you before its mark');
+  assert.equal(begins(450, [0, -8, -900]), 'missile', 'you past it');
+  assert.equal(begins(450, [-200, 0, -250], [80, 0, 0]), 'missile', 'you on your way in');
+  assert.equal(begins(250, [0, 0, -120], [0, 0, 0], 20), null, 'no other to make: it waits for you');
 });
 test('a step of it allocates next to nothing, warning or burning', () => {
   setFlagsFromString('--expose-gc');
