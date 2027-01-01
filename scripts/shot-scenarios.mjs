@@ -3642,6 +3642,18 @@ const RAIL_SHOTS = [
   ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
   ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
+/** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once; `q` is the charge. Seen from behind, edge-on and from above. */
+const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
+const CHARGE_AT = (r) => `c.attacks.charge.phase === 'ring' && c.attacks.charge.r >= ${r}`;
+const CHARGE_SHOTS = [
+  ['set', 'put(0, 20, 300); c.attacks.rest = 99; c.small.left.fill(99)', 3],
+  ...[['behind', [0, 30, 330], [0, 0, 60]], ['edge', [330, 2, 75], [0, 0, 75]], ['above', [120, 420, 330], [0, 0, 75]]].flatMap(([from, eye, at]) => [
+    [`${from}-drum`, CHARGE_NOW, "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.6", eye.map((v) => v * 0.45), at, 45],
+    [`${from}-hush`, '', "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.15", eye.map((v) => v * 0.45), at, 45],
+    ...[100, 250, 400].map((r) => [`${from}-${r}`, '', CHARGE_AT(r), eye, at, 60]),
+    [`${from}-rest`, 'c.attacks.rest = 99', 1],
+  ]),
+];
 /** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
 const DESTROYER_POSES = {
   hegemony: [
@@ -5360,6 +5372,10 @@ export const SCENARIOS = {
   'destroyer-rail': {
     describe: "the Hegemony's destroyer's railgun (add --gpu --sheet): one shot every 0.2 s from the side near by, one from your own ship fleeing sideways, and its line seen across and along with a rock and a friend of its in the way",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(RAIL_SHOTS)],
+  },
+  'destroyer-charge': {
+    describe: "the Hegemony's destroyer's seismic charge (add --gpu --sheet): its drum, its silence and its ring at 100, 250 and 400, from behind, edge-on and from above",
+    steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(CHARGE_SHOTS)],
   },
   'destroyer-guide': {
     describe: "the Hegemony's destroyer on its guide page (add --fonts)",
