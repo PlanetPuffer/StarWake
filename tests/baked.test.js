@@ -177,10 +177,10 @@ test('nothing is baked that will not be heard: with effects off, or for a gun ou
 test("allies' shots do not keep your own gun on the plain sound", () => {
   const { audio, shots, clock, bring } = playing();
   audio.blaster(0);
-  bring();
-  for (let t = 1; t < 2; t += 0.1) {
-    clock().currentTime = t;
+  for (let i = 1; i < 20; i++) { // they fire without a pause from before it is baked
+    clock().currentTime = i / 10;
     audio.blaster(0, { near: 0.5, side: 0, level: 1, theirs: true });
+    if (i === 5) bring();
   }
   shots();
   clock().currentTime = 2;
