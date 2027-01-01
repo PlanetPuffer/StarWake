@@ -684,15 +684,16 @@ That was before it could always come back to its lane. Measured again at sector 
 | the sky guard, before this | 19 | 22 s |
 | **as it is now** | 6 | 12.5 s |
 
-**Weak pilots on 288 seeds** (sector 8, seeds 1 to 288, flown on one machine), the most recent figures and the ones to go by:
+**Weak pilots on 288 seeds** (sector 8, seeds 1 to 288), the most recent figures and the ones to go by:
 
 | weak pilot, won of 288 | assault | siege |
 |---|---|---|
 | the three soldiers (main) | 214 | 143 |
 | the sky guard, before it kept to its pack's section | 196 | 127 |
 | keeping to its pack's section, its shot at the base at 22 | 203 | 126 |
-| the same, its shot at three quarters of that, 16.5, **as it is now** | 207 | 126 |
+| the same, its shot at three quarters of that, 16.5 | 207 | 126 |
+| the same, soldiers getting by it as above, **as it is now** | 213 | 134 |
 | the same, at half | 205 | 124 |
 
-Weak pilots so win 72 in 100 assaults (74 before) and 44 in 100 sieges (50 before): sieges become a little harder for them. Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges.
+Weak pilots so win 74 in 100 assaults (74 before) and 47 in 100 sieges (50 before): sieges become a little harder for them. Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges. Average pilots win 139 assaults and 131 sieges of 144 (seeds 1 to 144).
 
