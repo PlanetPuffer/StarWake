@@ -220,6 +220,8 @@ export function createCalm(ctx, out, rng, unpack = unpackSound) {
         }
       }
     },
+    /** The packs heard: of the piece playing, and of those still falling. */
+    heard: () => [now, ...leaving.map(({ piece }) => piece)].filter(Boolean).map(({ pack }) => pack),
     /** What is laid out, for the tests and the tools: `[layer, bar it starts in]` of the piece playing. */
     laid: () => now?.takes.map((x) => [x.name, x.start]) ?? [],
     /** The packs with sounds kept unpacked, for the tests and the tools. */

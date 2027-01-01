@@ -175,51 +175,54 @@ test('a sound that is over is let go, not held until its layer ends', async () =
 });
 
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
-  const [piece] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
+  const [piece, next] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
-  const packs = createPacks((file) => { asked.push(file); return answer(); });
+  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
+  packs.turn(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
-  packs.want(piece);
-  packs.want(piece);
+  packs.fetch();
+  packs.fetch();
   assert.ok(packs.coming(piece) && packs.of(piece) === null, 'heard of before it has come');
+  assert.deepEqual(asked, [piece.file], 'the next one asked for beside it');
   await settled();
   assert.ok(packs.of(piece).layers.swell && !packs.coming(piece));
-  packs.turn(piece);
-  packs.want(piece);
-  assert.deepEqual(asked, [piece.file]);
+  packs.turn(piece, next);
+  packs.fetch();
+  assert.deepEqual(asked, [piece.file, next.file]);
   packs.drop(piece);
   for (const bad of [async () => ({ ok: false }), async () => { throw new TypeError('no line'); }, async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece).slice(0, 5000) })]) {
-    const before = asked.length;
-    packs.want(piece);
-    assert.equal(asked.length, before, 'a second try in the same sector');
-    packs.turn(piece);
+    const before = of(piece.file);
+    packs.fetch();
+    assert.equal(of(piece.file), before, 'a second try in the same sector');
+    packs.turn(piece, next);
     answer = bad;
-    packs.want(piece);
-    assert.equal(asked.length, before + 1);
+    packs.fetch();
+    assert.equal(of(piece.file), before + 1);
     await settled();
     assert.ok(packs.of(piece) === null && !packs.coming(piece));
   }
+  assert.equal(of(next.file), 1);
 });
 
-test('the packs of this sector and the one before are kept, no others; one left behind on its way is not kept when it comes', async () => {
+test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
-  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n) => { packs.turn(CALM[n]); packs.want(CALM[n]); };
+  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); };
+  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {
     enter(n);
-    waiting.get(CALM[n].file)();
-    await settled();
+    await come(n);
     assert.ok(packs.of(CALM[n]));
-    assert.ok(kept().length <= 2, kept().join(' '));
+    await come((n + 1) % 4);
+    assert.ok(packs.of(CALM[(n + 1) % 4]) && kept().length <= 3, kept().join(' '));
   }
-  enter(1); // and on, before it has come
-  enter(2);
-  enter(3);
-  waiting.get(CALM[1].file)();
-  waiting.get(CALM[3].file)();
-  await settled();
-  assert.deepEqual(kept(), ['title-calm']);
-  enter(1);
+  enter(2, 3); // and on, before it has come
+  enter(3, 0);
+  enter(0, 3);
+  enter(3, 0);
+  await come(2);
+  assert.ok(!packs.of(CALM[2]), 'kept, though two sectors back');
+  enter(1, 2);
   assert.ok(packs.coming(CALM[1]), 'not asked for again');
 });

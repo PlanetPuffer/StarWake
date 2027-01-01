@@ -5,8 +5,8 @@
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
 //                                    [--film] [--gain 6]
 //
-// Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
-// and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
+// Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence,
+// the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
 // The scenes `calm` (the recorded calm music, a wave, and back), `calmturns` (its pieces taking turns over five sectors), `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
@@ -59,19 +59,21 @@ const FIGHTS = {
     set: `if (!sw.jumpToSector(2, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;`,
     cues: [...Array.from({ length: 200 }, (_, i) => [i / 2, `if (${i < 80 || i > 120} && sw.sim.phase !== 'wave') sw.sim.phaseTimer = 3;`]), [60, 'sw.sim.killAllEnemies(); sw.sim.skipWave();']].sort(([a], [b]) => a - b),
   },
-  calmturns: { // five sectors by the real way out and its jump, each with its piece of the calm music: a fight in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
-    seconds: 274, fade: 3,
+  calmturns: { // five sectors by the real way out and its jump, no jump trap on the way, each with its piece of the calm music: a fight of 15 s in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
+    seconds: 280, fade: 3,
     set: `${SECTOR(2, 'deadShip: false')} sw.sim.invincible = true; globalThis.told = []; globalThis.heardAt = 0;
-      const get = window.fetch; window.fetch = (url, ...a) => { told.push(heardAt.toFixed(1) + ' s ' + String(url).split('/').pop()); return get(url, ...a); };`,
-    cues: [...Array.from({ length: 548 }, (_, i) => [i / 2, `globalThis.heardAt = ${i / 2}; sw.sim.invincible = true; if (${i < 232 || i > 261} && sw.sim.phase !== 'wave' && sw.sim.phase !== 'gate') sw.sim.phaseTimer = 3;
+      const get = window.fetch; window.fetch = async (url, ...a) => { const at = heardAt, from = performance.now(), answer = await get(url, ...a); told.push(at.toFixed(1) + ' s ' + String(url).split('/').pop() + ' asked for, there ' + (heardAt - at).toFixed(1) + ' s on (' + Math.round(performance.now() - from) + ' ms of this computer)'); return answer; };`,
+    cues: [...Array.from({ length: 560 }, (_, i) => [i / 2, `globalThis.heardAt = ${i / 2}; sw.sim.invincible = true;
+        if (${i <= 236 || i >= 274}) { if (sw.sim.phase === 'wave') throw new Error('a wave at ${i / 2} s, where it is to be calm' + (sw.sim.snare ? ': a jump trap' : '')); if (sw.sim.phase !== 'gate') sw.sim.phaseTimer = 3; }
         const shots = sw.sim.ordnance, { spawn } = shots; if (!shots.spared) Object.assign(shots, { spared: true, spawn: (m) => (m.target === sw.sim.player || m.kind === 'mine' ? null : spawn.call(shots, m)) });`]),
-      ...[42, 84, 162, 206].flatMap((t, i) => [
-        [t - 2.5, `if (!sw.warpToRoute([{ index: 9, sectorSeed: ${14 - i}, environment: 'belt', planet: false, biome: null, boss: null, twist: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }])) throw new Error('no route');`],
+      ...[42, 82, 171, 212].flatMap((t, i) => [
+        [t - 2.5, `if (!sw.warpToRoute([{ index: 9, sectorSeed: ${14 - i}, environment: 'belt', planet: false, biome: null, boss: null, twist: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }])) throw new Error('no route');
+          sw.run.lastTrap = sw.run.sector; // none comes so soon after another`],
         [t, "const cards = document.querySelectorAll('.route-dest:not([data-base])'); cards[cards.length - 1].click(); told.push(heardAt + ' s the next sector');"]]),
-      ...Array.from({ length: 124 }, (_, i) => [212 + i / 2, "const ship = sw.sim.deadShip, me = sw.sim.player.flight; if (!ship) throw new Error('no dead ship'); me.position.copy(ship.flight.position); me.position.y += ship.radius + 400; me.velocity.set(0, 0, 0);"]),
-      [131, "told.push('131 s the fight is over'); sw.sim.killAllEnemies(); sw.sim.skipWave();"],
-      [184, "told.push('184 s paused'); sw.flies = sw.advance; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' })); if (sw.mode !== 'paused') throw new Error('not paused: ' + sw.mode); sw.advance = () => {};"],
-      [190, "told.push('190 s back'); sw.advance = sw.flies; document.querySelector('#btn-resume').click(); sw.loop.setPaused(true);"],
+      ...Array.from({ length: 122 }, (_, i) => [219 + i / 2, "const ship = sw.sim.deadShip, me = sw.sim.player.flight; if (!ship) throw new Error('no dead ship'); me.position.copy(ship.flight.position); me.position.y += ship.radius + 400; me.velocity.set(0, 0, 0);"]),
+      [136, "told.push('136 s the fight is over'); sw.sim.killAllEnemies(); sw.sim.skipWave();"],
+      [192, "told.push('192 s paused'); sw.flies = sw.advance; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' })); if (sw.mode !== 'paused') throw new Error('not paused: ' + sw.mode); sw.advance = () => {};"],
+      [198, "told.push('198 s back'); sw.advance = sw.flies; document.querySelector('#btn-resume').click(); sw.loop.setPaused(true);"],
     ].sort(([a], [b]) => a - b),
   },
   battlemusic: {
@@ -381,12 +383,15 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   const seenFromInFront = () => seenFrom(onBoss(210, 130, -640), onBoss(0, 0, -60), 58);
   const seenFromUnder = () => seenFrom(onBoss(55, -215, -105), onBoss(0, -95, 40), 50);
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
+  const played = []; // `[second, the sim's phase, the music heard]`, each time it changed
   const frame = async (n) => {
     while (due.length && due[0][0] <= n) {
       const side = (own) => sw.sim.capitals.find((c) => c.battle && (c.side === sw.sim.ship.side) === own);
       due.shift()[1](sw, strike, sw.sim.boss, side(true), side(false));
     }
     sw.advance(1 / 60);
+    const stands = [sw.sim.phase, sw.audio.music()], before = played.at(-1);
+    if (stands.some((x, i) => x !== before?.[i + 1])) played.push([n / 60, ...stands]);
     if (opens || captions) wordsDue(n / 60);
     const now = (span) => span && n >= 60 * span[0] && n < 60 * span[1];
     if (now(under) && sw.sim.boss) seenFromUnder();
@@ -395,7 +400,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   const pcm = await __sound.render(seconds, frame, gain);
-  return { pcm, asked, told: globalThis.told };
+  return { pcm, asked, played, told: globalThis.told };
 }
 
 /** In the page: big words over the picture: what the music is told, `opens` first; or, with none, only what a show's cues say (`caption`). */
@@ -452,7 +457,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       await tab.exposeFunction('filmFrame', async () => { reel.stdin.write(await tab.screenshot({ type: 'jpeg', quality: 88 })); });
     }
     await tab.evaluate(`globalThis.words = ${words}`);
-    const { pcm, asked, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), film: opt.film && FILM_RATE });
+    const { pcm, asked, played, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), film: opt.film && FILM_RATE });
     if (reel) {
       reel.stdin.end();
       await once(reel, 'close');
@@ -464,7 +469,8 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
     const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_duration: (\S+)/g)].map((m) => Number(m[1])));
     const wrong = peak >= -0.1 || gap >= 1;
     if (wrong) bad++;
-    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}`);
+    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}
+  played, as the game has it: ${played.map(([t, phase, music]) => `${t.toFixed(1)} s ${music || 'nothing'} (${phase})`).join(', ')}`);
   } finally {
     await browser.close();
   }

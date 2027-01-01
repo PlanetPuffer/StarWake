@@ -70,9 +70,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let example = null, heardOf = null, forgetExample = NOOP; // its sound, once an example is asked for; what of it is heard now, 'music' or buses
   let yours = []; // the recipes your ship's guns play, asked for before the rest
   let music = null, scene = QUIET, hurt = false, near = false; // this sector's music, where it stands, your hull and whether something great is near: for a sound built mid-sector
-  let draw = null; // the next of the calm pieces, from this run's bag
-  /** This sector's piece is sent for, if there is music to be heard. */
-  const fetchPack = () => { if (music && gainsOf(audio.volume).music > 0) packs.want(music.piece); };
+  let draw = null, coming = null; // the calm pieces' turns, from this run's bag; the next sector's piece, drawn ahead so that its pack is there at the jump
+  /** This sector's piece is sent for, and the next one's, if there is music to be heard. */
+  const fetchPack = () => { if (music && gainsOf(audio.volume).music > 0) packs.fetch(); };
   /** A sound built as the game now stands, or null where there is none to be had. `from`: the packs its calm music may play; none, the band plays it. */
   function build(from = null) {
     if (silent(audio.volume) || typeof Ctx !== 'function') return null;
@@ -175,8 +175,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     setMusic(seed, environment) {
       if (seed === music?.seed && environment === music.environment) return;
       draw ??= createTurns(CALM, createRng(seed).fork('music'));
-      music = { seed, environment, piece: draw() };
-      packs.turn(music.piece);
+      music = { seed, environment, piece: coming ?? draw() };
+      coming = draw();
+      packs.turn(music.piece, coming);
       if (sound) fetchPack();
       sound?.setMusic(music);
       example?.setMusic(music);
@@ -236,6 +237,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
   audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
+  /** What music plays now, in words (`heard` below): for the tests and the tools. */
+  audio.music = () => (paged ? example : sound)?.heard() ?? '';
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
   // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
@@ -681,6 +684,8 @@ function buildSound(ctx, { every, later, shelf, yours, packs }) {
       if (stretch === 'pack') calm.play(null); // and comes back once the ending is out
       band.end(won, side, stretch === 'pack');
     },
+    /** What music is heard: the calm pieces by name, `band`, both while one gives way to the other, or nothing. */
+    heard: () => [...CALM.filter((piece) => packs && calm.heard().includes(packs.of(piece))).map(({ name }) => name), ...(band.resting(ctx.currentTime) ? [] : ['band'])].join(', '),
     /** Seconds the music's ending has yet to run. */
     ending: () => band.ending(ctx.currentTime),
     close() {
