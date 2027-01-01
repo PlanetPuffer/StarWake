@@ -117,7 +117,7 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { LAST_BLAST, SMALL, createPlates, createTurns, plateAt, throughPlate } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
-import { SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, stepAttacks as stepSalvos } from './destroyercompact.js';
+import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, stepAttacks as stepSalvos } from './destroyercompact.js';
 import { createSmallGuns, stepSmallGuns } from './smallguns.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createCityTraffic } from './citytraffic.js';
@@ -7591,7 +7591,7 @@ const at = new Vector3(), turn = new Quaternion();
       return o !== null;
     },
     comes: (ship) => sim.ordnance.comesFrom(ship.id),
-    lifts: (ship, at, lasts) => emit({ type: 'destroyerHatches', id: ship.id, friendly: ship.friendly, pos: at.clone(), lasts }),
+    lifts: (ship, attack, at, lasts) => emit({ type: 'destroyerHatches', attack, id: ship.id, friendly: ship.friendly, pos: at.clone(), lasts }),
     room: (n) => sim.ordnance.max - sim.ordnance.activeCount >= n,
     /** Whom `ship`'s salvo may go for within `range`, into `out`: whom it is after first. Gives your place among them, or -1. */
     marks(ship, range, out) {
@@ -7607,6 +7607,15 @@ const at = new Vector3(), turn = new Quaternion();
         kind: 'missile', pos, vel, via, speed, turnRate, life, steers, leap, damage: damage * damageScale(ship), target: prey, targetId: prey.id,
         owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
       });
+    },
+    pierces(ship, steers, pos, vel, via) {
+      const prey = preyShip(ship, sim), { speed, turnRate, skin, life, damage } = BREACH;
+      const o = prey?.alive ? sim.ordnance.spawn({
+        kind: 'missile', pierce: true, pos, vel, via, speed, turnRate, skin, life, steers, damage: damage * damageScale(ship),
+        target: prey, targetId: prey.id, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
+      }) : null;
+      if (o) emit({ type: 'missile', pierce: true, pos: o.pos.clone(), mouths: [o.pos.clone()], count: 1, homing: true, owner: 'enemy', friendly: ship.friendly });
+      return o !== null;
     },
     sent: (ship) => emit({ type: 'missile', pos: ship.flight.position.clone(), mouths: SALVO.hatches.map((h) => hullPoint(ship, _hatch.fromArray(h), new Vector3())), count: SALVO.hatches.length, homing: true, owner: 'enemy', friendly: ship.friendly }),
   };
@@ -14035,7 +14044,7 @@ const at = new Vector3(), turn = new Quaternion();
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, keeper = keeperIn(e); // its own hit lands first, unboosted by its breach
     const stopped = e.role === 'warden' && ploughStops(e, o.vel); // a plough takes the breach and the stripping too
     if ((chain && !stopped) || (starFight && e === player && factor > 0)) stripShield(bodyOf(e)); // (the Starwake's, on you)
-    heavily(() => hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source, 1, false, o.vel));
+    heavily(() => hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source, 1, o.pierce, o.vel));
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
     if (stopped) return true;
     breachTarget(keeper ?? bodyOf(e), factor, time, at); // a segment's hit breaches its head, a closed part's what kept it so
@@ -14061,6 +14070,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (o.kind === 'blade') return flyBlade(o); // nothing stops a blade
       const stop = fireStop(o.owner, o.side, o.prev, o.pos); // as their bolts do
       if (o.owner !== 'enemy' && (o.kind === 'missile' || o.kind === 'flak' || (o.kind === 'mine' && !(o.arm > 0))) && sim.swarm?.takeShot(o, o.kind === 'missile' ? MISSILE_FUSE : o.fuse)) return;
+      if (o.owner !== 'enemy' && o.kind === 'missile' && meetsPiercer(o)) return;
       if (o.kind === 'mine') {
         if (stop) { // it comes to rest on what stops it
           offSkin(stop.by, o.pos.copy(o.prev).lerp(o.pos, stop.t));
@@ -14117,6 +14127,20 @@ const at = new Vector3(), turn = new Quaternion();
         if (e.alive && e.under && e.flight.position.distanceTo(at) < DIGGER.shaken) heavily(() => hurt(e, o.damage, e.flight.position.clone(), _w.set(0, 1, 0), credit(o.owner), o.damageKind, o.source));
       }
     });
+  }
+
+  /** Whether a missile `o` of your side's met a destroyer's penetrating one in the air this step: it goes off on it, and both are gone. */
+  function meetsPiercer(o) {
+    for (const q of _hostile) {
+      if (!q.active || !q.pierce || !against(q.side) || segmentSphereHit(o.prev, o.pos, q.pos, MISSILE_FUSE + SHOOT_REACH.missile) === null) continue;
+      const at = q.pos.clone();
+      sim.ordnance.shootDown(q);
+      if (goesOff(o, at)) return true;
+      emit({ type: 'ordnanceHit', targetId: null, pos: at });
+      sim.ordnance.kill(o);
+      return true;
+    }
+    return false;
   }
 
   /** Whether `p` is inside a wall of dust. */

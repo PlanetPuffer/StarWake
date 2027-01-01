@@ -65,6 +65,7 @@ export function createOrdnance(max = 160) {
     opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
     leap: null, leaps: 0, way: 0, // a destroyer's missile's one jump along its line (destroyercompact.js SALVO), seconds of it left, and how far off its mark was as it left
     flower: null, aside: new Vector3(), age: 0, flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, since when, and how far it is now
+    pierce: false, // the Compact's destroyer's penetrating missile (destroyercompact.js BREACH): past a shield to the hull
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -92,7 +93,7 @@ export function createOrdnance(max = 160) {
       return;
     }
     s.steers -= dt;
-    if (s.skin > 0 && !s.opens && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+    if (s.skin > 0 && !s.opens && !s.pierce && passed(s, t)) { // turned inside, it flies on; close by, it goes off
       if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
       s.target = null;
       return;
@@ -244,6 +245,7 @@ export function createOrdnance(max = 160) {
       s.age = s.flung = 0;
       s.big = spec.big ?? false;
       s.petal = spec.petal ?? false;
+      s.pierce = spec.pierce ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;

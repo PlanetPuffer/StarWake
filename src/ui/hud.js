@@ -618,7 +618,7 @@ export function missileWarning(incoming) {
   if (incoming.length === 0) return '';
   const count = incoming.length > 1 ? ` ×${incoming.length}` : '';
   const { missile, eta } = incoming[0];
-  return `${missile.kind === 'mine' ? 'MINE' : 'MISSILE'}${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
+  return `${missile.kind === 'mine' ? 'MINE' : missile.pierce ? 'PIERCING MISSILE' : 'MISSILE'}${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
 }
 
 /** How far kit secondary `s`'s hold on the player has come, 0 to 1: a lock's time, or a paint's (ready at 1). */

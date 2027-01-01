@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
-import { SALVO, harmOf, shareOut } from '../src/sim/destroyercompact.js';
+import { BREACH, SALVO, harmOf, shareOut } from '../src/sim/destroyercompact.js';
 import { TURN_GAP } from '../src/sim/destroyer.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
-import { incomingMissiles } from '../src/ui/hud.js';
+import { incomingMissiles, missileWarning } from '../src/ui/hud.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
@@ -18,7 +18,7 @@ function under(off, { held = true, guns = false, options = {} } = {}) {
   const ship = sim.spawnEnemy('destroyercompact', home.clone(), new Quaternion(), { side: 'compact' });
   if (!guns) ship.small.left.fill(Infinity);
   ship.attacks.rest = 0;
-  const s = { sim, me, home, ship, salvo: ship.attacks.salvo, at: home.clone().add(new Vector3(...off)), vel: new Vector3(), lost: 0, events: [], held,
+  const s = { sim, me, home, ship, salvo: ship.attacks.salvo, at: home.clone().add(new Vector3(...off)), vel: new Vector3(), lost: 0, shield: 0, events: [], held,
     air() { const out = []; sim.ordnance.forEachActive((o) => { if (o.source === ship.id && o.kind === 'missile') out.push(o); }); return out; },
     step(seconds, each = () => {}, keys = {}) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -27,7 +27,7 @@ function under(off, { held = true, guns = false, options = {} } = {}) {
         const speed = s.vel.length();
         if (speed > 0) me.flight.quaternion.setFromUnitVectors(AHEAD, way.copy(s.vel).divideScalar(speed));
         me.flight.throttle = (speed - 8) / 52;
-        me.dmg.hull = me.dmg.hullMax; me.dmg.shield = 0;
+        me.dmg.hull = me.dmg.hullMax; me.dmg.shield = s.shield;
         if (ship.alive && s.held) { ship.flight.position.copy(home); ship.flight.quaternion.identity(); ship.flight.velocity.set(0, 0, 0); }
         sim.step(DT, controls(sim, keys));
         s.lost += me.dmg.hullMax - me.dmg.hull;
@@ -184,6 +184,82 @@ test('two of a side fire by turns, and it rests between its salvos', () => {
   });
   assert.ok(starts.length >= 2 && new Set(starts.map(([id]) => id)).size === 2, `${starts}`);
   for (let i = 1; i < starts.length; i++) assert.ok(starts[i][1] - starts[i - 1][1] >= TURN_GAP);
+});
+/** The attacks it starts in `seconds`, by name. */
+function starts(s, seconds) {
+  const out = [];
+  s.step(seconds, () => { for (const e of s.events.splice(0)) if (e.type === 'destroyerHatches') out.push(e.attack); });
+  return out;
+}
+/** One `off` from you that lets its penetrating missile go first; it, in the air. */
+function pierced(off, options) {
+  const s = under(off, options);
+  s.ship.attacks.last = 'salvo';
+  s.until(() => s.air().length);
+  return [s, s.air()[0]];
+}
+test('the penetrating missile goes after each salvo, alone beyond 900, and not beyond 1,600', () => {
+  assert.deepEqual(starts(under(ahead(500)), 45).slice(0, 3), ['salvo', 'breach', 'salvo']);
+  assert.deepEqual([...new Set(starts(under(ahead(1200)), 45))], ['breach']);
+  assert.deepEqual(starts(under(ahead(1680)), 8), []);
+});
+test('the great hatch opens 1.6 s, to any side, then one missile goes up and the warning has its own word', () => {
+  for (const off of [ahead(600), [0, 0, 600], [600, 0, 0]]) {
+    const s = under(off);
+    s.ship.attacks.last = 'salvo';
+    s.until(() => s.ship.attacks.breach.phase === 'lifts', 1);
+    assert.equal(s.events.find((e) => e.type === 'destroyerHatches').lasts, 1.6);
+    assert.ok(Math.abs(s.until(() => s.air().length) - 1.6) < 0.05);
+    const [o, more] = s.air();
+    assert.equal(more, undefined);
+    assert.ok(o.vel.y > 80 && o.target === s.me && o.breachFactor === 0);
+    assert.match(missileWarning(incomingMissiles(s.sim)), /^PIERCING MISSILE/);
+  }
+});
+test('it goes past a full shield: 18 off the hull before scale, and nothing off the shield', () => {
+  const [s] = pierced(ahead(600));
+  s.shield = s.me.dmg.shieldMax;
+  let shield = 0;
+  for (let t = 0; t < 12 && s.air().length; t += DT) s.step(DT, () => { shield += s.shield - s.me.dmg.shield; });
+  assert.ok(Math.abs(s.lost - BREACH.damage * s.sim.difficulty.damage) < 1e-6 && s.lost <= 23, `${s.lost}`);
+  assert.equal(shield, 0);
+});
+test('one shot of 18 brings it down, or three light ones, or a missile of yours that meets it', () => {
+  for (const [damage, needs] of [[18, 1], [8, 3]]) {
+    const [s, o] = pierced(ahead(900)), { serial } = o;
+    s.step(3);
+    let shots = 0;
+    for (; o.active && o.serial === serial && shots < 9; shots++) {
+      const way = o.vel.clone().normalize();
+      s.sim.projectiles.spawn({ pos: o.pos.clone().addScaledVector(way, 60), vel: way.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: s.me.id });
+      s.step(0.15);
+    }
+    assert.equal(shots, needs);
+    assert.equal(s.lost, 0);
+  }
+  const [s, o] = pierced(ahead(900));
+  s.step(3);
+  const way = o.vel.clone().normalize();
+  s.sim.ordnance.spawn({ kind: 'missile', pos: o.pos.clone().addScaledVector(way, 90), vel: way.multiplyScalar(-145), life: 3, damage: 40, owner: 'player', source: s.me.id });
+  s.step(1);
+  assert.equal(s.sim.ordnance.activeCount, 0, 'both are gone');
+});
+test('flares draw it, and its dish shot off it stops turning a second later', () => {
+  const [f, o] = pierced(ahead(600));
+  f.until(() => o.pos.distanceTo(f.me.flight.position) < 150);
+  f.step(DT, undefined, { modules: [true] });
+  f.step(3);
+  assert.ok(!o.active || o.target !== f.me, 'a flare has it');
+  assert.equal(f.lost, 0);
+  const [s, q] = pierced(ahead(900));
+  s.step(2);
+  s.shoot([0, 10, -13], [0, 1, 0], s.ship.dmg.hullMax * 0.3);
+  assert.ok(q.active && q.steers <= 1);
+  s.until(() => q.steers <= 0, 1.2);
+  const way = q.vel.clone();
+  s.vel.set(60, 0, 0);
+  s.step(1);
+  assert.ok(q.vel.distanceTo(way) < 1e-9, 'it flies straight on');
 });
 test("your own side's fires at your foes without waiting for you, and its missiles pass you by", () => {
   const sim = openSpace(arena({}, {}, 5)), me = sim.player, home = me.flight.position.clone();
