@@ -1,6 +1,7 @@
 // What the fight does round you (see the sound design, §4), entries of sounds.js: other ships' fire by its kind, hits by
 // what they land on, blasts and kills, and the warnings. Everyone else's guns are all under 900 Hz, where yours are above
 // it, and all with a rasp. Each warning is one shape and used for nothing else.
+import { SEISMIC } from '../sim/seismic.js';
 import { sing, sungFor } from './tunes.js';
 
 const STEP = 1 / 60; // s; what comes of one step of the game is one sound, however many there were
@@ -158,6 +159,10 @@ export const FIGHT_SOUNDS = Object.freeze({
   killed: { bus: 'hits', takes: 1, sure: true, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },
   /** A boss's tell, or a sniper's aim: as long as the tell. */
   tell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: growl },
+  // A seismic charge's two lamps go out, two dry ticks, and then nothing till its ring.
+  silence: { bus: 'warn', takes: 0, dur: 0.07, duck: 'silence', hold: SEISMIC.hush, play(k, t, out) {
+    for (const wait of [0, 0.03]) k.tone('triangle', 1250, 820, t + wait, 0.02, 0.07, out);
+  } },
   inbound: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, CALLED), 0.6 * sungFor(side, CALLED) + 0.8), duck: 'alarm', play: inbound },
   stand: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, HURRIED), 0.9), duck: 'alarm', play: stand },
   snared: { bus: 'warn', takes: 1, dur: KLAXON + 2 * CALL + 0.04, duck: 'alarm', play: snared },

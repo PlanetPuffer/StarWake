@@ -146,6 +146,7 @@ const warnings = () => [
   twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
+  twice('Warnings', 'A seismic charge goes silent', 'The lamps of a Hegemony destroyer’s charge go out: its ring is 0.35 s away', 'silence'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
   twice('Warnings', 'A blade spinning up', 'An Ironmaw’s launcher feeds a blade into its mouth', 'bladeShriek'),

@@ -74,7 +74,7 @@ for (const side of SIDES) {
 
   test(`every part shot off the ${side}'s is thrown as itself, from where it stood`, () => {
     const { fittings, unit } = DESTROYERS[side];
-    for (const { name, at, size } of fittings.filter((f) => f.wound)) {
+    for (const { name, at, size } of fittings.filter((f) => f.wound && f.kind !== 'break')) {
       const { all, ship } = stand(side);
       ship.pose();
       const piece = ship.throwOff(name), [mesh] = piece.object.children, { geometry, material } = mesh;

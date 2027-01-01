@@ -33,6 +33,7 @@ export const DUCKS = bothMusics({
   big: { music: 0.5, guns: 0.3, hits: 0.4, yours: 0.7, after: 0.6 },      // a capital arriving or breaking up
   held: { music: 0.25, guns: 0.7, hits: 0.7, after: 2.5 },                // Communion's sky opening: what is left is far off
   stilled: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 1.2 }, // its light: nothing but the one chord
+  silence: { music: 0.03, guns: 0.03, hits: 0.03, blasts: 0.03, ships: 0.03, yours: 0.03, after: 0.02 }, // a seismic charge's fuse is out: nothing till its ring
   light: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 0.35 }, // the white of your own jump
 });
 
