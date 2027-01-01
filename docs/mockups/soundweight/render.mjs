@@ -103,17 +103,23 @@ function whole(two) {
   const done = spawnSync('ffmpeg', ['-hide_banner', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], { input: woven(two), maxBuffer: 1e8 });
   return Number(/I:\s+(-[\d.]+) LUFS(?![\s\S]*I:\s)/.exec(String(done.stderr))[1]);
 }
-/** Brought to `aim` LUFS by `meter`, its peaks bent under 0.9: the same for old and new, so that neither wins by being louder. */
+/** Brought to `aim` LUFS by `meter`, its peaks bent under 0.78 (AAC adds some back): the same for old and new, so that neither wins by being louder. */
 function levelled(two, aim, meter) {
   let db = aim - meter(two), x = two;
-  for (let i = 0; i < 4; i++) { x = louder(two, db).map((y) => ceiling(y, 0.9)); const off = aim - meter(x); if (Math.abs(off) < 0.1) break; db += off; }
+  for (let i = 0; i < 4; i++) { x = louder(two, db).map((y) => ceiling(y, 0.78)); const off = aim - meter(x); if (Math.abs(off) < 0.1) break; db += off; }
   return x;
+}
+/** Without what nobody hears at its end: 28 dB under the loudest 20 ms and lower, drawn out over the last 0.12 s. */
+function heard(two) {
+  const n = RATE / 50, level = Array.from({ length: Math.floor(two[0].length / n) }, (_, i) => two.reduce((s, x) => s + x.subarray(i * n, i * n + n).reduce((p, v) => p + v * v, 0), 0)), top = Math.max(...level);
+  const end = Math.min(two[0].length, (level.findLastIndex((v) => v > top * 10 ** -2.8) + 1) * n + RATE * 0.12);
+  return two.map((x) => x.slice(0, end).map((v, i) => v * Math.min(1, (end - i) / (RATE * 0.12))));
 }
 /** The film: a name with OLD, then with NEW, and the fight both ways; 1280x720 for a phone, and its sound by itself. */
 async function film(ask, gains, fights) {
-  const parts = [], HEAD = 0.5, GAP = 0.3; // s of silence before the first of a pair, and after each
-  for (const [id, title] of SAMPLES) for (const which of ['old', 'new']) parts.push({ title, which, head: which === 'old' ? HEAD : 0.15, two: levelled(ears(await ask('sample', id, which, { gains })), -17, loudest) });
-  for (const which of ['old', 'new']) parts.push({ title: 'THE SAME FIGHT', which, head: 0.6, two: levelled(fights[which], -17, whole) });
+  const parts = [], HEAD = 0.3, GAP = 0.06; // s of silence before the first of a pair, and after each
+  for (const [id, title] of SAMPLES) for (const which of ['old', 'new']) parts.push({ title, which, head: which === 'old' ? HEAD : 0.12, two: levelled(heard(ears(await ask('sample', id, which, { gains }))), -17, loudest) });
+  for (const which of ['old', 'new']) parts.push({ title: 'THE SAME FIGHT', which, head: 0.4, two: levelled(fights[which], -17, whole) });
   let long = 0.2;
   for (const p of parts) { p.at = long; p.sound = long + p.head; long = p.sound + p.two[0].length / RATE + GAP; }
   const all = [0, 1].map((e) => { const x = new Float32Array(Math.ceil(long * RATE)); for (const p of parts) x.set(p.two[e], Math.round(p.sound * RATE)); return x; });

@@ -74,7 +74,7 @@ export const HEAVY = {
   } },
   passing: { takes: 3, room: 'open', wet: -12, low: 0.25, air: 0.14, tail: 1, make(r) {
     const s = 1.5, v = 210 * r.about(0.1), miss = 11 * r.about(0.2);
-    return dense(shape(flyby(motor(r, s, 0.3), (t) => Math.hypot(miss, v * (t - 0.62)), 340, 14), (t) => min(1, t / 0.3) * min(1, (s - t) / 0.5)), 0.3, 2.5, 1.5, 0.12);
+    return dense(shape(flyby(motor(r, s, 0.3), (t) => Math.hypot(miss, v * (t - 0.32)), 340, 14), (t) => min(1, t / 0.16) * min(1, (s - t) / 0.5)), 0.3, 2.5, 1.5, 0.12);
   } },
   missileHit: { takes: 4, room: 'open', wet: -8, low: 0.38, air: 0.16, tail: 1.8, make(r) {
     const struck = even(drive(even(ring(0.9, strike(0.0025, r, 0.7), plate(r, 74 * r.about(0.06), { top: 3200, t60: 0.34, most: 60 }))), 2.5));

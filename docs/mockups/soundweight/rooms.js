@@ -1,6 +1,6 @@
 // The three places the heavy sounds are heard in, made and not recorded: an impulse for each ear. Early slaps first, then a
 // long dark end whose high notes go first. Only the tail is wide: what hits you stays in the middle.
-import { blank, count, dice, dies, filter, noise, put, ring, shape, strike, plate, even } from './dsp.js';
+import { blank, dice, dies, filter, noise, put, ring, shape, strike, plate, even } from './dsp.js';
 
 /** A tail in bands, each with its own length, one ear's; `bands`: [hertz, loudness, seconds to die, how slowly it gathers]. */
 function dark(seconds, r, bands) {

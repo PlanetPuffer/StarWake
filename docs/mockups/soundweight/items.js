@@ -42,4 +42,4 @@ export const FIGHT = [
   [15.4, 'greatShot', at(0.9, 0)], [16.3, 'boom', at(0.8, -0.2)], [16.35, 'youHull'],
   [17, 'launch'], [17.6, 'missileHit', at(0.7, 0)], [17.9, 'bigBlast', at(0.9, 0)],
 ].sort((a, b) => a[0] - b[0]);
-export const FIGHT_LONG = 20.5;
+export const FIGHT_LONG = 20;
