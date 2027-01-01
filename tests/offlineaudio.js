@@ -113,7 +113,7 @@ export function createOffline(rate) {
       }
     });
     own.start = (t, offset = 0) => {
-      if (t < 0 || offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`);
+      if (offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`);
       [when, from] = [Math.max(t, ctx.currentTime), offset];
       ctx.starts.push({ name: own.buffer.name, t, offset, late: t < ctx.currentTime });
       live.add(own);
