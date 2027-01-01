@@ -170,6 +170,18 @@ test('what is many shots or a long burst is as many takes, and as long, as the p
   }
 });
 
+test('hits on the hull after a run of them on the shield are the new ones at once', () => {
+  const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer();
+  const shelf = { want() {}, ready: (of) => ({ takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { of: 'tail', duration: 1 }, rapid: false }) };
+  const audio = createAudio(Ctx, { volume: { music: 0, effects: 1, off: false }, every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  for (const t of [1, 1.2, 1.4]) { clock().currentTime = t; audio.hit('shield', null); }
+  clock().currentTime = 1.6;
+  const from = nodes.length;
+  audio.hit('light', null);
+  assert.ok(nodes.slice(from).some((n) => n.buffer?.of === 'hullLight'));
+});
+
 test('a recipe not baked for everyone is asked for the first time a sound wants it, once, before those waiting', () => {
   const { workers, start } = hands(), shelf = createShelf({ start, hands: 1 }), voices = createVoices(null, null, shelf);
   shelf.want(['pulse', 'scatter'], buffers);

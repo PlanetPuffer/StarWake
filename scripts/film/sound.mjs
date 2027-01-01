@@ -15,7 +15,11 @@ export const OFFLINE = (seconds) => `(() => {
   };
   const { setInterval } = window;
   window.setInterval = (fn, ms, ...a) => { if (ms !== 25) return setInterval(fn, ms, ...a); sound.tick = fn; return 0; };
-  sound.baked = async () => { while (starwake.audio.baking?.() > 0) await new Promise((go) => setTimeout(go, 50)); }; // not for a film to open on the plain ones
+  sound.baked = async () => { // not for a film to open on the plain ones
+    for (const end = Date.now() + 60_000; starwake.audio.baking?.() > 0; await new Promise((go) => setTimeout(go, 50))) {
+      if (Date.now() > end) throw new Error(`${starwake.audio.baking()} sounds are still not baked after 60 s`);
+    }
+  };
   sound.render = async (seconds, frame, gain = 0) => {
     const { off } = sound, next = (n) => { sound.tick?.(); return frame(n); };
     await next(0);

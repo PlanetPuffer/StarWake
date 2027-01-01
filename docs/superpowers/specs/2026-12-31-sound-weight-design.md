@@ -1,6 +1,6 @@
 # Heavier weapons, hits and blasts
 
-**A design of 31 December 2026; build 1 of section 8 is built** (see Built, at the end). Builds 2 to 4 are not.
+**A design of 31 December 2026; builds 1 and 2 of section 8 are built** (see Built, at the end). The others are not.
 
 The owner: "Right now all the feels too toy like. Especially the shooting sounds, impact sound. Etc." On hearing twelve of the
 game's sounds beside new ones, and one 20 s fight in both: "Yes they sound a lot better." So the way those were made is approved (*Ruling*).
@@ -160,7 +160,7 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 
 1. Every heavy sound gives way in the warnings' own range: a dip at 1.3 to 2.4 kHz, baked in.
 2. The `warn` duck also turns `yours` down, to 0.55. Today it does not touch your own guns, and they are now the densest thing there.
-3. Tails fall to half under any warning; the blow itself keeps its level.
+3. Tails fall to half under any warning. (Built: what sounds now falls too, to 0.35 on hits and blasts; its tail alone was not enough.)
 
 Not by making the warning louder. One rule for all of them: the missile warning, a boss's tell and a great gun's charge each stand at least 20 dB clear. Measured in the real mix in
 build 1, over nine sets of takes: the missile warning 20.4 to 23.7 dB (middle 21.4; today's 20.4 to 24.2), a boss's tell 26 dB and up, a great gun's
@@ -377,7 +377,7 @@ Build 1, the engine and your guns, with the three electric sounds of section 10.
 Build 2, hits and blasts: the nine recipes of order 2, and everything of its rows in the table.
 
 - `users.js` has an entry for each kind of a sound (`hit.shield`, `hitYou.hull`, `explosion.large`); `userOf` picks it from what the game says. An explosion's place says `what` it was where
-  that is not a ship: a missile, or a great gun's shell (`boom`: the walker's). Great guns' own shots and strikes are build 4's `greatShot`.
+  that is not a ship: a missile, or a great gun's shell (`boom`: the walker's, and a siege gun's in a ground battle). A rocket of a rack that bursts is a missile too. Great guns' own shots and strikes are build 4's `greatShot`.
 - Still plain, as the table asks nothing new for them: hits on living flesh, weak hits, hits on a sealed hull, a breach's arcs, an empty frame blowing. They are short and light on purpose.
 - Differs from the table: a drop on your shield plays `shield`, on your hull `hullHeavy`; a broadside's hit is a run of three heavy takes; a strong hit on a shield is the shield, 1.38 as loud.
   A bigger ship's blast is louder by as much as before (`blastLoud`), not lower: its recipe changes at `BIG`.
@@ -385,15 +385,15 @@ Build 2, hits and blasts: the nine recipes of order 2, and everything of its row
 - **Warnings.** The `warn` duck takes hits and blasts to 0.35 (they were 0.7 and 0.75); your shield going down has its own, `bared` (0.15); a boss's great blow, itself a hit or a blast, keeps the old
   one (`blow`), so as not to turn itself down. Over hits and blasts as thick as the game's own dogfight and fleet battle throw them, in the plain maths of `tests/bakedmix.test.js`, dB:
 
-  | Warning | Dogfight | Fleet battle |
-  |---|---|---|
-  | missile | 23.5 | 20.8 |
-  | missile, urgent | 22.8 | 20.2 |
-  | your shield down | 23.3 | 18.0 |
-  | a lock begun | 16.5 | 7.3 |
-  | a lock all but on | 11.1 | 9.2 |
+  | Warning | Dogfight | as it was | Fleet battle | as it was |
+  |---|---|---|---|---|
+  | missile | 23.5 | 35.8 | 20.8 | 20.6 |
+  | missile, urgent | 22.8 | 27.4 | 20.2 | 21.9 |
+  | your shield down | 23.3 | 42.9 | 18.0 | 24.7 |
+  | a lock begun | 16.5 | 47.8 | 7.3 | 13.5 |
+  | a lock all but on | 11.1 | 13.8 | 9.2 | 14.2 |
 
-  The lock's two thin notes do not reach 20 dB, nor did they over the old sounds in a battle (13.5 and 14.2). Build 6 gives the warnings their own sounds and has to mend it. The game has no sound for a low hull, only the radio.
+  Under the 20 dB of section 5, and further under or newly so: your shield going down in a battle, and both notes of a lock. Build 6 gives the warnings their own sounds and has to mend it. The game has no sound for a low hull, only the radio.
 - **The fleet battle's own 20 seconds through the real mix, old sounds and new:** at most 61 and 74 sources at once, rings and tails among them; the loudest second -17.8 and -17.4 dB; the peak 0.53 of 1 in
   both; the limiter takes off 3.8 and 3.6 dB in the middle of that second. Audio thread 20.7 and 22.2 ms a second (21.3 with build 1 alone), main thread 1.1 and 0.9. So the audio thread does 1.5 ms a second more than the old sounds, over the "no more than today" of section 5.
 - Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.

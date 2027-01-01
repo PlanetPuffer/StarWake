@@ -94,7 +94,10 @@ test('what plays of one that is gone ends with it, and nothing else does', () =>
 });
 
 test('no hit or blast turns its own bus down as far as a warning does', () => {
-  for (const [name, { bus, duck }] of Object.entries(SOUNDS)) if (['hits', 'blasts'].includes(bus)) assert.ok(!['warn', 'bared'].includes(duck), `${name} turns itself down`);
+  for (const [name, { bus, duck }] of Object.entries(SOUNDS)) if (['hits', 'blasts'].includes(bus)) {
+    const kinds = typeof duck === 'function' ? [0, 1, 20, 60, true].map((x) => duck(x)?.kind) : [duck];
+    assert.ok(!kinds.some((kind) => ['warn', 'bared'].includes(kind)), `${name} turns itself down`);
+  }
 });
 
 test('each kind of moment turns down what gives way to it, and that comes back', () => {

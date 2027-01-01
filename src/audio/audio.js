@@ -453,13 +453,13 @@ function buildSound(ctx, every, shelf, yours) {
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, long = lasts(recipe, a, b);
-      const user = userOf(name, a, b), voice = mix.hears(place?.near) ? voices.of(user, t - (own[name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
+      const user = userOf(name, a, b), voice = mix.hears(place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
       const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
       const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
-      if (!place?.theirs) own[name] = t;
+      if (!place?.theirs) own[user ?? name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
       if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
       else recipe.play(kit, t, out, a, b);
