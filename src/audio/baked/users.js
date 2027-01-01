@@ -2,10 +2,12 @@
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
 // long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long.
 // A sound of several kinds has an entry for each, `name.kind` (see `userOf`).
+import { BIG } from '../fight.js';
+
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'scatter', 'rail', 'needle', 'launch']);
+export const ORDER = Object.freeze(['pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -45,6 +47,15 @@ export const USERS = Object.freeze({
   ricochet: use('hullLight', 1.3),
   breach: use('hullHeavy', 1.12),
   broadsideHit: use('hullHeavy', 0.85, 0, { n: 3, gap: 0.155 }), // a volley's shells, one after another
+  closeCall: use('passing'),
+  rogueSlugPasses: use('passing', 0.8), // a great gun's slug
+  'explosion.missile': use('missileHit'),
+  'explosion.small': use('smallBlast'),
+  'explosion.large': use('bigBlast'),
+  'explosion.great': use('boom'),
+  rocket: use('missileHit', 1.15),
+  section: use('bigBlast', 0.95),
+  frameBlows: use('bigBlast', 1.1),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -53,6 +64,8 @@ const KINDS = {
   hit: struck,
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
+  explosion: (size, place, what) => (what ? `explosion.${what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
+  frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
   breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */

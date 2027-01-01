@@ -13682,9 +13682,9 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake } = o;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake, great } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }) });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }), ...(great && { great }) });
     if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     heavily(() => blast(center, radius, damage, owner, damageKind, source, side));
     if (owner === 'enemy' && kind === 'shell') sim.baseFight?.posts.burst(center, source); // (what is dropped on it, not what a raider fires at whoever flies there)

@@ -11,7 +11,8 @@ import { USERS } from '../../src/audio/baked/users.js';
 /** The arguments an entry is measured at, where they are not a weapon's level: one level for them all. */
 const ASKED = {
   'hit.shield': [['shield', null], ['shield', 'strong']], 'hit.light': [['light', null]], 'hit.heavy': [['light', 'strong']],
-  'hitYou.shield': [[true]], 'hitYou.hull': [[false]], 'dropOnYou.shield': [[true]], 'dropOnYou.hull': [[false]], breach: [[0]],
+  'hitYou.shield': [[true]], 'hitYou.hull': [[false]], 'dropOnYou.shield': [[true]], 'dropOnYou.hull': [[false]], breach: [[0]], frameBlows: [[true]],
+  'explosion.missile': [[0.3], [0.8], [2]], 'explosion.small': [[0.2], [0.6], [1.5], [4], [8], [14], [20]], 'explosion.large': [[21], [30], [40], [66]], 'explosion.great': [[1], [1.5], [4]],
 };
 const NEAR = 0.1, NEAR_ALL = 1, root = fileURLToPath(new URL('../../', import.meta.url)), sheet = `${root}src/audio/sheet.js`, args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;

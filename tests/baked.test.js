@@ -125,20 +125,25 @@ const WIRED = {
   hullLight: [['hit', 'light', null], ['hit', 'armoured', null], ['plateHit'], ['dropOnPlate'], ['ricochet']],
   hullHeavy: [['hit', 'light', 'strong'], ['dropOnYou', false], ['plateOff'], ['breach', 0], ['broadsideHit']],
   youHull: [['hitYou', false]],
+  passing: [['closeCall'], ['rogueSlugPasses']],
+  missileHit: [['explosion', 0.8, undefined, 'missile'], ['rocket']],
+  smallBlast: [['explosion', 0.2], ['explosion', 4], ['explosion', 20]],
+  bigBlast: [['explosion', 21], ['explosion', 60], ['section'], ['frameBlows', true]],
+  boom: [['explosion', 4, undefined, 'great']],
 };
-const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1]];
+const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
 
 /** What sound `name` plays with its recipes `ready` or not: the recipes of its takes (a tail has none), and whether any of it is the plain one. */
 function heardOf([name, ...args], ready) {
   const { Ctx, nodes, clock } = fakeContext(), timer = fakeTimer(), asked = [];
-  const shelf = { want: (names) => asked.push(...names), ready: (of) => (ready ? { takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { duration: 1 }, rapid: false } : null) };
+  const shelf = { want: (names) => asked.push(...names), ready: (of) => (ready ? { takes: [0, 1].map(() => ({ of, duration: 0.3 })), tail: { of: 'tail', duration: 1 }, rapid: false } : null) };
   const audio = createAudio(Ctx, { volume: { music: 0, effects: 1, off: false }, every: timer.every, later: timer.later, shelf });
   audio.resume();
   clock().currentTime = 1;
   const from = nodes.length;
   audio[name](...args);
-  const began = nodes.slice(from).filter((n) => n.began !== undefined), baked = began.filter((n) => n.buffer?.duration && !n.loop && n.playbackRate);
-  return { recipes: [...new Set(baked.map((n) => n.buffer.of).filter(Boolean))], plain: began.some((n) => !baked.includes(n)), asked };
+  const began = nodes.slice(from).filter((n) => n.began !== undefined), baked = began.filter((n) => n.buffer?.of);
+  return { recipes: [...new Set(baked.map((n) => n.buffer.of))].filter((of) => of !== 'tail'), plain: began.some((n) => !baked.includes(n)), asked };
 }
 for (const [of, sounds] of Object.entries(WIRED)) test(`${of}: what plays it does once it is baked, and the plain sound before, asking for it`, () => {
   for (const sound of sounds) {
@@ -147,7 +152,7 @@ for (const [of, sounds] of Object.entries(WIRED)) test(`${of}: what plays it doe
     assert.deepEqual([after.recipes, after.plain], [[of], false], `${sound} after`);
   }
 });
-test('a hit on living flesh, a weak or a sealed one, and an arc of a breach stay plain', () => {
+test('a hit on living flesh, a weak or a sealed one, and an arc of a breach and an empty frame stay plain', () => {
   for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
 });
 

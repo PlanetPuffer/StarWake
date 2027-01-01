@@ -9,9 +9,9 @@ import { HEAVY } from '../docs/mockups/soundweight/sounds.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
-import { USERS } from '../src/audio/baked/users.js';
+import { USERS, userOf } from '../src/audio/baked/users.js';
 import { DUCKS } from '../src/audio/mix.js';
-import { at, BAKED_SHEET, levelOf } from '../src/audio/sheet.js';
+import { bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
 const { exp, log, max, min, PI, sin } = Math;
@@ -68,7 +68,7 @@ function fight() {
     const [game, ...args] = PAIRS[name], bus = SOUNDS[game].bus === 'yours' && place?.theirs ? 'guns' : SOUNDS[game].bus;
     if (bus === 'warn') continue;
     const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)], near = place?.near ?? 1;
-    const level = USERS[game] ? at(BAKED_SHEET[game], args[0]) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
+    const user = userOf(game, ...args), level = user && USERS[user] ? bakedLevel(user, ...args) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
     const under = (share) => (v, i) => v * (warned.some(([from, until]) => t + i / RATE >= from && t + i / RATE < until) ? share : 1);
     put(rest, take.map(under(DUCKS.warn[bus] ?? 1)), level * near, t);
     put(rest, full(tail[0]).map(under((DUCKS.warn[bus] ?? 1) / 2)), level * near ** 0.6, t);
@@ -114,4 +114,14 @@ const HITS_APART = 6.5; // dB: the approved samples' nearest two, a heavy hit an
 test('a hit on a shield, a light and a heavy hull, on your own hull, and a near miss are told apart', () => {
   const [[nearest, a, b]] = apart(['shield', 'hullLight', 'hullHeavy', 'youHull', 'passing']);
   assert.ok(nearest >= HITS_APART, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
+});
+
+const AS_LOUD = 1.2; // dB, from the one furthest over to the one furthest under
+/** Each blast beside the plain one, at the smallest it comes at, between, and the greatest. */
+const SIZES = { 'explosion.small': [0.2, 1, 4, 11, 20], 'explosion.large': [21, 40, 66], 'explosion.missile': [0.3, 0.8, 2], 'explosion.great': [1, 1.5, 4] };
+test('a blast grows louder with its size as the plain one does', () => {
+  for (const [user, sizes] of Object.entries(SIZES)) {
+    const offs = sizes.map((size) => 20 * Math.log10(bakedLevel(user, size)) - loudest([plain('explosion', [size])]));
+    assert.ok(max(...offs) - min(...offs) <= AS_LOUD, `${user}: ${offs.map((v) => (v - offs[0]).toFixed(2))} dB`);
+  }
 });
