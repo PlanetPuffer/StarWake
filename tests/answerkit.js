@@ -47,19 +47,30 @@ export function pilot(flies = 'straight', does = null) {
   };
 }
 
+/** Part `name` of it shot off, open as it is, from right by it. */
+export function knock(sim, c, name) {
+  const p = c.parts.find((q) => q.of === name), at = p.flight.position, nose = new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion);
+  const out = at.clone().sub(c.flight.position).projectOnPlane(nose).normalize(), far = p.plate.kind === 'fin' ? 60 : 16;
+  sim.projectiles.spawn({ pos: at.clone().addScaledVector(out, far), vel: out.multiplyScalar(-400).add(c.flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 20 && p.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(p.alive, false, name);
+}
+
 /**
  * One fight of 170 s: every attack on a pilot who `flies` so and answers with `does` (null: with nothing), with `left` of
- * its hull and nothing of it lost, each as [its parts' names, what share of a whole ship it took]. `opens`: as it is met
+ * its hull and its parts `lost` shot off as it first opens, each as [its parts' names, what share of a whole ship it took]. `opens`: as it is met
  * first, in its first stage.
  */
-export function answered({ flies, does = null, left, opens = false, seed, sector = 11, level = null }) {
+export function answered({ flies, does = null, left, opens = false, seed, sector = 11, level = null, lost = [] }) {
   const all = [], ship = level && squadronSim({ level, wing: 0 }).ship, sim = openSpace(arena({}, {}, seed, { ...(ship && { ship }) })), c = sim.callRogueCruiser(sector, opens ? { back: FRESH } : {}), { dmg } = sim.player, whole = dmg.hullMax + dmg.shieldMax, sticks = pilot(flies, does);
+  const off = [...lost];
   let now = null, over = 0;
   sim.invincible = false;
   sim.difficulty = difficulty(sector); // (empty space is no sector, and would hurt them by none's)
   for (let t = 0; t < 170; t += DT) {
     c.dmg.hull = left * c.dmg.hullMax;
     for (const p of c.parts) p.dmg.hull = p.dmg.hullMax;
+    if (c.fly.state === 'glide') for (const name of off.splice(0)) { c.dmg.hull = c.dmg.hullMax; knock(sim, c, name); }
     dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
     sim.step(DT, controls(sim, sticks(sim)));
     sim.drainEvents();

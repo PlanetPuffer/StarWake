@@ -19,8 +19,8 @@ const LAMPS = Object.freeze([0, 2]), STEELS = Object.freeze([1, 3]), GREENS = Ob
 export const LIGHT = Object.freeze({ follow: 1.2, hold: 1.05, burn: 0.55, width: boreOf(0) * UNIT, damage: 6, reach: 900 });
 /** A lamp on a missile fired at it: lit for `light` s, then burnt; one every `every` s, whichever lamp it is, within `reach`, looked for every `look` s. */
 export const SHOOTS_DOWN = Object.freeze({ every: 3, light: 0.4, reach: 600, look: 0.25 });
-/** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still so long that whoever starts to turn a moment late is clear of it at cruising speed, and the lightning runs down it, once. Past `reach` it finds nobody. */
-export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 1.1, burn: 0, width: NOSE_BORE * UNIT, damage: 14, reach: 640, storm: true });
+/** The nose's lightning: the point parts over `parts` s, its thread feels its way, lies still so long that whoever starts to turn a moment late is clear of it at cruising speed, and the lightning runs down it, once. Past `reach` it finds nobody. `joined`: its harm with another attack beside it: as heavy as alone, the two took more than a third of a whole ship together. */
+export const BOLT = Object.freeze({ parts: 0.6, follow: 1.4, hold: 1.1, burn: 0, width: NOSE_BORE * UNIT, damage: 14, joined: 4, reach: 640, storm: true });
 /** A stolen gun of the Hegemony's great shot: its lane follows, lies still, and one slug goes down it at `speed`; the gun's kick throws the ship back at `kick`. The lane itself hurts nobody. */
 export const GREAT = Object.freeze({ follow: 1.9, hold: 0.9, burn: 0, width: boreOf(1) * UNIT, damage: 0, reach: 900, speed: 700, harm: 45, kick: 34, shot: 'slug' });
 /**
@@ -37,7 +37,7 @@ const SHIFTS = Object.freeze([1, -1, 3, -3, 0]);
  * One of them's two great rockets: both muzzles glow for `light` s, then one leaves each, out to either side by `wide` of its way for `out`, and comes in after its
  * mark, `turn` radians a second at most; `skin`: what it takes to shoot one down. `life` s at `speed` is `reach`.
  */
-export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.6, damage: 24, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
+export const ROCKETS = Object.freeze({ light: 0.7, speed: 92, turn: 0.6, damage: 24, joined: 22, skin: 20, life: 7, reach: 640, out: 90, wide: 0.4 });
 /** Which way they part: as nearly flat to the ship as leaves them both clear of it, radians about their way. */
 const TILTS = Object.freeze([0, 1, -1, 2, -2, 3].map((k) => (k * Math.PI) / 6));
 /** The charge's two beams, from its peaks to where they meet ahead of it on its line: seen from its launch, burning from `hold` s on till its run is over or they are no longer clear of it; whoever is in either is hurt `again` so often. It charges one run in `every`. */
@@ -46,8 +46,10 @@ export const BEAM = Object.freeze({ follow: 0, hold: FLIGHT.lights, burn: FLIGHT
 const NEARLY = 0.05;
 /** How long a charge warns: as it shuts, and then as its line is seen. */
 const WARNS = FLIGHT.shuts + FLIGHT.beat + FLIGHT.lights;
-/** The lightning's thread with a charge: it lies till the beams burn, `ASIDE` of where you will be then, on the side you drift to (drifting slower than `DRIFTS`, on the ship's right), and stays there in the world. The charge begins once it is laid, `FEELS` s on. */
-const THREAD = Object.freeze({ ...BOLT, hold: WARNS }), ASIDE = 40, DRIFTS = 5, FEELS = BOLT.parts + BOLT.follow;
+/** The lightning with another attack beside it. */
+const BESIDE = Object.freeze({ ...BOLT, damage: BOLT.joined });
+/** And its thread with a charge: it lies till the beams burn, `ASIDE` of where you will be then, on the side you drift to (drifting slower than `DRIFTS`, on the ship's right), and stays there in the world. The charge begins once it is laid, `FEELS` s on. */
+const THREAD = Object.freeze({ ...BESIDE, hold: WARNS }), ASIDE = 40, DRIFTS = 5, FEELS = BOLT.parts + BOLT.follow;
 /** What it leaves on whoever it hit: `harm` every `beat` s for `time` s; a second hit starts the time again and adds nothing. */
 export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 /**
@@ -55,7 +57,7 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
  * `light` s and laid still for `hold`; then `count` leave the one muzzle, spread, and close again to `wide` across at its mark, `flies` s on (sooner from
  * nearer than `speed` takes that long). `spread`: how much harder they leave to either side than they would to get there straight. `joined`, `third`: a thorn's harm with another attack beside it, and with two: as heavy as alone, they took more than a third of a whole ship together.
  */
-export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, joined: 6, third: 3, radius: 1 });
+export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, joined: 5, third: 3, radius: 1 });
 /** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where it meets them as they turn then (so whoever keeps changing that is missed), `wild` radians off at most. `joined`: a blob's harm with another attack beside it, or the two took up to half a whole ship. */
 export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, joined: 0.35, radius: 0.6, wild: 0.02, look: 0.25 });
 /** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
@@ -115,7 +117,7 @@ export function attacks(io) {
         if (a.t > 0) {
           if (!a.mark.alive || !io.finds(c, a.mark.flight.position)) return false;
           io.aims(c, -1, a.mark.flight.position);
-          if ((a.t -= dt) <= 1e-9) a.lines.push(io.line(c, a, -1, a.lies ? THREAD : BOLT));
+          if ((a.t -= dt) <= 1e-9) a.lines.push(io.line(c, a, -1, a.lies ? THREAD : a.mates > 0 ? BESIDE : BOLT));
           return true;
         }
         if (a.lies && a.lines[0]) io.waits(c, a.lines[0]);
@@ -283,7 +285,7 @@ export function createRogueGuns(world) {
       c.arms.outs.forEach((o, m) => {
         if (!o.free) return;
         const pos = io.muzzle(c, a.gun, to, new Vector3(), m), vel = o.at.clone().sub(pos).setLength(ROCKETS.speed);
-        const shot = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', pos, vel, via: o.at, target: mark, targetId: mark.id, speed: ROCKETS.speed, turnRate: ROCKETS.turn, life: ROCKETS.life, skin: ROCKETS.skin, damage: ROCKETS.damage * sim.difficulty.damage, damageKind: fireKind('hegemony'), source: c.id, side: c.side, clearOf: c });
+        const shot = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', pos, vel, via: o.at, target: mark, targetId: mark.id, speed: ROCKETS.speed, turnRate: ROCKETS.turn, life: ROCKETS.life, skin: ROCKETS.skin, damage: (a.mates > 0 ? ROCKETS.joined : ROCKETS.damage) * sim.difficulty.damage, damageKind: fireKind('hegemony'), source: c.id, side: c.side, clearOf: c });
         if (shot) a.shots.push({ shot, serial: shot.serial });
       });
       a.struck = a.shots.length > 0;
@@ -631,7 +633,7 @@ export function createRogueGuns(world) {
   function ends(c, a) {
     if (a.begun && !a.struck) emit({ type: 'sheath', what: 'stops', attack: a.name, id: c.id, gun: a.gun, pos: c.flight.position.clone(), ...whose(a) });
   }
-  /** Its ship turns to leave by its hull: what `a` has not fired yet is dropped, whatever it is. What burns or flies goes on, and while it does, this is true. */
+  /** Its ship turns to leave by its hull: what `a` has not fired yet is dropped, whatever it is. What its lamps burn and what flies goes on, and while it does, this is true (a charge's beams go out: it turns away). */
   function drops(a) {
     for (let i = 0; i < a.lines.length; i++) dropLines(sim.lines, a.lines[i].ship, a.lines[i]);
     return a.shots ? io.hunts(a) : a.lines.some((l) => sim.lines.includes(l));

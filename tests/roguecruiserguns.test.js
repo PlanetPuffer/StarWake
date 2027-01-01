@@ -8,7 +8,7 @@ import { toLocal } from '../src/sim/boss.js';
 import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
-import { clean, pilot } from './answerkit.js';
+import { clean, knock, pilot } from './answerkit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const V = (...p) => new Vector3(...p);
@@ -16,14 +16,6 @@ const V = (...p) => new Vector3(...p);
 const STEEL = ['gun 2', 'gun 4'];
 /** Hard round to your right, at full speed. */
 const TURNS = (sim) => ({ throttle: 1, aimDir: V(1, 0, 0).applyQuaternion(sim.player.flight.quaternion) });
-/** Part `name` of it shot off, open as it is, from right by it. */
-function knock(sim, c, name) {
-  const p = c.parts.find((q) => q.of === name), at = p.flight.position, nose = V(0, 0, -1).applyQuaternion(c.flight.quaternion);
-  const out = at.clone().sub(c.flight.position).projectOnPlane(nose).normalize(), far = p.plate.kind === 'fin' ? 60 : 16;
-  sim.projectiles.spawn({ pos: at.clone().addScaledVector(out, far), vel: out.multiplyScalar(-400).add(c.flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-  for (let i = 0; i < 20 && p.alive; i++) sim.step(DT, controls(sim));
-  assert.equal(p.alive, false, name);
-}
 /** It gliding open round you in sector `sector` (11: it has all its weapons there), `left` of its hull, `off` shot off it; `each(events, t)` after every step for `s` seconds. */
 function fight({ sector = 11, seed = 5, wing = 0, capital = null, left = 1, off = [], s = 60, extra = {}, each = () => {}, hurt = false, empty = false }) {
   const sim = wing || capital ? squadronSim({ wing, seed, ...(capital && { capital }) }) : arena({}, {}, seed);
