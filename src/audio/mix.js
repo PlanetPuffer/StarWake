@@ -37,7 +37,7 @@ const GONE = 7;
  */
 export const DUCKS = Object.freeze({
   warn: { music: 0.6, guns: 0.5, hits: 0.35, blasts: 0.35, yours: 0.55, dip: 6, after: 0.15 },  // a missile on you, your hull low, a boss's tell
-  lock: { music: 0.7, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 24, q: 3, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight stays near as loud and gives up half an octave, where the lock is (users.js LOCKS)
+  lock: { music: 0.7, guns: 0.7, hits: 0.7, blasts: 0.7, yours: 0.8, dip: 24, q: 3, after: 0.15 }, // an enemy's lock on you: it lasts, so the fight is 3 dB down, up to 5 beside the one narrow piece it gives up, where the lock is (users.js LOCKS)
   blow: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, yours: 0.55, after: 0.25 },  // a boss's great blow, itself a hit or a blast: it does not turn itself far down
   bared: { music: 0.6, guns: 0.5, hits: 0.15, blasts: 0.15, yours: 0.5, dip: 12, after: 0.15 }, // your shield down: once, in the thick of the hits that broke it
   alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold

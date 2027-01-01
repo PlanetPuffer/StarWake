@@ -168,6 +168,10 @@ charge 33 dB and up. The missile warning is a sweep through the dip's own range,
 needle stream, which has no gaps, leaves out all of the dip's range, not half. One pairing is under: an arc burst fired during a missile warning leaves it 12.7 dB clear (an arc gun 15.0; the EMP 24.0, and 23.8 under a tell). They stood higher over today's sounds (the charge by 61 dB), and that is
 not the measure: heavier sounds fill more of the range.
 
+Built, an enemy's lock on you (build 6): it lasts, so the fight is turned down 3 dB and gives up one narrow piece, 24 dB deep, where the lock is strong (1.56 to 2.4 kHz as
+it rises). In the browser's own mix, a dogfight with the lock against the same one without: 2 to 4 dB less below 1 kHz and above 4 kHz, up to 4.9 dB just beside the piece (1 to
+1.3 and 3 to 4 kHz), 7 dB from 1.3 to 3 kHz; all of it back within half a second. The lock stands 20 dB clear, and 14 dB where it begins in a fleet battle.
+
 ## 5. What it costs
 
 | | limit | expected |
