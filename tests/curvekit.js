@@ -444,12 +444,12 @@ const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
  */
 export const DESTROYER_HARM = Object.freeze({ hegemony: 1.13, compact: 1.57 });
 /**
- * How much less work a navy's destroyer is than its hull and shield say: what it takes of him for so much of soak, over what a gunboat, a frigate
- * and its navy's cruiser take, the mean of the three. Measured, all four the same way: one alone, 350 off as the fight begins, the pulse gun, and the whole fight's time with its misses before the first hit, 48 fights each:
- * 3.68 s for 100 of soak to 3.95, 4.49 and 4.52 (the Hegemony's), 3.62 to 3.60, 5.29 and 5.37. Begun 200 or 600 off it is less, 0.66 and 0.70, 0.64 and 0.51 (`--start`).
- * `node tests/tools/destroyerduel.mjs --work 1 --hands average --seeds 48`; tests/destroyersectorfights.test.js holds them to it.
+ * How much less work a navy's destroyer is than its hull and shield say. Set so that the wave it comes in is as much work as the same wave without it, in the mean of sectors 5, 8 and 12
+ * (600 seeds each: 0.323 and 0.265, rounded up). Flown, such a wave is less: 0.56 to 0.84 of the time and 0.51 to 0.82 of the harm (average and good hands, 200 to 400 sectors each; the middle
+ * figures, the spec's build 5). So this is rounded up from all that was flown: one is never taken for cheaper than what it replaces. Duels do not tell it: their figure leans on how far off they begin.
+ * To measure again, as its weight, hull or attacks change: `node tests/tools/destroyersectors.mjs --hands average,good --seeds 200` prints both, the flown wave and the model's. tests/destroyersectorfights.test.js holds the model's.
  */
-export const DESTROYER_WORK = Object.freeze({ destroyerhegemony: 0.85, destroyercompact: 0.76 });
+export const DESTROYER_WORK = Object.freeze({ destroyerhegemony: 0.33, destroyercompact: 0.27 });
 /** The share of its time a gunner's guns fire: all but one breath a round. */
 const GUNNER_FIRES = 1 - GUNNER.breath / (GUNNER.turn * GUNNER.runs + GUNNER.breath);
 /** Seconds a shutter takes to fill, by your fire or its friends' (12 s by theirs alone: tests/bloomflyers.test.js). */

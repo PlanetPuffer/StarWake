@@ -7,6 +7,7 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { isDestroyer } from '../src/sim/destroyer.js';
 import { createSim } from '../src/sim/world.js';
+import { groupCost } from './curvekit.js';
 import { PILOTS } from './destroyerduel.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
@@ -23,6 +24,15 @@ export function sectorSim({ navy, number, seed, destroyers, hands = 'average', g
 }
 /** The waves of it a destroyer comes in. */
 export const wavesWithIt = (sim) => sim.waves.flatMap((groups, w) => (groups.some((g) => isDestroyer(g.role)) ? [w] : []));
+/** What curvekit.js takes the work of the waves a destroyer comes in for, in the sectors of `seeds`: with it, over the same waves without. */
+export function modelWork({ navy, number, seeds }) {
+  const work = (groups) => groups.reduce((n, g) => n + groupCost(g, 'energy').soak, 0), all = [0, 0];
+  for (const seed of seeds) {
+    const [now, was] = [true, false].map((destroyers) => sectorSim({ navy, number, seed, destroyers }));
+    for (const w of wavesWithIt(now)) [now, was].forEach((sim, i) => { all[i] += work(sim.waves[w]); });
+  }
+  return all[0] / all[1];
+}
 
 const VAIN = 8, OFF = 4; // seconds without a mark made on the destroyer it flies at before it flies straight off for so long and comes at it anew
 /**
