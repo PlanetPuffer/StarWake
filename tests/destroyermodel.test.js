@@ -1,0 +1,159 @@
+// The navies' destroyers as drawn (src/gen/shipkit/destroyers.js, src/render/destroyerview.js; docs/superpowers/specs/2026-12-31-destroyers-design.md §7).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { DESTROYERS, MUZZLES, racked } from '../src/gen/shipkit/destroyers.js';
+import { get, peek } from '../src/render/kitbuild.js';
+import { HOW, WHEN } from '../src/gen/warships/fittings.js';
+import { NEAR, createDestroyers } from '../src/render/destroyerview.js';
+
+globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
+
+const SIDES = ['hegemony', 'compact'], V = THREE.Vector3, FAR = new V(0, 0, NEAR + 1), CLOSE = new V(0, 0, NEAR - 1);
+const HELD = { hegemony: ['gun', 'plate-r1', 'plate-l3', 'engine-r', 'engine-l'], compact: ['dish', 'rack-r', 'rack-l', 'engine-r', 'engine-l'] }; // some of what can be shot off
+const drawn = (warship) => get({ warship }, true);
+const triangles = ({ geometry }) => (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+const stand = (side) => {
+  const root = new THREE.Group(), all = createDestroyers(root, new V(0, 0, -1));
+  return { root, all, ship: all.add(side, { position: new V(), quaternion: new THREE.Quaternion() }) };
+};
+
+// (First in the file: nothing has built their shapes yet.)
+test('a destroyer prepared is built a slice at a time, and standing it then builds nothing more', () => {
+  for (const side of SIDES) {
+    const specs = [DESTROYERS[side], DESTROYERS[side].far].map((warship) => ({ warship }));
+    assert.ok(specs.every((spec) => !peek(spec, true)), 'not yet built');
+    const all = createDestroyers(new THREE.Group(), new V(0, 0, -1));
+    let slices = 0;
+    for (const _ of all.prepare(side)) slices++;
+    assert.ok(slices > 1, `${slices} slices`);
+    const [near, far] = specs.map((spec) => peek(spec, true)?.geometry);
+    assert.ok(near && far, 'both are built');
+    const ship = all.add(side, { position: new V(), quaternion: new THREE.Quaternion() });
+    assert.equal(ship.hull.geometry, near);
+    ship.near(false);
+    assert.equal(ship.hull.geometry, far);
+    all.dispose();
+  }
+});
+
+for (const side of SIDES) {
+  test(`the ${side}'s: at most 14,000 triangles whole and 6,000 from afar, which moves by the same fittings`, () => {
+    const near = drawn(DESTROYERS[side]), far = drawn(DESTROYERS[side].far);
+    assert.ok(triangles(near) <= 14000, `${triangles(near)} whole`);
+    assert.ok(triangles(far) <= 6000, `${triangles(far)} from afar`);
+    assert.deepEqual(far.parts.map((p) => p.name), near.parts.map((p) => p.name));
+    const dials = (shape) => [...new Set(shape.acts.slice(1).map((a) => a.dial))].sort();
+    assert.deepEqual(dials(far), dials(near));
+    assert.equal(dials(near).length, DESTROYERS[side].fittings.length, 'a fitting nothing is drawn of');
+  });
+
+  test(`the ${side}'s is drawn whole near by and cheap farther off`, () => {
+    const { all, ship } = stand(side), whole = ship.hull.geometry;
+    all.update(0.1, 0, 'high', FAR);
+    assert.notEqual(ship.hull.geometry, whole);
+    all.update(0.1, 0, 'high', CLOSE);
+    assert.equal(ship.hull.geometry, whole);
+    all.dispose();
+  });
+
+  test(`what is shot off the ${side}'s burns, and mended it is there again`, () => {
+    const { all, ship } = stand(side);
+    ship.pose();
+    const shown = () => JSON.stringify(ship.hull.material.userData.u, (k, v) => (v?.isTexture ? null : k === 'uWound' ? v.value.map((w) => w.w) : v)), whole = shown();
+    for (const name of HELD[side]) {
+      ship.hurt(name);
+      assert.notEqual(shown(), whole, `${name} is seen to go`);
+      assert.ok(ship.fittings[name].gone && ship.fires.length > 0, name);
+      ship.mend(name);
+      assert.ok(!ship.fittings[name].gone && ship.fires.length === 0, name);
+      assert.equal(shown(), whole, `${name} stands as it did`);
+    }
+    all.dispose();
+  });
+
+  test(`every part shot off the ${side}'s is thrown as itself, from where it stood`, () => {
+    const { fittings, unit } = DESTROYERS[side];
+    for (const { name, at, size } of fittings.filter((f) => f.wound)) {
+      const { all, ship } = stand(side);
+      ship.pose();
+      const piece = ship.throwOff(name), [mesh] = piece.object.children, { geometry, material } = mesh;
+      assert.ok(ship.fittings[name].gone, name);
+      assert.ok(triangles(mesh) >= 12, `${name}: ${triangles(mesh)} triangles thrown`);
+      // It is drawn: no moving part it is on has come off it.
+      const { part } = geometry.attributes, { uAt } = material.userData.u;
+      for (const v of geometry.index.array) for (let k = part.getX(v); k >= 0; k = uAt.value[k].w) assert.ok(uAt.value[k].w > -1.5, `${name}: the piece thrown is hidden`);
+      const box = geometry.boundingBox, reach = Math.max(...size), stood = box.clone().applyMatrix4(new THREE.Matrix4().makeScale(unit, unit, unit)), long = Math.max(...box.getSize(new V()).toArray()) * unit;
+      assert.ok(stood.distanceToPoint(new V(...at)) <= reach, `${name}: thrown from ${stood.distanceToPoint(new V(...at)).toFixed(0)} off it, its half ${reach.toFixed(0)}`);
+      assert.ok(long >= reach && long <= 3 * reach, `${name}: ${long.toFixed(0)} long, its half ${reach.toFixed(0)}`);
+      piece.dispose();
+      all.dispose();
+    }
+  });
+}
+
+test('a rack shot off takes its lamps with it', () => {
+  const { all, ship } = stand('compact');
+  ship.hurt('rack-r');
+  assert.ok(ship.fittings['cells-r'].gone && !ship.fittings['cells-l'].gone);
+  ship.mend('rack-r');
+  assert.ok(!ship.fittings['cells-r'].gone);
+  all.dispose();
+});
+
+test('each shot has its own way out: a hatch for each of eight missiles, a cell for each of six drones', () => {
+  assert.equal(new Set(MUZZLES.compact.hatches.map(String)).size, 8);
+  assert.equal(new Set(MUZZLES.compact.drones.map(String)).size, 6);
+  const { boundingBox: box } = (() => { const { geometry } = drawn(DESTROYERS.hegemony); geometry.computeBoundingBox(); return geometry; })();
+  assert.ok(MUZZLES.hegemony.gun[2] / DESTROYERS.hegemony.unit < box.min.z + 1 && MUZZLES.hegemony.charge[2] > 0, 'the gun fires at the bow, the charge drops astern');
+});
+
+test('a drone hung in its cell is at most 400 triangles', () => {
+  const alone = drawn({ ...DESTROYERS.compact, fittings: [], draw: racked });
+  assert.ok(triangles(alone) > 0 && triangles(alone) <= 400, `${triangles(alone)}`);
+});
+
+test('the navies wear their own colours', () => {
+  assert.equal(DESTROYERS.hegemony.look.paints.accent, 0xf07818);
+  assert.equal(DESTROYERS.compact.look.paints.accent, 0x2d7fd6);
+});
+
+/** The hull (no wreckage) as a mesh, as it stands when fitting `fired` has opened and what it fires has left: posed as the shader poses it (render/warship.js), all else at rest. */
+const firing = (side, fired) => {
+  const { geometry } = drawn(DESTROYERS[side]), { position, act, way, hinge } = geometry.attributes, index = geometry.index?.array, kept = [];
+  const open = DESTROYERS[side].fittings.findIndex((f) => f.name === fired), p = new V(), at = new V(), along = new V();
+  for (let i = 0; i < (index?.length ?? position.count); i += 3) {
+    const corners = [0, 1, 2].map((c) => (index ? index[i + c] : i + c)), first = corners[0], mine = act.getX(first) === open;
+    if (act.getY(first) === WHEN.gone || (mine && act.getZ(first) === HOW.round)) continue;
+    for (const v of corners) {
+      p.fromBufferAttribute(position, v);
+      if (mine && act.getZ(v) === HOW.slide) p.add(along.fromBufferAttribute(way, v));
+      if (mine && act.getZ(v) === HOW.turn) p.sub(at.fromBufferAttribute(hinge, v)).applyAxisAngle(along.fromBufferAttribute(way, v), way.getW(v)).add(at);
+      kept.push(...p);
+    }
+  }
+  const hull = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
+  return new THREE.Mesh(hull, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+};
+
+test('every muzzle and hatch has a clear way out, jaws and lids open: nothing of the hull or what opened stands before it', () => {
+  const { hegemony: h, compact: c } = MUZZLES, AHEAD = [0, 0, -1], UP = [0, 1, 0], CHUTE = [0, -0.42, 1]; // the charges fall aft, down the chute's slope
+  // Each: where it leaves, which way, whose, how far back inside that the way is already looked down, and how far off its axis (the girth of what comes).
+  const ways = [
+    ['hegemony', h.gun, AHEAD, 'gun', 4, 0], ['hegemony', h.missile, AHEAD, 'missile', 0, 0], ['hegemony', h.charge, CHUTE, 'charge', 0, 0],
+    ...c.hatches.map((p, i) => ['compact', p, UP, `hatch-${Math.floor(i / 2) + 1}`, 3, 1]), ['compact', c.great, UP, 'great', 8, 2], ['compact', c.dish, AHEAD, 'dish', 0, 0],
+    ...c.drones.map((p, i) => ['compact', p, [i < 3 ? 1 : -1, 0, 0], `rack-${i < 3 ? 'r' : 'l'}`, 0, 0]),
+  ];
+  assert.ok(new THREE.Raycaster(new V(), new V(...UP)).intersectObject(firing('compact', 'great')).length > 0, 'from inside the hull the way is not clear');
+  for (const [side, from, way, fired, back, girth] of ways) {
+    const along = new V(...way).normalize(), hull = firing(side, fired), shut = firing(side, null);
+    let barred = false;
+    for (const [x, z] of girth ? [[0, 0], [girth, 0], [-girth, 0], [0, girth], [0, -girth]] : [[0, 0]]) {
+      const start = new V(...from).add(new V(x, 0, z)).addScaledVector(along, -back).divideScalar(DESTROYERS[side].unit); // the drawing's units, as the hull's are
+      const ray = new THREE.Raycaster(start, along), hit = ray.intersectObject(hull);
+      assert.equal(hit.length, 0, `${side} ${fired} at ${from.map(Math.round)}: hull ${hit[0]?.distance.toFixed(2)} ahead`);
+      barred ||= ray.intersectObject(shut).length > 0;
+    }
+    if (/^(hatch|great)/.test(fired)) assert.ok(barred, `${fired}: shut, it is in the way`);
+  }
+});
