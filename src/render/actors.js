@@ -722,7 +722,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
     return mesh;
   }
   /** Whether `ship` is a navy's destroyer: drawn by destroyerview.js. */
-  const isDestroyer = (ship) => ship.role === 'destroyerhegemony';
+  const isDestroyer = (ship) => ship.role === 'destroyerhegemony' || ship.role === 'destroyercompact';
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {

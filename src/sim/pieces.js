@@ -22,6 +22,7 @@ export const PIECES = Object.freeze({
   frigate: { mid: 4.5, body: [[0, 0, 0, 0.6, 0.5, 4]], list: [
     { name: 'pod', side: 1, at: [1.8, 0, 0.6], ...RACK }, { name: 'pod-left', side: -1, at: [-1.8, 0, 0.6], ...RACK }] },
   destroyerhegemony: { mid: REACH, body: COVERS.hegemony, list: PARTS.hegemony, limps: destroyerLimps },
+  destroyercompact: { mid: REACH, body: COVERS.compact, list: PARTS.compact, limps: destroyerLimps },
 });
 /** What a ship keeps of its turn with an engine gone, and of its speed with them all. */
 const LIMP = Object.freeze({ turn: 0.5, adrift: 0.35 });

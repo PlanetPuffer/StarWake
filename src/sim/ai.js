@@ -13,6 +13,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { DESTROYERS } from './destroyer.js';
+import { flyCompact } from './destroyercompact.js';
 import { flyHegemony } from './destroyerhegemony.js';
 import { FORT } from '../gen/fortplan.js';
 import { REACHES as BARGE_REACHES, UNIT as BARGE_UNIT } from '../gen/warships/bargelayout.js';
@@ -202,6 +203,7 @@ export const ROLE_STATS = {
   },
   // The Hegemony's destroyer (destroyer.js): its plates and what is shot off it are there and in pieces.js, its flight in destroyerhegemony.js.
   destroyerhegemony: { class: 'armoured', big: true, hull: DESTROYERS.hegemony.hull, shield: DESTROYERS.hegemony.shield, fireInterval: Infinity, hovers: true, holds: true, untaken: true, flight: DESTROYERS.hegemony.flight }, // (holds: a body's pull would stall a hull that follows its nose so late; untaken: the Bloom takes none, nor wakes its wreck)
+  destroyercompact: { class: 'armoured', big: true, hull: DESTROYERS.compact.hull, shield: DESTROYERS.compact.shield, fireInterval: Infinity, hovers: true, holds: true, untaken: true, flight: DESTROYERS.compact.flight }, // (its attacks: destroyercompact.js)
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
@@ -845,12 +847,12 @@ const _near = [];
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), else its role's bolt, else an enemy bolt's. */
 const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
 
-/** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
-export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
+/** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter; `leap`: how much of its way a jump will save it. */
+export function leadTarget(shooterPos, targetPos, targetVel, speed, out, leap = 0) {
   const dx = targetPos.x - shooterPos.x, dy = targetPos.y - shooterPos.y, dz = targetPos.z - shooterPos.z;
   const a = targetVel.lengthSq() - speed * speed;
-  const b = 2 * (dx * targetVel.x + dy * targetVel.y + dz * targetVel.z);
-  const c = dx * dx + dy * dy + dz * dz;
+  const b = 2 * (dx * targetVel.x + dy * targetVel.y + dz * targetVel.z) - 2 * speed * leap;
+  const c = dx * dx + dy * dy + dz * dz - leap * leap;
   let t;
   if (Math.abs(a) < 1e-9) {
     if (Math.abs(b) < 1e-12) return null;
@@ -1096,7 +1098,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'destroyerhegemony', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'destroyerhegemony', 'destroyercompact', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -2993,6 +2995,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
+  destroyercompact: (ship, sim) => flyCompact(ship, sim, HELM, quarry(ship, sim)),
   destroyerhegemony: (ship, sim, dt) => flyHegemony(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,

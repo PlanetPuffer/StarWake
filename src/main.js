@@ -936,6 +936,7 @@ function route(ev, cleared, arrivals) {
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
     case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
     case 'destroyerCharge': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // (stand-ins, till its own sounds are made)
+    case 'destroyerHatches':
     case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
     case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
     case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
@@ -1855,14 +1856,14 @@ function rogueCruiserComes() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
-/** Debug: a Hegemony destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
-function callDestroyer() {
+/** Debug: `side`'s destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer(side) {
   const p = sim.player, into = view;
   if (!p.alive) return;
   if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
-  view.whenReady('destroyer', () => {
+  view.whenReady(`destroyer${side}`, () => {
     const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
-    sim.warpIn(sim.spawnEnemy('destroyerhegemony', pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side: 'hegemony' }));
+    sim.warpIn(sim.spawnEnemy(`destroyer${side}`, pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side }));
     hud.debug('DESTROYER INBOUND');
   }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
 }
@@ -2303,7 +2304,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
-  destroyer: callDestroyer,
+  destroyer: callDestroyer, // ('hegemony' or 'compact')
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

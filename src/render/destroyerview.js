@@ -10,6 +10,7 @@ import { PLACE } from './warshipview.js';
 import { piecePose } from '../sim/breakup.js';
 import { GREAT_MISSILE } from '../sim/bigmissile.js';
 import { RAILGUN } from '../sim/hegemonyattacks.js';
+import { SALVO } from '../sim/destroyercompact.js';
 import { createSeismicRings } from './seismicring.js';
 import { createSlugLines, firedFor, warnedFor, warning } from './slugline.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
@@ -26,6 +27,8 @@ const WARNS = RAILGUN.follow + RAILGUN.hold;
 const GUN = Object.freeze({ stands: 0.8, shuts: 3.2, cools: 6 });
 /** Its cradle's lamps: s to light, and to go out. */
 const CRADLE = Object.freeze({ lights: 0.25, cools: 1.5 });
+/** Its missiles' hatches, a pair after a pair: s for one pair to lift, and for all to shut. */
+const HATCH = Object.freeze({ names: ['hatch-1', 'hatch-2', 'hatch-3', 'hatch-4'], lifts: SALVO.warns / 4, shuts: 2 });
 const _muzzle = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /** `side`'s destroyer, to stand in the world: a warship (warship.js) whose racks take their lamps along, drawn by its distance from the `eye` its `update` is given. */
@@ -74,6 +77,18 @@ function workCradle(ship, { phase, t }, dt) {
   missile.heat = lights ? Math.min(1, heat + dt / CRADLE.lights) : Math.max(0, heat - dt / CRADLE.cools);
   missile.spent = phase === 'out' ? 1 : 0;
   if (missile.open !== open || missile.heat !== heat || missile.spent !== spent) ship.pose();
+}
+
+/** The hatches of `ship` over `dt`: pair by pair they lift, each missile's head in its own; once those are off they shut. */
+function workHatches(ship, { phase, t }, dt) {
+  let moved = false;
+  for (let i = 0; i < HATCH.names.length; i++) {
+    const h = ship.fittings[HATCH.names[i]], { open, spent } = h;
+    h.open = phase === 'lifts' ? Math.max(0, Math.min(1, (SALVO.warns - t) / HATCH.lifts - i)) : Math.max(0, open - dt / HATCH.shuts);
+    h.spent = phase === 'lifts' ? 0 : 1;
+    moved ||= h.open !== open || h.spent !== spent;
+  }
+  if (moved) ship.pose();
 }
 
 /** The destroyers of a sector under `root`, lit by the star at `sun`: `prepare(side)` makes one's shapes first, a generator that yields between slices; `add(side, flight)` stands one (`flight` its position and quaternion); `update` each frame, `eye` the camera's place. One that fights is `stand(ship)`'s, the mesh the actors place; `off(ship, name)` throws that part of it off, `fell(ship, fall)` breaks it up as the sim's `fall` says (breakup.js). */
@@ -163,8 +178,9 @@ export function createDestroyers(root, sun) {
     stand(of) {
       const ship = view.add(of.side, of.flight), { object, flame, design } = ship;
       for (const p of of.pieces.list) if (p.off) ship.hurt(p.name);
-      for (const p of of.plates) if (p.off) ship.hurt(p.name);
+      for (const p of of.plates ?? []) if (p.off) ship.hurt(p.name);
       fights.set(of.id, ship);
+      ship.salvo = of.attacks?.salvo ?? null;
       ship.lane = of.attacks?.lane ?? null;
       if (ship.lane && !lanes.includes(ship.lane)) lanes.push(ship.lane);
       object.userData = { ...PLACE, setEngines: (l) => flame.userData.set(l * design.look.flame.burn), dispose() { if (fights.delete(of.id)) view.remove(ship); } };
@@ -191,7 +207,7 @@ export function createDestroyers(root, sun) {
       lit(now);
       if (!ships.length) return;
       burning.length = 0;
-      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } s.update(dt, eye); for (const f of s.fires) burning.push(f); }
+      for (const s of ships) { if (s.lane) { workGun(s, s.lane, dt); workChute(s, s.lane.ship.attacks.charge); workCradle(s, s.lane.ship.attacks.cradle, dt); } else if (s.salvo) workHatches(s, s.salvo, dt); s.update(dt, eye); for (const f of s.fires) burning.push(f); }
       fire.sync(burning, time, quality);
     },
     dispose() { clear(); fire?.dispose(); slugs?.dispose(); rings?.dispose(); },

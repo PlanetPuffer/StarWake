@@ -217,11 +217,11 @@ function burnt(k, [x, y, z], w, h, salt) {
 }
 
 /** The Hegemony's: the gun laid high along its back, bare for a third of the ship ahead of it, its blunt muzzle in two blocks; two armoured shoulders lean ahead over it; the one missile lies in a cradle under the barrel; three blast plates cover either side of the waist; the charges come down a chute between the engines. */
-/** Where the Hegemony's breaks as it dies, along it: behind the shoulders, where its waist begins; and what shows there then: burnt decks, either side of the break. */
-const CUT = 1.15;
-const broken = (k) => { for (const s of SIDES) box(k, [3.1, 1.9, 0.06], [0, -0.45, CUT + s * 0.06], 'soot', { cut: 0 }); };
+/** Where each breaks as it dies, along it: the Hegemony's behind the shoulders, where its waist begins, the Compact's between its dish and its missiles; and what shows there then: burnt decks, `[w, h], [x, y]` each, either side of the break. */
+const CUT = { hegemony: 1.15, compact: 0.24 }, DECKS = { hegemony: [[[3.1, 1.9], [0, -0.45]]], compact: [[[5.4, 2.0], [0, -0.3]], [[2.0, 2.2], [4, -0.15]], [[2.0, 2.2], [-4, -0.15]]] };
+const broken = (k, side) => { for (const s of SIDES) for (const [[w, h], [x, y]] of DECKS[side]) box(k, [w, h, 0.06], [x, y, CUT[side] + s * 0.06], 'soot', { cut: 0 }); };
 function* hegemony(k, rig) {
-  rig.act('break', { when: 'gone' }, () => broken(k));
+  rig.act('break', { when: 'gone' }, () => broken(k, 'hegemony'));
   barrel(k, rig, [-3.9, -0.2]);
   breech(k, rig, 0.9, 6.4, 1.6);
   yield;
@@ -442,6 +442,7 @@ function castle(k, z) {
 
 /** The Compact's: a deep body between two side hulls that run forward as the halves of one broad, blunt bow, a slip between them for its drones; the fan radar at the slip's head, folded along the deck; the missiles behind it, then the bridge. */
 function* compact(k, rig) {
+  rig.act('break', { when: 'gone' }, () => broken(k, 'compact'));
   const deck = slab(k, [[-5.6, 1.5, 0.3, 0.9, 0, 0], [-4.6, 2.0, 0.85, 1.3, 0, 0], [0.2, 2.9, 0.9, 1.45, 0, 0], [5.8, 3.0, 0.95, 1.6, 0, 0], [8.4, 2.3, 0.9, 1.3, 0, 0]], { paint: 'patch' });
   armour(k, deck, [-0.1, 6.0], 3, [0.02, 0.96], { rise: 0.06, gap: 0.1, paint: 'body' });
   // The side hulls: square and as broad as they are deep at the bow, out to the racks, in again to the engines.
@@ -493,7 +494,7 @@ const FITTINGS = {
     ...engines(2.5, 0.03, 9.6, [1.2, 1.5], 9.4),
     part('missile', 'bay', [0, -1.1, -3.7], [0, -1, 0], [1.1, 4]),
     part('charge', 'bay', [0, 1.42 - FALL * 4.05, 9.25], ASTERN, [0.9, 0.9]),
-    part('break', 'break', [0, 0, CUT], UP, [2.5, 1.5], [12, 24, 110], [0, 2.6, -1.5]),
+    part('break', 'break', [0, 0, CUT.hegemony], UP, [2.5, 1.5], [12, 24, 110], [0, 2.6, -1.5]),
   ],
   compact: [
     part('dish', 'dish', [0, 2.2, -2.8], UP, [2.4, 1.6], [10, 24, 80], [0, 1.9, -4.1]),
@@ -502,6 +503,7 @@ const FITTINGS = {
     ...END.map((n, i) => part(`rack-${n}`, 'rack', [SIDES[i] * 5.4, RACK_Y, BERTHS[1]], RIGHT[i], [3.2, 1.1], [13, 26, 80], [SIDES[i] * 5, RACK_Y, BERTHS[1]], 1)),
     ...END.map((n, i) => part(`cells-${n}`, 'lamp', [SIDES[i] * 5.6, RACK_Y + 0.9, BERTHS[1]], RIGHT[i], [3, 0.2])),
     ...engines(3.15, 0, 8.7, [1.3, 1.36], 8.2),
+    part('break', 'break', [0, 0, CUT.compact], UP, [5, 1.5], [14, 26, 110], [0, 1.5, 0.1]),
   ],
 };
 /** Where what each fires leaves it, in the world's units: the gun's mouth, the great missile's nose in its cradle and the next charge in the chute's mouth; the Compact's eight hatches (a pair at a time, right then left) and the great one, its racked drones (bow to stern, right then left) and the hub of its dish. */
@@ -515,7 +517,7 @@ export const MUZZLES = Object.freeze({
 /** About as much of its paint given off as its navy's guard ships do. */
 const LIGHT = { hegemony: { paints: HEGEMONY, fill: 0.36, flame: 0xffa040 }, compact: { paints: COMPACT, fill: 0.12, flame: 0x9fd8ff } };
 const stood = (side, name, draw) => ({
-  id: `destroyer ${side}`, name, unit: UNIT, length: 20 * UNIT, fittings: FITTINGS[side], scars: [], soot: [], draw, ...(side === 'hegemony' && { cuts: [CUT * UNIT] }),
+  id: `destroyer ${side}`, name, unit: UNIT, length: 20 * UNIT, fittings: FITTINGS[side], scars: [], soot: [], draw, cuts: [CUT[side] * UNIT],
   look: { ...LIGHT[side], window: 0.8, lamp: 1.4, flame: { color: LIGHT[side].flame, long: 14, radius: 60, burn: 0.45 } },
 });
 /** The two, a navy each. */

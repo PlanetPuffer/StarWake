@@ -4,10 +4,10 @@
 import { FLIGHT_DEFAULTS } from './flight.js';
 
 const flight = (maxSpeed, yawRate) => Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed, minSpeed: 0, pitchRate: yawRate, yawRate, rollRate: 0.5, alignRate: 0.6 });
-/** Each navy's: its hull and shield before the sector's scale, its flight, and the nearest and farthest it holds off its mark. */
+/** Each navy's: its hull and shield before the sector's scale, its flight, and the nearest and farthest it holds off its mark (`blind`: with its dish gone). */
 export const DESTROYERS = Object.freeze({
   hegemony: Object.freeze({ hull: 480, shield: 60, flight: flight(36, 0.32), hold: Object.freeze([350, 600]) }),
-  compact: Object.freeze({ hull: 420, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]) }),
+  compact: Object.freeze({ hull: 420, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]), blind: Object.freeze([300, 500]) }),
 });
 
 /** The boxes each is hit by (centre, half sizes). The Hegemony's: its gun, its bow, its waist, its stern's two houses, the block on the higher one's roof and its low end, and its engines. The Compact's: its bow and its shoulders, its waist, a rack on either flank, the dish folded on its back in two steps, its stern, and its tower in two steps with the mast. */

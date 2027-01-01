@@ -63,6 +63,7 @@ export function createOrdnance(max = 160) {
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
     steers: Infinity, // seconds it still turns after its mark; then it flies straight on
     opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
+    leap: null, leaps: 0, way: 0, // a destroyer's missile's one jump along its line (destroyercompact.js SALVO), seconds of it left, and how far off its mark was as it left
     flower: null, aside: new Vector3(), age: 0, flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, since when, and how far it is now
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
@@ -99,9 +100,27 @@ export function createOrdnance(max = 160) {
     turnFor(s, meets(s, t), dt);
   }
 
-  /** Where `s` makes for to meet `t`, in scratch. */
+  /** Whether `s` is in its jump, which this step moves it by: straight on, and never to nearer its mark than it may. */
+  function leaping(s, dt) {
+    const { at, far, takes, keeps } = s.leap, t = s.target;
+    if (!t || !followable(t) || t.id !== s.targetId) { s.leap = null; return false; }
+    const off = t.flight.position.distanceTo(s.pos);
+    if (s.leaps === 0) {
+      if (s.climb > 0 || off > s.way * at) return false;
+      s.leaps = takes;
+    }
+    const on = Math.min((far / takes) * Math.min(dt, s.leaps), off - keeps);
+    s.leaps -= dt;
+    if (on <= 0 || s.leaps <= 1e-9) s.leap = null; // it jumps once
+    if (on <= 0) return false;
+    s.pos.addScaledVector(s.vel, on / s.speed);
+    return true;
+  }
+
+  /** Where `s` makes for to meet `t`, in scratch: its jump counted in. */
   function meets(s, t) {
-    if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
+    const leap = s.leap ? Math.max(0, Math.min(s.leap.far, s.way * s.leap.at - s.leap.keeps)) * (1 - (s.leap.takes * s.speed) / s.leap.far) : 0; // (what it saves over flying them)
+    if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want, leap)) _want.copy(t.flight.position);
     return _want;
   }
 
@@ -217,6 +236,9 @@ export function createOrdnance(max = 160) {
       s.opens = spec.opens ?? null;
       s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
       s.late = s.opens ? s.life - s.opens.by : 0;
+      s.leap = spec.target ? spec.leap ?? null : null;
+      s.leaps = 0;
+      s.way = s.leap ? spec.target.flight.position.distanceTo(s.pos) : 0;
       s.flower = (spec.aside && spec.flower) ?? null;
       if (s.flower) s.aside.copy(spec.aside);
       s.age = s.flung = 0;
@@ -265,6 +287,7 @@ export function createOrdnance(max = 160) {
         }
         s.prev.copy(s.pos);
         if (s.flower) s.pos.addScaledVector(s.aside, -s.flung); // (it steers from its own way)
+        if (s.leap && leaping(s, dt)) continue;
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade' && (s.out -= dt) <= 0) s.damage = 0; // a blade past its reach tumbles on, harmless
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
@@ -293,6 +316,10 @@ export function createOrdnance(max = 160) {
     comesFrom(source) {
       for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source && s.target !== null) return true;
       return false;
+    },
+    /** Ship `source`'s missiles turn for no more than `seconds` from now (one still on its way up, from there). */
+    blind(source, seconds) {
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source) s.steers = Math.min(s.steers, seconds);
     },
     /** Live slots of `kind` (and of `owner`, when given). */
     countKind(kind, owner) {
