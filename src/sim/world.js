@@ -1515,7 +1515,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     rogueCruiserMet: false, // it is in this sector, standing or lying: the run has met it
-    rogueCruiserEnd: null, // how its meeting here ended: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
+    rogueCruiserEnd: null, // how its meeting here ended, or stands while it is off and far from you: { fled, by: the kind of weapon that hurt it most }, or null (see roguecruiserback.js)
     rogueCruiserDue: planned.flat().find((g) => g.sheath)?.sheath ?? null, // how the rogues' cruiser comes to this sector, 'raid' (with their raid) or 'edge' (dark, from the start), or null; read only
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only

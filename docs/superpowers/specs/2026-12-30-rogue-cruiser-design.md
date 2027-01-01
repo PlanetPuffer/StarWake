@@ -154,7 +154,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
 
 *(Owner, 31 December 2026)* "Let's do: bolt on, cage, skips opening stage, and still runs when below 15%. And yes I like the part on how I'd know."
 
-- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed.
+- **It runs below 15% of its hull, every time,** at 150% too: it stops what it does, shuts, and leaves, 150 fast if it is fresh and 90 if it is worn (section 3). It is gone when it is 2,600 from everyone and has been out of your sight for 2 s, by a warp out you can see if you followed. It has got away as soon as it is 2,600 from you as it leaves, watched or not: from then on it no longer holds its wave, and the sector cleared counts an escape.
 - **To stop it:** finish what is left. Its engines are bare and it flies straight. Two of three engines off, it cannot leave: it opens and fights to the end.
 - **If it leaves,** its parts that you broke are paid, its hull is not.
 - **It is kept between runs.** Only escapes count, not fights you lost. A kill clears it all, and the next one starts new.

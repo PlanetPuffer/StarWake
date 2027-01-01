@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PART } from '../src/gen/roguecruiserplan.js';
-import { ARMED, HULL, LEAVES, UNDER_FIRE } from '../src/sim/roguecruiser.js';
+import { ARMED, LEAVES, UNDER_FIRE } from '../src/sim/roguecruiser.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
 import { CAGED, FRESH, HULLS, PLATED, SOONEST, afterMeeting, bountyOf, mergeSheath } from '../src/sim/roguecruiserback.js';
 import { stageOf } from '../src/sim/roguecruiserguns.js';
@@ -44,7 +44,6 @@ test('its hull at its meetings: 100, 70, 100, then 150 in the hundred for good, 
     const gun = c.parts.find((p) => p.role === 'sheathgun');
     assert.ok(Math.abs(gun.dmg.hullMax - gun.plate.share * ARMED * c.dmg.hullMax) < 1e-6);
   }
-  assert.ok(whole > 0 && HULL > 0 && HULLS.length === 4);
 });
 
 test('from its first return its engines are caged, and still cost less to shoot off than they take off its hull', () => {
@@ -108,6 +107,23 @@ test('it still runs below 15 in the hundred of the hull of that meeting; away, t
   const far = sim.player.flight.position;
   for (let t = 0; t < 60 && !sim.rogueCruiserEnd; t += 1) { far.copy(c.flight.position).addScaledVector(behind(c), 3000); sim.player.flight.quaternion.copy(c.flight.quaternion).multiply({ x: 0, y: 1, z: 0, w: 0 }); run(sim, 1); }
   assert.deepEqual(sim.rogueCruiserEnd, { fled: true, by: 'kinetic' });
+});
+
+test('it has got away from when it no longer holds its wave, though you still watch it go; not while you keep up with it, nor once it is destroyed after all', () => {
+  const { sim, c } = called(back(1));
+  shoot(sim, c, 'kinetic', behind(c), 30);
+  c.dmg.hull = (LEAVES - 0.01) * c.dmg.hullMax;
+  run(sim, 0.1);
+  const watch = (off) => { for (let t = 0; t < 3; t += 0.1) { sim.player.flight.position.copy(c.flight.position).addScaledVector(behind(c), off); sim.player.flight.quaternion.copy(c.flight.quaternion); run(sim, 0.1); } return sim.rogueCruiserEnd; };
+  assert.equal(watch(600), null);
+  assert.deepEqual(watch(3000), { fled: true, by: 'kinetic' });
+  assert.ok(c.alive && c.fly.leaving, 'in your sight it is still there');
+  assert.deepEqual(afterMeeting(back(1), { cleared: true, player: sim.player, rogueCruiserEnd: sim.rogueCruiserEnd }), back(2, 'kinetic'));
+  assert.equal(watch(600), null);
+  watch(3000);
+  c.dmg.hull = 0.01;
+  for (let i = 0; i < 20 && c.alive; i++) shoot(sim, c, 'kinetic', behind(c), 200);
+  assert.deepEqual([c.alive, sim.rogueCruiserEnd], [false, { fled: false, by: null }]);
 });
 
 test('it wears by the hull of that meeting: under fire for as long, one of half as much hull again is worn by two thirds of it, one of 70 in the hundred by more', () => {

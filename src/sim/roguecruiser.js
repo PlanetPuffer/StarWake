@@ -163,7 +163,7 @@ export function createRogueCruisers(world) {
     }
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
     sim.cruisers.push(c);
-    sim.rogueCruiserMet = true;
+    Object.assign(sim, { rogueCruiserMet: true, rogueCruiserEnd: null });
     if (dark) {
       c.fly.engine = 0;
       settle(c);
@@ -280,10 +280,12 @@ export function createRogueCruisers(world) {
       leave(fly);
       emit({ type: 'sheath', what: 'leaves', id: c.id, pos: f.position.clone() });
     } else if (fly.leaving && !able) stay(fly, target, around);
+    const away = fly.leaving && f.position.distanceTo(player.flight.position) >= GONE.off; // it has got away, whether or not you still see it: for its wave (`holds`) and for what it remembers
+    if (away !== !!sim.rogueCruiserEnd) sim.rogueCruiserEnd = away ? { fled: true, by: worstOf(c.hurtBy) } : null;
     if (!fly.leaving) return false;
     const seen = player.alive && forwardOf(player.flight.quaternion, _at).angleTo(_a.subVectors(f.position, player.flight.position)) < GONE.sight;
     c.unseen = seen ? 0 : c.unseen + dt;
-    if (c.unseen < GONE.unseen || f.position.distanceTo(player.flight.position) < GONE.off) return false;
+    if (c.unseen < GONE.unseen || !away) return false;
     for (const w of sim.wing) if (w.alive && f.position.distanceTo(w.flight.position) < GONE.off) return false;
     for (const p of c.parts) if (p.alive) world.withdraw(p);
     c.left = true; // it is out of the sector's lists a step after its parts are
@@ -293,7 +295,6 @@ export function createRogueCruisers(world) {
     c.alive = false;
     sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
     sim.waveCruiser = null;
-    sim.rogueCruiserEnd = { fled: true, by: worstOf(c.hurtBy) };
     emit({ type: 'sheath', what: 'gone', id: c.id, pos: c.flight.position.clone() });
   }
 
@@ -354,11 +355,8 @@ export function createRogueCruisers(world) {
   }
   return {
     stand, down, wake,
-    /** Whether it holds its wave open: it lives, and is not off and far from you already. */
-    holds() {
-      const c = its();
-      return !!c?.alive && !(c.fly.leaving && c.flight.position.distanceTo(sim.player.flight.position) >= GONE.off);
-    },
+    /** Whether it holds its wave open: it lives, and has not got away. */
+    holds: () => !!its()?.alive && !sim.rogueCruiserEnd,
     /** Its part `part` is off, by `by`: what it was for goes with it, and its share of the hull. */
     partDown(c, part, by) {
       const { name, kind, share } = part.plate;
