@@ -1,7 +1,7 @@
 // The calm pieces: their packs in music/, the turns they take (src/audio/turns.js), and their player (src/audio/calm.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
@@ -60,6 +60,38 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('horn'), [swell + 16]);
   await to(30.5 * pack.bar);
   assert.deepEqual(at('bed'), [swell + 18]);
+});
+
+/** A player in bar `at` of a piece when something great is near: what is laid out then, the time each source started at, and the bar's seconds. */
+async function nearAt(at, pack) {
+  const { calm, pack: bloom, starts, to } = await player(), { bar } = pack ?? bloom;
+  calm.play(pack ?? bloom);
+  await to((at - 1.5) * bar);
+  const before = starts.length;
+  calm.near(true);
+  await to((at - 0.5) * bar);
+  return { calm, to, bar, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
+}
+
+test('a swell opens over a bed\'s last bars, whenever it comes', async () => {
+  for (const [at, swell] of [[3, 5], [12, 12]]) {
+    const { laid, to, bar, late } = await nearAt(at), beds = laid.filter(([n]) => n === 'bed').map(([, b]) => b);
+    assert.deepEqual(laid.find(([n]) => n === 'swell'), ['swell', swell]);
+    assert.deepEqual(beds, [0, swell - 11], `near in bar ${at}`);
+    await to((swell + 1.5) * bar);
+    assert.ok(late().includes(at), `the bed's end is heard from bar ${at}: ${late()}`);
+  }
+  const { laid } = await nearAt(11);
+  assert.deepEqual(laid.filter(([n]) => n === 'bed'), [['bed', 0]], 'the bed under it is its own, where it should be');
+});
+
+test('a piece whose tick lies in its bed plays, its horn and its next bed where its own swell has them', async () => {
+  const file = readdirSync(new URL('../music/', import.meta.url)).find((f) => f.startsWith('synth-calm.')), pack = readPack(bytesOf({ file }));
+  assert.ok(!pack.layers.tick);
+  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from;
+  assert.deepEqual(laid.filter(([n]) => n === 'swell' || n === 'horn'), [['swell', 11], ['horn', 11 + from('horn') - from('swell')]]);
+  await to(26.5 * bar);
+  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', 11 + pack.layers.swell.bed]]);
 });
 
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
