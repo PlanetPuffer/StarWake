@@ -2,7 +2,7 @@
 
 /** The calm pieces: each one's pack in `music/`, and how many of the bag's cards are its. */
 export const CALM = Object.freeze([
-  { name: 'bloom-calm', file: 'bloom-calm.ab611b0f.pack', cards: 2 },
+  { name: 'bloom-calm', file: 'bloom-calm.4d0f4a59.pack', cards: 2 },
   { name: 'synth-calm', file: 'synth-calm.a643ee4b.pack', cards: 1 },
   { name: 'piano-calm', file: 'piano-calm.e02cb734.pack', cards: 1 },
   { name: 'title-calm', file: 'title-calm.5b74a01d.pack', cards: 1 },

@@ -30,7 +30,7 @@ if (!isMainThread) {
   const { values, positionals: [name] } = parseArgs({ allowPositionals: true, options: { notes: { type: 'string', default: process.env.STARWAKE_NOTES }, rate: { type: 'string', default: '64' }, work: { type: 'string' } } });
   const score = new URL(`./${name}.mjs`, import.meta.url).href;
   if (!name || !values.notes || !existsSync(fileURLToPath(score))) throw new Error('npm run music <name> -- --notes <folder of recorded notes> (or STARWAKE_NOTES)');
-  const { DESK, FULL, LAYERS, LENGTH, LOUD } = await import(score), { tail } = await import('./hall.mjs');
+  const { DESK, FULL, LAYERS, LENGTH, LOUD, ONCE } = await import(score), { tail } = await import('./hall.mjs');
   const work = values.work ?? mkdtempSync(join(tmpdir(), 'starwake-music-')), length = LENGTH * RATE;
   mkdirSync(work, { recursive: true });
   try {
@@ -60,8 +60,10 @@ if (!isMainThread) {
       busses[layer] = bus;
     }
     // The last stage changes with loudness: one setting for all, by the layer whose loudness is known.
-    let start = 1;
-    for (let pass = 0; pass < 6; pass++) start *= db(LOUD - integrated(glued(busses[FULL], start)));
+    const setting = (loud) => { let start = 1; for (let pass = 0; pass < 6; pass++) start *= db(loud - integrated(glued(busses[FULL], start))); return start; };
+    // A flight that went through it alone first, then again with the battle, is pressed twice: once at the loudness it had alone.
+    if (ONCE !== undefined) { const start = setting(ONCE); for (const layer of Object.keys(busses)) busses[layer] = glued(busses[layer], start); }
+    const start = setting(LOUD);
     for (const [layer, bus] of Object.entries(busses)) {
       const a = Math.round(LAYERS[layer].from * BAR_S * RATE), n = Math.round(LAYERS[layer].bars * BAR_S * RATE);
       layers[layer] = glued(bus, start).map((x) => Float32Array.from({ length: n }, (_, i) => (x[a + i] ?? 0) * Math.min(1, (n - i) / (1.5 * RATE))));
