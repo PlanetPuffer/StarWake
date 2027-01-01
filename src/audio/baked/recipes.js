@@ -150,5 +150,19 @@ export const RECIPES = {
     for (const [at, loud, top] of [[r.in(0.06, 0.1), 0.45, 900], [r.in(0.24, 0.34), 0.35, 600]]) put(x, filter(roll(r, 0.6, top, 90, 0.2, 0.5, 0.05, 9), 'low', 150, 0.7), loud, at);
     return held(x, 0.5);
   } },
+  // Great blows and shots of others' bodies: two blades of a boss or a cage meeting, a lance that tears, and weight come down on the ground.
+  jaws: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make(r) { // both blades rung, the second a moment on the first, and the two ground together as they stop
+    const s = 0.95, f = 88 * r.about(0.05), blade = (k, hard) => even(drive(even(ring(s, strike(hard, r, 0.7), plate(r, f * k, { top: 2300, t60: 0.5, damp: 0.7, most: 60 }))), 3));
+    const ground = groan(r, 0.4, (t) => 70 - 90 * t, plate(r, f * 2.1, { top: 1600, t60: 0.12, most: 30 }), dies(0.3, 0.02));
+    return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
+  } },
+  foeLance: { takes: 3, room: 'open', wet: -9, low: 0.34, air: 0.05, tail: 1.5, make(r) { // your lance torn slower, its top taken off, a longer hull behind it
+    const s = 1, torn = even(times(puff(r, s, 'band', falls(2100, 330, 0.55), 0.6, 0.95, 0.008), boil(s, r, 70, 0.75))), hull = groan(r, s, (t) => 52 - 20 * t, plate(r, 94 * r.about(0.05), { top: 1500, t60: 0.34, most: 40 }));
+    return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 6, spread: 0.014 }), 1], [torn, 0.9], [shape(hull, dies(1, 0.03)), 0.75], [sub(s, 80, 32, 0.34, 0.95), 0.45]), 'low', 2200), 0.28, 3.2, 1.6, 0.12);
+  } },
+  quake: { takes: 3, room: 'open', wet: -8, low: 0.5, air: 0.02, tail: 1.8, make(r) { // the blow, the ground under it rolling away, and nothing small in it
+    const s = 1.5, earth = times(even(filter(noise(s, r), 'low', falls(620, 90, 0.5), 0.8)), boil(s, r, 14, 0.7));
+    return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
+  } },
   ...MESSAGES,
 };

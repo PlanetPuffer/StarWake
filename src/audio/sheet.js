@@ -553,6 +553,23 @@ export const BAKED_SHEET = Object.freeze({
   surgeGoes: 0.715,
   bubbleBursts: 0.687,
   greatStrike: 0.925,
+  raySnaps: 0.829,
+  cageShuts: 0.438,
+  jawsShut: 0.14,
+  clampTakes: 0.338,
+  wallCracks: 0.338,
+  bladeClack: 0.126,
+  droneSnap: 0.125,
+  rayLance: 0.496,
+  rayTight: 0.471,
+  'glassShot.thick': 0.566,
+  'glassShot.thin': 0.289,
+  cannonThrows: 0.406,
+  walkerStamps: 0.839,
+  walkerStep: 0.407,
+  walkerKnee: 0.476,
+  podLands: 0.611,
+  diggerLands: 0.516,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {

@@ -167,22 +167,27 @@ test("a sector's own are asked for before what every sector needs, and once the 
 const inSector = (boss, more = {}) => createSim({ seed: 3, sector: { number: 8, curve: 8, boss, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } });
 const overGround = (biome) => createSim({ seed: 3, surface: { biome, walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } });
 const SECTORS = {
-  'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'broadside', 'boltStrike']],
-  'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'broadside']],
+  'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'broadside', 'walkerStamps', 'boltStrike']],
+  'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'broadside', 'walkerStamps']],
   'a sky fortress over a city': [() => overGround('city'), ['walkerFinds.fort', 'broadside']],
   'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'broadside', 'boltStrike']],
   'a diving warship': [() => sea(), ['broadside']],
-  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside']],
-  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside']],
+  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
+  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside', 'cageShuts', 'walkerStamps']],
   'a fleet battle': [() => battleSector(), ['broadside']],
   'a Storm Fort': [() => inSector('stormfort'), ['zapped', 'boltStrike']],
+  'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance']],
+  'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts']],
+  'a Prism': [() => inSector('prism'), ['rayLance']],
+  'a prison barge': [() => inSector('barge'), ['cageShuts', 'rayLance']],
+  'a drone swarm': [() => inSector('droneswarm'), ['cageShuts', 'rayLance']],
   'a warden': [() => wardenSim().sim, ['wardenLamps']],
   'another boss': [() => inSector('dreadnought'), []],
 };
 test('the game says itself what of a place a sector has, whoever made it', () => {
   for (const [name, [make, sounds]] of Object.entries(SECTORS)) assert.deepEqual(sectorSounds(make()), sounds, name);
   const quiet = { enemies: [], waves: [] };
-  for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['broadside', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['broadside']]])
+  for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['broadside', 'cageShuts', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['broadside']]])
     assert.deepEqual(sectorSounds({ ...quiet, ...due }), sounds);
 });
 
@@ -253,6 +258,9 @@ const WIRED = {
   launch: [['rogueRocketsAway', 3], ['walkerRocket'], ['walkerSends'], ['bulwarkMissile'], ['greatRocket'], ['diverSends']],
   zap: [['boltStrikes', true], ['zapped'], ['ballCrackle'], ['chainRuns'], ['rogueShock']],
   lightning: [['boltStrikes', false], ['rogueBoltStrikes'], ['arcStrikes'], ['thunderClaps'], ['boltStrike'], ['surgeGoes'], ['bubbleBursts'], ['greatStrike']],
+  jaws: [['raySnaps'], ['cageShuts'], ['jawsShut'], ['clampTakes'], ['wallCracks'], ['bladeClack'], ['droneSnap']],
+  foeLance: [['rayLance'], ['rayTight'], ['glassShot', true], ['glassShot', false], ['cannonThrows']],
+  quake: [['walkerStamps'], ['walkerStep'], ['walkerKnee'], ['podLands'], ['diggerLands']],
 };
 const PLAIN = [['foe', 'explosive'], ['foe', 'acid'], ['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
 
@@ -414,6 +422,9 @@ const HITS = {
   foeCannon: ['12dea16a5155', 'f170949de4a2', '778f9b169120', '15028120ca23', '82eef4c19b7e', '4b7f2ecb9c88'],
   zap: ['37ea6d196763', '93df976f0a12', '30c2026da075', '6d31716b86c9', 'a179dda967e3', '3911911e5061'],
   lightning: ['002d0974abcd', 'b16b551fbb91', 'bf47eca9cf99', '1e4607119601', '79303221f4b5'],
+  jaws: ['5c363893ab38', '82fd7a5684b2', '25fca240113b', '858aa621c886', 'b9f6d70c00df'],
+  foeLance: ['e5b56d478578', '5e6ba290e514', '79e9c57796cf', '4a0150d05190', '72cf2f722222'],
+  quake: ['b126897a8558', '48f7fafedc9b', '3c7ed72a3c3e', '620796fdf9c7', '748603dc3311'],
 };
 
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {

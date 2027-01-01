@@ -126,6 +126,23 @@ export const USERS = Object.freeze({
   surgeGoes: use('lightning', 0.78),
   bubbleBursts: use('lightning', 0.74),
   greatStrike: use('lightning', 0.62),
+  raySnaps: use('jaws'), // great blades, lances and weight from here
+  cageShuts: use('jaws', 0.86),
+  jawsShut: use('jaws', 0.94, 0, { n: 2, gap: 0.08, hold: 0.9 }),
+  clampTakes: use('jaws', 1.3, 0, { n: 1, gap: 0, hold: 0.26 }),
+  wallCracks: use('jaws', 1.1, 0, { n: 1, gap: 0, hold: 0.2 }),
+  bladeClack: use('jaws', 1.45, 0, { n: 1, gap: 0, hold: 0.13 }),
+  droneSnap: use('jaws', 1.9, 0, { n: 1, gap: 0, hold: 0.06 }),
+  rayLance: use('foeLance'),
+  rayTight: use('foeLance', 0.9, 0, { n: 1, gap: 0, hold: 0.8 }),
+  'glassShot.thick': use('foeLance', 0.95, 0, { n: 1, gap: 0, hold: 0.8 }),
+  'glassShot.thin': use('foeLance', 1.05, 0, { n: 1, gap: 0, hold: 0.36 }),
+  cannonThrows: use('foeLance', 0.84, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerStamps: use('quake'),
+  walkerStep: use('quake', 1.15, 0, { n: 1, gap: 0, hold: 0.8 }),
+  walkerKnee: use('quake', 0.94, 0, { n: 2, gap: 0.55 }), // it gives, and its weight comes down
+  podLands: use('quake', 0.88),
+  diggerLands: use('quake', 1.25, 0, { n: 2, gap: 0.3, hold: 0.3, fall: 0.7 }), // and bounces
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -140,6 +157,7 @@ const KINDS = {
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
   boltStrikes: (small) => (small ? 'boltStrikes.small' : 'boltStrikes.great'),
+  glassShot: (thick) => (thick ? 'glassShot.thick' : 'glassShot.thin'),
   explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
   frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
   breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
@@ -150,7 +168,7 @@ export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
  * The entries of `USERS` that only some sectors can play, so made ahead there and let go after: of what `sim` was made with, the recording you are sent for, the siren
  * of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps; the great guns of a
  * capital, a cruiser, a walker, a diving warship, a sky fortress, and the Bloom's strikers and shutters; lightning, small and great, of a Storm Fort, the rogues' cruiser, an arc
- * gun and a gas giant's sky. One entry is enough for its recipe.
+ * gun and a gas giant's sky; the blades of a boss, a cruiser's skin and a satellite's jaws; a boss's lance; and the ground under a walker and the Bloom's landings. One entry is enough for its recipe.
  */
 export const sectorSounds = ({ voyage, baseFight, front, walker, fort, diver, enemies, waves, cruiserDue, rogueCruiserDue, bossDue, hazards }) => {
   const storm = bossDue === 'stormfort' || rogueCruiserDue;
@@ -158,6 +176,8 @@ export const sectorSounds = ({ voyage, baseFight, front, walker, fort, diver, en
     voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
     enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
     (baseFight || walker || fort || diver || cruiserDue || rogueCruiserDue || bossDue === 'carrier' || waves.flat().some(({ role }) => role === 'striker' || role === 'shutter')) && 'broadside',
+    (baseFight || rogueCruiserDue || ['devilfish', 'droneswarm', 'ironmaw', 'barge'].includes(bossDue)) && 'cageShuts',
+    ['devilfish', 'droneswarm', 'prism', 'barge'].includes(bossDue) && 'rayLance', (baseFight || walker) && 'walkerStamps',
     storm && 'zapped', (storm || front || hazards?.kind === 'lightning') && 'boltStrike',
   ].filter(Boolean);
 };

@@ -29,6 +29,7 @@ const YOURS = {
   foeBolt: [['blaster', 'twinShot', 'turretShot'], ['octave']], // the approved sample: told apart by its pitch, not by being lower
   foeSlug: [['massdriver', 'ricochetFire'], ['low', 'dull', 'short']],
   foeCannon: [['massdriver', 'flak'], ['low', 'dull']], // a ship's gun: longer than a fighter's
+  foeLance: [['beam', 'beamsurge', 'rail'], ['low', 'dull']],
   launch: [['seeker', 'penetrator'], ['low', 'dull']], // yours slowed down, so longer, though let go sooner
 };
 const THEIRS = Object.keys(USERS).slice(Object.keys(USERS).indexOf('foe.energy'));
@@ -47,6 +48,8 @@ for (const [recipe, [yours, rules]] of Object.entries(YOURS)) test(`${recipe}: b
 
 /** Weapons by their names: what is fired, launched, thrown, dropped or strikes. These are not, though named so: a digger thrown out of its hole, a cable thrown to a wreck. */
 const WEAPON = /(Shot|Guns?|Cannon|Missile|Rockets?|RocketsAway|RocketBurns|Fires|Hit|Strikes?|Thrown|Throws|Sends|Flares|Clack|Volley|Burns?|Bursts?|Blast|railsRun)$/, NOT = ['diggerThrown', 'lineThrown'];
+/** …and these are blows that no weapon deals: a satellite's jaws mended, a walker's foot set down, a digger landing. */
+const MOVES = ['jawsShut', 'walkerStep', 'diggerLands'];
 test('every weapon is on a bus that gives way to a warning, and gives up its narrow piece to a lock', () => {
   const on = (bus) => Object.keys(SOUNDS).filter((name) => SOUNDS[name].bus === bus && !NOT.includes(name) && WEAPON.test(name));
   for (const bus of ['ships', 'dock', 'music']) assert.deepEqual(on(bus), [], `weapons on ${bus}`); // `warn` holds what tells of a weapon
@@ -54,5 +57,5 @@ test('every weapon is on a bus that gives way to a warning, and gives up its nar
     assert.ok(DIP.buses.includes(bus) && on(bus).length > 0, bus);
     for (const duck of ['warn', 'lock', 'bared']) assert.ok(DUCKS[duck][bus] < 1, `${bus} under ${duck}`);
   }
-  for (const user of THEIRS) assert.ok([...DIP.buses, 'warn'].includes(SOUNDS[soundOf(user)].bus), user); // a ball's crackle warns
+  for (const user of THEIRS.filter((name) => !MOVES.includes(name))) assert.ok([...DIP.buses, 'warn'].includes(SOUNDS[soundOf(user)].bus), user); // a ball's crackle warns
 });
