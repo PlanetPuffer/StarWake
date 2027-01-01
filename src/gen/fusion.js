@@ -1,8 +1,51 @@
-// A fusion's look (the creature expansion, §1; see sim/fusion.js): its host side's build of its role, every part kept so
-// the host is still recognisable, with the Bloom's flesh grown over part of it in lumps, each lump crossed by a glowing
-// vein (the skimmer's aqua, render/ships.js VEIN_COLOR).
+// How a ship looks that the Bloom has (the creature expansion, §1; see sim/fusion.js). A raider it has captured keeps its
+// builder's hull in the Bloom's own paint, laid with shell, one part of it lost and grown again (shipkit/captured.js draws
+// it). Your own ships and your wing, under the Bloom, have its flesh grown over them in lumps, each crossed by a glowing vein.
+import { createRng } from '../core/rng.js';
+import { BLOOM_PAINT, RAIDER_FINISH } from './palettes.js';
 import { part } from './parts.js';
+import { altOf } from './shipkit/raiders.js';
 import { planShip } from './shipplan.js';
+
+const ACID = BLOOM_PAINT.fire, WHOLE = Object.freeze(['none']);
+const each = (compact, hegemony = compact, rogue = compact) => ({ compact, hegemony, rogue });
+/** What a captured raider may have lost, by its role (and its other layout) and who built it: none that a turret stands on or that moves (captured.js lossesOf), not what it works with (a dish, a saw's guard, a shield's frame), none that costs it too many triangles; 'none': there is nothing else. */
+export const LOSSES = Object.freeze({
+  dart: each(['wing', 'back'], ['nose', 'back'], ['nose']),
+  strafer: each(['nose', 'back'], ['nose', 'back'], ['nose']),
+  grazer: each(['nose', 'back'], ['back'], ['nose', 'back']),
+  rammer: each(['back'], ['nose', 'back'], ['nose']),
+  sniper: each(['wing', 'back'], ['wing', 'back'], ['wing']),
+  minelayer: each(['nose'], WHOLE, WHOLE),
+  courier: each(['nose'], ['nose', 'back'], ['nose']),
+  frigate: each(['nose', 'back'], ['nose', 'back'], ['nose']),
+  shielder: each(['back'], ['back'], WHOLE),
+  gunboat: each(['back'], ['back'], WHOLE),
+  'gunboat other': each(['nose']),
+  warden: each(['nose']),
+  pulsedrone: each(['back'], ['back'], WHOLE),
+  scavenger: each(['nose'], ['nose', 'back'], ['nose']),
+  buzzsaw: each(['back'], WHOLE, WHOLE),
+  'buzzsaw other': each(['back'], ['back'], WHOLE),
+  aegis: { compact: ['wing', 'back'] },
+  tether: { hegemony: ['back'] },
+  reaver: { rogue: ['wing', 'back'] },
+});
+/** What `role`'s ship by `side` may have lost, in its other layout if `alt`; null for one that cannot be captured. */
+export const lossesFor = (role, side, alt = false) => LOSSES[alt ? `${role} other` : role]?.[side] ?? null;
+
+/** A captured ship's paint: all its light is acid. Its old bone (`primer`, `iron`, `mark`: captured.js OLD) is a little duller than the shell grown on it. */
+export const CAPTURED_PALETTE = Object.freeze({
+  ...BLOOM_PAINT, ...RAIDER_FINISH, body: 0xd6caa6, patch: 0xe4dabb, accent: 0x6b2c50, metal: 0x8c867c, dark: 0x4e3452, glass: 0x1b1220, soot: 0x0c080e, primer: 0xb5ab92, iron: 0x978c75, mark: 0x5c2a4a, bar: 0x5c2a4a, heat: 0x4e3452, fibre: 0x4e3452, keen: 0xe0d8c2,
+  vein: ACID, fire: 0xb4f04a, lamp: ACID, glow: ACID, engine: ACID,
+});
+
+/** `plan` and `palette` of a ship of look seed `look`, once the Bloom has it: a raider's build (sidekits.js planSideShip) captured, any other (one of your wing's) overgrown in its own paint. */
+export function capture(plan, palette, look) {
+  const lost = lossesFor(plan.role, plan.design?.split('-')[0], altOf(plan.role, plan));
+  if (!lost) return { plan: overgrow(plan, createRng(look).fork('overgrowth')), palette };
+  return { plan: { ...plan, captured: createRng(look).fork('captured').pick(lost) }, palette: { ...CAPTURED_PALETTE } };
+}
 
 /** How many of the hull's parts flesh grows over (fewer on a ship with fewer). */
 export const GROWTHS = Object.freeze([3, 5]);

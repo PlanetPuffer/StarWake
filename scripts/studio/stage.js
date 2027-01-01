@@ -5,6 +5,8 @@ import '../../src/main.js';
 import * as THREE from 'three';
 import { groundLook } from '../../src/render/groundlook.js';
 import { createRng } from '../../src/core/rng.js';
+import { CAPTURED_PALETTE } from '../../src/gen/fusion.js';
+import { altOf } from '../../src/gen/shipkit/raiders.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
 import { DRAWN_RADIUS } from '../../src/gen/shipkit/freighters.js';
@@ -52,6 +54,10 @@ function build(model) {
   }
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
+    if (show.captured) { // as the Bloom has it, that part of it lost
+      const plan = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((seed) => planSideShip(createRng(seed), role, side)).find((p) => altOf(role, p) === (show.alt ?? false));
+      return still(buildShipMesh({ ...plan, captured: show.captured }, CAPTURED_PALETTE, { builder: side, far: false }));
+    }
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
     const paint = role === 'oldguard' ? oldGuardPalette(!show.alt) : sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
     return still(buildShipMesh(plan, paint, { builder: side, far: false }));

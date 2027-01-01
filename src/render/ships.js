@@ -10,6 +10,7 @@ import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { buildMimic } from './geodestone.js';
 import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
 import { BLANCH } from './flesh.js';
+import { CAPTURED_PALETTE } from '../gen/fusion.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { SHELL_TELL } from '../sim/ai.js';
 import { litCount } from '../sim/charge.js';
@@ -295,9 +296,10 @@ export function materialsFor(palette) {
 
 /**
  * The colour of a kitted ship's wingtip strobes: an elite wingman's the ally colour, an enemy elite's or ace's white,
- * and a wingman's the Bloom has fused (built again, see the world's fuseHost) white: it is no longer yours.
+ * and a wingman's the Bloom has fused (built again, see the world's fuseHost) white: it is no longer yours. A captured
+ * ship's (gen/fusion.js) are the Bloom's own fire.
  */
-export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0xffffff);
+export const strobeColor = (ship) => (ship.plan?.captured ? CAPTURED_PALETTE.fire : ship.wing && !ship.fusion ? ALLY_COLOR : 0xffffff);
 
 const CREATURE_SELF = 0.65; // a wild creature's hide gives off this much of its own colour, more than plain flesh, so its markings cost it nothing…
 const OWN_SELF = 0.16;      // …a brood's, pale enough to read by the sector's light, this much
