@@ -124,3 +124,13 @@ test('dying it gives up its turn, hangs together a while, then breaks in two wit
   }
   assert.ok(hurt !== null && hurt > 1.5 && hurt < 3, `hurt at ${hurt}`);
 });
+test('its engines hold it against a body’s pull: beside one it comes in as it would in open space', () => {
+  const run = (pulled) => {
+    const s = facing(1000);
+    if (pulled) s.sim.bodies.push({ pos: s.at.clone().add(new Vector3(0, -1500, -500)), radius: 600, harm: 600 });
+    fly(s, 8);
+    return s.ship.flight.position;
+  };
+  const drift = run(true).distanceTo(run(false));
+  assert.ok(drift < 1, `${drift.toFixed(0)} off its way`);
+});
