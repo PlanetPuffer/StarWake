@@ -1,8 +1,9 @@
 // The stems set against each other, the hall's tail, and the last stage: glue, tape, loudness.
-//   node docs/mockups/musicscale/mix.mjs <folder of stems> <out.wav> [folder whose stems go before the first's]
+//   node docs/mockups/musicscale/mix.mjs <folder of stems> <out.wav> [folder whose stems go before the first's] [--only <group,group of layers.mjs>]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { RATE, biquad, convolve, db } from './dsp.mjs';
 import { tail } from './hall.mjs';
+import { GROUPS } from './layers.mjs';
 import { AT, LENGTH, parts, time } from './score.mjs';
 
 // Each instrument: how loud its loudest stretch is against the drums' (LU), how much goes to the tail (dB), and its lows cut (Hz).
@@ -11,13 +12,23 @@ const DESK = {
   violins: [-6, -6, 200], choir: [-7, -3, 140], pulse: [-11, -14, 55], metal: [-6, -8, 90], air: [-9, -12, 0], tick: [-31, -10, 800], drone: [-23, -12, 0], farHorn: [-25, -2, 120],
 };
 const TARGET = -16, CEILING = db(-1.3);
-const [, , from, to, before] = process.argv, length = LENGTH * RATE;
+const args = process.argv.slice(2), only = args.includes('--only') ? args.splice(args.indexOf('--only'), 2)[1].split(',').flatMap((g) => GROUPS[g]) : null;
+const [from, to, before] = args, length = LENGTH * RATE;
 
 /** Mean square as loudness is measured, every 0.1 s over 0.4 s. */
 function loudness(...ears) {
   const sums = new Float64Array(Math.floor(length / 4800));
   for (const ear of ears) { const a = biquad('shelfHigh', 1680, 0.71, 4), b = biquad('high', 38, 0.5); for (let i = 0; i < length; i++) { const y = b(a(ear[i])); sums[Math.floor(i / 4800)] += y * y / 4800; } }
   return Array.from(sums, (_, i) => (sums[i] + (sums[i + 1] ?? 0) + (sums[i + 2] ?? 0) + (sums[i + 3] ?? 0)) / 4);
+}
+/** Two ears as a WAV of floats. */
+function write(ears) {
+  const pcm = new Float32Array(length * 2);
+  for (let i = 0; i < length; i++) { pcm[2 * i] = ears[0][i]; pcm[2 * i + 1] = ears[1][i]; }
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.byteLength, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(3, 20); head.writeUInt16LE(2, 22);
+  head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 8, 28); head.writeUInt16LE(8, 32); head.writeUInt16LE(32, 34); head.write('data', 36); head.writeUInt32LE(pcm.byteLength, 40);
+  writeFileSync(to, Buffer.concat([head, Buffer.from(pcm.buffer)]));
 }
 const LU = (p) => -0.691 + 10 * Math.log10(p + 1e-12);
 function integrated(ears) {
@@ -30,6 +41,7 @@ const blows = parts().drums.filter(({ kind, v }) => kind === 'great' && v > 0.6)
 const duck = new Float32Array(length).fill(1); // the floor makes way for each great blow
 for (const at of blows) for (let i = 0; i < 0.5 * RATE; i++) { const n = Math.floor(at * RATE) + i - 240; if (n >= 0 && n < length) duck[n] = Math.min(duck[n], 1 - 0.6 * Math.exp(-i / (0.11 * RATE)) * Math.min(1, i / 240)); }
 for (const [name, [loud, far, cut]] of Object.entries(DESK)) {
+  if (only && !only.includes(name)) continue;
   const file = before && existsSync(`${before}/${name}.f32`) ? `${before}/${name}.f32` : `${from}/${name}.f32`, raw = readFileSync(file), all = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
   const [l, r, f] = [0, 1, 2].map((n) => all.slice(n * length, (n + 1) * length));
   const steps = loudness(l, r).sort((a, b) => b - a), g = db(loud - 14 - LU(steps[Math.floor(steps.length * 0.04)]));
@@ -47,7 +59,8 @@ for (let i = 0; i < length; i++) {
   const t = i / RATE, still = t < hush || t >= again ? 1 : Math.exp(-(t - hush) / 0.2);
   for (const e of [0, 1]) bus[e][i] = (bus[e][i] + wet[e][i]) * (t >= hush && t < again ? 0.02 + 0.98 * Math.min(1, still * 1.2) : 1);
 }
-if (process.env.STAGE) for (const e of [0, 1]) console.log('bus', LU(loudness(bus[e]).reduce((a, b) => Math.max(a, b))).toFixed(1));
+
+if (only) { write(bus); process.exit(); }
 
 // Glue: two to one over the loudest, slow to let go. Tape: what is loud is rounded, its top a little softened.
 let start = db(TARGET - integrated(bus)) * 1.1;
@@ -76,11 +89,6 @@ for (let pass = 0; pass < 3; pass++) {
   console.log(`pass ${pass}: ${now.toFixed(2)} LUFS, the limiter at most ${squeezed.toFixed(1)} dB`);
   if (pass < 2) start *= db(TARGET - now);
   else {
-    const pcm = new Float32Array(length * 2);
-    for (let i = 0; i < length; i++) { pcm[2 * i] = ears[0][i]; pcm[2 * i + 1] = ears[1][i]; }
-    const head = Buffer.alloc(44);
-    head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.byteLength, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(3, 20); head.writeUInt16LE(2, 22);
-    head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 8, 28); head.writeUInt16LE(8, 32); head.writeUInt16LE(32, 34); head.write('data', 36); head.writeUInt32LE(pcm.byteLength, 40);
-    writeFileSync(to, Buffer.concat([head, Buffer.from(pcm.buffer)]));
+    write(ears);
   }
 }
