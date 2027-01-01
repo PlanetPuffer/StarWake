@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** builds 1 to 3 of section 10, the fleet battles of build 4 and the ordinary sectors of build 5 are built (see the "Built" sections). Only ordinary sectors bring them in a run; in fleet battles they are still off. Bases, pages and sounds are not finished. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 to 3 of section 10, the fleet battles of build 4 and the ordinary sectors of build 5 are built (see the "Built" sections). They come in ordinary sectors, in fleet battles and with attacks on the base. Their guide pages, own sounds and comms are not made. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -503,7 +503,21 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much. The borders with the Bloom would fail at 10 too.
 
-**The curve bands and the base bands with it on** are being flown.
+**The curve bands do not all hold with it on** (`npm run bands`), and need a ruling. With destroyers taken out of the plans and the same seeds, the two files with the most failures (`curve`, `curvesquad-hegemony-capital`) pass whole, 383 of 383.
+
+- **Borders with the Bloom:** "sector 8: a wall", 8 to 16% up from sector 7 where 8% is the limit. The factors are one figure a navy, set in that navy's own space. In a border with the Bloom the ships it replaces are lighter, so there the same figure makes a boss-less sector 15 to 16% dearer at 8 and 7% at 7; in a navy's own space it is 2 to 3%.
+- **Flying for the Hegemony in a squadron sector with the bastion:** "a boss-less sector's waves less work than its boss sector's", at 12 and 14. Why was not found.
+- **No single pair of figures mends both:** one asks for less and the other for more. What would: the model taking a destroyer for the very ships it replaced, wave by wave. That is the same rule (never cheaper than what it replaces) held in every kind of sector, but it makes the bands say the same with destroyers as without.
+
+**The base bands with it on:** 12 of the 13 files hold. `basebandsspace` fails 2 of its 9:
+
+| An assault in space on a full base, average hand | Band | In the test | 64 fights, sector 8 / 12 | Without, 64 fights |
+|---|---|---|---|---|
+| won | 0.9 | 21 of 24 (0.88) | 97% / 98% | 100% / 100% |
+| fights with a heavy raider | 0.7 | 0.68 | 64% / 65% | 95% / 96% |
+
+- The first is chance. The second is not: the destroyer comes in place of the heavies, and the band does not count it as one.
+- **Four places and not three was tried:** 74% and 72%, but the raiders up fall to 4.0, the band's least, and in a raid, where only 4 may be up, it then waits until every other raider is dead. In 2 of 8 raids flown by someone who stays away it never came. So it stays at three.
 
 **Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
 
