@@ -10030,7 +10030,7 @@ const at = new Vector3(), turn = new Quaternion();
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
   });
   const _markLists = []; // { side, at, ships, wing, freighters, list }
-  /** Whom the small guns of `ship` are for: its side's foes, listed once a step for all that side's guns, drones and dishes (afresh as foesFor's are). One killed since stays in it: ask `alive`. */
+  /** Whom the small guns of `ship`, its drones and its dish are for: its side's foes (see foesOf), no part of a great ship, listed once a step for all that side's. One killed since stays in it: ask `alive`. */
   function smallMarks(ship) {
     const side = firesFor(ship);
     let l = null;
@@ -10038,7 +10038,9 @@ const at = new Vector3(), turn = new Quaternion();
     if (!l) _markLists.push((l = { side, at: -1, ships: 0, wing: 0, freighters: 0, list: [] }));
     if (l.at !== sim.time || l.ships !== sim.enemies.length || l.wing !== sim.wing.length || l.freighters !== sim.freighters.length) {
       l.at = sim.time; l.ships = sim.enemies.length; l.wing = sim.wing.length; l.freighters = sim.freighters.length;
-      foesOf('enemy', side, l.list);
+      let n = foesBefore('enemy', side, l.list, 0);
+      for (const e of sim.enemies) if (!e.mount && enemyFoe('enemy', side, e)) l.list[n++] = e;
+      l.list.length = foesAfter('enemy', l.list, n); // cut, never emptied first (see foesOf)
     }
     return l.list;
   }
@@ -11038,6 +11040,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (ship.ai && 'quarryT' in ship.ai) ship.ai.quarryT = 0;
     if (ship.mind) ship.mind = createMind();
     newFoes(); // whose fire it meets has changed, mid-step too (a rider shot off its host)
+    for (const l of _markLists) l.at = -1;
   }
 
   /**
@@ -12160,7 +12163,6 @@ const at = new Vector3(), turn = new Quaternion();
   /** The step's foes, listed again from the start (see foesFor). */
   function newFoes() {
     _foeLists.length = 0;
-    for (const l of _markLists) l.at = -1; // (smallMarks' too)
     _foesFrom = sim.enemies.length;
     _wingFrom = sim.wing.length;
     _freightersFrom = sim.freighters.length;
