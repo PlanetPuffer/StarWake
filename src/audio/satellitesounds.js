@@ -14,7 +14,7 @@ export const SATELLITE_SOUNDS = Object.freeze({
     k.tone('triangle', 150, 96, t, 0.5, 0.05, out, { a: 0.08 });
     for (const [at, f] of [[0.48, 190], [0.56, 164]]) { k.clang(f, t + at, 0.45, 0.07, out); k.burst(t + at, 0.05, 0.16, 'bandpass', 1500, 700, out, { q: 1.2 }); } } },
   /** The great gun: a long rise, and a deep blow. */
-  greatGun: { bus: 'ships', takes: 0, dur: 3.44, play(k, t, out) {
+  greatGun: { bus: 'guns', takes: 0, dur: 3.44, play(k, t, out) {
     k.tone('sine', 120, 720, t, 0.62, 0.09, out, { a: 0.5 });
     k.burst(t, 0.62, 0.1, 'bandpass', 500, 3200, out, { a: 0.55, q: 0.8 });
     k.tone('thump', 96, 27, t + 0.62, 1.8, 0.62, out, { a: 0.006 });

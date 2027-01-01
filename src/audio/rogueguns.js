@@ -104,7 +104,7 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     k.burst(t + 0.02, 0.28, 0.12, 'lowpass', f * 8, 90, out, { deep: true });
   } },
   /** Its two great rockets leave, or the one it has a way out for: each a heavy shove and a roar tearing away. */
-  rogueRocketsAway: { bus: 'ships', takes: 1, dur: (thrown) => 0.62 + 0.16 * thrown, sure: true, play(k, t, out, thrown) {
+  rogueRocketsAway: { bus: 'guns', takes: 1, dur: (thrown) => 0.62 + 0.16 * thrown, sure: true, play(k, t, out, thrown) {
     for (let i = 0; i < thrown; i++) {
       const at = t + i * 0.16;
       k.tone('thump', 105 - 14 * i, 34, at, 0.3, 0.36, out);
@@ -112,7 +112,7 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     }
   } },
   /** A great rocket burning its way at you, one stretch of it: a rough, fluttering roar. Asked again for as long as one flies. */
-  rogueRocketBurns: { bus: 'ships', takes: 0, dur: 0.5, play(k, t, out) {
+  rogueRocketBurns: { bus: 'guns', takes: 0, dur: 0.5, play(k, t, out) {
     const held = { a: 0.07, rel: 0.26 };
     k.burst(t, 0.24, 0.2, 'lowpass', 760 * k.about(0.15), 520, out, { deep: true, ...held });
     k.burst(t, 0.24, 0.08, 'bandpass', 1500 * k.about(0.15), 1300, out, { q: 1.3, ...held });
@@ -130,7 +130,7 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     for (const [n, v] of [[0.5, 0.08], [1, 0.09], [3, 0.09], [3.035, 0.03]]) k.tone('sine', f * n, f * n, t, seconds, v, out, held);
   } },
   /** The thorns leave it. */
-  rogueThrown: { bus: 'ships', takes: 0, dur: 0.8, play: (k, t, out) => CRESCENT_SOUNDS.thornsThrown.play(stolen(k), t, out) },
+  rogueThrown: { bus: 'guns', takes: 0, dur: 0.8, play: (k, t, out) => CRESCENT_SOUNDS.thornsThrown.play(stolen(k), t, out) },
   /** The lamps burning, `seconds` of them: the Vigil's light on a hull, at the pitch its growl climbed to, searing: one chord, held. One for the pair. */
   rogueLampsBurn: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + LET_GO, play(k, t, out, seconds) {
     const rough = stolen(k), held = { a: 0.03, rel: LET_GO };
