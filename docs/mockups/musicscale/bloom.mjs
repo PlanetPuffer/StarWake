@@ -27,25 +27,26 @@ export function parts() {
   const beats = (from, to, each, v, open) => Array.from({ length: (to - from) * each }, (_, n) => from + n / each).map((b) => { const u = (b - from) / (to - from); return { at: time(b), to: time(b + 0.6 / each), midi: 38 + ((CHORDS.findLast(([x]) => x <= b)[2] + 12) % 12), v: v(u) * (b % 1 ? 0.7 : 1), open: open(u) }; });
   const scraps = SCRAPS.map((s, n) => phrase(s, 0.3 + 0.1 * n, 0.62 + 0.15 * n, { peak: n === 2 ? 1 : 0.5 }));
   const first = phrase(tune(ONE, 62), 0.34, 0.5), second = phrase(tune(TWO, 62), 0.55, 0.8), third = phrase(tune(THREE, 62, 4), 0.85, 1);
+  const level = (notes) => notes.map((n) => { const k = { 69: 0.84, 62: 1.15 }[n.midi] ?? 1; return { ...n, v: n.v * k, w: n.w * k }; }); // their vowel rings on A and hardly on D
   const late = (at, root) => phrase(tune(at, root).filter((_, n) => ![1, 3, 5, 7].includes(n)).map(([b, m], n, all) => [b + 1, m, (all[n + 1]?.[0] ?? at + 15) - b]), 0.4, 0.6);
   return {
     'low.cellos': { held: scraps.map((s) => sliding(s, 0.7)) },
     'low.voices': scraps.map((s) => sliding(s, 0.8)),
-    'lead.voices': [sliding([...first, ...second, ...third], 0.3), sliding(down(third), 0.3)],
+    'lead.voices': [sliding(level([...first, ...second, ...third]), 0.3), sliding(down(third), 0.3)],
     'lead.violins': { held: [sliding(second, 0.22), sliding(phrase(tune(THREE, 74, 4), 0.85, 1), 0.22)] },
     'lead.horns': [second.map((n) => ({ ...n, v: n.v * 0.7, w: n.w * 0.7 })), third],
     'lead.trombones': [down(third)],
     'bed.voices': [
       ...inner(0, S, [45, 50], rises(0.12, 0.4), { touch: 1 }).map((p) => sliding(p, 1)),
-      ...inner(ONE, E, [53, 58, 62], (u) => 0.2 + 0.6 * u, { touch: 1 }).map((p) => sliding(p, 0.45)),
-      ...inner(TWO, E, [50, 70], (u) => 0.3 + 0.5 * u, { touch: 1 }).map((p) => sliding(p, 0.45)), ...inner(THREE, E, [77, 81], rises(0.45, 0.6), { touch: 1 }).map((p) => sliding(p, 0.45)),
+      ...inner(ONE, E, [53, 58, 62], (u) => 0.4 + 0.42 * u, { touch: 1 }).map((p) => sliding(p, 0.45)),
+      ...inner(TWO, E, [50, 70], (u) => 0.45 + 0.37 * u, { touch: 1 }).map((p) => sliding(p, 0.45)), ...inner(THREE, E, [77, 81], rises(0.45, 0.6), { touch: 1 }).map((p) => sliding(p, 0.45)),
     ],
     'shadow.voices': [late(TWO, 74), late(THREE, 74)].map((p) => sliding(p, 0.5)),
-    drone: [{ at: 0, to: time(S), midi: 38, v: 0.35, w: 0.7, open: 190 }, { at: 0, to: time(S), midi: 26, v: 0.3, w: 0.7, open: 240 }],
+    drone: [{ at: 0, to: time(S), midi: 38, v: 0.5, w: 0.7, open: 190 }, { at: 0, to: time(S), midi: 26, v: 0.3, w: 0.7, open: 240 }],
     floor: lows(THREE, H + 4, 38, 0.7, { open: 620 }),
     pulse: [...beats(TWO, THREE, 2, rises(0.25, 0.55), rises(240, 520)), ...beats(THREE, H + 4, 4, rises(0.55, 0.8), rises(520, 900))],
     basses: { held: [lows(8, S, 38, 0.4), lows(ONE, TWO, 38, 0.22), lows(TWO, THREE, 38, 0.5), lows(THREE, E, 38, 0.85)].map(low) },
-    cellos: { held: [...inner(ONE + 8, E, [48, 53], (u) => 0.15 + 0.65 * u, { touch: 1 })], short: figure(THREE, H + 4, 50, rises(0.6, 0.85)) },
+    cellos: { held: [...inner(ONE + 8, E, [48, 53], (u) => 0.28 + 0.52 * u, { touch: 1 })], short: figure(THREE, H + 4, 50, rises(0.6, 0.85)) },
     violas: { held: inner(TWO, E, [58, 62], rises(0.3, 0.75), { touch: 1 }), trem: inner(20, S, [57, 62], rises(0.1, 0.5)) },
     violins: { held: inner(TWO + 8, E, [70, 77, 82], rises(0.2, 0.6), { touch: 1 }) },
     horns: inner(THREE, E, [53, 58], rises(0.6, 0.8), { touch: 1 }),
@@ -69,6 +70,6 @@ export const GROUPS = {
 // as the desk of mix.mjs: loudness of its loudest stretch (LU under the drums), to the tail (dB), lows cut (Hz)
 export const DESK = {
   'low.cellos': [-12, -5, 70], 'low.voices': [-12, -2, 90], 'lead.voices': [0, -3, 120], 'lead.violins': [-4, -6, 200], 'lead.horns': [-3, -6, 90], 'lead.trombones': [-6, -7, 70],
-  'bed.voices': [-9, -2, 110], 'shadow.voices': [-15, 0, 250], drone: [-17, -12, 0], floor: [-10, -18, 0], pulse: [-15, -14, 55], basses: [-11, -10, 45], cellos: [-11, -8, 80], violas: [-12, -8, 150], violins: [-12, -5, 200],
+  'bed.voices': [-7, -2, 110], 'shadow.voices': [-15, 0, 250], drone: [-17, -12, 0], floor: [-10, -18, 0], pulse: [-15, -14, 55], basses: [-11, -10, 45], cellos: [-11, -8, 80], violas: [-12, -8, 150], violins: [-12, -5, 200],
   horns: [-11, -5, 90], trombones: [-10, -7, 70], tubas: [-12, -9, 40], organ: [-9, -7, 30], drums: [-3, -11, 0], metal: [-9, -8, 90], air: [-11, -12, 0],
 };
