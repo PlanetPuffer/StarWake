@@ -3523,6 +3523,63 @@ const CRESCENT_EYE = (name, eye, at, fov = 50) => [{ call: `(() => {
   return 'looking';
 })()` }, { shot: name }];
 /** Into a fleet battle for `side` at sector `n`, both fleets out, the HUD off: its cruisers in `window.__of` by design. */
+/**
+ * The destroyers, drawn only (none is in a run yet): an empty sector with the navy of `side`'s cruiser in it, off which DESTROYER_SHOT
+ * stands them in its frame (bow -z).
+ */
+const DESTROYER_SECTOR = (side) => CRUISER('', side === 'compact' ? 'VIGIL' : 'BOMBARD', [[0, 0, 400], [0, 0, 0]], { dress: 'sw.stood = turn.clone();' }).slice(0, -1);
+/**
+ * `name`'s picture from `eye` looking at `at`: destroyers as `[side, place, turned, how it stands]` (`{ state: fittings by name, gone: names }`);
+ * `beside`: the cruiser of DESTROYER_SECTOR is kept, at `cruiser`, and a gunboat stands at `gunboat`; `quality`.
+ */
+const DESTROYER_SHOT = (name, ships, [eye, at, fov = 40], { beside = null, quality = 'high' } = {}) => [{ call: `(() => {
+  const sw = starwake, { sim, view, gfx } = sw, V = sim.player.flight.position.constructor, { camera } = gfx, Q = camera.quaternion.constructor, up = new V(0, 1, 0), beside = ${JSON.stringify(beside)};
+  const local = (p) => new V(...p).applyQuaternion(sw.stood), facing = (a) => sw.stood.clone().multiply(new Q().setFromAxisAngle(up, a));
+  gfx.setQuality('${quality}');
+  for (const c of view.cruisers.ships) { c.object.visible = Boolean(beside); if (beside) c.object.position.copy(local(beside.cruiser)); }
+  for (const e of sim.enemies) e.alive = false;
+  if (beside) {
+    const e = sim.spawnEnemy('gunboat', local(beside.gunboat), undefined, 3, { side: beside.side });
+    for (let i = 0; i < 60; i++) { // (its model is built a slice a frame)
+      e.flight.position.copy(local(beside.gunboat));
+      e.flight.quaternion.copy(sw.stood);
+      e.flight.velocity.set(0, 0, 0);
+      sw.advance(1 / 60);
+    }
+  }
+  sw.advance(1 / 60);
+  sw.advance(1 / 60);
+  view.destroyers.clear();
+  for (const [side, place, turned = 0, { state = {}, gone = [] } = {}] of ${JSON.stringify(ships)}) {
+    const ship = view.destroyers.add(side, { position: local(place), quaternion: facing(turned) });
+    for (const [name, how] of Object.entries(state)) Object.assign(ship.fittings[name], how);
+    for (const name of gone) ship.hurt(name);
+    ship.pose();
+  }
+  camera.position.copy(local(${JSON.stringify(eye)}));
+  camera.up.copy(up);
+  camera.lookAt(local(${JSON.stringify(at)}));
+  camera.fov = ${fov};
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  for (let i = 0; i < 30; i++) view.destroyers.update(1 / 10, i / 10, gfx.quality, camera.position);
+  view.redraw();
+  return '${name}';
+})()` }, { shot: name }];
+/** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
+const DESTROYER_POSES = {
+  hegemony: [
+    ['rest', {}, [], [[115, 45, -95], [0, 0, 0]]], ['astern', {}, [], [[85, 40, 125], [0, 0, 0]]], ['below', {}, [], [[90, -75, -80], [0, 0, 0]]], ['dark-side', {}, [], [[-115, 45, -95], [0, 0, 0]]],
+    ['gun-charged', { gun: { open: 1, heat: 1 } }, [], [[62, 58, -92], [0, 2, -6]]], ['missile', { missile: { open: 0.5, heat: 1 } }, [], [[95, -25, -70], [0, 0, 0]]], ['charge', { charge: { open: 0.5, heat: 1 } }, [], [[65, 40, 105], [0, 0, 20]]],
+    ['hurt', {}, ['plate-r1', 'plate-r2', 'plate-r3', 'engine-r'], [[100, 35, 70], [0, 0, 0]]], ['gun-gone', {}, ['gun'], [[90, 40, -100], [0, 0, 0]]],
+  ],
+  compact: [
+    ['rest', {}, [], [[115, 45, -95], [0, 0, 0]]], ['astern', {}, [], [[85, 40, 125], [0, 0, 0]]], ['below', {}, [], [[90, -75, -80], [0, 0, 0]]], ['dark-side', {}, [], [[-115, 45, -95], [0, 0, 0]]],
+    ['dish-up', { dish: { open: 1, heat: 1 } }, [], [[62, 58, -92], [0, 2, -6]]], ['hatches', Object.fromEntries(['hatch-1', 'hatch-2', 'hatch-3', 'hatch-4', 'great'].map((h) => [h, { open: 1, heat: 1 }])), [], [[50, 75, -30], [0, 4, 10]]],
+    ['racks', { 'rack-r': { open: 0.67 }, 'cells-r': { heat: 1 } }, [], [[120, 20, 10], [0, 0, 0]]],
+    ['hurt', {}, ['dish', 'rack-r', 'engine-r'], [[100, 45, 70], [0, 0, 0]]], ['dish-gone', {}, ['dish'], [[70, 50, -90], [0, 0, 0]]],
+  ],
+};
 const CRUISER_BATTLE = (side, n, seconds = 30) => [
   { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: side === 'compact' ? 'hegemony' : 'compact' }, sectorSeed: SKIES.dark }), 'true') },
   QUALITY('high'), PASS(30, 'sim.capitals.length === 2 && !sim.opening'), PASS(seconds), HUD_OFF,
@@ -5186,6 +5243,19 @@ export const SCENARIOS = {
       ...CRUISER_SHOTS('BOMBARD', 'bastion', [[[90, 60, -110], [10, 10, -40], 40], [[20, 150, 30], [0, 0, 20], 45], [[120, 60, 220], [0, 5, 90], 45]]),
       ...CRUISER('bombard-charged', 'BOMBARD', [[60, 110, 90], [0, 10, 0], 45], { charge: 0.9 }),
     ],
+  },
+  destroyers: {
+    describe: "a navy's destroyer, drawn only (it is in no run yet): beside a gunboat and a cruiser, from every side, in every pose, its parts shot off, on Low, and either side of where its cheap drawing takes over; `--side` picks whose",
+    steps: ({ side }) => {
+      const whose = side === 'compact' ? 'compact' : 'hegemony', alone = (how = {}) => [[whose, [0, 0, 0], 0, how]];
+      return [
+        ...launchRun(side, 1), ...invincible, ...DESTROYER_SECTOR(whose),
+        ...DESTROYER_SHOT('beside', alone(), [[180, 190, -330], [80, 0, 30], 50], { beside: { side: whose, cruiser: [250, 0, 60], gunboat: [-55, 0, -25] } }),
+        ...DESTROYER_POSES[whose].flatMap(([name, state, gone, view]) => DESTROYER_SHOT(name, alone({ state, gone }), view)),
+        ...DESTROYER_SHOT('low', alone(), DESTROYER_POSES[whose][0][3], { quality: 'low' }),
+        ...[610, 630].flatMap((far) => DESTROYER_SHOT(far < 620 ? 'swap-near' : 'swap-far', alone(), [[far * 0.72, far * 0.29, -far * 0.63], [0, 0, 0], 12])),
+      ];
+    },
   },
   'rogue-cruiser': {
     describe: "the rogues' cruiser, drawn only (it is in no fight yet): shut, opening, open from ahead, its jets, its point parted, parts off, and back with plates over the holes",
