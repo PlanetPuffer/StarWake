@@ -81,6 +81,13 @@ test('the star map lies over every calm piece: it has D and A alone', () => {
   for (const { midi } of notesOf('jump', 'map')) assert.ok([2, 9].includes(midi % 12), `${midi}`);
 });
 
+// Calm flight through its own player is -22.8 LUFS over two minutes, the mean of the piano's, the orchestra's and the synths' (1 January 2027). What is said here is what make.mjs sets the packs to.
+test('the title, the hangar and the run over are quieter than calm flight, by 6 dB at most; launch, hyperspace and the won run are louder', () => {
+  const calm = -22.8, { title, hangar, launch, jump, over, won } = Object.fromEntries(NAMES.map((name) => [name, scores[name].LOUD - calm]));
+  for (const [name, by] of Object.entries({ title, hangar, over })) assert.ok(by < -2 && by >= -6, `${name} ${by}`);
+  for (const [name, by] of Object.entries({ launch, jump, won })) assert.ok(by > 2 && by <= 6.1, `${name} ${by}`);
+});
+
 test('each place is led into by a note of the next', () => {
   const held = (name, layer, who, b) => notesOf(name, layer, who).filter(({ at, to }) => at <= b + 1e-3 && to > b + 0.1).map(({ midi }) => Math.round(midi));
   const first = (name, layer, who) => notesOf(name, layer, who).filter(({ at }) => at > -1e-3 && at < 0.01).map(({ midi }) => Math.round(midi));
@@ -91,6 +98,8 @@ test('each place is led into by a note of the next', () => {
   assert.ok(held('won', 'whole', 'violins', scores.won.TOLD.before.whole).includes(81) && first('title', 'intro', 'violins').includes(81));
   // the launch leaves the calm's tick, one on each half bar, over and after the join
   assert.deepEqual(notesOf('launch', 'out', 'tick').map(({ at }) => Math.round(at * 1e3) / 1e3), Array.from({ length: 11 }, (_, n) => n / 2));
-  // the riff comes in alone, before the bows and the drums, and the sixteenths of the jump end as the run up ends
+  // the hangar's pulse is the riff's own string, which comes in alone, before the bows and the drums
+  const low = (notes) => notes.map(({ midi }) => Math.round(midi)).sort((a, b) => a - b)[0];
+  assert.equal(low(notesOf('hangar', 'lead', 'lead.pulse')), low(notesOf('launch', 'start', 'run.riff')));
   for (const who of ['drums', 'violins']) assert.ok(notesOf('launch', 'start', `start.${who === 'drums' ? 'sample.' : 'strings.'}${who}`)[0].at > 1.99);
 });

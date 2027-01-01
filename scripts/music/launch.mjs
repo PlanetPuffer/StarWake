@@ -27,9 +27,8 @@ export function parts() {
   const all = chase.parts(), out = {};
   for (const part of WHO) out[`go.${part}`] = taken(all[part], 1, 18, 1, () => 1);
   for (const [part, line] of Object.entries(COMES)) out[`start.${part}`] = taken(all[part], 9, 13, AT.start, line);
-  // the round's first bar again and again, all on D, and set to the climb
-  for (const [part, line] of Object.entries(GOES)) out[`out.${part}`] = [0, 1, 2].map((n) => mapped(taken(all[part], 9, 9.5, AT.out + n, (b) => line(n + b)), (x) => x)).reduce(joined);
-  for (const [part, line] of Object.entries(GOES)) out[`out.${part}`] = joined(out[`out.${part}`], [0, 1, 2].map((n) => taken(all[part], 9, 9.5, AT.out + n + 0.5, (b) => line(n + 0.5 + b))).reduce(joined));
+  // the round's first half bar again and again, all on D, and set to the climb
+  for (const [part, line] of Object.entries(GOES)) out[`out.${part}`] = [0, 0.5, 1, 1.5, 2, 2.5].map((n) => taken(all[part], 9, 9.5, AT.out + n, (b) => line(n + b))).reduce(joined);
   for (const part of ['out.run.riff', 'out.strings.growl', 'out.strings.cellos', 'out.strings.violins']) out[part] = mapped(out[part], (x) => ({ ...x, midi: x.midi + shift(part, climbs(x.at / BAR - AT.out)) }));
   out['out.horns'] = [0, 1, 2].map(() => lay(row([[0, 62, 1], [1, 64, 1], [2, 65, 3.9]], 0, along([[0, 0.8], [2, 0.72], [5.9, 0.05]]), { each: 1 }), AT.out));
   out['out.tubas'] = [lay(row([[0, 34, 0.95], [1, 36, 0.95], [2, 29, 2.5]], 0, along([[0, 0.7], [2, 0.6], [4.4, 0.1]]), { each: 1 }), AT.out)];
