@@ -2250,9 +2250,10 @@ export function createSim({
    */
   function foesOf(owner, side = null, out = []) {
     if (owner === 'player' && !struckCruiser()?.alive && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
-    const foes = foesBefore(owner, side, out);
-    for (const e of sim.enemies) if (enemyFoe(owner, side, e)) foes.push(e);
-    return foesAfter(owner, foes);
+    let n = foesBefore(owner, side, out, 0);
+    for (const e of sim.enemies) if (enemyFoe(owner, side, e)) out[n++] = e;
+    out.length = foesAfter(owner, out, n); // cut to what is in it, never emptied first: an emptied list gives up its room, and the next push makes it anew
+    return out;
   }
 
   const one = [null];
@@ -2273,27 +2274,27 @@ export function createSim({
   const ourFire = (owner) => owner === 'player' || owner === 'wing' || owner === 'cover';
 
   /**
-   * The foes of `owner`'s fire for `side` listed before the enemies (see foesOf), onto `out`: for an enemy's, the
+   * The foes of `owner`'s fire for `side` listed before the enemies (see foesOf), into `out` from place `n` on; gives the place after the last: for an enemy's, the
    * player, a distress call's freighters and a defend's station while your side is hostile to `side`, and each
    * wingman whose side is (yours for a fenced shooter's); none for your side's.
    */
-  function foesBefore(owner, side, out) {
-    if (ourFire(owner)) return out;
+  function foesBefore(owner, side, out, n) {
+    if (ourFire(owner)) return n;
     const ours = against(side);
-    if (ours && player.alive) out.push(player);
-    for (const w of sim.wing) if (w.alive && !arriving(w) && (side ? hostile(side, w.side) : w.side === player.side)) out.push(w);
-    if (ours) for (const f of sim.freighters) if (f.alive && !arriving(f)) out.push(f);
-    if (ours && sim.station?.alive) out.push(sim.station);
-    return out;
+    if (ours && player.alive) out[n++] = player;
+    for (const w of sim.wing) if (w.alive && !arriving(w) && (side ? hostile(side, w.side) : w.side === player.side)) out[n++] = w;
+    if (ours) for (const f of sim.freighters) if (f.alive && !arriving(f)) out[n++] = f;
+    if (ours && sim.station?.alive) out[n++] = sim.station;
+    return n;
   }
 
-  /** The foes of `owner`'s fire listed after the enemies (see foesOf), onto `out`: for your side's, each wingman a rider has turned and a wave's cruiser's hull; none for an enemy's. */
-  function foesAfter(owner, out) {
-    if (!ourFire(owner)) return out;
-    for (const w of sim.wing) if (turnedWing(w)) out.push(w);
+  /** The foes of `owner`'s fire listed after the enemies (see foesOf), into `out` from place `n` on, as foesBefore's: for your side's, each wingman a rider has turned and a wave's cruiser's hull; none for an enemy's. */
+  function foesAfter(owner, out, n) {
+    if (!ourFire(owner)) return n;
+    for (const w of sim.wing) if (turnedWing(w)) out[n++] = w;
     const cruiser = struckCruiser();
-    if (cruiser?.alive && !arriving(cruiser)) out.push(cruiser);
-    return out;
+    if (cruiser?.alive && !arriving(cruiser)) out[n++] = cruiser;
+    return n;
   }
 
   /** A ship your side may take as its target (see ai.js targetable), never one of your side's own (see makeShip `friendly`). */
@@ -10030,7 +10031,7 @@ const at = new Vector3(), turn = new Quaternion();
   });
   const marked = [];
   /** Whom the small guns of `ship` are for, in a list used again for the next. */
-  const smallMarks = (ship) => { marked.length = 0; return foesOf('enemy', firesFor(ship), marked); };
+  const smallMarks = (ship) => foesOf('enemy', firesFor(ship), marked);
   /** A bolt of a destroyer's small gun (smallguns.js). */
   const smallShot = (ship, from, dir) => {
     spreadDirection(dir, SMALL.spread, ship.draws ?? rng, dir);
@@ -12139,7 +12140,9 @@ const at = new Vector3(), turn = new Quaternion();
     const by = owner === 'enemy' || owner === 'cover' ? side ?? null : null; // only an enemy's and the cover's foes are their side's
     for (const l of _foeLists) if (l.owner === owner && l.side === by) return l.index;
     const ships = sim.enemies.filter((e) => enemyFoe(owner, by, e));
-    const index = { before: foesBefore(owner, by, []), ships, chunks: shotChunks(ships), after: foesAfter(owner, []) };
+    const index = { before: [], ships, chunks: shotChunks(ships), after: [] };
+    foesBefore(owner, by, index.before, 0);
+    foesAfter(owner, index.after, 0);
     _foeLists.push({ owner, side: by, index });
     return index;
   }
