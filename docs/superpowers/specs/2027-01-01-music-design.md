@@ -140,11 +140,11 @@ its own end and may ring over the next; a part that comes again starts beside it
 | Swell: strings that creep in 4 bars ahead, church, the whole tune, its dying away | once | once when something great comes near, whole, growing as far; again only after at least one bed |
 | Far horn | as the swell sinks, 16 bars after it began | the same, or on the next bar when you leave early |
 
-**How it was compared:** the parts laid out as the flight was, beside the sample, at the sample's loudness: each of 13 stretches from beat 0 to 122 lies within 1.6 dB of it, and nearly every octave from 60 Hz to 12 kHz
-within 3 dB. The tick's bands above 1 kHz in the quiet are within 2 dB. After beat 122 the flight goes into its fight, which is not in this piece.
+**How it was compared:** the parts laid out as the flight was, beside the sample, at the sample's loudness: each of 14 stretches from beat 0 to 122 lies within 1.6 dB of it. Of
+their bands most lie within 2 dB, the farthest 5 dB off from 60 Hz up and 8 dB under that (one stretch). The tick lies within 2 dB at every pitch over 1 kHz in the quiet it is heard in. After beat 122 the flight goes into its fight, which is not in this piece.
 
 **The rate (Built): 64 kbit/s, two ears, at 24 kHz; the tick at 48 kHz.** Against the unpacked sound, band by band and moment by moment, 48 kbit/s strays by 0.2 to 0.6 dB, 64 by 0.1 to 0.4, 96 by 0.1 to 0.2; width and mean loudness stay at
-all three. 48 would do; 64 costs 0.3 MB a piece more and keeps four pieces under the 5 MB of section 11. Measured, not heard.
+all three. 48 would do; 64 costs 0.4 MB a piece more (1.3 MB, against a limit of 5 MB fetched before a sector). Measured, not heard.
 
 **Fights (Plan told; the exact rule Proposed).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts.
 Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
