@@ -196,8 +196,12 @@ const WIRED = {
   smallBlast: [['explosion', 0.2], ['explosion', 4], ['explosion', 20]],
   bigBlast: [['explosion', 21], ['explosion', 60], ['section'], ['frameBlows', true]],
   boom: [['explosion', 4, { what: 'great' }]],
+  foeBolt: [['foe', 'energy'], ['rayGun'], ['gateGun']],
+  foeSlug: [['foe', 'kinetic'], ['droneShot'], ['diverGuns'], ['walkerGuns'], ['walkerWheel'], ['dartFlies']],
+  foeCannon: [['walkerShot'], ['walkerCone'], ['walkerFlak'], ['diverShot'], ['broadside'], ['rogueShellFires', 0], ['strikeShot'], ['shutterThrows']],
+  launch: [['rogueRocketsAway', 3], ['walkerRocket'], ['walkerSends'], ['bulwarkMissile'], ['greatRocket'], ['diverSends']],
 };
-const PLAIN = [['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
+const PLAIN = [['foe', 'explosive'], ['foe', 'acid'], ['hit', 'creature', null], ['hit', 'light', 'weak'], ['hit', 'shield', 'sealed'], ['breach', 1], ['frameBlows', false]];
 
 /** What sound `name` plays with its recipes `ready` or not: the recipes of its takes (a tail has none), and whether any of it is the plain one. */
 function heardOf([name, ...args], ready) {
@@ -301,7 +305,7 @@ test('a group at 0 silences the tails of its sounds, and with every group that h
   assert.ok(mix.tail('yours', 0.1, 2, { near: 1 }));
 
   const asked = [], shelf = { want: (names) => asked.push(...names), ready: () => undefined }, timer = fakeTimer();
-  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0, hits: 0, warn: 0 };
+  const volume = { ...mergeVolume(null, false), yours: 0, guns: 0, hits: 0, ships: 0, warn: 0 };
   const audio = createAudio(Ctx, { volume, every: timer.every, later: timer.later, shelf });
   audio.resume();
   audio.blaster(0);
@@ -337,7 +341,7 @@ const PICKED = {
 
 // The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
 // (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
-test('the hits and blasts sound as the samples the owner approved', () => {
+test("the hits, the blasts and others' guns sound as the samples the owner approved", () => {
   const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
   assert.deepEqual(Object.fromEntries(Object.keys(HITS).map((name) => { const { takes, tail } = bake(name); return [name, [...takes, ...tail].map(print)]; })), HITS);
 });
@@ -351,6 +355,8 @@ const HITS = {
   smallBlast: ['ada8e071d902', '7bde11f1edcb', '18c4d516112a', '3f6b935925f6', '5c66c85d35b7', '73710e3a8484'],
   bigBlast: ['07b51c8225b3', '1ec477571fd5', '6a1f7165f25b', '622a79fcd7d4', 'a1b839b4f080'],
   boom: ['79f2569070a5', 'a85decc9bbf9', 'b841c08b3872', 'c6507d44b570'],
+  foeBolt: ['03ef4e371b11', 'b56fd7108312', '13df1096e169', 'c845410fdcd7', 'e1ac4e0bacbb', '58a245cff427'],
+  foeSlug: ['9b6ce24ffe98', 'be460a79676a', '3f39d822b7b5', '26412a88196b', '1414322a1761', '7449ee6d48b9'],
 };
 
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {

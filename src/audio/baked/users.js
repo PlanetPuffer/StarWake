@@ -19,7 +19,7 @@ export const FINDS = Object.freeze({ findsKeep: 1.3, findsFort: 1 });
 export const lockOf = (progress) => Math.round(Math.max(0, Math.min(1, progress)) * (LOCKS.length - 1));
 
 /** The recipes baked for everyone, in this order; your own guns' and a sector's own (`sectorSounds`) before them, the others when first asked for. */
-export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'foeBolt', 'foeSlug', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -88,6 +88,29 @@ export const USERS = Object.freeze({
   wardenLamps: use('wardenLamps'),
   lockTone: use('lockTone'),
   paint: use('paint'),
+  'foe.energy': use('foeBolt', 1), // others' guns from here: lower, duller and shorter than yours
+  rayGun: use('foeBolt', 0.85),
+  gateGun: use('foeBolt', 0.8, 0, { n: 4, gap: 0.12 }),
+  'foe.kinetic': use('foeSlug', 1),
+  droneShot: use('foeSlug', 1.25),
+  diverGuns: use('foeSlug', 0.9),
+  walkerGuns: use('foeSlug', 0.85),
+  walkerWheel: use('foeSlug', 1.1),
+  dartFlies: use('foeSlug', 0.8),
+  walkerShot: use('foeCannon', 0.8),
+  walkerCone: use('foeCannon', 0.95, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerFlak: use('foeCannon', 1.1, 0, { n: 2, gap: 0.07, hold: 0.2 }),
+  diverShot: use('foeCannon', 0.88),
+  broadside: use('foeCannon', 0.84, 0, { n: 6, gap: 0.11 }),
+  rogueShellFires: use('foeCannon', 1, 0, { n: 1, gap: 0, hold: 0.2 }),
+  strikeShot: use('foeCannon', 1.15, 0, { n: 1, gap: 0, hold: 0.16 }),
+  shutterThrows: use('foeCannon', 0.72, 0, { n: 1, gap: 0, hold: 0.4 }),
+  rogueRocketsAway: use('launch', 0.62, 0, { n: [0, 1], gap: 0.16, hold: 0.6 }), // asked with how many; your own launch, lower and let go sooner
+  walkerRocket: use('launch', 0.68, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerSends: use('launch', 0.64, 0, { n: 1, gap: 0, hold: 0.6 }),
+  bulwarkMissile: use('launch', 0.7, 0, { n: 1, gap: 0, hold: 0.4 }),
+  greatRocket: use('launch', 0.52, 0, { n: 1, gap: 0, hold: 1.4 }),
+  diverSends: use('launch', 0.6, 0, { n: 1, gap: 0, hold: 0.7 }),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -98,6 +121,7 @@ const KINDS = {
   horn: (yours) => (yours ? 'horn.ours' : 'horn.theirs'),
   walkerFinds: (seconds) => (seconds < (FINDS.findsKeep + FINDS.findsFort) / 2 ? 'walkerFinds.fort' : 'walkerFinds.keep'),
   hit: struck,
+  foe: (kind) => (kind === 'energy' || kind === 'kinetic' ? `foe.${kind}` : null), // others' missiles and the Bloom's acid are not guns of these kinds
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
   explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),

@@ -132,5 +132,12 @@ export const RECIPES = {
     const s = 2.2, roll = times(even(filter(noise(s, r), 'low', falls(520, 85, 0.9), 0.8)), boil(s, r, 11, 0.75));
     return dense(mix(s, [filter(crack(r, { t: 0.016, bright: 900, n: 5, spread: 0.03 }), 'low', 1500), 1], [even(drive(shape(even(roll), dies(1.9, 0.02)), 4)), 1], [fire(r, s, { from: 1500, to: 110, close: 0.3, t60: 1.1, hard: 4, boils: 12 }), 0.6, 0.02], [sub(s, 62, 27, 0.4, 1.7, 3), 1.1]), 0.18, 4, 1.8, 0.22);
   } },
+  // Others' guns: the lower, the duller and the shorter beside yours, so that one is never taken for the other (tests/foeguns.test.js).
+  foeBolt: { takes: 4, room: 'hall', wet: -10, low: 0.2, air: 0.3, tail: 0.6, rapid: true, make: (r) => dense(filter(bolt(r, 0.24, { trip: 0.085 * r.about(0.06), stiff: 170, air: 2600, back: 0.55, sub: [120, 55], blow: 0.5, t60: 0.2 }), 'low', 2300), 0.3, 3, 1.8) },
+  foeSlug: { takes: 4, room: 'hall', wet: -10, low: 0.3, air: 0.14, tail: 0.6, rapid: true, lift: 2.3, make: (r) => dense(filter(mix(0.18, [crack(r, { t: 0.0035, bright: 1500, n: 3, spread: 0.005 }), 1], [even(ring(0.18, strike(0.002, r, 0.7), tube(165 * r.about(0.05), 0.1))), 0.6], [puff(r, 0.18, 'low', falls(1800, 260, 0.05), 0.7, 0.12), 0.7], [sub(0.18, 120, 58, 0.05, 0.14), 0.6]), 'low', 1900), 0.3, 3, 1.6) },
+  foeCannon: { takes: 4, room: 'hall', wet: -10, low: 0.4, air: 0.06, tail: 1.1, make(r) { // your cannon, its barrel longer, its top taken off, no breech behind it; and a ship's weight under it
+    const s = 0.8, barrel = even(ring(s, strike(0.0026, r, 0.8), tube(128 * r.about(0.05), 0.3)));
+    return dense(filter(mix(s, [crack(r, { t: 0.0055, bright: 1700, n: 4, spread: 0.008 }), 1.1], [fire(r, s, { from: 2400, to: 170, close: 0.08, t60: 0.5, hard: 4 }), 0.75], [barrel, 0.5], [sub(s, 92, 36, 0.12, 0.65), 1]), 'low', 1900), 0.2, 3.5, 1.8, 0.14);
+  } },
   ...MESSAGES,
 };
