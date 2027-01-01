@@ -2233,11 +2233,11 @@ export function createSim({
    * is fired passes through it. The wing's, the cover's and the enemies' are a list of their own each call, so one
    * held while ships are hurt never changes under its holder; the player's is the enemies' own list, or a list of its
    * own while one of them is still jumping in or is your side's, a wingman is turned, or a cruiser leads the wave, whose
-   * hull your side's fire wears down too.
+   * hull your side's fire wears down too. Any but the enemies' own goes onto `out`, if given.
    */
-  function foesOf(owner, side = null) {
+  function foesOf(owner, side = null, out = []) {
     if (owner === 'player' && !struckCruiser()?.alive && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
-    const foes = foesBefore(owner, side, []);
+    const foes = foesBefore(owner, side, out);
     for (const e of sim.enemies) if (enemyFoe(owner, side, e)) foes.push(e);
     return foesAfter(owner, foes);
   }
@@ -9776,6 +9776,9 @@ const at = new Vector3(), turn = new Quaternion();
   const flyerShot = (ship, from, dir, { speed, damage, ...more }) => sim.projectiles.spawn({
     pos: from, vel: _bounce.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: ownerOf(ship), radius: BOLT_RADIUS, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...more,
   });
+  const marked = [];
+  /** Whom the small guns of `ship` are for, in a list used again for the next. */
+  const smallMarks = (ship) => { marked.length = 0; return foesOf('enemy', firesFor(ship), marked); };
   /** A bolt of a destroyer's small gun (smallguns.js). */
   const smallShot = (ship, from, dir) => {
     spreadDirection(dir, SMALL.spread, ship.draws ?? rng, dir);
@@ -14256,7 +14259,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {
       if (anchored(e)) return;
-      if (e.small && e.stun <= 0 && !arriving(e)) stepSmallGuns(e, !e.friendly && player.alive && !player.unseen ? player.flight : null, e.friendly ? sim.enemies : sim.wing, dt, smallShot);
+      if (e.small && e.stun <= 0 && !arriving(e)) stepSmallGuns(e, smallMarks, dt, smallShot);
       const fly = terrain && !e.stats.creature && !e.stats.hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
       if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
       else if (e.role === 'greatgate' && !arriving(e)) flyGate(e, e.ai.at, dt); // …and so does this
