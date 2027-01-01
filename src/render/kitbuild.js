@@ -24,6 +24,7 @@ import { LANDER_RADIUS, ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
+import { SEAT } from '../sim/boss.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { shapeSteps } from './warshipshape.js';
 import { wearSteps } from './worn.js';
@@ -74,7 +75,7 @@ export const raiderSpec = (role, side, { alt = false, captured = null } = {}) =>
 /** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts, plated }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
 export function specOf(plan, builder = null, host = null) {
   const raider = raiderOf(plan, builder, host), gun = gunOf(plan);
-  if (gun) return { ...raiderSpec(raider.role, raider.side), gun: fitGun(plan, gun) };
+  if (gun) return { ...raiderSpec(raider.role, raider.side), gun: fitGun(plan, gun, plan.radius * SEAT[plan.role]) };
   if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), captured: plan.role === raider.role ? plan.captured : null });
   const ground = groundOf(plan);
   if (ground) return { ground };
