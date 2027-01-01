@@ -13,7 +13,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { DESTROYERS } from './destroyer.js';
-import { flyDestroyer } from './destroyerhegemony.js';
+import { flyHegemony } from './destroyerhegemony.js';
 import { FORT } from '../gen/fortplan.js';
 import { REACHES as BARGE_REACHES, UNIT as BARGE_UNIT } from '../gen/warships/bargelayout.js';
 import { MathUtils, Quaternion, Vector3 } from 'three';
@@ -2993,7 +2993,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
-  destroyerhegemony: (ship, sim, dt) => flyDestroyer(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
+  destroyerhegemony: (ship, sim, dt) => flyHegemony(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,

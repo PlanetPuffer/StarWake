@@ -1,7 +1,7 @@
 // The attacks of the Hegemony's destroyer (the destroyers' design, §5), one at a time, in the turns of its side's (destroyer.js createTurns). Its railgun: a
 // lane that follows its nose, then lies still; the slug down it at once, through every ship and rock; then the line of it burns. Its seismic charge: seismic.js; its great missile: bigmissile.js. Nothing is made a step.
 import { Vector3 } from 'three';
-import { SWAY, TURN_GAP, restOf } from './destroyer.js';
+import { SWAY, TURN_GAP, inOrder, stepTurn } from './destroyer.js';
 import { cradleFits, createCradle, lightCradle, stepCradle } from './bigmissile.js';
 import { SEISMIC, createCharge, ringCatches, rollCharge, stepCharge, watchAstern } from './seismic.js';
 
@@ -20,7 +20,7 @@ export const createAttacks = (ship) => ({
 });
 
 /** Each attack by name, in the order they are chosen: whether it `fits` now, whether it `catches` you if begun now (none: it picks its marks), how it `starts`, and its `step`, true when its harm is over. The charge goes before the railgun, the great missile after it. */
-const ATTACKS = Object.freeze({
+const ATTACKS = inOrder({
   charge: Object.freeze({
     fits: (ship) => ship.attacks.charge.behind >= SEISMIC.dwell - OVER,
     catches: ringCatches,
@@ -57,25 +57,12 @@ const ATTACKS = Object.freeze({
     step: (ship, mark, dt, io) => stepCradle(ship, dt, io),
   }),
 });
-const ORDER = Object.freeze(Object.keys(ATTACKS));
 const gunStands = (ship) => !ship.pieces.list.some((p) => p.does === 'gun' && p.off);
 const muzzleOf = (ship, out) => out.fromArray(RAILGUN.from).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
 /** Where `lane`'s mark will be as the slug leaves, into `out`. */
 export function leadOf(lane, mark, out) {
   return out.copy(mark.position).addScaledVector(mark.velocity, lane.t + (lane.phase === 'follow' ? RAILGUN.hold : 0));
-}
-
-/** Whether it may begin `name`: it fits, and would not catch you if you are of its side. Its side's ships it never waits for (§5). */
-function may(name, ship, mark, io) {
-  const { fits, catches } = ATTACKS[name], you = io.friend(ship);
-  return fits(ship, mark, io) && !(catches && you && catches(ship, you, io, mark));
-}
-/** The first it may begin that is not the last it made; that one only if there is nothing else. */
-function choose(ship, mark, io) {
-  const { last } = ship.attacks;
-  for (let i = 0; i < ORDER.length; i++) if (ORDER[i] !== last && may(ORDER[i], ship, mark, io)) return ORDER[i];
-  return last !== null && may(last, ship, mark, io) ? last : null;
 }
 
 /**
@@ -85,21 +72,8 @@ function choose(ship, mark, io) {
  * for its great missile `lights(ship, at, seconds)`, `launches(ship, from, vel, via)` (whether one left) and `comes(ship)` (whether any of it still comes at someone).
  */
 export function stepAttacks(ship, mark, dt, io, able = true) {
-  const a = ship.attacks;
-  watchAstern(a.charge, dt, io);
-  if (a.now === null) {
-    a.rest = Math.max(0, a.rest - dt);
-    if (a.rest > 0 || !able || !mark) return;
-    const next = choose(ship, mark, io);
-    if (next === null || !ship.turns.take(ship.id, io.time())) return;
-    a.now = next;
-    ATTACKS[next].starts(ship, mark, io);
-  } else if (ATTACKS[a.now].step(ship, mark, dt, io)) {
-    a.last = a.now;
-    a.now = null;
-    a.rest = restOf(io.sector());
-    ship.turns.end(ship.id, io.time());
-  }
+  watchAstern(ship.attacks.charge, dt, io);
+  stepTurn(ship, ATTACKS, mark, dt, io, able);
 }
 
 /** What a `ship` gone has left behind over `dt`, a line that burns or a charge; whether there is still any. */

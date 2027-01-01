@@ -6692,7 +6692,7 @@ export function createSim({
       if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
       if (stepFall(ship, fall, sim.time, blast)) continue;
       falling.splice(i, 1);
-      if (!ship.plates) continue;
+      if (!ship.turns) continue;
 const at = new Vector3(), turn = new Quaternion();
       piecePose(fall, 0, sim.time, at, turn);
       at.add(new Vector3(...ship.plan.falls.at[0]).sub(fall.pieces[0].center).applyQuaternion(turn)); // where a destroyer breaks in two

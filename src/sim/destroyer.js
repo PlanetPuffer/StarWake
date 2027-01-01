@@ -115,3 +115,35 @@ export function createTurns() {
     },
   };
 }
+
+// ---------- one attack after another ----------
+/** A navy's attacks by name, in the order they are chosen, as `stepTurn` takes them. Each: whether it `fits` now, whether it `catches` you if begun now (none: it picks its marks), how it `starts`, and its `step`, true when its harm is over. */
+export const inOrder = (of) => Object.freeze({ of: Object.freeze(of), names: Object.freeze(Object.keys(of)) });
+/** Whether `ship` may begin `attack`: it fits, and would not catch you if you are of its side. Its side's ships it never waits for (§5). */
+function may({ fits, catches }, ship, mark, io) {
+  const you = io.friend(ship);
+  return fits(ship, mark, io) && !(catches && you && catches(ship, you, io, mark));
+}
+/** The first it may begin that is not the last it made; that one only if there is nothing else. */
+function choose({ of, names }, ship, mark, io) {
+  const { last } = ship.attacks;
+  for (let i = 0; i < names.length; i++) if (names[i] !== last && may(of[names[i]], ship, mark, io)) return names[i];
+  return last !== null && may(of[last], ship, mark, io) ? last : null;
+}
+/** `ship`, at one of `attacks` (inOrder) at a time in its side's turns, over `dt` at `mark` (a flight, or null), `able` false while it can start none. `ship.attacks`: `rest` seconds to its next, the one it is at `now` and its `last`. `io`: `time()`, `sector()`, `friend(ship)` (you, if of its side, or null), and what the attacks ask of it. */
+export function stepTurn(ship, attacks, mark, dt, io, able = true) {
+  const a = ship.attacks;
+  if (a.now === null) {
+    a.rest = Math.max(0, a.rest - dt);
+    if (a.rest > 0 || !able || !mark) return;
+    const next = choose(attacks, ship, mark, io);
+    if (next === null || !ship.turns.take(ship.id, io.time())) return;
+    a.now = next;
+    attacks.of[next].starts(ship, mark, io);
+  } else if (attacks.of[a.now].step(ship, mark, dt, io)) {
+    a.last = a.now;
+    a.now = null;
+    a.rest = restOf(io.sector());
+    ship.turns.end(ship.id, io.time());
+  }
+}
