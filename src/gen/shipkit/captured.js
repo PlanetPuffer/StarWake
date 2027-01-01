@@ -15,6 +15,8 @@ const OLD = { body: 'primer', patch: 'iron', accent: 'mark', dark: 'dark', glass
 const boned = ({ role, side }) => (role === 'minelayer' ? { accent: 'primer' } : role === 'pulsedrone' && side !== 'rogue' ? { accent: 'primer', dark: 'iron' } : null);
 // ---------- the hull it lies on ----------
 const hulls = new Map();
+/** Drop what has been surveyed, some megabytes of it: render/kitbuild.js does, once no build is waiting for it. How many are held. */
+export const forgetHulls = () => hulls.clear(), hullsHeld = () => hulls.size;
 /** `spec`'s hull as it is laid on, a slice at a time: `reach`, its box `lo` to `hi`, `section(axis, at, within)`, how wide its body is (`body`, half), what of it a lost back is (`back`, `drives`: STERN), what moves there (`hinge`), what stands on it or moves (`held`) and how many triangles it is (`count`). */
 function* survey(spec) {
   const id = `${spec.role} ${spec.side} ${spec.alt ?? false}`;

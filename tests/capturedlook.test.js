@@ -9,7 +9,8 @@ import { MODELS } from '../scripts/studio/kitmodels.js';
 import { CAPTURED_PALETTE } from '../src/gen/fusion.js';
 import { createKit, SLOTS } from '../src/gen/shipkit/kit.js';
 import { drawRaider } from '../src/gen/shipkit/raiders.js';
-import { middleOf } from '../src/render/kitbuild.js';
+import { hullsHeld } from '../src/gen/shipkit/captured.js';
+import { buildSlices, middleOf, pending, wantRaiders } from '../src/render/kitbuild.js';
 import { raiderLook } from '../src/render/raiderlook.js';
 
 const captured = MODELS.filter((m) => m.name.startsWith('captured '));
@@ -86,4 +87,12 @@ test('far off each captured ship reaches as far as it does near, on every side',
     });
   }
   assert.deepEqual(short, []);
+});
+
+test('the hulls surveyed to lay the Bloom on are freed once the ships wanted are built', () => {
+  wantRaiders([{ role: 'dart', side: 'bloom', host: 'compact' }]);
+  let most = 0;
+  while (pending() > 0) { buildSlices(0); most = Math.max(most, hullsHeld()); }
+  assert.ok(most > 0, 'none was surveyed');
+  assert.equal(hullsHeld(), 0);
 });

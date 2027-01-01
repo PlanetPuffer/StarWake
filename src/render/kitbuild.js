@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
 import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, mouthsOf, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
-import { capturedSteps } from '../gen/shipkit/captured.js';
+import { capturedSteps, forgetHulls } from '../gen/shipkit/captured.js';
 import { lossesFor } from '../gen/fusion.js';
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
@@ -307,6 +307,7 @@ const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${spec.warship ? `warshi
 function keep(key, built) {
   kept.set(key, built);
   trim(key);
+  if (!wanted.size) forgetHulls(); // (all that was wanted shares one survey a ship; with none waiting, what is kept is their geometry alone)
 }
 
 /** Free the least lately asked for of those no ship draws (`users`: how many do), past KEPT; never `held`. */
