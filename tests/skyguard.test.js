@@ -11,7 +11,7 @@ import { LOST } from '../src/sim/bulwark.js';
 import { CLEAR, onto } from '../src/sim/packway.js';
 import { WAYS, WAYS_BY_GARAGE, offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
-import { axleOf, gunWay } from '../src/sim/skygun.js';
+import { axleOf, gunWay, laidOn } from '../src/sim/skygun.js';
 import { SKYGUARD, SKYGUARD_COMES, createSkyguards } from '../src/sim/skyguard.js';
 import { PRIMARY_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -433,6 +433,22 @@ for (const phase of ['goes', 'off', 'stands', 'lifts']) {
     assert.ok(on(), `goes on: ${c.phase}, ${c.leg}`);
   });
 }
+test('come back over a crossing, one with a gun of the base before all it sees still lifts after 15 s', () => {
+  const { sim, b } = bothTill('stands');
+  for (let i = 0; i < 3 / DT; i++) { b.ship.dmg.hull = b.ship.dmg.hullMax; fly(sim, DT); }
+  const seen = b.gun.finds, was = stood(b);
+  const { there, c } = thereAndBack(sim, was.p), mark = seen === b.pack.section ? c.pack.section : there.standing.find((e) => e.stand?.kind === seen.stand.kind && e.flight.position.distanceTo(seen.flight.position) < 1);
+  const gun = there.baseFight.guns.guns.find((g) => g.ship.role === 'flak').ship, from = axleOf(c.ship, new Vector3()), before = from.clone().lerp(laidOn(there.terrain, mark, from.y, new Vector3()), 0.5);
+  for (const e of [...there.enemies, ...there.wing, ...there.standing]) if ((e.friendly || e.stand) && e !== mark && e !== gun) e.hidden = true;
+  let took = 0;
+  for (; took < 20 && c.phase === 'stands'; took += DT) { // (its pack kept by it, and all whole, so that nothing else sends it off)
+    for (const e of [mark, gun, c.ship]) e.dmg.hull = e.dmg.hullMax;
+    gun.flight.position.copy(before);
+    c.t = Math.max(c.t, SKYGUARD.least); c.pack.far = c.far;
+    fly(there, DT);
+  }
+  assert.ok(c.phase === 'lifts' && took < 16, `${c.phase} after ${took.toFixed(1)} s`);
+});
 test('after a while above, a planted one stands where it did, and a rolling one has gone on along its lane', () => {
   for (const phase of ['stands', 'goes']) {
     const { sim, b } = bothTill(phase), was = stood(b), { c } = thereAndBack(sim, was.p, 8);

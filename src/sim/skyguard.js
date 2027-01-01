@@ -322,7 +322,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     again(b, { turned, aim, ...from }, went, stayed, alone) {
       const { ship, pack } = b, { flight: f, skyguard: g } = ship;
       if (from.phase) {
-        Object.assign(b, from, { at: turned, t: from.t + went, age: from.age + went, spot: { ...from.spot, again: 0 }, seen: sim.time });
+        Object.assign(b, from, { at: turned, t: from.t + went, age: from.age + went, spot: { ...from.spot, again: 0 }, seen: sim.time, aimed: sim.time });
         Object.assign(g.aim, aim);
       } else b.age = went;
       if (b.leg === 'lane') b.far = Math.max(from.far ?? 0, Math.min((from.far ?? pack.lane.went[pack.start] + SKYGUARD.ahead) + SKYGUARD.speed * went, upTo(b, alone)));

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { SKYGUARD } from '../src/sim/skyguard.js';
-import { SKYGUN, axleOf, gunWay, laidOn, mouthOf } from '../src/sim/skygun.js';
+import { SKYGUN, axleOf, createSkyguns, gunWay, laidOn, mouthOf } from '../src/sim/skygun.js';
 import { VOLLEY } from '../src/sim/bulwark.js';
 import { BASES, baseSim } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
@@ -230,6 +230,16 @@ test('it lays no heavy shot on a section that one of the base\'s guns stands bef
   s.fly(12, away);
   assert.ok(at() >= n + 2, `${at()} of ${n}`);
 });
+test('it might not shoot at what one of the base\'s guns stands before, and might once that is gone', () => { // (what it picks its place by)
+  const s = stood(2, { base: BASES.full }), { b, sim } = s, away = (f) => { f.position.copy(AWAY); mended(s); };
+  s.fly(8, away);
+  const { mark, kind } = s.shots.at(-1), gun = sim.baseFight.guns.guns.find((g) => g.ship.role === 'flak').ship, axle = axleOf(b.ship, new Vector3()), m = { e: mark, kind };
+  const { might } = createSkyguns({ sim, clear: () => true }, { ground: { marks: [m, { e: gun, kind: 'gun' }] }, list: [], whole: () => (kind === 'wall' ? mark : b.pack.section), lives: () => true });
+  gun.flight.position.copy(axle).lerp(laidOn(sim.terrain, mark, axle.y, new Vector3()), 0.5);
+  assert.equal(might(b, m, axle), false);
+  gun.alive = false;
+  assert.equal(might(b, m, axle), true);
+});
 test('of the wall it shoots only at the section in its own pack\'s way, and with the rest of that pack dead at nothing on the ground', () => {
   const s = stood(2, { base: BASES.full }), away = (f) => f.position.copy(AWAY), { pack } = s.b;
   s.fly(12, away);
@@ -268,7 +278,7 @@ test('a light that went out with no shot is not a wingman\'s turn: that is over 
     const his = Boolean(mark()?.on), shots = s.shots.length;
     if (!his) { till(() => !s.b.gun.lit); continue; }
     turns++;
-    if (turns === 1) { s.b.ship.stun = 0.2; till(() => !s.b.gun.lit); assert.equal(s.shots.length, shots); assert.equal(mark().wing, true); } else { till(() => !s.b.gun.lit); assert.ok(s.shots.length > shots); assert.equal(mark().wing, null); }
+    if (turns === 1) { s.b.ship.stun = 0.2; till(() => !s.b.gun.lit); assert.equal(s.shots.length, shots); assert.equal(mark().wing, true); assert.equal(mark().held, false); } else { till(() => !s.b.gun.lit); assert.ok(s.shots.length > shots); assert.equal(mark().wing, null); }
   }
   assert.equal(turns, 2);
 });
