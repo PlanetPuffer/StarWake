@@ -10,6 +10,7 @@ import { BUSES, DUCKS, RINGING, createMix } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { ALSO, EARLY, WAYS } from './soundways.js';
+import { SEISMIC } from '../src/sim/seismic.js';
 import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { battleSector, fly, launched } from './battlekit.js';
@@ -344,6 +345,18 @@ test('thirty-six ships firing at once fill the guns to their limit and no furthe
   }
   assert.ok(most > cap && most <= cap + 2, `${most} at once`);
   assert.ok(letIn > 0.9 * near, `${letIn} of ${near} near ones heard`);
+});
+
+test("a seismic charge's silence: all of the world near nothing for its 0.35 s and back at the ring, and warnings as clear as ever", () => {
+  const { mix } = mixed(), { duck, hold, dur, bus } = SOUNDS.silence;
+  assert.deepEqual([bus, hold ?? dur], ['warn', SEISMIC.hush]);
+  mix.duck(duck, 1, hold ?? dur);
+  for (const name of Object.keys(BUSES).filter((b) => b !== 'warn' && b !== 'dock')) {
+    const { events } = turned(mix, name);
+    assert.deepEqual(events.map(({ at }) => at), [1, 1 + SEISMIC.hush], name);
+    assert.ok(events[0].v <= 0.05 && events[1].v === 1 && events[1].over <= 0.03, name);
+  }
+  assert.equal(turned(mix, 'warn').events.length, 0);
 });
 
 test('a sound that rings on past its place is not cut, and is unplugged when it has rung out', () => {

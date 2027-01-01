@@ -12,6 +12,8 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
+import { DESTROYERS } from './destroyer.js';
+import { flyDestroyer } from './destroyerhegemony.js';
 import { FORT } from '../gen/fortplan.js';
 import { REACHES as BARGE_REACHES, UNIT as BARGE_UNIT } from '../gen/warships/bargelayout.js';
 import { MathUtils, Quaternion, Vector3 } from 'three';
@@ -198,6 +200,8 @@ export const ROLE_STATS = {
     class: 'armoured', hull: 110, shield: 30, fireInterval: 0.5, tractor: TETHER_TRACTOR,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 8, pitchRate: 1.0, yawRate: 0.9, rollRate: 1.4, alignRate: 1.6 },
   },
+  // The Hegemony's destroyer (destroyer.js): its plates and what is shot off it are there and in pieces.js, its flight in destroyerhegemony.js.
+  destroyerhegemony: { class: 'armoured', big: true, hull: DESTROYERS.hegemony.hull, shield: DESTROYERS.hegemony.shield, fireInterval: Infinity, hovers: true, holds: true, untaken: true, flight: DESTROYERS.hegemony.flight }, // (holds: a body's pull would stall a hull that follows its nose so late; untaken: the Bloom takes none, nor wakes its wreck)
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
@@ -924,16 +928,18 @@ const curveAt = (targetPos, targetVel, w, t, out) =>
 const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out, carried) =>
   curveAt(targetPos, targetVel, w, t, out).addScaledVector(carried, -t).distanceTo(shooterPos) - speed * t;
 
-/** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
-export function steerToward(flight, worldDir) {
+/** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn; into `out`. */
+export function steerToward(flight, worldDir, out = {}) {
   _inv.copy(flight.quaternion).invert();
   _local.copy(worldDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * STEER_GAIN);
   const pitch = clamp1(Math.atan2(_local.y, hypot2(_local.x, ahead)) * STEER_GAIN);
   const rightY = rightOf(flight.quaternion, _right).y;
-  const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
-  return { pitch, yaw, roll };
+  out.pitch = pitch;
+  out.yaw = yaw;
+  out.roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
+  return out;
 }
 
 /** Pitch, yaw and roll that turn `flight` to lie just as `q` does, its roll and all. */
@@ -1090,7 +1096,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'destroyerhegemony', 'dropship', 'rival', 'fork', 'anvil', ...FLYER_ROLES]);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1226,9 +1232,9 @@ function foeOf(ship, sim, id) {
  * Whether rider `rider` may take `ship` (see the world's stepCreatures): any ship of a side hostile to the Bloom that a
  * quarry may be (see pickQuarry: never a boss, its parts, a capital or its parts, a ground site, a creature or a
  * fusion, which are fenced or the Bloom's), but never a freighter (a distress call's or an escort's convoy: it flies
- * its own course, with no guns to turn) or a defend's station (a structure), nor the old guard, nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
+ * its own course, with no guns to turn) or a defend's station (a structure), nor the old guard, nor one the Bloom can't have (its role's `untaken`), nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
  */
-export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station && !ship.guard && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
+export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station && !ship.guard && !ship.stats?.untaken && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
 
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
@@ -2969,7 +2975,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, steerToward, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, warden: (ship, sim, dt) => warden(ship, sim, dt, HELM, quarry(ship, sim)), aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
@@ -2987,6 +2993,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   striker: (ship, sim, dt) => striker(ship, sim, dt, HELM, quarry(ship, sim)), gunner: (ship, sim, dt) => gunner(ship, sim, dt, HELM, quarry(ship, sim)), shutter: (ship, sim, dt) => shutter(ship, sim, dt, HELM, quarry(ship, sim)),
+  destroyerhegemony: (ship, sim, dt) => flyDestroyer(ship, sim, HELM, quarry(ship, sim), DESTROYERS.hegemony.hold),
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, airfield: () => HOLD, reactor: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,

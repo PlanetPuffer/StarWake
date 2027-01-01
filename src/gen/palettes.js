@@ -160,6 +160,7 @@ const TYPE_GROUP = {
   aegis: 'green', // an Aegis wards the ships about it, as a shield drone does: kill it first
   reaver: 'red', // a Reaver's stolen turret fires bolts
   courier: 'orange', // a courier drops mines, as a minelayer does
+  destroyerhegemony: 'red', // its small guns fire bolts
   tether: 'amber', // a Tether grabs you, as a buzzsaw does: break its arms or boost away
 };
 

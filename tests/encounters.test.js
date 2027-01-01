@@ -38,6 +38,7 @@ const HELD = {
     sniper: 50,
     strafer: 20,
     tether: 140,
+    destroyerhegemony: 150,
     warden: 110,
   },
   Machines: {

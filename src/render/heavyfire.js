@@ -122,7 +122,7 @@ export function createHeavyFire(scene, sim, effects) {
     for (let i = 0; i < CLOUD; i++) { const a = (i / CLOUD) * 2 * Math.PI, v = 17 + 9 * ((i * 0.618) % 1); effects.billow(_p.set(p.x, y, p.z), Math.cos(a) * v, 2.5, Math.sin(a) * v, 7, 2.6); }
   }
   function flying(o) {
-    if (o.kind !== 'missile' || !(o.skin > 0) || o.clearOf?.rogue || seen >= ROCKETS) return; // (the rogues' cruiser's: roguerockets.js)
+    if (o.kind !== 'missile' || !(o.skin > 0) || o.clearOf?.rogue || o.big || seen >= ROCKETS) return; // (the rogues' cruiser's: roguerockets.js; a destroyer's: greatmissile.js)
     const n = seen++, by = navyOf(o.source, o.side);
     _d.copy(o.vel).normalize();
     rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * LONG[by])));
