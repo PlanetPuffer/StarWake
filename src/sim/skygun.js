@@ -66,16 +66,15 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
     }
     return false;
   }
-  /** Whether it has a clear line to `to` from where its mouth would be, laid on that; `e`: what is there. */
-  function sees(to, e) {
-    axleOf(own.ship, _axle);
-    _mouth.copy(to).sub(_axle);
+  /** Whether its gun gets round to `to` and no ground or wall is between, from where its mouth would be laid on that, its axle at `axle`; `e`: what is there. */
+  function sees(axle, to, e) {
+    _mouth.copy(to).sub(axle);
     const far = _mouth.length(), pitch = Math.asin(_mouth.y / far);
     if (far > REACH || far < SKYGUN.barrel + 1 || pitch > SKYGUN.high || pitch < SKYGUN.low) return false;
-    _mouth.multiplyScalar(SKYGUN.barrel / far).add(_axle);
-    return !barred(_mouth, to, e) && clear(_mouth, to, e);
+    _mouth.multiplyScalar(SKYGUN.barrel / far).add(axle);
+    return clear(_mouth, to, e);
   }
-  const flown = (f) => !(own.gun.lets === f && sim.time < own.gun.till) && sees(f.position, null);
+  const flown = (f) => !(own.gun.lets === f && sim.time < own.gun.till) && sees(axleOf(own.ship, _axle), f.position, null) && !barred(_mouth, f.position, null);
   /** Whom of those that fly it is for (bossquarry.js): you, or one time in four another; `held`: its light is on. */
   function flier(held) {
     const p = sim.player;
@@ -84,16 +83,26 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
     return markFor(own.ship, sim, 'skygun', ask);
   }
 
-  const laid = (e) => laidOn(sim.terrain, e, own.ship.flight.position.y + SKYGUN.axle, _to);
-  /** One more of the base's things looked at; once all are, the best of those it sees is what it shoots at: of the first of CLASS that has any, the one nearest to what its pack is for. Of the wall only the section in that pack's way, and nothing once the pack is dead. */
+  const laid = (e, axle) => laidOn(sim.terrain, e, axle.y, _to);
+  /** What `m` of the base's things is to the gun of one of `pack`'s, the least shot at first, or Infinity: what it never shoots at. The first of CLASS go before, of each the nearest to what the pack is for; of the wall only the section in its way. */
+  function rankOf(m, pack) {
+    if (CLASS[m.kind] === undefined || !m.e.alive || m.e.hidden || (m.kind === 'wall' && m.e !== whole(pack))) return Infinity;
+    const points = pack.lane.points, goal = whole(pack) ? pack.gap : points[points.length - 1], q = m.e.flight.position, off = hypot2(q.x - goal.x, q.z - goal.z);
+    return CLASS[m.kind] === 1 && off > SKYGUN.near ? Infinity : CLASS[m.kind] * FARTHEST + off;
+  }
+  const inSight = (e) => { axleOf(own.ship, _axle); return sees(_axle, laid(e, _axle), e); };
+  const atGround = (e) => inSight(e) && !barred(_mouth, _to, e);
+  const fresh = (gun) => { gun.i = 0; gun.some = null; gun.best = null; gun.rank = Infinity; };
+  /** One more of the base's things looked at; once all are, the best of those it sees with nothing in front is what it shoots at, and it stays for any it sees: what stands before one goes again. */
   function looksRound(gun) {
-    const pack = own.pack, m = marks[gun.i], points = pack.lane.points, goal = whole(pack) ? pack.gap : points[points.length - 1];
-    if (m && CLASS[m.kind] !== undefined && m.e.alive && !m.e.hidden && (m.kind !== 'wall' || m.e === whole(pack)) && lives(own)) {
-      const q = m.e.flight.position, off = hypot2(q.x - goal.x, q.z - goal.z), rank = CLASS[m.kind] * FARTHEST + off;
-      if (rank < gun.rank && (CLASS[m.kind] !== 1 || off <= SKYGUN.near) && sees(laid(m.e), m.e)) { gun.best = m.e; gun.rank = rank; }
+    const m = marks[gun.i], rank = m ? rankOf(m, own.pack) : Infinity;
+    if (rank < Infinity && inSight(m.e)) {
+      gun.some = m.e;
+      if (rank < gun.rank && !barred(_mouth, _to, m.e)) { gun.best = m.e; gun.rank = rank; }
     }
     if (++gun.i < marks.length) return;
-    gun.low = gun.best; gun.i = 0; gun.best = null; gun.rank = Infinity;
+    gun.low = gun.best; gun.finds = gun.some;
+    fresh(gun);
   }
 
   /** It turns for (`yaw`, `pitch`) as far as it can in `dt`; by how much it is off. */
@@ -106,7 +115,7 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
   /** It turns to where its mark will be when a shot gets there that leaves in `wait` s; by how much it is off. */
   function lays(gun, wait, dt) {
     const e = gun.on, st = gun.st, f = e.flight, at = _lead.flight.position;
-    if (gun.heavy) at.copy(laid(e)); else at.copy(f.position);
+    if (gun.heavy) at.copy(laid(e, axleOf(own.ship, _axle))); else at.copy(f.position);
     at.addScaledVector(f.velocity, wait - SKYGUN.barrel / st.shot); // (as if it left the axle, so much sooner)
     _lead.flight.velocity = f.velocity;
     arms.lead(axleOf(own.ship, _axle), _lead, st, _want);
@@ -118,13 +127,14 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
 
   /** Its light is out, whether it fired or not; the next is not on before `next`. */
   function ends(gun, next) {
-    if (!gun.heavy) spend(own.ship, 'skygun');
+    if (gun.shot && !gun.heavy) spend(own.ship, 'skygun'); // (with none fired it is still whose turn it was)
+    gun.shot = false;
     own.ship.skyguard.fires = null;
     gun.lit = false; gun.on = null; gun.sent = 0; gun.late = 0; gun.look = 0;
     gun.next = Math.max(gun.next, next);
   }
   /** Whether its mark is still there to be shot at. */
-  const holds = (gun) => gun.on.alive && !gun.on.hidden && (gun.heavy ? sees(laid(gun.on), gun.on) : flier(true) === gun.on);
+  const holds = (gun) => gun.on.alive && !gun.on.hidden && (gun.heavy ? atGround(gun.on) : flier(true) === gun.on);
   /** One shot leaves its mouth, the way that points; not one that would go through a hill, a wall or its own. */
   function fires(gun) {
     const ship = own.ship;
@@ -134,19 +144,26 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
     if (barred(_mouth, _to, gun.on) || !clear(_mouth, _to, gun.on)) return;
     if (gun.heavy) arms.shell(ship, _mouth, _want, gun.st); else arms.flak(ship, _mouth, _want, gun.st);
     ship.skyguard.fired = sim.time;
+    gun.shot = true;
   }
 
   return {
+    /** Whether the gun of `b` might shoot at `m` of the base's things, its axle at `axle`. */
+    might(b, m, axle) { own = b; return rankOf(m, b.pack) < Infinity && sees(axle, laid(m.e, axle), m.e); },
+    /** Whether there is such a thing where `b` stands, by its last look round. */
+    finds: ({ gun }) => Boolean(gun?.finds?.alive && !gun.finds.hidden),
     /** What sky guard `b` (its `ship.skyguard` told already how it stands) does with its gun in `dt`. */
     step(b, dt) {
       own = b;
-      const g = b.ship.skyguard, gun = (b.gun ??= { on: null, st: null, heavy: false, lit: false, sent: 0, far: 0, look: 0, next: 0, late: 0, lets: null, till: 0, low: null, best: null, rank: Infinity, i: 0 }), now = sim.time;
+      const g = b.ship.skyguard, gun = (b.gun ??= { on: null, st: null, heavy: false, lit: false, sent: 0, shot: false, far: 0, look: 0, next: 0, late: 0, lets: null, till: 0, low: null, finds: null, some: null, best: null, rank: Infinity, i: 0 }), now = sim.time;
       if (g.stunned || b.phase !== 'stands') {
         if (gun.lit) ends(gun, now + AGAIN);
         gun.on = null;
+        if (b.phase !== 'stands') { gun.low = gun.finds = null; fresh(gun); }
         if (!g.stunned) turns(g.aim, b.yaw, b.phase === 'plants' ? SKYGUN.up : 0, dt);
         return;
       }
+      looksRound(gun);
       if (gun.lit) {
         if (gun.sent === 0) {
           const full = now >= g.fires - SOON;
@@ -168,11 +185,10 @@ export function createSkyguns({ sim, emit, clear, arms }, { ground, list, whole,
         const was = gun.on;
         gun.on = flier(false);
         gun.heavy = gun.on === null;
-        if (gun.heavy) gun.on = gun.low;
+        if (gun.heavy) gun.on = lives(own) ? gun.low : null; // (its pack dead, nothing on the ground)
         if (gun.on !== was) gun.late = 0;
         gun.st = gun.heavy ? SKYGUN.heavy : SKYGUN.burst;
       }
-      if (gun.heavy) looksRound(gun);
       if (!gun.on?.alive) { gun.on = null; turns(g.aim, b.yaw, SKYGUN.up, dt); return; }
       const off = lays(gun, SKYGUN.light + 0.5 * (gun.st.count - 1) * gun.st.apart, dt);
       if (now < gun.next - SKYGUN.light - SOON) return;

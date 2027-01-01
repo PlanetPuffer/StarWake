@@ -237,9 +237,34 @@ test('of the wall it shoots only at the section in its own pack\'s way, and with
   s.fly(12, away);
   assert.equal(s.shots.length, n);
 });
+test('with only a building left for it to shoot at it stays and shoots, and leaves once that is gone', () => {
+  const s = stood(2, { base: BASES.full }), { b, sim } = s, { pack } = b, away = (f) => { f.position.copy(AWAY); mended(s); b.t = Math.max(b.t, SKYGUARD.least); pack.far = at; }, at = pack.far;
+  for (const e of sim.standing) if (e === pack.section || e.stand?.kind === 'tower') e.alive = false;
+  s.fly(3, away); // (what it had laid or lit)
+  const n = s.shots.length;
+  s.fly(20, away);
+  const kinds = s.shots.slice(n).map((x) => x.kind);
+  assert.ok(b.phase === 'stands' && kinds.length >= 5 && kinds.every((k) => k === 'building' || k === 'garage'), `${b.phase}, ${kinds}`);
+  for (const e of sim.standing) if (e.stand?.kind === 'building' || e.stand?.kind === 'garage') e.alive = false;
+  for (const c of sim.baseFight.garage?.cars ?? []) c.ship.alive = false;
+  s.fly(7, away);
+  assert.notEqual(b.phase, 'stands');
+});
+test('a light that went out with no shot is not a wingman\'s turn: that is over at the shot', () => {
+  const s = some(1, 'full')[0], at = overIt(s), mark = () => s.b.ship.ai.marks?.skygun, near = (f) => { at(f); s.sim.wing.forEach((w, i) => w.flight.position.copy(f.position).add({ x: 40 + 15 * i, y: 0, z: 0 })); }, till = (done) => { for (let i = 0; i < 60 / DT && !done(); i++) s.fly(DT, near, true); assert.ok(done()); };
+  let turns = 0;
+  for (let i = 0; i < 40 && turns < 2; i++) {
+    till(() => s.b.gun.lit && !s.b.gun.heavy);
+    const his = Boolean(mark()?.on), shots = s.shots.length;
+    if (!his) { till(() => !s.b.gun.lit); continue; }
+    turns++;
+    if (turns === 1) { s.b.ship.stun = 0.2; till(() => !s.b.gun.lit); assert.equal(s.shots.length, shots); assert.equal(mark().wing, true); } else { till(() => !s.b.gun.lit); assert.ok(s.shots.length > shots); assert.equal(mark().wing, null); }
+  }
+  assert.equal(turns, 2);
+});
 test('its numbers are the drawing\'s', () => {
   assert.equal(SKYGUARD.over + SKYGUN.axle, SKYGUARD.axle);
-  assert.equal(SKYGUARD.reach, 420);
+  assert.equal(SKYGUN.reach, 420);
 });
 
 /** Its pack's soldiers whole again, where a test is long enough for the base to kill them: with them dead it shoots at nothing on the ground. */
