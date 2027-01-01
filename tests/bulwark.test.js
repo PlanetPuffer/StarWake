@@ -314,15 +314,20 @@ function alone(seed) {
   for (const { ship } of sim.baseFight.guns.guns) b?.passed.add(ship);
   return b && { sim, b };
 }
-/** That one put down on its lane 40 short of `role`, which has parked `far` along that, `by` to a side of it (or `at` a place), the section of wall down if that is inside; then till it is by, or its missiles get at that: how it went. */
-function putBy({ sim, b }, role, far, by = 0, at = null) {
-  const { lane } = b.pack, { points, went, breach } = lane, i = went.findIndex((w) => w >= far), k = Math.max(1, went.findIndex((w) => w >= far - 40)), p = b.ship.flight.position, a = points[i], q = points[i + 1], l = flat(a, q), y = (x, z) => sim.terrain.surfaceAt(x, z);
+/** That one put down on its lane 40 short of the point `far` along it, the section of wall down if that is inside; which point of the lane that is. */
+function putShort({ sim, b }, far) {
+  const { lane } = b.pack, { points, went, breach } = lane, i = went.findIndex((w) => w >= far), k = Math.max(1, went.findIndex((w) => w >= far - 40)), p = b.ship.flight.position;
   if (i > breach) b.pack.section.alive = false;
   Object.assign(b, { far: went[k], i: k, short: 0, yaw: Math.atan2(points[k - 1].x - points[k].x, points[k - 1].z - points[k].z), aim: null, settles: 0, opens: false, sends: 0, wait: 0, missiles: [] });
   b.pack.far = Math.max(b.pack.far, went[k] - BULWARK.ahead);
   b.pack.stop = undefined;
-  p.set(points[k].x, y(points[k].x, points[k].z) + BULWARK.over, points[k].z);
+  p.set(points[k].x, sim.terrain.surfaceAt(points[k].x, points[k].z) + BULWARK.over, points[k].z);
   b.ship.flight.velocity.set(0, 0, 0);
+  return i;
+}
+/** That one put down on its lane 40 short of `role`, which has parked `far` along that, `by` to a side of it (or `at` a place), the section of wall down if that is inside; then till it is by, or its missiles get at that: how it went. */
+function putBy({ sim, b }, role, far, by = 0, at = null) {
+  const { points, went } = b.pack.lane, i = putShort({ sim, b }, far), p = b.ship.flight.position, a = points[i], q = points[i + 1], l = flat(a, q);
   const car = parked(sim, role, at?.x ?? a.x - ((q.z - a.z) / l) * by, at?.z ?? a.z + ((q.x - a.x) / l) * by), half = footOf(car), hull = car.dmg.hull, end = went.at(-1);
   let near = Infinity, room = 12, goes = false, sent = 0;
   fly(sim, 75, (_, t, events) => {
@@ -370,6 +375,38 @@ test('before one it has no way round it stands till that is gone; one that lasts
     assert.ok(b.missiles.length > 0 || b.wait > 0, `${how}: it sends them up`);
   }
 });
+
+for (const [how, does] of [['goes there', 'it walks on'], ['goes by', 'it waits till that is past'], ['comes to stand', 'it fires at it once it has']]) {
+  test(`where it has no way round, for a vehicle that ${how} ${does}`, () => {
+    const { sim, b } = alone(3), { went, points } = b.pack.lane, spot = points.reduce((best, p, k) => (flat(p, { x: 165, z: -138 }) < flat(points[best], { x: 165, z: -138 }) ? k : best), 0), at = points[spot], on = points[spot + 1];
+    const l = flat(at, on), nx = -(on.z - at.z) / l, nz = (on.x - at.x) / l, off = { 'goes there': 157, 'goes by': 6, 'comes to stand': 30 }[how], p = b.ship.flight.position;
+    putShort({ sim, b }, went[spot]);
+    const car = parked(sim, 'repairrig', at.x + nx * off, at.z + nz * off), half = footOf(car), { way } = car.ai.drive;
+    car.stun = 0;
+    way.push({ x: at.x, z: at.z });
+    let by = off, near = Infinity, stood = 0, aims = 0, left = false, held = 0;
+    fly(sim, 75, () => {
+      for (const o of sim.baseFight.packs.flatMap((pack) => pack.bells)) if (o !== b) o.ship.alive = false;
+      b.ship.dmg.hull = b.ship.dmg.hullMax;
+      near = Math.min(near, bodyOff(b, car) - half);
+      if (how === 'goes by' && flat(p, at) < 32) by -= (by > -6 ? 0.5 : 4) * DT; // (slowly: 24 s in its way)
+      if (how === 'comes to stand') by = Math.max(0, by - 4 * DT);
+      car.flight.position.set(at.x + nx * by, sim.terrain.surfaceAt(at.x + nx * by, at.z + nz * by) + car.plan.foot, at.z + nz * by);
+      way.length = 0;
+      car.stun = car.ai.drive.waits = 0;
+      if (by > 0 || how === 'goes by') way.push(how === 'goes by' ? { x: at.x - nx * 157, z: at.z - nz * 157 } : { x: at.x, z: at.z }); else car.stun = Infinity;
+      if (b.aim === car && way.length > 0) aims++;
+      if (way.length > 0) { left ||= b.off; held = Math.max(held, b.held); if (Math.hypot(b.ship.flight.velocity.x, b.ship.flight.velocity.z) < 0.3) stood += DT; }
+      return b.far > went[spot] + 20 || car.dmg.hull < car.dmg.hullMax;
+    });
+    const what = `${how}: ${near.toFixed(1)} off it, stood ${stood.toFixed(1)} s`;
+    assert.ok(aims === 0 && !left && !(held > 0), `${what}: at it ${aims} steps, its pack left ${left}, ${held} s of its patience used`);
+    if (how === 'comes to stand') assert.ok(near > 0 && car.dmg.hull < car.dmg.hullMax, `${what}: then it fires at it`);
+    else assert.ok(b.far > went[spot] + 20, `${what}: it gets on`);
+    if (how === 'goes there') assert.ok(stood < 2, what);
+    if (how === 'goes by') assert.ok(near > 0 && stood > 5, `${what}: it waits for that`);
+  });
+}
 
 test('on its way to a gun as well: one it has no way round holds it there, and then it fires at the gun from where it is, or gives that up', () => {
   for (const sheltered of [false, true]) {

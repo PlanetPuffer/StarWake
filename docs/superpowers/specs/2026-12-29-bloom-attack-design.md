@@ -722,7 +722,8 @@ off than from others (its plan's `ground`, 13.5), since that is longer than its 
   plants itself where it is and shoots from there; each time it lifts it looks again. (Not on a digger's way under: there it goes on looking.)
 - A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room, as has the ring abreast of the
   vehicle and, looked at every 3 units, the way from where it stands (`aside`, `src/sim/bulwark.js`): as far off what is built as its lane keeps (7), off the wall, and out of every vehicle. With no such place
-  it stands short of the vehicle, settles, and its volleys go for that till it is gone or has driven off (`halts`). One that lasts over 20 s, or that none of its missiles gets at, it leaves alone: it goes at the
+  it leaves out where vehicles are only going to, and walks on: they give way. Before one that is on its way itself but drives (`passing`) it waits till that is past, its pack with it. Before one that stands
+  there it stops short, settles, and its volleys go for that till it is gone or has driven off (`halts`). One that lasts over 20 s, or that none of its missiles gets at, it leaves alone: it goes at the
   gun it was on its way to, else at the wall or the tower, from where it stands, and its pack goes on without it.
 - A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
 
