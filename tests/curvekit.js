@@ -443,6 +443,12 @@ const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
  * and land by how he flies (`node tests/tools/destroyerduel.mjs --hands average --drones 1`, harm a minute over 60 and over sector 8's 1.3; tests/destroyersectorfights.test.js holds them to it).
  */
 export const DESTROYER_HARM = Object.freeze({ hegemony: 1.13, compact: 1.57 });
+/**
+ * How much less work a navy's destroyer is than its hull and shield say, as more of what an average hand fires lands in so big a hull: what it takes of him for so much of soak, over what a gunboat, a frigate
+ * and its navy's cruiser take, the mean of the three. Measured, all four the same way: one alone, 350 off as the fight begins, the pulse gun, and the whole fight's time with its misses before the first hit, 48 fights each:
+ * 3.68 s for 100 of soak to 3.95, 4.49 and 4.52 (the Hegemony's), 3.62 to 3.60, 5.29 and 5.37. `node tests/tools/destroyerduel.mjs --work 1 --hands average --seeds 48`; tests/destroyersectorfights.test.js holds them to it.
+ */
+export const DESTROYER_WORK = Object.freeze({ destroyerhegemony: 0.85, destroyercompact: 0.76 });
 /** The share of its time a gunner's guns fire: all but one breath a round. */
 const GUNNER_FIRES = 1 - GUNNER.breath / (GUNNER.turn * GUNNER.runs + GUNNER.breath);
 /** Seconds a shutter takes to fill, by your fire or its friends' (12 s by theirs alone: tests/bloomflyers.test.js). */
@@ -1115,7 +1121,7 @@ const AREA = new Set(['jelly']);
  * jelly's brood beside it, a Reaver's escorts, a cruiser's parts. A rival flight on it is not modelled: the bands run with no flight (the
  * rival flights design, §8).
  */
-function shipsOf(g) {
+export function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
   if (g.role === 'crescent') { // what breaks it soonest, and a pack of its own beside it, the last of it a gunner where they come (the rest of what it bears: see groupCost)
     const flyer = g.flyers ? 1 : 0;
@@ -1153,7 +1159,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     const side = g.fenced ? null : sideOf(role, g, raiders);
     if (you !== null && side === you) continue; // on your side (a Bloom pilot's creatures): it takes room, not your fire, and never fires on you
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
-    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : TOUGH[g.role] ?? 1); // a woken wreck and a navy's cruiser's parts at their share
+    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : TOUGH[g.role] ?? DESTROYER_WORK[g.role] ?? 1); // a woken wreck, a navy's cruiser's parts and its destroyer at their share
     const dps = n * THREAT[role] * threatOf(rank) * onYou(role, rivals);
     for (const [k, share] of g.fenced ? [['none', 1]] : threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
@@ -1183,7 +1189,7 @@ function rivalsOf(groups, raiders, wing, field) {
     if (g.fenced) continue;
     for (const [role, n, rank] of shipsOf(g)) {
       const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
-      const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : 1);
+      const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : DESTROYER_WORK[g.role] ?? 1);
       all += work;
       bySide[side] = (bySide[side] ?? 0) + work;
     }
