@@ -9,6 +9,8 @@ import { leadTarget } from '../../../src/sim/ai.js';
 import { f, inShip, say, sector, sim, sw } from '../kit.js';
 
 const UP = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1), RAIL = 1400;
+/** Teal clouds with a blue ringed planet in them, and the way to look for it to lie before you, the star behind. */
+const SKY = seedFor('ringed', 1015), PLANETWARD = (-50 * Math.PI) / 180;
 const look = new Quaternion(), want = new Vector3(), lead = new Vector3(), above = new Vector3();
 let c, hand, aim, n, home, turned, marks;
 
@@ -31,12 +33,15 @@ const alone = (guns = true) => {
   for (const e of sim.enemies) if (e.alive && e !== c && !e.friendly) e.alive = false;
   if (c && !guns) c.small.left.fill(99);
 };
-/** An ordinary sector, empty, you in your ship with the rail driver. */
-function field(seed = 7) {
+/** An ordinary sector, empty, you in your ship of the Compact with the rail driver, and what hits you hurts; your nose `way` off the planet. */
+function field(seed = 7, way = 0) {
   inShip('wayfarer', { primary: 'rail', side: 'compact' });
-  sector(6, { cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('corona', 4242) });
+  sector(6, { cruiserMet: true, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKY });
   sim.killAllEnemies();
   sw.advance(1);
+  sim.invincible = false;
+  f.quaternion.setFromAxisAngle(UP, PLANETWARD + way);
+  sw.aim.reset(f.quaternion);
   c = null; n = 0; marks = {};
   hand = handAim(seed);
 }
@@ -44,9 +49,9 @@ const bring = (pos, quat) => {
   c = sim.spawnEnemy('destroyerhegemony', pos, quat, { side: 'hegemony' });
   sim.warpIn(c);
 };
-/** It in, `x y z` of its frame from you at the start, done arriving, and holding its attacks. */
-function met(x, y, z, seed) {
-  field(seed);
+/** It in, `x y z` of its frame from you at the start, done arriving, and holding its attacks; its nose against the way you would look at the planet, `way` round from there. */
+function met(x, y, z, way, seed) {
+  field(seed, way);
   const q = f.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0));
   bring(f.position.clone().addScaledVector(NOSE.clone().applyQuaternion(f.quaternion), 800), q);
   c.arrival = 0;
@@ -82,10 +87,10 @@ function seat(scene, on) {
 
 /** Where it is to jump in: ahead of you, shown side on. */
 const ARRIVES = {
-  words: "The Hegemony's destroyer jumps in", seconds: 3.4, rigid: true, fov: 46,
+  words: "The Hegemony's destroyer jumps in", seconds: 3.8, rigid: true, fov: 46,
   set() {
     field();
-    turned = f.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(UP, Math.PI * 0.72));
+    turned = f.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(UP, -Math.PI * 0.53));
     home = f.position.clone().addScaledVector(NOSE.clone().applyQuaternion(f.quaternion), 800);
   },
   fly() {
@@ -104,23 +109,23 @@ const COMES = {
 };
 
 const RAILS = {
-  words: 'Railgun: the muzzle opens and lays its lane. Get off it', seconds: 7.4, seat: true,
+  words: 'Railgun: the muzzle opens and lays its lane. Get off it', seconds: 7.8, seat: true,
   set() { met(0, 16, -280); c.attacks.rest = 0.6; c.attacks.last = 'missile'; c.attacks.now = null; c.turns.end(c.id, -99); },
   fly() {
-    alone(false);
+    alone();
     const { lane, now } = c.attacks;
     if (lane.phase === 'hold') marks.held = (marks.held ?? 0) + 1;
     if (lane.phase === 'wait' || lane.phase === 'burn') marks.shot = (marks.shot ?? 0) + 1;
     if (now === null && marks.shot) c.attacks.rest = 99;
     if (!marks.held) pilot(of(0, 4, -55), { throttle: 0.35 });
-    else if (!marks.shot || marks.shot < 30) pilot(of(marks.held > 14 ? 110 : 0, 12, -55), { throttle: 0.6, rate: 0.12 });
-    else pilot(lane.from.clone().addScaledVector(lane.dir, 50), { throttle: 0.15, rate: 0.08 });
+    else if (!marks.shot || marks.shot < 30) pilot(of(marks.held > 14 ? 130 : 0, 12, -130), { throttle: 0.6, rate: 0.12 });
+    else pilot(marks.shot < 110 ? lane.from.clone().addScaledVector(lane.dir, 45) : of(0, 0, -45), { throttle: 0.1, rate: 0.08 });
   },
 };
 
 const CHARGES = {
   words: 'A charge off its stern: silence, then the ring. Climb over it', seconds: 6.6, seat: true,
-  set() { met(0, 18, 235); c.attacks.charge.behind = 5; attack('missile'); },
+  set() { met(0, 18, 235, Math.PI); c.attacks.charge.behind = 5; attack('missile'); },
   fly() {
     alone(false);
     const q = c.attacks.charge;
@@ -134,22 +139,29 @@ const CHARGES = {
 };
 
 const SIX = {
-  words: 'The great missile opens into six. Turn hard', seconds: 8, seat: true,
-  set() { met(0, 12, -640); attack('railgun'); },
+  words: 'The great missile opens into six. Turn hard', seconds: 7.4, seat: true,
+  set() { met(120, 15, -385); attack('railgun'); },
   fly() {
     alone(false);
     const { big, six } = missiles();
     if (six.length) marks.six = (marks.six ?? 0) + 1;
     if (c.attacks.now === 'missile') marks.began = true; else if (marks.began) c.attacks.rest = 99;
-    if (!marks.six) pilot(under(big ? big.pos : c.flight.position), { throttle: 0.3 });
-    else if (marks.six > 45 && marks.six < 150) pilot(of(110, 45, -420), { throttle: 1, rate: 0.14 });
+    const { dmg } = sim.player;
+    marks.hull ??= dmg.hull;
+    if (dmg.hull === marks.hull && (marks.six ?? 0) < 75) dmg.shield = 8; // worn down already, so that what catches him reaches the hull
+    if (big) marks.out = (marks.out ?? 0) + 1;
+    if (!marks.six && !big) pilot(under(c.flight.position), { throttle: 0.3 });
+    else if (marks.out < 45) pilot(under(big.pos).addScaledVector(rightOf(c.flight.quaternion, above), 60), { throttle: 0.7 }); // across its way, so that its side shows
+    else if (big) pilot(under(marks.seen = big.pos.clone()), { throttle: 0.1, rate: 0.12 });
+    else if (marks.six < 68) pilot(marks.seen, { throttle: 0, rate: 0.01 }); // too late on purpose: two of them catch him
+    else if (marks.six < 125) pilot(of(-200, 60, -150), { throttle: 1, rate: 0.14 }); // late: some of them have him
     else pilot(under(c.flight.position), { throttle: 0.35, rate: 0.05 });
   },
 };
 
 const DOWN = {
-  words: 'Or shoot it down before it opens', seconds: 5.8, seat: true,
-  set() { met(0, 12, -700); attack('railgun'); },
+  words: 'Or shoot it down before it opens', seconds: 4.4, seat: true,
+  set() { met(50, 12, -385); attack('railgun'); },
   fly() {
     alone(false);
     const { big } = missiles();
@@ -157,16 +169,17 @@ const DOWN = {
     if (!big) return pilot(marks.seen ?? of(0, -18, -25), { throttle: 0.25 });
     leadTarget(f.position, big.pos, big.vel.clone().sub(f.velocity), RAIL, lead);
     marks.seen = big.pos.clone();
+    marks.out = (marks.out ?? 0) + 1;
     const to = lead.clone(), on = NOSE.clone().applyQuaternion(f.quaternion).angleTo(to.clone().sub(f.position));
-    pilot(to, { throttle: 0.25, fire: big.pos.distanceTo(f.position) < 340 && on < 0.012, rate: 0.16 });
+    pilot(to.addScaledVector(big.vel, 0.12).addScaledVector(f.velocity, -0.12), { throttle: 0.25, fire: marks.out > 74 && on < 0.016, rate: 0.3 }); // ahead of it by what his nose trails
   },
 };
 
 const KILL = {
-  words: 'Heavy hits throw its plates off', seconds: 10.2, seat: true, rigid: true, fov: 52,
+  words: 'Heavy hits throw its plates off', seconds: 10.8, seat: true, rigid: true, fov: 52,
   set() {
     seat(KILL, true);
-    met(265, 30, 30);
+    met(265, 30, 30, Math.PI / 2);
     c.dmg.shield = 0;
   },
   fly() {
