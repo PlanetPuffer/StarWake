@@ -616,3 +616,13 @@ test('an attack skipped is told of with what broke, and the vehicles lost apart'
   assert.match(told({ broken: 3, wrecks: 2 }).text, /3 BROKEN · 2 VEHICLES LOST$/);
   assert.match(told({ broken: 3 }).text, /3 BROKEN$/);
 });
+
+test("the Hegemony's destroyer's charge is warned of in the comms, once, and never in the middle", () => {
+  const sim = simOf(), roll = { type: 'destroyerCharge', id: 3, friendly: false, first: true };
+  const said = messageFor(roll, sim);
+  assert.deepEqual(Object.keys(said), ['news']);
+  assert.equal(said.news.tone, 'bad');
+  assert.match(said.news.text, /CLIMB OR DIVE/);
+  assert.equal(messageFor({ ...roll, first: false }, sim), null);
+  assert.match(messageFor({ ...roll, friendly: true }, sim).news.text, /^OUR /);
+});

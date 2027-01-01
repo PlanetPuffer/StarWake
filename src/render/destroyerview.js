@@ -135,6 +135,7 @@ export function createDestroyers(root, sun) {
     remove(ship) {
       ships.splice(ships.indexOf(ship), 1);
       slugs.mesh.userData.waits = false;
+      rings.waits(false);
       ship.dispose();
       if (!ships.length) doused();
     },
@@ -143,6 +144,7 @@ export function createDestroyers(root, sun) {
       const ship = view.add(side, AWAY);
       ship.object.visible = false;
       ship.object.userData.waits = slugs.mesh.userData.waits = true;
+      rings.waits(true);
       return ship;
     },
     stand(of) {

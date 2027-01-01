@@ -288,7 +288,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
-  'destroyerCharge', 'destroyerRing', // the Hegemony's destroyer's seismic charge (seismic.js) rolls off its stern, and its ring goes out
+  'destroyerCharge', 'destroyerHush', 'destroyerRing', // the Hegemony's destroyer's seismic charge (seismic.js) rolls off its stern, its fuse is out, and its ring goes out
   'yourSat', // your satellite over your base (satellite.js), by `what`: it is 'struck' by their cruiser or 'broken', its 'shield' is back, it 'mends' a ship, a berth is 'free' for you, you have 'docked', its great gun is 'ready' or 'fires', it 'wakes' from its searing, it has 'held'
   'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
   'satBelow', // …and that satellite over the ground under it (satbelow.js), by `what`: it stands 'above' you, is 'dark' (its gun gone) or 'falls'; it 'marks', 'fires', 'lands', has 'lost' a shot or 'spent' its last; its wreck has 'struck'
@@ -7564,7 +7564,8 @@ const at = new Vector3(), turn = new Quaternion();
     hurt: (who, amount, at, back, ship) => hurt(who, who === player && ship.friendly ? amount * OWN_NAVY : amount, at.clone(), back.clone(), null, null, ship.id),
     against: (ship, who) => hostile(ship.side, who.side), size: (who) => shotRadius(who) * HIT_SCALE,
     rocks: (at, reach, out) => obstacleGrid.query(at, reach, out), breaks: (a) => { if (a.hp !== Infinity && !a.structure) crumble(a); },
-    rolls: (ship, charge, lasts) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts }),
+    rolls: (ship, charge, lasts, first) => emit({ type: 'destroyerCharge', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), lasts, first }),
+    hushes: (ship, charge) => emit({ type: 'destroyerHush', id: ship.id, friendly: ship.friendly, pos: charge.at.clone() }),
     rings: (ship, charge) => emit({ type: 'destroyerRing', id: ship.id, friendly: ship.friendly, pos: charge.at.clone(), up: charge.up.clone() }),
   };
   /** Every destroyer's attacks through `dt`, and the lines still burning of those that are gone. */

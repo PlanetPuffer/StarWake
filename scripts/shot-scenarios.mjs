@@ -3606,8 +3606,8 @@ const DESTROYER_FLIES = (moments) => [
       },
       look(eye, at, fov) {
         if (!eye) return;
-        const cam = gfx.camera, { position, quaternion } = c.flight, was = cam.fov;
-        cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(up); cam.lookAt(look.set(...at).applyQuaternion(quaternion).add(position));
+        const cam = gfx.camera, { position, quaternion } = this.frame ?? c.flight, was = cam.fov;
+        cam.position.set(...eye).applyQuaternion(quaternion).add(position); cam.up.copy(this.frame ? this.frame.up : up); cam.lookAt(look.set(...at).applyQuaternion(quaternion).add(position));
         cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); view.redraw(); cam.fov = was; cam.updateProjectionMatrix();
       } };
     return 'here';
@@ -3642,17 +3642,29 @@ const RAIL_SHOTS = [
   ['along-1', '', 1.5, [16, 24, -40], [0, 0, -300], 50],
   ['along-from-you', '', 0.5, [30, 14, -600], [0, 0, 0], 50],
 ];
-/** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once; `q` is the charge. Seen from behind, edge-on and from above. */
+/** Its seismic charge, for `destroyer-charge`: `CHARGE_NOW` rolls one at once. Every eye stands by the charge, in its ring's plane (x aside, y off the plane, z astern), so that edge-on is edge-on. */
 const CHARGE_NOW = 'put(0, 20, 300); const q = c.attacks.charge; c.small.left.fill(99); c.attacks.now = null; c.attacks.rest = 0; c.turns.end(c.id, -99); q.behind = 5';
+const CHARGE_LAMPS = "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.48", CHARGE_HUSH = "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.12";
 const CHARGE_AT = (r) => `c.attacks.charge.phase === 'ring' && c.attacks.charge.r >= ${r}`;
+const CHARGE_EYE = `const q2 = c.attacks.charge, side = new V().crossVectors(q2.up, q2.aft); d.frame = { position: q2.at, up: q2.up, quaternion: c.flight.quaternion.clone().setFromRotationMatrix(starwake.gfx.camera.matrix.clone().makeBasis(side, q2.up, q2.aft)) }`;
+/** A stone held in the ring's way, 90 aside of the charge and 40 astern. */
+const CHARGE_STONE = `d.rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.structure && a.radius < 12 && a.radius > 6); if (!d.rock) return 'FAIL: no stone'; d.rock.pos.set(90, 0, 40).applyQuaternion(d.frame.quaternion).add(d.frame.position); d.rock.vel?.set(0, 0, 0); sim.obstacleGrid.insert(d.rock, d.rock.pos, d.rock.radius)`;
 const CHARGE_SHOTS = [
   ['set', 'put(0, 20, 300); c.attacks.rest = 99; c.small.left.fill(99)', 3],
-  ...[['behind', [0, 30, 330], [0, 0, 60]], ['edge', [330, 2, 75], [0, 0, 75]], ['above', [120, 420, 330], [0, 0, 75]]].flatMap(([from, eye, at]) => [
-    [`${from}-drum`, CHARGE_NOW, "c.attacks.charge.phase === 'roll' && c.attacks.charge.t < 0.6", eye.map((v) => v * 0.45), at, 45],
-    [`${from}-hush`, '', "c.attacks.charge.phase === 'hush' && c.attacks.charge.t < 0.15", eye.map((v) => v * 0.45), at, 45],
-    ...[100, 250, 400].map((r) => [`${from}-${r}`, '', CHARGE_AT(r), eye, at, 60]),
-    [`${from}-rest`, 'c.attacks.rest = 99', 1],
-  ]),
+  ...[['pilot', [0, 14, 150], [0, 6, 0], 70], ['edge', [330, 0, 0], [0, 0, 0], 60], ['above', [60, 420, 260], [0, 0, 0], 60]].flatMap(([from, eye, at, fov]) => {
+    const near = from === 'pilot' ? eye : eye.map((v) => v * 0.45);
+    return [
+      [`${from}-rolls`, CHARGE_NOW, "c.attacks.charge.phase === 'roll'"],
+      [`${from}-drum`, CHARGE_EYE, CHARGE_LAMPS, near, at, fov],
+      [`${from}-hush`, from === 'above' ? CHARGE_STONE : '', CHARGE_HUSH, near, at, fov],
+      ...[100, 250, 400].map((r) => [`${from}-${r}`, '', CHARGE_AT(r), eye, at, fov]),
+      [`${from}-rest`, 'c.attacks.rest = 99', 1],
+    ];
+  }),
+  ['far-rolls', CHARGE_NOW, "c.attacks.charge.phase === 'roll'"],
+  ['far-drum', CHARGE_EYE, CHARGE_LAMPS, [40, 20, 390], [0, 0, 0], 70],
+  ['stone', CHARGE_STONE, CHARGE_AT(104), [40, 45, 120], [90, 0, 40], 60],
+  ['stone-cut', '', 0.25, [40, 45, 120], [90, 0, 40], 60],
 ];
 /** Every way each destroyer stands: [name, its fittings, what is shot off it, from where]. */
 const DESTROYER_POSES = {
@@ -5374,7 +5386,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(RAIL_SHOTS)],
   },
   'destroyer-charge': {
-    describe: "the Hegemony's destroyer's seismic charge (add --gpu --sheet): its drum, its silence and its ring at 100, 250 and 400, from behind, edge-on and from above",
+    describe: "the Hegemony's destroyer's seismic charge (add --gpu --sheet): its drum, its silence and its ring at 100, 250 and 400, from 150 behind, edge-on and from above; its lamps from 390, and a stone cut",
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(CHARGE_SHOTS)],
   },
   'destroyer-guide': {

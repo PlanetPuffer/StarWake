@@ -3,15 +3,15 @@
 // Nothing sets it off but its fuse, and nothing stops it: not the death of its ship either. Nothing is made a step.
 import { Quaternion, Vector3 } from 'three';
 
-/** Who brings it: one `near` to `far` behind the ship, within `cone` (a cosine) of straight astern, for `dwell` s. Then `fuse` and `hush` (s), the ring's `speed` and `reach`, how far off its plane it cuts (`half`), its harm, how fast the charge goes astern of its ship (`rolls`) and where it leaves (`from`, the ship's own frame). */
+/** Who brings it: one `near` to `far` behind the ship, within `cone` (a cosine) of straight astern, for `dwell` s. Then `fuse` and `hush` (s), the ring's `speed` and `reach`, how far off its plane it cuts (`half`), its harm, how fast the charge leaves its ship astern (`rolls`) and how fast it still goes once it has slowed (`drifts`), and where it leaves (`from`, the ship's own frame). */
 export const SEISMIC = Object.freeze({
-  near: 80, far: 400, cone: Math.cos((50 * Math.PI) / 180), dwell: 1, fuse: 1.5, hush: 0.35, speed: 140, reach: 420, half: 5, damage: 27, rolls: 14, from: Object.freeze([0, -1.405, 46.25]),
+  near: 80, far: 400, cone: Math.cos((50 * Math.PI) / 180), dwell: 1, fuse: 1.5, hush: 0.35, speed: 140, reach: 420, half: 5, damage: 27, rolls: 50, drifts: 5, from: Object.freeze([0, -1.405, 46.25]),
 });
-const OVER = 1e-9, SIDES = 12; // (a round solid is taken as so many flat sides)
+const OVER = 1e-9, SLOWS = 4, SIDES = 12; // (a round solid is taken as so many flat sides)
 const _to = new Vector3(), _aft = new Vector3(), _p = new Vector3(), _q = new Vector3(), _u = new Vector3(), _v = new Vector3(), _at = new Vector3(), _back = new Vector3(), _turn = new Quaternion();
 
-/** One ship's: `phase` null, 'roll', 'hush' or 'ring', `t` seconds left of the first two; where it is (`at`), its way, the ring's plane (`up`) and how far out its edge is (`r`); whom it has cut, the rocks it will meet; how long someone has been astern (`behind`). */
-export const createCharge = (ship) => ({ ship, phase: null, t: 0, r: 0, scale: 1, behind: 0, at: new Vector3(), vel: new Vector3(), up: new Vector3(0, 1, 0), met: new Set(), rocks: [] });
+/** One ship's: `phase` null, 'roll', 'hush' or 'ring', `t` seconds left of the first two; where it is (`at`), its way (its ship's as it rolled, and `gone` a second more along `aft`), the ring's plane (`up`) and how far out its edge is (`r`); whom it has cut, the rocks it will meet; how long someone has been astern (`behind`); whether it has been warned of in words (`told`). */
+export const createCharge = (ship) => ({ ship, phase: null, t: 0, r: 0, scale: 1, behind: 0, at: new Vector3(), vel: new Vector3(), aft: new Vector3(), gone: 0, up: new Vector3(0, 1, 0), met: new Set(), rocks: [], told: false });
 
 let _c = null, _io = null, _from = 0, _seen = false; // whose ring is asked about, and how far out its edge was a step ago
 /** How long a foe of `charge`'s ship has been close astern, after `dt` more. */
@@ -29,24 +29,28 @@ function astern(who) {
 
 /** It drops off the chute, and goes astern in the plane its ship lies in now. */
 export function rollCharge(charge, io) {
-  const { ship, at, vel, up } = charge, f = ship.flight;
+  const { ship, at, vel, aft, up } = charge, f = ship.flight;
   charge.phase = 'roll'; charge.t = SEISMIC.fuse; charge.r = 0; charge.behind = 0;
   charge.met.clear();
   charge.scale = io.scale(ship);
   at.fromArray(SEISMIC.from).applyQuaternion(f.quaternion).add(f.position);
   up.set(0, 1, 0).applyQuaternion(f.quaternion);
-  vel.copy(f.velocity).addScaledVector(up, -f.velocity.dot(up)).addScaledVector(_aft.set(0, 0, 1).applyQuaternion(f.quaternion), SEISMIC.rolls);
-  io.rolls(ship, charge, SEISMIC.fuse + SEISMIC.hush);
+  vel.copy(f.velocity).addScaledVector(up, -f.velocity.dot(up));
+  aft.set(0, 0, 1).applyQuaternion(f.quaternion);
+  charge.gone = SEISMIC.rolls;
+  io.rolls(ship, charge, SEISMIC.fuse, !charge.told);
+  charge.told = true;
 }
 
 /** It over `dt`, its ship alive or not; true when it is over. */
 export function stepCharge(charge, dt, io) {
   if (charge.phase === null) return true;
   if (charge.phase !== 'ring') {
-    charge.at.addScaledVector(charge.vel, dt);
+    charge.at.addScaledVector(charge.vel, dt).addScaledVector(charge.aft, charge.gone * dt);
+    charge.gone = SEISMIC.drifts + (charge.gone - SEISMIC.drifts) * Math.exp(-SLOWS * dt);
     charge.t -= dt;
     if (charge.t > OVER) return false;
-    if (charge.phase === 'roll') { charge.phase = 'hush'; charge.t += SEISMIC.hush; return false; }
+    if (charge.phase === 'roll') { charge.phase = 'hush'; charge.t += SEISMIC.hush; io.hushes(charge.ship, charge); return false; }
     charge.phase = 'ring';
     charge.rocks.length = 0;
     io.rocks(charge.at, SEISMIC.reach, charge.rocks);

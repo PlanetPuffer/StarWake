@@ -61,7 +61,7 @@ function choose(ship, mark, io) {
 /**
  * `ship`'s attacks over `dt` at `mark` (a flight, or null), `able` false while it can start none. `io`: `time()`, `sector()`, `scale(ship)` (of its harm), `stops(from, to, out, ship)` (a
  * planet, a moon or a great hull on a line, with where), `cuts(from, to, width)` (rocks), `warns(ship, lane, seconds)`, `fires(ship, lane)`, `ships(each)`, `meets(who, from, to, width)` (how far along, or null) and `hurt(who, amount, at, back, ship)`;
- * for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds)` and `rings(ship, charge)`.
+ * for its charge `against(ship, who)`, `size(who)` (of a ball), `rocks(at, reach, out)`, `breaks(rock)`, `rolls(ship, charge, seconds, first)`, `hushes(ship, charge)` and `rings(ship, charge)`.
  */
 export function stepAttacks(ship, mark, dt, io, able = true) {
   const a = ship.attacks;

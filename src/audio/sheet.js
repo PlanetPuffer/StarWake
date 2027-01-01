@@ -99,6 +99,7 @@ export const SHEET = Object.freeze({
   lockTick: 1,
   lockTone: 1,
   tell: 0.685,
+  silence: 1,
   inbound: 0.847,
   stand: 0.959,
   snared: 1,

@@ -60,6 +60,26 @@ test('its fuse runs 1.5 s, then 0.35 of silence, and it leaves the chute going a
   assert.ok(s.charge.at.clone().sub(s.ship.flight.position).z > 60, 'clear of its ship');
   assert.equal(s.lost, 0);
 });
+test('it is out past the hull in 0.3 s, and then hardly drifts', () => {
+  const s = behind(), out = () => s.charge.at.clone().sub(s.charge.vel.clone().multiplyScalar(SEISMIC.fuse - s.charge.t)).z;
+  s.until('roll');
+  const from = out(), clear = 53.6; // (the stops of its chute are 51 behind its middle, and the drum 2.6 round)
+  s.step(0.3);
+  assert.ok(SEISMIC.from[2] + out() - from > clear, `${SEISMIC.from[2] + out() - from} behind the middle of its ship`);
+  s.step(0.6);
+  const was = out();
+  s.step(0.3);
+  assert.ok(out() - was < 3, `${out() - was} in 0.3 s`);
+});
+test('the world tells of it: as it rolls, as all goes silent and as the ring goes out, and once of it in words', () => {
+  const s = behind(), at = {}, told = [];
+  let t = 0;
+  const hear = () => { t += DT; for (const e of s.events.splice(0)) if (/^destroyer(Charge|Hush|Ring)$/.test(e.type)) { at[e.type] ??= t; if (e.type === 'destroyerCharge') told.push(e.first); } };
+  while (told.length < 2 && t < 60) { s.ship.attacks.rest = Math.min(s.ship.attacks.rest, 0.1); s.step(DT, hear); }
+  near(at.destroyerHush - at.destroyerCharge, SEISMIC.fuse, DT * 1.5, 'its fuse');
+  near(at.destroyerRing - at.destroyerHush, SEISMIC.hush, DT * 1.5, 'the silence');
+  assert.deepEqual(told, [true, false]);
+});
 test('the ring lies in the plane the ship had as it rolled, whatever it does after', () => {
   const s = behind();
   s.until('roll');
