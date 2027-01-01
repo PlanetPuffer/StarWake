@@ -14197,7 +14197,7 @@ export function createSim({
     sim.yards?.step(dt);
     sim.shoreWaves?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
-    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
+    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, sim, GROUND_SINK, dt);
     stepDecoy(dt);
     stepCloud(dt);
     stepSpores(dt);

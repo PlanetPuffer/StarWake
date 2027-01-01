@@ -40,6 +40,13 @@ const STEEP = Math.sqrt(1 - DRIVE.level ** 2) / DRIVE.level; // rise over run at
 const LONG = 0.6;       // its nose and its tail stand on the ground this share of its radius from its middle
 const ROUND = 8;        // looks at the ground all round where it stops
 const ROOM = 0.8;       // two that stand on the ground keep this share of their radii apart
+const GRAZE = 0.5;      // and one that drives by another comes this much nearer: its way is looked at only every STRIDE
+const SPARE = 4;        // it stops this far short of one who is across its way, so that there is room to go round him
+const STOPS = 1;        // it stands before him from this near to there on…
+const PATIENCE = 2;     // …and lays a new way once it has stood there so many seconds
+const ASIDE = [14, 20, 28, 36]; // how far one that makes way for another looks for a place, the nearest first…
+const ASIDES = 12;      // …so many ways round…
+const ASKS = 0.5;       // …and how often
 const NARROW = 0.55;    // and one drives by a wall or a house of your base with this share of its own on either side of it
 const OFF_GROUND = 4;   // one that stands this far over the ground is on a roof: nothing drives to it or from it…
 const FOOT = 23;        // …but on your base's wall, a rig works from the foot of its bastion, this far out from its middle
@@ -51,8 +58,10 @@ const flat = (e, x, z) => hypot2(e.flight.position.x - x, e.flight.position.z - 
 
 // ---------- driving ----------
 
-/** Where one that drives is going: the points still ahead of it on its `way`, what it turns to `face` once there, its `speed` and heading (`yaw`, null till it is first asked). */
-const drives = () => ({ way: [], face: null, speed: 0, yaw: null });
+/** How far the nose, the tail and the sides of one that drives stand from its middle. */
+export const footOf = (ship) => ship.plan.radius * LONG;
+/** Where one that drives is going: the points still ahead of it on its `way`, what it turns to `face` once there, its `speed` and heading (`yaw`, null till it is first asked); who it stands before (`by`), and for how long (`waits`). */
+const drives = () => ({ way: [], face: null, speed: 0, yaw: null, by: null, waits: 0 });
 const halt = (drive) => { drive.way.length = 0; drive.face = null; };
 const arrived = (drive) => drive.way.length === 0 && drive.face === null;
 
@@ -75,7 +84,7 @@ const level = (terrain, x, z) => terrain.normalAt(x, z, _up).y >= DRIVE.level;
  * far as its nose goes, and all round it; by its height from one look to the next too, since the floor of a crack is level.
  */
 function clearWay(sim, ship, ax, az, bx, bz) {
-  const { terrain } = sim, far = hypot2(bx - ax, bz - az), long = ship.plan.radius * LONG, n = Math.ceil(far / STRIDE);
+  const { terrain } = sim, far = hypot2(bx - ax, bz - az), long = footOf(ship), n = Math.ceil(far / STRIDE);
   if (n === 0) return true;
   for (let i = n; i > 0; i--) if (!fits(sim, ship, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
   const ux = (bx - ax) / far, uz = (bz - az) / far, end = terrain.surfaceAt(bx, bz);
@@ -93,14 +102,68 @@ function clearWay(sim, ship, ax, az, bx, bz) {
   return level(terrain, bx + ux * long, bz + uz * long);
 }
 
+/** How far `ship` can drive on from (x, z) by (ux, uz), `left` at the most, short of one who stands on the ground across it: he goes into its drive's `by` once it is at him. */
+function roomAhead(sim, ship, x, z, ux, uz, left) {
+  const d = ship.ai.drive;
+  let least = left, who = null;
+  for (const e of sim.enemies) {
+    if (e === ship || !e.grounded || !e.alive || e.under) continue;
+    const dx = e.flight.position.x - x, dz = e.flight.position.z - z, on = dx * ux + dz * uz, keeps = (e.plan.radius + ship.plan.radius) * ROOM - GRAZE;
+    if (on <= 0 || on - keeps - SPARE >= least) continue;
+    const across = dx * uz - dz * ux;
+    if (Math.abs(across) >= keeps) continue;
+    const gap = on - Math.sqrt(keeps * keeps - across * across);
+    if (gap < left && gap - SPARE < least) { least = gap - SPARE; who = e; }
+  }
+  d.by = who && least < STOPS ? who : null;
+  return least > 1e-3 ? least : 0;
+}
+
+/** How far (x, z) is from what is left of the way of `ship`. */
+function offWay(ship, x, z) {
+  let { x: ax, z: az } = ship.flight.position, least = Infinity;
+  for (const b of ship.ai.drive.way) {
+    const dx = b.x - ax, dz = b.z - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    least = Math.min(least, hypot2(x - ax - k * dx, z - az - k * dz));
+    ax = b.x; az = b.z;
+  }
+  return least;
+}
+/** The nearest place `ship` can pull aside to, off the way of `by`, or null. */
+function asideOf(sim, ship, by) {
+  const { x, z } = ship.flight.position, off = (by.plan.radius + ship.plan.radius) * ROOM;
+  for (const far of ASIDE) for (let k = 0; k < ASIDES; k++) {
+    const a = (k / ASIDES) * 2 * Math.PI, to = { x: x + Math.sin(a) * far, z: z + Math.cos(a) * far };
+    if (offWay(by, to.x, to.z) >= off && clearWay(sim, ship, x, z, to.x, to.z)) return to;
+  }
+  return null;
+}
 /**
- * Drives `ship` for `dt`: turns it to its way, ahead or astern, whichever is nearer, and along it, then to what it is to
+ * What `ship` does before one who stands on its way: it waits, and if he stays it gives up its way: 'anew', it is to lay another.
+ * Of two that wait for each other the one that came later makes way at once: 'aside', it is on its way off the other's. Else null.
+ */
+function givesWay(ship, sim, dt) {
+  const d = ship.ai.drive, { by } = d;
+  if (!by) return null;
+  const aside = by.ai?.drive?.by === ship && ship.id > by.id && d.waits % ASKS < dt ? asideOf(sim, ship, by) : null;
+  if (!aside && d.waits < PATIENCE) return null;
+  halt(d);
+  if (!aside) return 'anew';
+  d.way.push(aside);
+  return 'aside';
+}
+
+/**
+ * Drives `ship` for `dt`: turns it to its way, ahead or astern, whichever is nearer, and along it, no nearer to any who
+ * stands on the ground than they keep apart, then to what it is to
  * face; stands it upright on the ground there, `sink` deep, and gives it the speed it has, which what aims at it reads.
  */
-export function stepDrive(ship, terrain, sink, dt) {
-  const d = ship.ai.drive, f = ship.flight, p = f.position, to = d.way[0] ?? d.face;
+export function stepDrive(ship, sim, sink, dt) {
+  const { terrain } = sim, d = ship.ai.drive, f = ship.flight, p = f.position, to = d.way[0] ?? d.face;
+  const { by } = d;
+  d.by = null;
   if (!to) {
-    d.speed = 0;
+    d.speed = d.waits = 0;
     f.velocity.set(0, 0, 0);
     return;
   }
@@ -115,8 +178,9 @@ export function stepDrive(ship, terrain, sink, dt) {
   if (d.way.length === 0) {
     if (Math.abs(off) <= most) d.face = null;
   } else if (Math.abs(off) < 0.3) {
-    d.speed = Math.min(DRIVE.speed, d.speed + DRIVE.gather * dt, Math.sqrt(2 * DRIVE.gather * left) + 1);
-    const go = Math.min(left, d.speed * dt);
+    const room = left > 1e-6 ? roomAhead(sim, ship, x, z, dx / left, dz / left, left) : 0;
+    d.speed = Math.min(DRIVE.speed, d.speed + DRIVE.gather * dt, Math.sqrt(2 * DRIVE.gather * left) + 1, room < left ? Math.sqrt(2 * DRIVE.gather * room) : Infinity);
+    const go = Math.min(room, d.speed * dt);
     if (left > 1e-6) {
       x += (dx / left) * go;
       z += (dz / left) * go;
@@ -127,8 +191,9 @@ export function stepDrive(ship, terrain, sink, dt) {
       d.speed = 0;
     }
   } else d.speed = 0;
+  d.waits = d.by && d.by === by ? d.waits + dt : 0;
   // Upright on the slope under it: the mean of the ground's normals under its nose and its tail.
-  const nx = -Math.sin(d.yaw), nz = -Math.cos(d.yaw), long = ship.plan.radius * LONG;
+  const nx = -Math.sin(d.yaw), nz = -Math.cos(d.yaw), long = footOf(ship);
   terrain.normalAt(x + nx * long, z + nz * long, ship.up);
   ship.up.add(terrain.normalAt(x - nx * long, z - nz * long, _up)).normalize();
   _fwd.set(nx, 0, nz).addScaledVector(ship.up, -(nx * ship.up.x + nz * ship.up.z)).normalize();
@@ -149,6 +214,7 @@ export function rocketcarrier(ship, sim, dt, helm) {
     if (stepSalvo(ai, ROCKETS, count, dt) === 'packed') moveOn(ship, sim);
     return helm.HOLD;
   }
+  if (ai.mode === 'pack' && givesWay(ship, sim, dt) === 'anew') moveOn(ship, sim);
   if (ai.mode === 'pack' && (ai.timer > 0 || !arrived(ai.drive) || sim.ordnance.max - sim.ordnance.activeCount < count)) return helm.HOLD;
   const mark = preyOf(ship, sim, helm, 'shot', ROCKETS.reach, ai.mode !== 'pack');
   if (ai.mode === 'pack') {
@@ -217,7 +283,8 @@ export function repairrig(ship, sim, dt, helm) {
     return helm.HOLD;
   }
   if (ai.mode === 'wait') {
-    if (ai.timer === 0) {
+    if (!arrived(ai.drive)) givesWay(ship, sim, dt); // (it pulls aside)
+    else if (ai.timer === 0) {
       ai.timer = REPAIR.looks;
       seekPatient(ship, sim);
     }
@@ -229,7 +296,10 @@ export function repairrig(ship, sim, dt, helm) {
     return helm.HOLD;
   }
   if (ai.mode === 'go') {
-    if (!arrived(ai.drive)) return helm.HOLD;
+    if (!arrived(ai.drive)) {
+      if (givesWay(ship, sim, dt)) leavesOff(ai);
+      return helm.HOLD;
+    }
     ai.open = calm ? Math.min(1, ai.open + dt / REPAIR.open) : Math.max(0, ai.open - dt / REPAIR.open);
     if (ai.open < 1) return helm.HOLD;
     ai.left--; // a charge goes in as its torches light
@@ -248,6 +318,9 @@ export function repairrig(ship, sim, dt, helm) {
 /** A rig leaves off: it folds its arms and looks for another, or with its last charge gone falls still. */
 export function giveUpRepair(ai) {
   halt(ai.drive);
+  leavesOff(ai);
+}
+function leavesOff(ai) {
   if (ai.mode === 'spent') return;
   Object.assign(ai, { mode: ai.left > 0 ? 'fold' : 'spent', patient: null, looked: 0 });
 }
