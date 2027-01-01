@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createFight } from '../src/audio/fightmusic.js';
 import { createBars } from '../src/audio/recorded.js';
 import { createRng } from '../src/core/rng.js';
-import { RATE, clicks, halves, largestFall, madeSounds, playScene, toneOf } from './fightscene.js';
+import { RATE, calmPack, clicks, fightPack, halves, largestFall, madeSounds, playScene, toneOf } from './fightscene.js';
 import { madeBy } from './madekit.js';
 import { createOffline } from './offlineaudio.js';
 
@@ -294,6 +294,24 @@ test('the bars of the calm piece and the fight are one clock\'s, and slow frames
     for (const name of ['fight:bed', 'fight:run', 'fight:drums', 'fight:tune', 'fight:end']) near((onset(s, name, 5) + 0.5) % 1 * BAR, BAR / 2, 0.0201, name);
     for (const { name, t, offset } of s.ctx.starts) { const b = s.bars.at(t - offset + 0.1); near(b * BAR, Math.round(b) * BAR, 1e-6, `${name} at ${t}`); }
     whole(s, `a frame every ${slow} s`);
+  }
+});
+
+test('whatever a fight comes to, the music never holds 40 MB unpacked: of what is not played, only what may come in within two bars', async () => {
+  const REAL = { fight: fightPack(), calm: calmPack() }, ONE_EAR = ['pulse', 'run', 'heart', 'hold'];
+  const MB = (name) => { const [kind, layer] = name.split(':'), { layers, piece, bar, spare } = REAL[kind]; return (Math.min(piece, layers[layer].bars) * bar + 2 * spare) * layers[layer].rate * 4 * (kind === 'fight' && ONE_EAR.includes(layer) ? 1 : 2) / 1e6; };
+  for (const up of [8.2, 10.2, 12.7]) {
+    const most = {};
+    const s = await play(at(44), (t, g) => { g.pack = t >= at(6.5); g.level = t >= at(up) && t < at(30.2) ? 4 : 0; g.hurt = t >= at(19.3) && t < at(25.2); g.over = t >= at(33.5); }, { wait: 0.05, each: (clock, { ctx, calm, fight }) => {
+      const names = new Set(ctx.playing().map(({ name }) => name)), add = (buffer) => { if (buffer) names.add(buffer.name); return 0; };
+      fight.count(made.fight, add);
+      calm.count(made.calm, add);
+      const level = fight.level() ?? 'none', sum = [...names].reduce((n, name) => n + MB(name), 0);
+      if (!(most[level]?.sum >= sum)) most[level] = { sum, names: [...names].sort().join(' ') };
+    } });
+    for (const [level, { sum, names }] of Object.entries(most)) assert.ok(sum < 40, `up at ${up}, level ${level}: ${sum.toFixed(1)} MB: ${names}`);
+    assert.equal(s.fight.count(made.fight), 0);
+    whole(s, `up at ${up}`);
   }
 });
 

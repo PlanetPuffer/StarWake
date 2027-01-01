@@ -107,27 +107,50 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   const isReady = ({ buffer, failed }) => buffer || failed;
   /** Whether what `level` has more than the fight has now is there to come in on bar `b`. */
   const ready = (fight, level, b) => Object.keys(fight.pack.levels[level]).every((name) => name in (fight.pack.levels[fight.level] ?? {}) || isReady(soundOf(fight.pack, name, pieceAt(fight, name, b))));
-  /** Of what does not play, only what may come in within the next bars is kept unpacked, and that is; of what plays, its next piece. */
+  /** The pieces that what `fight` has laid still has to start, one of each. */
+  const nextOf = ({ pack, takes }) => takes.filter((x) => x.start + x.next * pack.piece < x.out).map(({ layer: { pieces }, next }) => pieces[next % pieces.length]);
+  const isLeft = (pack) => leaving.some((x) => x.fight.pack === pack);
+  /** What may come in on bar `b + 1`, or be settled there, is unpacked now; and of all that is kept only that stays, and the next piece of what plays. */
   function keep(fight, b) {
-    const { pack } = fight, { levels, hurt, layers } = pack, needed = new Set(fight.takes.map(({ layer: { pieces }, next }) => pieces[next % pieces.length])), level = Math.max(0, fight.level), top = levels.length - 1;
-    const need = (name, n) => { soundOf(pack, name, n); needed.add(layers[name].pieces[n]); };
-    const near = levels.slice(fight.level + 1, level + (level === STRUCK - 2 ? 3 : 2)); // the fill into the struck ones may run as the one below them starts
-    for (const name of new Set(['pulse', ...[hurt, ...near].flatMap(Object.keys)])) {
-      if (name in (levels[fight.level] ?? {})) continue;
-      need(name, pieceAt(fight, name, b + 1));
-      if (name in hurt) for (const n of [b - 1, b]) need(name, pieceAt(fight, name, n)); // from any beat, of the bar that plays as well
-      else if (level >= STRUCK - 1 && !(name in levels[top - 1])) need(name, pieceAt(fight, name, phraseAfter(fight, b)));
+    const { pack, next } = fight, { levels, hurt, layers, before } = pack, level = Math.max(0, fight.level), top = levels.length - 1, needed = new Set([fight, ...leaving.map((x) => x.fight)].flatMap(nextOf));
+    const need = (name, at) => {
+      const n = layers[name].loop ? pieceAt(fight, name, at) : 0;
+      soundOf(pack, name, n);
+      needed.add(layers[name].pieces[n]);
+    };
+    const enters = (to, at) => { for (const name of Object.keys(levels[to])) if (!(name in (levels[fight.level] ?? {}))) need(name, at); };
+    if (fight.level < 0) enters(0, b);
+    if (level < STRUCK - 1) enters(level + 1, b + 1);
+    if (next) enters(next.level, next.bar);
+    else if (level === STRUCK - 1 || level === STRUCK - 2) enters(STRUCK, b + 1); // the fill into it may run as the one below it starts; where a piece ends under the fill, it comes a bar later
+    if (level > 0 && level < STRUCK) need('fill');
+    if (level === top - 1 && !next) { // the run into the tune, and the tune, if it can be settled on the next bar
+      const phrase = phraseAfter(fight, b + 1), name = ['big', 'fill'].find((x) => before[x] === phrase - b - 1);
+      if (name) {
+        need(name);
+        enters(top, phrase);
+      }
     }
-    for (const name of ['end', 'hold', ...(level > 0 && level < top ? ['fill'] : []), ...(level >= STRUCK - 1 && level < top ? ['big'] : [])]) need(name, 0);
-    letGo((x) => x === pack || leaving.some((l) => l.fight.pack === x), (bytes) => needed.has(bytes));
+    for (const at of [b - 1, b, b + 1]) for (const name of Object.keys(hurt)) need(name, at); // a wound may come on any beat, of the bar that plays as well
+    if (!('pulse' in (levels[fight.level] ?? {}))) need('pulse', b + 1); // the end may come on any bar
+    need('end');
+    need('hold');
+    letGo((x) => x === pack || isLeft(x), (bytes) => needed.has(bytes));
+  }
+  /** With no fight playing, only what one asked for starts with and what those still falling have to start stay. */
+  function tidy() {
+    const { pack } = told, needed = new Set(leaving.flatMap((x) => nextOf(x.fight)));
+    if (pack && !told.over) for (const name of firstOf()) needed.add(pack.layers[name].pieces[0]);
+    letGo((x) => x === pack || isLeft(x), (bytes) => needed.has(bytes));
   }
 
-  /** What a fight starts with. */
-  const firstOf = (pack) => [...(cold ? ['pulse'] : told.level > 0 ? ['fill', 'run'] : ['lead', 'pulse']), 'bed'].map((name) => soundOf(pack, name, 0));
+  /** The layers a fight starts with. */
+  const firstOf = () => [...(cold ? ['pulse'] : told.level > 0 ? ['fill', 'run'] : ['lead', 'pulse']), 'bed'];
+  const firstSounds = () => firstOf().map((name) => soundOf(told.pack, name, 0));
   /** With warning, the lead-in from the next bar; with none, the end of a fill from the next beat, and the layers on the bar after; after silence, the bed and the pulse, rising. */
   function begin(clock) {
     const { pack } = told;
-    if (!firstOf(pack).every((s) => s.buffer)) return;
+    if (!firstSounds().every((s) => s.buffer)) return;
     if (bars.origin === null) bars.start(clock + NOTICE, pack.bar);
     const soon = bars.at(clock + NOTICE), warned = told.level === 0, b = cold || warned ? Math.ceil(soon) : Math.ceil(soon * 4) / 4;
     const land = cold || !warned ? Math.ceil(b) : b + pack.before.lead;
@@ -150,6 +173,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       if (b - fight.stepped >= (level === top ? PHRASE : FALL)) setLevel(fight, b, to);
       return;
     }
+    if (to === top && fight.stepped === b) return; // the level below it is heard for a bar first
     if (to < STRUCK) {
       if (fight.stepped === b || !ready(fight, to, b)) return;
       setLevel(fight, b, to);
@@ -205,6 +229,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   function leave(fight, end) {
     leaving.push({ fight, end });
     now = null;
+    tidy();
   }
   /** How a fight called off goes out: s, and what is left. */
   const wayOut = () => (told.over ? PARTED.map(([n, left]) => [n * bars.bar, left]) : DROPPED);
@@ -219,10 +244,6 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     for (const one of fight.takes) for (const s of one.sources) s.stop();
     fight.all.node.disconnect();
     if (!now) tidy();
-  }
-  /** With no fight playing, only the sounds of one asked for and of those still falling stay. */
-  function tidy() {
-    letGo((pack) => pack === told.pack || leaving.some((x) => x.fight.pack === pack));
   }
 
   /** What is aside in `fight` for a wound or a pause goes there from `t`, in `secs`, and what is not comes back. */
@@ -278,7 +299,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
     /** The seconds from `clock` till every fight left is silent, or called off. */
     left: (clock) => leaving.reduce((most, { end }) => Math.max(most, end - clock), now && !told.pack ? SEAM + wayOut().at(-1)[0] : 0),
     /** Whether a fight's music cannot start: a sound it starts with would not be unpacked. */
-    broken: () => Boolean(told.pack && !now && firstOf(told.pack).some((s) => s.failed)),
+    broken: () => Boolean(told.pack && !told.over && !now && firstSounds().some((s) => s.failed)),
     /** Lays out and starts all that is due; asked every few ms, whatever plays, `clock` the context's time. */
     run(clock) {
       const frame = clock - ranAt, slept = bars.origin === null || frame > 2 * bars.bar, wanted = told.pack !== null && !told.over;

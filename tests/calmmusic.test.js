@@ -144,20 +144,17 @@ test('a sector left within the second: what played falls out whole, and only the
   assert.ok(stops.every(([, t]) => t > 30 + 2 * bar), 'cut short');
 });
 
-test('through a fight the sector\'s piece stays unpacked, and comes back after it', async () => {
-  let asked = 0;
-  const { calm, sounds, to } = await player(async (bytes) => { asked++; return { of: ownerOf(bytes) }; });
+test('of a piece called away for a fight nothing stays unpacked once it is out; asked for again it starts on the next bar, however slow to unpack', async () => {
+  const { calm, sounds, to } = await player(async (bytes) => ({ of: ownerOf(bytes) })), { bar } = PACKS[0];
   calm.play(PACKS[0]);
   await to(20);
-  calm.leave(20);
-  await to(50);
-  assert.deepEqual(calm.held(), [PACKS[0]]);
-  const before = asked;
+  calm.leave(20, 2);
+  await to(30);
+  assert.deepEqual(calm.held(), []);
   calm.play(PACKS[0]);
-  await to(50.3);
-  assert.equal(asked, before, 'unpacked a second time');
-  await to(60);
-  assert.ok(sounds.some(([, t]) => t > 50));
+  await to(40);
+  const [, back] = sounds.find(([, t]) => t > 30);
+  assert.ok(back < 30 + bar + 0.2, `back at ${back}`);
 });
 
 /** A gain's loudness with its automation, by the Web Audio rules; `jumps()`, where it steps. */

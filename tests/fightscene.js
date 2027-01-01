@@ -69,7 +69,7 @@ export function madeSounds() {
   /** The sound: what loops is a steady tone; what is played once is a breath, a quarter as loud, and from its bar on the tone. */
   const sounds = (bytes) => {
     if (made.has(bytes)) return made.get(bytes);
-    const { key, tone, loud, layer, pack, n } = behind.get(bytes), length = Math.ceil((pack.piece * pack.bar + 2 * pack.spare) * RATE), a = new Float32Array(length), whole = layer.bars * pack.bar;
+    const { key, tone, loud, layer, pack, n } = behind.get(bytes), length = Math.ceil((Math.min(pack.piece, layer.bars) * pack.bar + 2 * pack.spare) * RATE), a = new Float32Array(length), whole = layer.bars * pack.bar;
     for (let i = 0; i < length; i++) {
       const t = i / RATE - pack.spare + n * pack.piece * pack.bar, here = layer.every ? 1 : t < 0 ? 0.25 : Math.min(1, 0.25 + t / 0.008) * Math.max(0, Math.min(1, (whole - t) / (0.6 * whole)));
       a[i] = Math.SQRT2 * loud * here * Math.sin(2 * Math.PI * tone * t);
