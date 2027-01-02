@@ -7,7 +7,7 @@ import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garagepla
 import { DRIVE, bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
 import { SMALLER } from '../../sim/smallforce.js';
 import { hurtOf } from '../damagelook.js';
-import { parkedVehicle, wreck } from './garaged.js';
+import { DOWN, parkedVehicle, wreck } from './garaged.js';
 
 const COLD = 1.5, LIT = 2.6, COILS = 0.15; // its lamps as it stands parked (groundlook.js), and as it drives; and how far its coils wake
 const IDLES = 1.2, DRIVES = 14; // its engines' flame at rest; and the speed they are full at
@@ -195,7 +195,7 @@ export function createDriving(group) {
         const { x, y, z, yaw, pitch, roll } = f.pose;
         if (c.lies === x + z + yaw) continue;
         c.lies = x + z + yaw; // (it may be pushed aside)
-        ship.position.set(x, y + c.foot - 0.5, z);
+        ship.position.set(x, y + c.foot - DOWN, z);
         ship.rotation.set(pitch, yaw + Math.PI, -roll + (f.i % 2 ? 0.07 : -0.07), 'YXZ');
         moved = true;
       }

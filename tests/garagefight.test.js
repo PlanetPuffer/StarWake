@@ -261,9 +261,9 @@ test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot
 const broke = (s, ship, by = s.garage.cars[0].ship.id) => { if (!ship.alive) return; ship.ai.hitBy = by; s.sim.baseFight.fell(ship); ship.alive = false; };
 test('a dropship whose squad they have broken goes for them a while, not for the tower; with none of them out it goes for that', () => {
   const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight, { tower } = f.stands;
-  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
+  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; for (const c of s.garage.cars) c.ship.dmg.hull = c.ship.dmg.hullMax; }); // (none of them hurt, which would take it from its post)
   const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of [...f.vehicles]) broke(s, v.ship); for (const o of f.landings) if (o !== k) o.ship.alive = false; };
-  assert.ok(k.phase === 'landed' && ship.alive);
+  assert.ok(posted(s) && k.phase === 'landed' && ship.alive && !ship.presses);
   const whole = tower.dmg.hull, hulls = s.garage.cars.map((c) => c.ship.dmg.hull), least = [...hulls];
   on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; s.garage.cars.forEach((c, i) => { least[i] = Math.min(least[i], c.ship.dmg.hull); }); });
   assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
