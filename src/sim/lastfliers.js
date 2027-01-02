@@ -12,11 +12,12 @@ const _to = new Vector3(), _nose = new Vector3();
 /** How long only fliers are left, and whether you were told: what the record of an attack fought in two places keeps. */
 export const lastBegins = () => ({ t: 0, told: false });
 
-/** `ships(out)` puts those of theirs that fly in `out`; `waiting()`: how many more are on their way after you; `leave(e)` takes one away; `state`: as it was left; `ground`: whether there was a force on the ground. */
-export function createLastFliers({ sim, emit, ships, leave, waiting = () => 0, state = lastBegins(), ground = false }) {
+/** `ships(out)` puts those of theirs that fly in `out`; `waiting()`: how many more are on their way after you; `leave(e)` takes one away, and `unhand(e)` has it let go of whoever it has hold of; `state`: as it was left; `ground`: whether there was a force on the ground. */
+export function createLastFliers({ sim, emit, ships, leave, unhand, waiting = () => 0, state = lastBegins(), ground = false }) {
   const left = [];
   /** `e` breaks off, whatever it was at. */
   function turnsAway(e, away) {
+    unhand(e);
     Object.assign(e, { leaves: true, raid: null, raids: null, keeps: null, escort: null });
     away.y = 0;
     if (away.lengthSq() < 1) away.set(0, 0, 1);

@@ -14,7 +14,7 @@ const ship = (x, y, z) => ({ id: 1, role: 'strafer', alive: true, ai: {}, raid: 
 /** The last of `ships`, you at the middle looking along -z; `said` is what was told. */
 function lastOf(ships, more = {}) {
   const said = [], sim = { player: { flight: { position: new Vector3(), quaternion: new Quaternion() } } };
-  const last = createLastFliers({ sim, emit: (ev) => said.push(ev), leave: (e) => { e.alive = false; }, ships: (out) => out.push(...ships.filter((e) => e.alive)), ...more });
+  const last = createLastFliers({ sim, emit: (ev) => said.push(ev), leave: (e) => { e.alive = false; }, unhand() {}, ships: (out) => out.push(...ships.filter((e) => e.alive)), ...more });
   return { last, said, sim, run(s) { for (let t = 0; t < s - 1e-9; t += DT) if (last.step(DT)) return true; return false; } };
 }
 
@@ -61,8 +61,8 @@ test('a fight left for the other place keeps the clock', () => {
   assert.deepEqual(crossed(up, o).baseFight.handBack().last, { t: 31, told: true });
 });
 
-/** Nothing of the force of `both`, a navy's, is left. */
-const spent = (both) => { const list = bothWaves(both.sector, both.size); Object.assign(both.waves, { wave: list.length - 1, lot: list.at(-1).length }); both.sent = 99; both.drops = []; both.cruiser.gone += shotsLeft(both); };
+/** Nothing of the force of `both` is left. */
+const spent = (both) => { const list = bothWaves(both.sector, both.size); Object.assign(both.waves, { wave: list.length - 1, lot: list.at(-1).length }); both.sent = 99; both.drops = []; if (both.pods) Object.assign(both.pods, { dark: both.pods.fromDark, ship: { ...both.pods.ship, at: 'gone' } }); else both.cruiser.gone += shotsLeft(both); };
 /** `sim` a further `s` s, or until `done()`. */
 function runs(sim, s, done = () => false) {
   let t = 0;
@@ -106,6 +106,29 @@ test('their destroyer left above is one of the last below, and gone with their t
   assert.equal(down.baseFight.over, 'won');
   assert.equal(down.baseFight.handBack().destroyer.at, 'gone');
 });
+
+for (const [role, by] of [['minelayer', 'hegemony'], ['tether', 'hegemony'], ['aegis', 'compact'], ['leech', 'bloom'], ['striker', 'bloom']]) {
+  test(`watched, one (${role}) turns away over the planet and is gone past the sector's edge, holding nobody`, () => {
+    const o = { ...BOTH, by, side: by === 'compact' ? 'hegemony' : 'compact' };
+    const sim = crossed(baseSim(o), o, (both) => {
+      spent(both);
+      Object.assign(both, { raid: [], raiders: [{ role, above: true, escort: false, hull: 1, shield: 1 }], last: { t: LAST.leaves - 16, told: true } });
+    });
+    const { position, quaternion } = sim.player.flight, home = position.clone(), to = new Vector3();
+    let e = null;
+    const step = (done) => runs(sim, 30, () => {
+      e ??= theirs(sim).find((o) => o.role === role) ?? null;
+      position.copy(home);
+      if (e) { e.dmg.hull = e.dmg.hullMax; quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to.copy(e.flight.position).sub(home).normalize()); }
+      return done();
+    });
+    step(() => e?.leaves);
+    assert.ok(e.leaves);
+    const took = step(() => !e.alive);
+    assert.ok(took < 27, `it still flies ${e.flight.position.distanceTo(home).toFixed(0)} from you`);
+    assert.ok(e.latch === null && !e.ai.held, 'it has hold of somebody');
+  });
+}
 
 test('whoever the Crescent bore comes after you as you go down, its ship gone too', () => {
   const sim = baseSim({ ...BOTH, by: 'bloom', above: true }), f = sim.baseFight;

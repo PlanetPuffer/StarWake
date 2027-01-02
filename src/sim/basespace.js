@@ -300,7 +300,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     for (const b of cruiser.pack.born) if (b.ship.alive) out.push(b.ship);
     for (const e of cruiser.raiders) if (e.alive) out.push(e);
   }
-  const last = createLastFliers({ sim, emit, ships: flyingInto, waiting: () => both?.raiders.length ?? 0, leave: world.leave, state: both?.last, ground: both !== null });
+  const last = createLastFliers({ sim, emit, ships: flyingInto, waiting: () => both?.raiders.length ?? 0, leave: world.leave, unhand: world.unhand, state: both?.last, ground: both !== null });
 
   /** What the attack had up here as you came: the dropships on their way, the Beacon's ships. */
   function comeBack() {

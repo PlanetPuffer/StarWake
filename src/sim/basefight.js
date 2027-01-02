@@ -166,7 +166,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.
   const escorts = !beside ? null : createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, which: (w) => (both || w === 0 ? 0 : Math.min(1, list[w].length - 1)), power: () => sim.difficulty.damage, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
-  const last = createLastFliers({ sim, emit, ships(out) { for (const e of fliers) if (e.alive) out.push(e); }, waiting: () => (both ? both.raiders.length + (both.destroyer?.at === 'here' ? 1 : 0) : 0), leave: world.leave, state: both?.last, ground: true });
+  const last = createLastFliers({ sim, emit, ships(out) { for (const e of fliers) if (e.alive) out.push(e); }, waiting: () => (both ? both.raiders.length + (both.destroyer?.at === 'here' ? 1 : 0) : 0), leave: world.leave, unhand: world.unhand, state: both?.last, ground: true });
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
