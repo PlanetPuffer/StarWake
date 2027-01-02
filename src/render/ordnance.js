@@ -222,22 +222,23 @@ export function createOrdnanceView(scene, effects, max) {
     r.mesh.visible = true;
   }
 
+  let drawn = 1; // how large what trails now is drawn, of its size
   const puff = (p) => {
-    effects.smoke(p, 0.75);
-    effects.flame(p, MISSILE_FLAME, 0.9);
+    effects.smoke(p, 0.75 * drawn);
+    effects.flame(p, MISSILE_FLAME, 0.9 * drawn);
   };
   const rackPuff = (p) => {
-    effects.smoke(p, RIPPLE.puff[0]);
-    effects.flame(p, MISSILE_FLAME, RIPPLE.puff[1], 0.12);
+    effects.smoke(p, RIPPLE.puff[0] * drawn);
+    effects.flame(p, MISSILE_FLAME, RIPPLE.puff[1] * drawn, 0.12);
   };
   const grownPuff = (p) => {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
   };
-  const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
+  const tracer = (p) => effects.flame(p, FLAK, 0.5 * drawn, 0.22);
   const sapTracer = (p) => effects.flame(p, SAP_TRACE, 0.4, 0.14);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
-  const embers = Object.fromEntries(Object.entries(NAVY).map(([side, hue]) => [side, (p) => effects.flame(p, hue, GREAT.ember, GREAT.burns)])); // a great shell's
+  const embers = Object.fromEntries(Object.entries(NAVY).map(([side, hue]) => [side, (p) => effects.flame(p, hue, GREAT.ember * drawn, GREAT.burns)])); // a great shell's
   const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
   /** `o`'s trail is laid on from where it last was; for one new to its slot, from where its last step began. */
   function follow(o) {
@@ -426,7 +427,7 @@ export function createOrdnanceView(scene, effects, max) {
           ribbons.follow(o, tail, DRUM_TRAIL);
           return;
         }
-        m.compose(o.pos, q, s.setScalar(o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
+        m.compose(o.pos, q, s.setScalar((o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size) * (drawn = o.drawn))); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
@@ -435,7 +436,7 @@ export function createOrdnanceView(scene, effects, max) {
           missiles.setMatrixAt(nm, m);
           missiles.setColorAt(nm, tone.body);
           tails.setColorAt(nm, tone.glow);
-          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
+          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size * drawn), q, s.setScalar(o.size * drawn));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
           else carry[i] = emitAlong(last[i], o.pos, o.rack ? RIPPLE.apart : SMOKE_SPACING, carry[i], o.grown ? grownPuff : o.rack ? rackPuff : puff);
@@ -443,7 +444,7 @@ export function createOrdnanceView(scene, effects, max) {
           const hue = NAVY[o.side ?? 'hegemony'];
           shells.setColorAt(ns, hue);
           shells.setMatrixAt(ns++, m);
-          effects.flame(o.pos, _great.copy(hue).multiplyScalar(2.2), GREAT.glow, 0.05);
+          effects.flame(o.pos, _great.copy(hue).multiplyScalar(2.2), GREAT.glow * drawn, 0.05);
           carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;

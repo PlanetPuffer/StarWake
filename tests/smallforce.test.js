@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
 import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
+import { DT, controls } from './simkit.js';
+import { baseSim } from './basefightkit.js';
 import { outlineOf, overlap } from './vehiclekit.js';
 
 const SQUADS = [['tank', 'tank', 'siegegun'], ['tank', 'tank', 'flaktank'], ['shield', 'siegegun'], ['shield', 'flaktank']];
@@ -28,4 +31,26 @@ for (const side of ['hegemony', 'compact']) test(`they stand in the ${side}'s ho
       for (let j = 0; j < i; j++) assert.equal(overlap(a, plots[j]), 0, `${few}: ${j} and ${i}`);
     });
   }
+});
+
+test('whatever a vehicle at Cairn fires, its flash and its sparks are drawn as much smaller as it is, and what your guns fire is not', () => {
+  const sim = baseSim({ quiet: true }), kinds = new Set(), ofVehicle = (id) => sim.enemies.find((e) => e.id === id)?.role === 'vehicle';
+  const look = (s, what) => { if (!ofVehicle(s.source)) return; kinds.add(what); assert.equal(s.drawn, SMALLER, what); };
+  sim.invincible = true;
+  LANDINGS.forEach((at) => sim.baseFight.driven.setDown(at.id, at));
+  for (let i = 0; i < 60 / DT; i++) {
+    const v = sim.baseFight.vehicles.find((o) => o.kind === 'flaktank' && o.ship.alive); // (you hang beside a flak tank, for it to have somebody)
+    if (v) {
+      const { position, velocity } = sim.player.flight;
+      position.copy(v.ship.flight.position);
+      position.y += 90;
+      position.z += 160;
+      velocity.set(0, 0, 0);
+    }
+    sim.step(DT, controls(sim));
+    sim.projectiles.forEachActive((s) => look(s, 'bolt'));
+    sim.ordnance.forEachActive((s) => look(s, s.kind));
+    for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.id !== undefined) assert.equal(ev.drawn ?? 1, ofVehicle(ev.id) ? SMALLER : 1, `${ev.type} of ${ev.id}`);
+  }
+  assert.ok(kinds.has('bolt') && kinds.has('shell') && kinds.has('flak'), [...kinds].join());
 });

@@ -25,13 +25,13 @@ export const GREAT = Object.freeze({ glow: 13, ember: 2.6, apart: 5, burns: 1, e
 export const RIPPLE = Object.freeze({ puff: [0.6, 0.7], apart: 3.6, flash: [12, 0.2], soot: 4, earth: 0.42, every: 3 });
 const HOT = new THREE.Color(2.3, 2, 1.6);
 
-/** The flash and smoke of one shot, by its event `ev` (`arm`, `side`, `pos`, `dir`), through `effects`. */
-export function flashes(effects, { arm, side, pos, dir }) {
-  const { flash: [size, lasts], soot } = SHOTS[arm];
+/** The flash and smoke of one shot, by its event `ev` (`arm`, `side`, `pos`, `dir`, and how large it is `drawn`), through `effects`. */
+export function flashes(effects, { arm, side, pos, dir, drawn }) {
+  const { flash: [wide, lasts], soot } = SHOTS[arm], size = wide * drawn;
   effects.flame(pos, HOT, size, lasts);
   if (!soot) return;
   effects.flame(pos, NAVY[side], size * 1.5, lasts * 1.6);
-  for (let k = 0; k < soot; k++) effects.soot(_at.copy(pos).addScaledVector(dir, 2.5 * k), 2.4, 0.9);
+  for (let k = 0; k < soot; k++) effects.soot(_at.copy(pos).addScaledVector(dir, 2.5 * k * drawn), 2.4 * drawn, 0.9);
 }
 /** A rack's rocket comes down at `pos`: small, and gone at once, for the next is right behind it. */
 export function rippleLands(effects, pos) {
