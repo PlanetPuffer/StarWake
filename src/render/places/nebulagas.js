@@ -69,6 +69,7 @@ varying vec2 vUv; ${BOX}
 uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea, uLake; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps; uniform float uDeep;
 ${PARS}
 ${BILLOW}
+const mat3 ASKEW = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64); // the lobes' noise lies square: turned, no wall of them is seen square on
 #ifdef LAKE
 // The light goes on from hit, far along it, off the lake: as if it came from your own image under it.
 void mirrored(vec3 hit, float far, inout vec3 from, inout vec3 way, out vec3 sheen) {
@@ -101,7 +102,7 @@ void main() {
     float cut = 170.0 * smoothstep(760.0, 140.0, t) + 520.0 * smoothstep(340.0, 60.0, t); // open about you, for a fight within it to be seen: cut away, its new skin as sharp as any
     float deep = g.r - cut, pace = clamp(max(-g.r * 0.5, -deep * 0.2), (9.0 + t * 0.0045) * coarse * (1.0 + 1.2 * (1.0 - clear)), 800.0) * (0.86 + 0.28 * dither);
     if (deep > -75.0) {
-      vec3 q = p * 0.013 + 3.0 * fbm(p * 0.006); float near = smoothstep(3200.0, 500.0, t), close = smoothstep(1100.0, 250.0, t), lobes = billow(q, 2), small = billow(q * 4.3 + 35.0, 2);
+      vec3 q = ASKEW * (p * 0.013) + 3.0 * fbm(p * 0.006); float near = smoothstep(3200.0, 500.0, t), close = smoothstep(1100.0, 250.0, t), lobes = billow(q, 2), small = billow(ASKEW * q * 4.3 + 35.0, 2);
       float fine = (lobes + mix(0.25, 0.42, close) * small - 0.34) * (92.0 + cut * 0.35);
       if (t < 1900.0) fine += (fbm(p * 0.09) - 0.47) * 34.0 * smoothstep(1900.0, 200.0, t);
       float dense = smoothstep(0.0, mix(mix(48.0, 105.0, smoothstep(300.0, 1800.0, t)), 24.0, close), deep + fine);
@@ -115,7 +116,7 @@ void main() {
         vec3 v = p - uLamp, lit = vec3(0.0); float s = dot(v, uBeam), o = length(v - uBeam * s), r = 9.0 * uLampSize + max(s, 0.0) * 0.05;
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
-        if (near > 0.0) light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
+        if (near > 0.0) light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + ASKEW * uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
         light /= 1.0 + 1.6 * fight * max(max(light.r, light.g), light.b);
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
