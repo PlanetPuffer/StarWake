@@ -12,11 +12,11 @@ const _to = new Vector3(), _nose = new Vector3();
 /** Whether your base's tower falls were you gone now: `over`, how the attack has ended, if it has; `told`, whether only fliers are left; `share`, of the tower's hull. */
 export const lostIfLeft = (over, told, share) => over === null && !told && share < 0.5;
 
-/** How long only fliers are left, and whether you were told: what the record of an attack fought in two places keeps. */
+/** How long only fliers are left, whether you were told, and (`climb`) that the last are over the planet: what the record of an attack fought in two places keeps. */
 export const lastBegins = () => ({ t: 0, told: false });
 
-/** `ships(out)` puts those of theirs that fly in `out`; `waiting()`: how many more are on their way after you; `leave(e)` takes one away, and `unhand(e)` has it let go of whoever it has hold of; `state`: as it was left; `ground`: whether there was a force on the ground. */
-export function createLastFliers({ sim, emit, ships, leave, unhand, waiting = () => 0, state = lastBegins(), ground = false }) {
+/** `ships(out)` puts those of theirs that fly in `out`; `waiting()`: how many more are on their way after you; `overhead()`: how many are over the planet while you are under it, and stay there; `leave(e)` takes one away, and `unhand(e)` has it let go of whoever it has hold of; `state`: as it was left; `ground`: whether there was a force on the ground. */
+export function createLastFliers({ sim, emit, ships, leave, unhand, waiting = () => 0, overhead = () => 0, state = lastBegins(), ground = false }) {
   const left = [];
   /** `e` breaks off, whatever it was at. */
   function turnsAway(e, away) {
@@ -31,15 +31,20 @@ export function createLastFliers({ sim, emit, ships, leave, unhand, waiting = ()
     state: { ...state },
     /** How many of them fly, with nothing else left: 0 until then. */
     up: 0,
+    /** How many, if all of those are over the planet and you under it; else 0. */
+    overhead: 0,
     /** None of the force is left: `dt` more of it. Returns whether nobody flies any more. */
     step(dt) {
       const { state: s } = last, { position, quaternion } = sim.player.flight;
       left.length = 0;
       ships(left);
-      last.up = left.length + waiting();
+      const here = left.length + waiting(), high = overhead();
+      last.up = here + high;
+      last.overhead = here > 0 ? 0 : high;
       if (last.up === 0) return true;
-      if (!s.told) emit({ type: 'lastFliers', ground });
+      if (last.overhead > 0 ? !s.climb : !s.told) emit({ type: 'lastFliers', ground, overhead: last.overhead });
       s.told = true;
+      if (last.overhead > 0) s.climb = true;
       s.t += dt;
       if (s.t < LAST.leaves) return false;
       for (const e of left) {

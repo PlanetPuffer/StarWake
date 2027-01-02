@@ -9,6 +9,8 @@ import { baseSim, crossed, usualAt } from './basefightkit.js';
 import { isDestroyer } from '../src/sim/destroyer.js';
 import { controls } from './simkit.js';
 import { flyBaseFight } from './basepilots.js';
+import { newsSaid } from './messagekit.js';
+import { phaseLabel } from '../src/ui/hud.js';
 
 const DT = 1 / 10;
 const ship = (x, y, z) => ({ id: 1, role: 'strafer', alive: true, ai: {}, raid: {}, raids: {}, keeps: {}, flight: { position: new Vector3(x, y, z), quaternion: new Quaternion(), velocity: new Vector3() } });
@@ -110,6 +112,23 @@ test('a raid you left below and came back to is one of the last, if it has not c
   assert.equal(theirs(last).length, n, 'they did not come after you');
   runs(down, 60, () => inRaid(down).length > 0);
   assert.equal(owed(down), inRaid(down).length, 'come again, it is counted twice');
+});
+
+test('with only their destroyer left, over the planet, you below are told to climb after it, not to clear an empty sky', () => {
+  const o = { ...BOTH, destroyers: true, above: true }, sim = baseSim(o);
+  runs(sim, 200, () => theirs(sim).some((e) => isDestroyer(e.role)));
+  const below = (raiders) => crossed(sim, o, (both) => { spent(both); Object.assign(both, { raiders, raid: [] }); });
+  const told = (at, s) => { const said = []; for (let t = 0; t < s; t += 1 / 30) { at.step(1 / 30, controls(at, {})); said.push(...at.drainEvents().filter((ev) => ev.type === 'lastFliers')); } return said.map((ev) => newsSaid(ev)); };
+  const CLIMB = 'THEIR LAST SHIP IS OVER THE PLANET. CLIMB AFTER IT, OR IT LEAVES.', CLEAR = "NOTHING LEFT ON THE GROUND. CLEAR THE SKY AND IT'S OVER.";
+  const alone = below([]);
+  assert.deepEqual(told(alone, 3), [CLIMB]);
+  assert.equal(phaseLabel(alone), 'DEFEND CAIRN · 1 OVER THE PLANET');
+  const mixed = below([{ role: 'strafer', above: true, escort: false, hull: 1, shield: 1 }]);
+  assert.deepEqual(told(mixed, 7), [CLEAR]);
+  assert.equal(phaseLabel(mixed), 'DEFEND CAIRN · 2 STILL FLYING');
+  for (const e of theirs(mixed)) e.alive = false;
+  assert.deepEqual(told(mixed, 1), [CLIMB]);
+  assert.equal(phaseLabel(mixed), 'DEFEND CAIRN · 1 OVER THE PLANET');
 });
 
 test('a dropship with its deck shot off turns to fight, and comes after you wherever you go, as it is', () => {

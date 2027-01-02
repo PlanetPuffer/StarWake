@@ -804,6 +804,7 @@ function leftInBoth({ above, ground }, [comes, drives]) {
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
+  if (fight.overhead > 0) return `DEFEND CAIRN · ${fight.overhead} OVER THE PLANET`;
   if (fight.flying > 0) return `DEFEND CAIRN · ${fight.flying} STILL FLYING`;
   if (fight.whereabouts) return leftInBoth(fight.whereabouts(), fight.names);
   const d = fight.dropsLeft(), v = fight.vehicles.length, c = Number(Boolean(fight.cruiser?.alive)), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
