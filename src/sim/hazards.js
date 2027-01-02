@@ -26,6 +26,7 @@ const VENTS = 6;
 const VENT_FIELD = 1500;       // vents stand inside this each way…
 const VENT_START = 300;        // …this far from the start, clear of what already stands…
 const VENT_GAP = 120;          // …and this far from each other
+const VENT_LEVEL = [[1, 2], [1.5, 5], [2, 8], [3, 16]]; // …on ground no more than so much (the second) over or under it, this many of a vent's own radius out: its glow lies flat, and no cliff's columns stand in it
 export const VENT_CLEAR = 40;  // what is placed after them (the props) keeps this far from a vent
 const VENT_IDLE = [6, 12];     // seconds a vent rests between burns
 export const GEYSER_TELL = 2;  // its crack glows this long…
@@ -86,6 +87,18 @@ const BOULDER_FADE = 0.4;      // a boulder shrinks away over its last this many
 export const boulderRadius = (life) => BOULDER.radius * Math.min(1, Math.max(0, life / BOULDER_FADE));
 const TRIES = 400;
 
+/** Whether the ground round (x, z) is level enough, and dry, for a vent, or for a creature to lie buried where cliffs stand in columns. */
+export function ventLevel(terrain, x, z) {
+  const y = terrain.surfaceAt(x, z);
+  return VENT_LEVEL.every(([far, rise]) => {
+    for (let a = 0; a < 24; a++) {
+      const px = x + Math.cos(a * Math.PI / 12) * far * GEYSER.radius, pz = z + Math.sin(a * Math.PI / 12) * far * GEYSER.radius;
+      if (terrain.liquidAt(px, pz) !== null || Math.abs(terrain.surfaceAt(px, pz) - y) > rise) return false;
+    }
+    return true;
+  });
+}
+
 /**
  * The hazard of a surface `terrain` of `biome` for `seed`, its vents kept VENT_START from `start` ({ x, z }) and their
  * columns (and the spouts) out of each circle of `clear` ([{ x, z, r }]: the sites, the landmark), or null for a world
@@ -113,6 +126,7 @@ export function planHazards(terrain, seed, biome, { start, clear = [] }) {
       const x = r.range(-VENT_FIELD, VENT_FIELD), z = r.range(-VENT_FIELD, VENT_FIELD);
       if (Math.hypot(x - start.x, z - start.z) < VENT_START || terrain.liquidAt(x, z) !== null) continue;
       if (h.vents.some((v) => Math.hypot(x - v.x, z - v.z) < VENT_GAP) || clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + GEYSER.radius)) continue;
+      if (!ventLevel(terrain, x, z)) continue;
       h.vents.push({ x, z, y: terrain.surfaceAt(x, z), timer: r.range(...VENT_IDLE), phase: 'idle' });
     }
   } else if (kind === 'spout') {

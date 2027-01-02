@@ -160,8 +160,8 @@ export function* buildColumns(heightAt, drawnAt, r, material) {
   return yield* strewn(post(), list, material);
 }
 
-/** Broken rock where a cliff has shed it and along the lava's edge: small, for nothing stops at it. */
-export function* buildScree({ n, step, half, high, drawn }, drawnAt, level, r, material) {
+/** Broken rock where a cliff has shed it and along the lava's edge: small, for nothing stops at it. None lies in `clear` ({ x, z, r }). */
+export function* buildScree({ n, step, half, high, drawn }, drawnAt, level, clear, r, material) {
   const list = [], turn = new THREE.Quaternion(), way = new THREE.Euler();
   for (let i = 0; i < 60000 && list.length < 9000; i++) {
     const a = r.int(4, n - 5), b = r.int(4, n - 5), k = b * n + a, h = high[k];
@@ -170,6 +170,7 @@ export function* buildScree({ n, step, half, high, drawn }, drawnAt, level, r, m
     if (!cliff && !shore && r.next() > 0.03) continue;
     const x = a * step - half + r.range(-5, 5), z = b * step - half + r.range(-5, 5), size = 1.2 + 4.2 * r.next() ** 2.5;
     way.set(r.range(0, 6), r.range(0, 6), r.range(0, 6));
+    if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue;
     list.push([x, z, new THREE.Matrix4().compose(new THREE.Vector3(x, drawnAt(x, z) + size * 0.2, z), turn.setFromEuler(way), new THREE.Vector3(size * r.range(0.8, 1.7), size * 0.7, size))]);
     if (i % 4000 === 0) yield;
   }
