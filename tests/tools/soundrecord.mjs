@@ -240,10 +240,10 @@ const FIGHTS = {
       };`,
     cues: Array.from({ length: 158 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]),
   },
-  launch: { // the start of a run, from the real game: the title (a key wakes the sound and leaves you on it), the hangar, a take-off flown by itself over your base and into space, the tunnel, and the first sector's calm flight, its waves held off
-    seconds: 120, waits: 2.5, real: true, fresh: true,
+  launch: { // the start of a run, from the real game: the title (a key wakes the sound and leaves you on it), the hangar (where the title's piece, some 46 s of it, plays out before the hangar's own), a take-off flown by itself over your base and into space, the tunnel, and the first sector's calm flight, its waves held off
+    seconds: 160, waits: 2.5, real: true, fresh: true,
     set: `globalThis.told = [];
-      const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), TITLE = 15, HANGAR = 20, CALM = 40; // s
+      const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), TITLE = 15, HANGAR = 25, CALM = 40; // s: on the title page, of the hangar's own music and the lead into it, and of calm flight at the least
       ${PRESS} ${LAID}
       let stage = 0, since = 0, part = null;
       const on = () => { stage++; since = sw.heardAt; };
@@ -254,22 +254,23 @@ const FIGHTS = {
           for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftLeft', key: 'Shift' }));
           began('the title');
           on();
-        } else if (stage === 1 && lasted >= TITLE) { press('#screen'); began('the hangar'); on(); }
+        } else if (stage === 1 && lasted >= TITLE) { press('#screen'); began('the hangar, the title piece playing on'); on(); }
         else if (stage === 2 && lasted >= 1.5) { press('#sides button[data-side="compact"]'); on(); }
-        else if (stage === 3 && lasted >= HANGAR - 1.5) { press('.dock-launch'); on(); }
-        else if (stage === 4) {
+        else if (stage === 3 && String(sw.audio.music()).includes('hangar')) { began('the hangar and its own music'); on(); }
+        else if (stage === 4 && lasted >= HANGAR) { press('.dock-launch'); on(); }
+        else if (stage === 5) {
           if (mode === 'takeoff') began({ strip: 'the take-off', air: 'over the base', cloud: 'the cloud', space: 'space over the planet' }[sw.takeoff.phase] ?? part);
           else if (mode === 'jump') began('the tunnel');
           else if (mode === 'playing') { began('calm flight'); on(); }
         }
-        if (stage === 5) { // no wave here, and no harm
+        if (stage === 6) { // no wave here, and no harm
           sim.invincible = true;
           if (sim.phase === 'wave') throw new Error('a wave where it is to be calm');
           sim.phaseTimer = 3;
         }
       };
-      sw.whole = () => { if (stage !== 5 || sw.heardAt - since < CALM) throw new Error('not ' + CALM + ' s of calm flight by the end: at ' + part); };`,
-    cues: [...Array.from({ length: 120 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]), [119.99, 'sw.whole();']],
+      sw.whole = () => { if (stage !== 6 || sw.heardAt - since < CALM) throw new Error('not ' + CALM + ' s of calm flight by the end: at ' + part); };`,
+    cues: [...Array.from({ length: 160 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]), [159.99, 'sw.whole();']],
   },
   battlemusic: {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],
