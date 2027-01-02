@@ -535,12 +535,12 @@ test('two of the biggest hives grown to TARGET_GROW stand clear of each other si
 });
 
 test('the layouts are pinned: the same seed stands the same kinds of site in the same places', () => {
-  // Pinned when the layouts came (ground sites PR 3): each site's kind and centre, rounded, on one seed a biome.
+  // Pinned when the layouts came (ground sites PR 3): each site's kind and centre, rounded, on one seed a biome. (Lava's anew with its laid out country.)
   const pins = {
     'rocky 4': [['network', -1116, -619], ['ridge', 107, 922], ['base', 263, 497]],
     'ice 9': [['spread', -198, 1212], ['base', -526, -203], ['network', 714, -101]],
     'desert 11': [['base', 684, -697], ['network', -83, -686], ['spread', 325, 556]],
-    'lava 16': [['islands', -1376, -160], ['spread', -555, -789], ['base', 682, -1121]],
+    'lava 16': [['islands', -540, 1027], ['spread', -1017, -170], ['base', 682, -1121]],
     'ocean 1': [['spread', -962, -426], ['islands', -541, -925], ['camp', 1001, 895]],
     'alien 21': [['spread', 391, -862], ['canyon', 653, 399], ['ridge', 454, 908]],
   };

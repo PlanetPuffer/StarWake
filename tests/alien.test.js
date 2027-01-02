@@ -176,13 +176,16 @@ test('its swallowed ship: her nose in the ground under a mound, roots up to her,
 
 test("its declared mean ground is where its ground really lies, as every dry biome's is", () => {
   for (const biome of BIOMES.filter((b) => b !== 'ocean')) { // an ocean's mean is its sea, not its ground
-    let sum = 0, n = 0, mean;
+    const lies = new Map(); // by what is declared: a lava planet's each region has a mean of its own, and seeds 1 to 4 land on all four
     for (const seed of [1, 2, 3, 4]) {
-      const t = createTerrain({ ...planSurface(seed, biome), overlay: null });
-      mean = t.mean;
-      for (let x = -SURFACE.half; x <= SURFACE.half; x += 100) for (let z = -SURFACE.half; z <= SURFACE.half; z += 100) { sum += t.heightAt(x, z); n++; }
+      const t = createTerrain({ ...planSurface(seed, biome), overlay: null }), at = lies.get(t.mean) ?? [];
+      lies.set(t.mean, at);
+      for (let x = -SURFACE.half; x <= SURFACE.half; x += 100) for (let z = -SURFACE.half; z <= SURFACE.half; z += 100) at.push(t.heightAt(x, z));
     }
-    assert.ok(Math.abs(sum / n - mean) < 6, `${biome}: declared ${mean}, lies at ${(sum / n).toFixed(1)}`);
+    for (const [mean, at] of lies) {
+      const is = at.reduce((sum, y) => sum + y, 0) / at.length;
+      assert.ok(Math.abs(is - mean) < 6, `${biome}: declared ${mean}, lies at ${is.toFixed(1)}`);
+    }
   }
 });
 

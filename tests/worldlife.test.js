@@ -64,7 +64,7 @@ test('a fountain is in a lake, all that it throws falls back into it, and it is 
     for (const r of [6, 13, 20, thrown(f)]) for (const [x, z] of ring(f.x, f.z, r, 20)) { assert.ok(drawnAt(terrain, x, z) < level, `${say}: ${r} out it is over dry land`); free(sim, x, z, 1, level, level + f.high, say); }
     for (const p of terrain.pads) assert.ok(Math.hypot(p.x - f.x, p.z - f.z) > p.radius + FOUNTAINS.off, `${say}: by a target`);
     for (const v of sim.hazards.vents) assert.ok(Math.hypot(v.x - f.x, v.z - f.z) > thrown(f) + GEYSER.radius + 20, `${say}: by a vent that burns`);
-    assert.ok(f.high * 5 < GEYSER.height && thrown(f) * 2 > f.high * 1.5, `${say}: as broad as it is high, not a column`);
+    assert.ok(f.high * 4 < GEYSER.height && thrown(f) * 2 > f.high, `${say}: broader than it is high, not a column`); // (half as high again as at first, as the owner asked)
     const cell = (v) => Math.floor(v / FOUNTAINS.apart);
     for (const b of f.bars) for (const k of ['x', 'z']) assert.ok(cell(b[k] - b.r) === cell(f[k]) && cell(b[k] + b.r) === cell(f[k]), `${say}: over the edge of its square`);
     let on = 0;
@@ -179,8 +179,8 @@ test('banners fly on the roofs of what is lived in, over the streets', () => {
   assert.ok(seen / 5 > 8, `${seen / 5} at once`);
 });
 
-test('they are fewer than the trial\'s, and smaller: 3 fountains 80 high, 4 beasts 84 long, 12 liners up to 170 long, cups up to 24 high', () => {
-  assert.ok(FOUNTAINS.near <= 2 && FOUNTAINS.high[1] <= 26 && PLATED.long[1] <= 30 && CUPS.high[1] <= 10);
+test('they are fewer than the trial\'s, and smaller (a fountain half as high again since): 3 fountains 80 high, 4 beasts 84 long, 12 liners up to 170 long, cups up to 24 high', () => {
+  assert.ok(FOUNTAINS.near <= 2 && FOUNTAINS.high[1] <= 26 * 1.5 && PLATED.long[1] <= 30 && CUPS.high[1] <= 10);
   assert.ok(ROUNDS.liners.of + ROUNDS.airships.of < 12 && LINER.long * 2 < 65);
 });
 

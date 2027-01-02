@@ -266,6 +266,9 @@ function createPlates(n, wide) {
   };
 }
 
+/** The mean height of each region's ground, its stairs and crests with it: what its ceiling and its clouds are measured from. */
+const MEAN = Object.freeze({ caldera: 55, basalt: 122, rivers: 32, vents: 55 });
+
 /**
  * The lava country `seed` lands on: `{ place, region (regions.js planRegion's), great (the caldera's own layout, or null), views (the spots it is worth looking at for, the best first), cones, stacks,
  * works (the foundry, or null) and left (what else is built: foundry.js), liquid, land(x, z) (the height, off the sheet), sheet (heights.js) }`; `truth(x, z)`: the function the sheet is worked out from.
@@ -277,5 +280,5 @@ export function planLava(seed) {
   const truth = (x, z) => height(x, z, 1 - smooth(...CALM, Math.hypot(x, z)));
   const sheet = createHeights(truth), works = great && planFoundry(r.fork('foundry'), great.lake, LEVEL, truth), left = planLeft(r.fork('left'), region.kind, LEVEL, truth);
   if (works) great.isles.push(...planIsles(r.fork('isles'), works, great.lake)); // (the ground reads them: before any of it is worked out)
-  return { place: 'lava', region, great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
+  return { place: 'lava', region, mean: MEAN[region.kind], great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
 }
