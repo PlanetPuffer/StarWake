@@ -152,7 +152,7 @@ function stackShape(p, seed) {
 
 /** A polyp: a rough wide frustum with a small top for its crater. */
 function coneShape(p, seed) {
-  const geo = unit('cinder', () => new THREE.CylinderGeometry(CONE_TOP, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
+  const geo = unit('polyp', () => new THREE.CylinderGeometry(CONE_TOP, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
   return [stand(roughen(geo, ROUGH * 0.5 * p.size, seed, axis), p)];
 }
 

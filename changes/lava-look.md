@@ -13,5 +13,5 @@
 
 ### Fixed
 
-- **No ground target stands almost on top of your landing spot.** On a few landings on lava, ice, desert and ocean worlds
-  one did; every dealt site is now at least 500 away.
+- **No ground target stands almost on top of your landing spot.** On a few landings on lava, ice, desert, ocean and alien worlds
+  one did; every target is now at least 500 away.
