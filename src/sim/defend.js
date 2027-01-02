@@ -33,7 +33,7 @@ export const STATION_ROOM = 160;
  * shield grown with the sector as a wingman's are (see wing.js wingGrowth), its shield recharging STATION_REGEN a
  * second STATION_REGEN_DELAY after the last hit.
  */
-export const STATION_HULL = 1500;
+export const STATION_HULL = 1200;
 export const STATION_SHIELD = 400;
 export const STATION_REGEN = 8;
 export const STATION_REGEN_DELAY = 6;

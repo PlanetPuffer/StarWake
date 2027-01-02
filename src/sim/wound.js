@@ -11,7 +11,7 @@ import { createScatter } from './scatter.js';
 import { createHunt, planStoryStrikes } from './storystrikes.js';
 
 /** The hull's health as so many of a defend's station's, which has guns and a wing by it (tests/tools/escorts.mjs). */
-export const HULL_TOUGH = 2.3;
+export const HULL_TOUGH = 2.73;
 /** No rock or wreck of the field stands this near the hull's middle, so it drifts alone and you see it whole… */
 export const HULL_ROOM = 330;
 /** …from where you start, this far off its torn side… */
