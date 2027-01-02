@@ -386,7 +386,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       stretch = since = null;
       rested = Infinity;
       const ended = place === 'over' || place === 'out';
-      fight.tell(null, 0, false, paused, !ended); // under what comes it goes more slowly than under the blow
+      fight.tell(null, 0, false, paused, !ended, ended ? 0 : bars.timeOf(places.begins())); // under what comes it goes more slowly than under the blow, and not before it
       band.set(null, 0, true);
       if (ended) calm.leave(clock);
       else calm.sink(places.begins());

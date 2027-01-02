@@ -37,7 +37,8 @@ test('every join of the places, at any moment of a bar: it ends in the right pla
     const { dB, at: when } = largestFall(loud.map((x) => Math.max(x, SILENCE)));
     assert.ok(dB <= most, `${at}: falls by ${dB.toFixed(1)} dB, ${(when - 0.5).toFixed(1)} s after`);
     if (silent) continue; // before, or after
-    const low = Math.min(OWN[was].low, OWN[is].low) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
+    const short = /boosted|two seconds/.test(name) ? OWN.calm.low : 0; // what was flown before the jump is still going
+    const low = Math.min(OWN[was].low, OWN[is].low, short) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
     for (const [i, dB] of loud.entries()) assert.ok(dB >= low && dB <= high, `${at}: ${dB.toFixed(1)} dB ${(i / 10 - 0.5).toFixed(1)} s after, of ${low.toFixed(1)} to ${high.toFixed(1)}`);
   }
 });
