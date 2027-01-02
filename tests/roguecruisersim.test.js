@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, TAKES_ALONG, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
 import { stepLines } from '../src/sim/lineshot.js';
@@ -108,11 +108,12 @@ test('the skin takes 0.6 of a hit, the bare neck one and a half times as much, t
   near(shoot(sim, c, hullPoint(c, V(0, 0, -25 * UNIT), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 10, 90), 1.5, 'its neck');
 });
 
-test('each part shot off takes its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
+test('each part shot off takes half its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
   const sim = sector(), c = called(sim), off = (name) => { const p = c.parts.find((q) => q.of === name); shoot(sim, p, p.flight.position, p.plate.kind === 'engine' ? nose(c).negate() : outOf(c, p), 1e6, ['fin', 'engine'].includes(p.plate.kind) ? 60 : 16); assert.equal(p.alive, false, name); };
   const was = c.dmg.hull;
+  assert.equal(TAKES_ALONG, 0.5);
   off('fin 2');
-  assert.ok(Math.abs(was - c.dmg.hull - 0.07 * c.dmg.hullMax) < 1e-6);
+  assert.ok(Math.abs(was - c.dmg.hull - TAKES_ALONG * 0.07 * c.dmg.hullMax) < 1e-6);
   assert.deepEqual(c.fly.fins.map((f) => f.on), [true, false, true]);
   off('engine 1'); off('engine 3');
   assert.equal(c.fly.engines, 1);
@@ -123,7 +124,7 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   for (let t = 0; t < 40 && !(c.fly.state === 'glide' && c.fly.since < 0.5); t += DT) run(sim, DT / 2); // (shut, its guns lie inside its hull: the shot would meet that, and end it)
   assert.equal(c.fly.state, 'glide', 'it opens');
   for (const p of [...c.parts]) if (p.alive) { assert.ok(!isShut(p), `${p.of} is shut`); off(p.of); }
-  assert.ok(c.alive && c.dmg.hull > 0.1 * c.dmg.hullMax);
+  assert.ok(c.alive && c.dmg.hull > 0.5 * c.dmg.hullMax, 'bare of all it had, more than half its hull is left');
   assert.equal(c.gone.size, 15);
   run(sim, 20);
   assert.ok(c.alive);
