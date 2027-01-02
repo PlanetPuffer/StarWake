@@ -32,6 +32,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/nebulamap.mjs <out.jpg> [--seeds 1,2,3] [--planet]`: the nebula's layouts by seed (`src/gen/places/nebula.js`) from above and from the start, flat and with no browser.
 - `node tests/tools/landfit.mjs [--to 300] [--kinds today,rivers,...] [--convoys]`: whether missions fit that land, region by region: its sites, its targets, and
   the convoys that find a road, of the landings that draw one; about a minute; `--convoys`: only the seeds that draw one.
+- `node tests/tools/landflights.mjs [--kinds open,attack,foundry,...] [--lands new,today] [--seeds ..] [--rows]`: whole missions flown by scripted hands over a laid out land and over today's:
+  whether each ends, how often ships strike what stands, who stays stuck, whether dropships come down and walkers go on.
 - `SEEDS=1,2,3,4,5,9 HIGH=330 npm run shot -- lava-country --gpu --sheet`: the same landings in the game, from an arriving ship's seat.
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;

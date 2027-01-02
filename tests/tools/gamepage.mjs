@@ -1063,6 +1063,13 @@ export const SCENES = {
   // the lava planet's land by seed: a caldera with its falls, and the stairs of basalt with the most columns
   lavacaldera: COUNTRY(1, 900, 200),
   lavabasalt: COUNTRY(2, 800, 120),
+  // …and the caldera in a fight: sixteen of theirs in the air about its foundry and your wing at them
+  lavafight: `${COUNTRY(1, 900, 200)} {
+    const s = sw.sim, w = s.countryWorks[0].plan, g = s.terrain.surfaceAt(w.x, w.z), on = (x, up, z) => s.player.flight.position.clone().set(w.x + x, g + up, w.z + z), k = Math.hypot(w.x, w.z), at = on(-w.x / k * 520, 150, -w.z / k * 520);
+    s.callWing(); s.beacon.left = 60;
+    s.spawnGroup('dart', on(120, 200, 0), 6); s.spawnGroup('strafer', on(-120, 220, 60), 6); s.spawnGroup('gunboat', on(0, 240, 120), 2); s.spawnGroup('frigate', on(60, 230, -140), 2);
+    ${FACE('at', '{ x: w.x, y: g + 90, z: w.z }')} sw.advance(3); if (s.enemies.filter((e) => e.alive && !e.grounded).length < 14) throw new Error('no fight');
+    ${FACE('at', '{ x: w.x, y: g + 90, z: w.z }')} }`,
   ocean: SURFACE('ocean', 60),
   gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
   gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…
