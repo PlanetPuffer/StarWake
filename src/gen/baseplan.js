@@ -25,6 +25,14 @@ const stripSide = (a) => { const d = ((a / DEG + 540) % 360) - 180; return smoot
 export const BRINK_LEAST = 340;
 /** How far out the plateau's top reaches at angle `a`, near by on the strip's side and far on the three where an enemy lands, and the lower table under it. */
 export const brink = (a) => mix(672 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), BRINK_LEAST + 44 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
+/** No nearer than this in each degree round: looked at at every quarter of it, and less by more than it can come in between those. */
+const BRINKS = Float64Array.from({ length: 360 }, (_, i) => Math.min(...[0, 0.25, 0.5, 0.75, 1].map((k) => brink((i + k) * DEG))) - 2);
+/** Whether (x, z), `out` from the middle, is on the plateau's top, `by` units in from its edge. */
+export function onTop(x, z, by, out = hypot2(x, z)) {
+  if (out < BRINK_LEAST - by) return true;
+  const a = Math.atan2(z, x);
+  return out < BRINKS[Math.floor(a / DEG + 360) % 360] - by || out < brink(a) - by;
+}
 export const lowerBrink = (a) => brink(a) + 74 + 34 * baseNoise(Math.cos(a) * 500, Math.sin(a) * 500, 210, 3);
 /** How far along x the plateau reaches at this z. */
 export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.atan2(z, x))) x += 2; return x; };
@@ -288,5 +296,5 @@ export function drivable(x, z, w) {
     const [p, q, r] = SHUT[i];
     if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   }
-  return offWall(x, z) > 11 + w && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 - w; // (the brink last: its noise costs the most)
+  return offWall(x, z) > 11 + w && onTop(x, z, 20 + w); // (that last: its noise costs the most)
 }

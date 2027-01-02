@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { DRY, createReckoning } from '../src/sim/warend.js';
 import { DROPS, PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
+import { warShareOf } from '../src/sim/smallforce.js';
 import { VEHICLES, thirdsAt } from '../src/sim/vehicles.js';
 import { ARMY, BUNKER, FIRE, LAST_ONES, MORE, OPENED, POSTS, TAKES, TOUGH } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
-import { clearSky, warSim } from './groundwarkit.js';
+import { clearSky, placesOf, warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -33,7 +34,7 @@ test('each side has the squads of the table, three of them on the ground as it b
     for (const l of [f.theirs, f.yours]) l.forEach((n, i) => assert.ok(i === 0 || n >= l[i - 1], 'no wave smaller than the last'));
   }
   const { armies } = warSim({ forces: null }).groundFight;
-  for (const a of armies) assert.equal(a.driven.list.length, 9);
+  for (const a of armies) assert.equal(placesOf(a), 9);
 });
 
 test('a wave comes a minute after the last or once a third of it is left, and there is a breath of 12 to 20 s before it, told as it begins', () => {
@@ -153,7 +154,7 @@ test('over, nobody on the ground fires or can be shot, who lost drives back, and
   assert.ok(they.every(([v]) => v.ship.alive && v.ship.dmg.hull === was || v.ship.dmg.hull > 0));
   assert.ok(they.filter(([v, from]) => u(v) > from + 15).length >= they.length / 2, 'they go back');
   assert.equal(g.air.theirs.filter((e) => e.alive).length, 0, 'their ships are gone');
-  assert.ok(g.armies.every((a) => a.driven.list.length <= ARMY));
+  assert.ok(g.armies.every((a) => placesOf(a) <= ARMY));
 });
 
 test('over, their walker is out of it too, whoever won: it lets you go, walks home, fires no more and takes no harm, so nothing of it starts the battle again', () => {
@@ -191,7 +192,7 @@ test('over, their walker is out of it too, whoever won: it lets you go, walks ho
 test('the hull of every vehicle, gun and bunker is so many times as thick by the sector, and a gun\'s shield never mends', () => {
   for (const [i, sector] of [3, 5, 8, 12].entries()) {
     const sim = warSim({ sector, role: 'attack', forces: null }), { armies, places } = sim.groundFight, { hull } = sim.difficulty;
-    for (const a of armies) for (const { ship, kind } of a.driven.list) assert.ok(Math.abs(ship.dmg.hullMax - VEHICLES[kind].hull * TOUGH[i] * hull) < 1e-6, `${kind} at ${sector}`);
+    for (const a of armies) for (const { ship, kind } of a.driven.list) assert.ok(Math.abs(ship.dmg.hullMax - VEHICLES[kind].hull * warShareOf(kind) * TOUGH[i] * hull) < 1e-6, `${kind} at ${sector}`);
     for (const { bunker } of places) if (bunker) assert.ok(Math.abs(bunker.dmg.hullMax - BUNKER.hull * POSTS[i] * hull) < 1e-6);
     const { gun } = places[1];
     gun.dmg.shield = 1;

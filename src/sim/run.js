@@ -1300,7 +1300,7 @@ export function foldLeg(run, sim, leg) {
     consumables: copyCarry(sim.player.consumables),
     pick: sim.player.pick,
     carry: {
-      shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless,
+      shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, comboPart: sim.comboPart, flawless: sim.flawless,
       loadout: sim.loadout, novaArmed, overcharge, scan: sim.scan, perkUses: { ...sim.player.perkUses },
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),

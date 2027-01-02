@@ -11,6 +11,7 @@ import { foeOf } from '../src/sim/baseguns.js';
 import { shipHit } from '../src/sim/boss.js';
 import { COUNTS, CROUCHED, LEGS, STALKERS_FROM, legAt, lies, stalkersAmong } from '../src/sim/stalkers.js';
 import { laneFor, openAt } from '../src/sim/basevehicles.js';
+import { SMALLER, STALKERS } from '../src/sim/smallforce.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
@@ -18,12 +19,12 @@ import { createGait, stepGait } from '../src/render/stalkerlook.js';
 import { overlap, plotOf } from './vehiclekit.js';
 
 const WALLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }])), OTHER = { hegemony: 'compact', compact: 'hegemony' };
-/** A base's fight where nothing comes, with a stalker of `by` set down on the way to section `way`. */
+/** A base's fight where nothing comes, with the stalkers of one dropship of `by` set down on the way to section `way`. */
 function field({ by = 'hegemony', way = 4, walls = WALLS, base = {}, seed = 1 } = {}) {
   const sim = baseSim({ quiet: true, seed, by, side: OTHER[by], base: { ...baseWith({}, { free: false }), ...base, walls } }), w = WAYS.findIndex((k) => k.section === way), { driven } = sim.baseFight, on = LANDINGS.find((l) => l.id === WAYS[w].from);
   sim.player.flight.position.set(0, 800, 0);
-  const cargo = driven.load(true), [v] = driven.setDown(on.id, on, cargo, null, w);
-  return { sim, v, ship: v.ship, walker: v.walker };
+  const cargo = driven.load(true), pair = driven.setDown(on.id, on, cargo, null, w), [v] = pair;
+  return { sim, v, ship: v.ship, walker: v.walker, pair };
 }
 function run(sim, seconds, { until = () => false, each = () => {} } = {}) {
   const events = [];
@@ -46,33 +47,39 @@ test('its way has room for its legs from where it joins it to the tower, and is 
   WAYS.forEach((way, w) => {
     const { points, breach } = laneFor(w, 'stalker', 0);
     points.forEach((p, k) => {
-      if (k > 5 && Math.abs(k - breach) > 6) assert.ok(openAt(p.x, p.z, 7.6), `${way.from} ${way.section}: ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+      if (k > 5 && Math.abs(k - breach) > 6) assert.ok(openAt(p.x, p.z, 7.6 * SMALLER), `${way.from} ${way.section}: ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
       if (k) assert.ok(Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z) < 12, `${way.section}: a jump`);
     });
     assert.ok(Math.hypot(points.at(-1).x, points.at(-1).z) < TOWN_FOOT + 14);
   });
 });
 
-for (const by of ['hegemony', 'compact']) for (const { section } of WAYS) test(`${by}: before section ${section} it stands and crouches, leaps over it whole, and walks on to the tower through nothing`, () => {
-  const { sim, v, ship, walker } = field({ by, way: section }), over = sim.standing.find((s) => s.stand.at === `wall${section}`), said = [];
-  let still = 0, air = 0, was = ship.flight.position.clone(), k = 0;
-  run(sim, 200, { until: () => !v.lane.points[v.next], each: () => {
+for (const by of ['hegemony', 'compact']) for (const { section } of WAYS) test(`${by}: before section ${section} each of a pair stands and crouches, leaps over it whole, and walks on to the tower through nothing`, () => {
+  const { sim, pair } = field({ by, way: section }), over = sim.standing.find((s) => s.stand.at === `wall${section}`), said = [], inside = (v) => !v.lane.points[v.next] || (v.waits && !v.leap && !pair[0].lane.points[pair[0].next] && Math.hypot(v.ship.flight.position.x, v.ship.flight.position.z) < TOWN_FOOT + 60);
+  const seen = pair.map(({ ship }) => ({ still: 0, air: 0, was: ship.flight.position.clone(), k: 0 }));
+  assert.equal(pair.length, STALKERS);
+  run(sim, 200, { until: () => pair.every(inside), each: () => {
     mend(sim);
-    const p = ship.flight.position;
-    if (v.leap && !walker.air && offWall(p.x, p.z) > 20 && v.leap.t < WHEN.go) { still += DT; if (v.leap.t > 0) assert.ok(Math.hypot(p.x - was.x, p.z - was.z) < 0.01, 'it stands'); }
-    if (walker.air) { air += DT; assert.equal(ship.grounded, false); } else assert.equal(ship.grounded, true);
-    assert.ok(p.distanceTo(was) < 1.3, `jumped ${p.distanceTo(was).toFixed(2)} at ${p.toArray().map(Math.round)}`);
-    assert.ok(ship.flight.velocity.length() < 80);
-    was.copy(p);
-    if (walker.air || k++ % 5) return;
-    const plot = plotOf(v);
-    plot.forEach(([x, z], i) => { const [a, b] = plot[(i + 1) % plot.length]; for (const s of sim.standing) if (s.alive) assert.equal(shipHit(s, new Vector3(x, LEVEL + 1.5, z), new Vector3(a, LEVEL + 1.5, b), 0, 1), null, `into the ${s.stand.at ?? s.stand.kind} at ${p.toArray().map(Math.round)}`); });
+    pair.forEach((v, n) => {
+      const { ship, walker } = v, p = ship.flight.position, its = seen[n], { was } = its;
+      if (v.leap && !walker.air && offWall(p.x, p.z) > 20 && v.leap.t < WHEN.go) { its.still += DT; if (v.leap.t > 0) assert.ok(Math.hypot(p.x - was.x, p.z - was.z) < 0.01, 'it stands'); }
+      if (walker.air) { its.air += DT; assert.equal(ship.grounded, false); } else assert.equal(ship.grounded, true);
+      assert.ok(p.distanceTo(was) < 1.3, `jumped ${p.distanceTo(was).toFixed(2)} at ${p.toArray().map(Math.round)}`);
+      assert.ok(ship.flight.velocity.length() < 80);
+      was.copy(p);
+      if (walker.air || its.k++ % 5) return;
+      const plot = plotOf(v);
+      plot.forEach(([x, z], i) => { const [a, b] = plot[(i + 1) % plot.length]; for (const s of sim.standing) if (s.alive) assert.equal(shipHit(s, new Vector3(x, LEVEL + 1.5, z), new Vector3(a, LEVEL + 1.5, b), 0, 1), null, `into the ${s.stand.at ?? s.stand.kind} at ${p.toArray().map(Math.round)}`); });
+      if (n && !pair[0].walker.air) assert.ok(overlap(plotOf(pair[0]), plot) <= 0, `into each other at ${p.toArray().map(Math.round)}`);
+    });
   } }).forEach((e) => said.push(e));
-  assert.ok(!v.lane.points[v.next], `stuck at ${ship.flight.position.toArray().map(Math.round)}`);
-  assert.deepEqual(types(said), ['stalkerCrouch', 'stalkerLeap', 'stalkerLand']);
+  pair.forEach((v, n) => {
+    assert.ok(inside(v), `${n} stuck at ${v.ship.flight.position.toArray().map(Math.round)}`);
+    assert.deepEqual(types(said.filter((e) => e.id === v.ship.id)), ['stalkerCrouch', 'stalkerLeap', 'stalkerLand']);
+    assert.ok(seen[n].still > CROUCHED + 0.9, `${seen[n].still.toFixed(1)} s standing`);
+    assert.ok(Math.abs(seen[n].air - (WHEN.land - WHEN.go)) < 0.1);
+  });
   assert.ok(over.alive);
-  assert.ok(still > CROUCHED + 0.9, `${still.toFixed(1)} s standing`);
-  assert.ok(Math.abs(air - (WHEN.land - WHEN.go)) < 0.1);
 });
 
 test('it walks through a wall that is down, and gets up and walks when the one it crouches before goes down', () => {
@@ -152,7 +159,7 @@ test('its legs: a shot along one takes that one; with one off it limps and still
 /** Every dropship of `fight` whose tanks are out is gone: those that have landed stay, and the last of six waits for room. */
 const cleared = (fight) => { for (const k of fight.landings) if (k.squad?.every((o) => !o.walker && !(o.ship.alive && o.from.landing))) k.ship.alive = false; };
 
-test('it comes alone in its dropship, folded, walks out of it, and is worth the three it comes for', () => {
+test('a pair comes alone in its dropship, folded, walks out of it, and is worth what a whole one was', () => {
   for (const [by, seed] of [['hegemony', 1], ['compact', 2]]) {
     const sim = baseSim({ sector: 8, by, side: OTHER[by], seed, base: { ...baseWith({}, { free: false }), walls: WALLS } }), fight = sim.baseFight, all = drops(8) * (1 + COUNTS);
     let v = null, out = false;
@@ -160,7 +167,7 @@ test('it comes alone in its dropship, folded, walks out of it, and is worth the 
       mend(sim);
       cleared(fight);
       for (const o of fight.vehicles) if (!o.walker && !o.from.landing) o.ship.dmg.hull = -1, o.ship.alive = false;
-      if (!v) { v = fight.vehicles.find((o) => o.walker) ?? null; if (v) { assert.equal(v.walker.tuck, 1); assert.equal(fight.landings.find((k) => k.squad?.includes(v)).squad.length, 1); assert.equal(fight.worth(v.ship), COUNTS / all); } }
+      if (!v) { v = fight.vehicles.find((o) => o.walker) ?? null; if (v) { assert.equal(v.walker.tuck, 1); assert.equal(fight.landings.find((k) => k.squad?.includes(v)).squad.length, STALKERS); assert.equal(fight.worth(v.ship), COUNTS / STALKERS / all); } }
       if (v && !v.from.landing) out = true;
     } });
     assert.ok(out, `${by}: it never came`);

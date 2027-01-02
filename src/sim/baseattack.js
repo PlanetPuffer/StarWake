@@ -65,7 +65,7 @@ export function shieldsAmong(rng, size, stalkers, waves) {
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
 /** In an attack fought on the ground and over it (baseboth.js), as in one in space, their cruiser counts for so many of its dropships; beside it come the others, never fewer than BOTH_LEAST. */
 export const ABOVE_WORTH = 2;
-/** Vehicles in one landing. */
+/** What one landing is worth, in vehicles of full size (how many of the smaller it is: smallforce.js LANDS). */
 export const SQUAD = 3;
 const BOTH_LEAST = 3;
 export const bothDrops = (s, size) => Math.max(BOTH_LEAST, drops(s, size) - ABOVE_WORTH);

@@ -877,8 +877,8 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
         if (kit) entry.mesh.userData.muzzle(local, _drawn).sub(local);
         if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (kit) local.add(_drawn);
-        if (entry) effects.muzzle(entry.mesh, local, color, flashSize(look));
-        else effects.muzzle(null, ev.pos, color);
+        if (entry) effects.muzzle(entry.mesh, local, color, flashSize(look) * (ev.drawn ?? 1));
+        else effects.muzzle(null, ev.pos, color, ev.drawn);
         if (entry && ev.weapon === 'arccaster') (muzzles.get(ev.id) ?? muzzles.set(ev.id, local.clone()).get(ev.id)).copy(local);
         break;
       }
@@ -1027,11 +1027,11 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'garage': if (ev.what === 'spark' || ev.what === 'quick') effects.repairSparks(ev.pos); break; // the arms of its bay at one of your vehicles
       case 'weld': effects.repairSparks(ev.pos); break; // at a repair rig's torches
-      case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
+      case 'missile': for (const at of ev.mouths) effects.sparks(at, false, null, ev.drawn); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': if (ev.sap) { effects.muzzle(null, ev.pos, muzzleColor('enemy', 'spit'), 0.7); break; } // falls through
-      case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
+      case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false, null, ev.drawn); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life, ev.id === (sim.walker ?? sim.diver ?? sim.fort)?.core.id); break; // (a walker's is so wide that you are always in it)
       case 'flakWall': {
         const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;

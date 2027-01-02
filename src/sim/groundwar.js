@@ -8,6 +8,7 @@ import { hostile } from './sides.js';
 import { SPOTTED_FOR, gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { onField } from '../gen/shipkit/vehicles.js';
+import { BURSTS, MISSED, SMALLER, sharedOf, warShareOf, warSquadOf } from './smallforce.js';
 import { PLACES_OF, createVehicles, roomOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { createWarDrops } from './wardrops.js';
@@ -22,9 +23,15 @@ import { APART as APART_BY, SAID, createWords, waveLine } from './warwords.js';
 import { FRONT_PLACES, frontGoal } from './fronts.js';
 import { Vector3 } from 'three';
 
-/** A battle's vehicles are drawn, hit and driven this much larger than Cairn's: from 150 up those looked small. */
+/** A battle's dropships and command crawlers, with who guards those, are this much larger than as built: from 150 up they looked small. */
 export const LARGER = 1.25;
-/** The most of a side that drive at once (a heavy one counts as two: vehicles.js PLACES_OF). */
+/** …and how large the vehicles of its squads are, drawn, hit and driven: as much smaller than their dropships as Cairn's are. */
+export const WAR_SIZE = LARGER * SMALLER;
+/** How large a `kind` is made there: a bunker as built. */
+export const sizeOf = (kind) => ({ bunker: 1, crawler: LARGER })[kind] ?? WAR_SIZE;
+/** How large what a `kind` built at `size` fires is drawn, and how it bursts, LARGER being full: as it is built, but a bunker full. */
+export const shownAt = (kind, size) => (kind === 'bunker' ? LARGER : size);
+/** The most of a side that drive at once, in places: what each counts for (smallforce.js warShareOf, vehicles.js PLACES_OF). */
 export const ARMY = 12;
 /** A bunker: its hull, and its two guns, which fire in turn at whoever is before them, a flier of the other side first. */
 export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage: 3, shot: 260, spread: 1.4 });
@@ -103,22 +110,23 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   // ---------- the two armies ----------
 
   for (const a of armies) {
+    const weapons = a.prey ? YOUR_ARMS : ARMS, sharing = (n, kind) => ({ st: sharedOf(weapons[kind], warShareOf(kind), { harder: MISSED, bursts: BURSTS }), counts: warShareOf(kind) * (PLACES_OF[kind] ?? 1), share: warShareOf(kind) });
     a.driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (hull, ...of) => world.vehicle(a.side, hull * TOUGH[stage], ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : kept, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE, wide: BROAD,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons, sharing, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : kept, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: WAR_SIZE, beside: BESIDE, wide: BROAD,
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }
   /** Whether `a` has one of `kind`, a heavy one, already: of each it has one at a time. */
   const has = (a, kind) => { for (const v of a.driven.list) if (v.kind === kind && v.ship.alive) return true; return false; };
   /** The places `a`'s vehicles take. */
-  const taken = (a) => { let n = 0; for (const v of a.driven.list) n += PLACES_OF[v.kind] ?? 1; return n; };
-  /** A squad of `kinds` for `a`, its foremost `lead` along its way; whether there was room for it. */
-  function send(a, kinds, lead) {
-    a.kinds = kinds;
-    const squad = squads.muster(a, lead, kinds, kinds.map((kind) => roomOf(`${a.side} ${onField(a.side, kind)}`, LARGER)));
+  const taken = (a) => { let n = 0; for (const v of a.driven.list) n += v.counts; return n; };
+  /** A squad for `a` of whoever drives for the `few` (warSquadOf), its foremost `lead` along its way; whether there was room for it. */
+  function send(a, few, lead) {
+    const kinds = a.kinds = warSquadOf(few);
+    const squad = squads.muster(a, lead, kinds, kinds.map((kind) => roomOf(`${a.side} ${onField(a.side, kind)}`, WAR_SIZE)));
     if (squad) musters(a, squad.all);
     return squad !== null;
   }
@@ -126,14 +134,14 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   function musters(a, all) {
     for (const v of all) {
       a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
-      known(v.ship, a.side, v.kind);
+      known(v.ship, a.side, v.kind, v.counts);
     }
   }
   /** …and one that comes by dropship; with no ground for that anywhere it drives in as the others do, its foremost `lead` along its way. */
-  function flyIn(a, kinds, lead) {
+  function flyIn(a, few, lead) {
     if (!drops.room(a)) return false;
-    a.kinds = kinds;
-    return drops.send(a, (all) => musters(a, all)) || send(a, kinds, lead);
+    a.kinds = warSquadOf(few);
+    return drops.send(a, (all) => musters(a, all)) || send(a, few, lead);
   }
   /** Its squads, in waves: the first stands on the ground as it begins, one behind the other from where the two meet, the rest drive in from the haze. One a lost crawler would have called never sets out. */
   function muster(a, counts, flown = 0) {
@@ -299,8 +307,11 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   /** Whether `ship` is your command crawler or a part of it. */
   const ofCrawler = (ship) => crawlers !== null && (ship.mount?.host ?? ship) === crawlers.list[0].ship;
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
+  let shot = null;
+  /** Dropship `ship` is gone with what it carried (`drops.fell`): its side's line, each once a battle, before what waits. */
+  const tells = (ship, { vehicles }) => { if (vehicles) words.say(sideOf(ship.id) === theirs ? (shot ??= SAID.ferryShot(vehicles)) : SAID.ferryLost, true); };
   const worths = new Map(); // by id, what breaking one of theirs is worth
-  const known = (e, side, kind = null) => { sides.set(e.id, side); if (kind && side === theirs) { worths.set(e.id, worthOf(kind)); e.byShare = true; } return e; };
+  const known = (e, side, kind = null, worth = worthOf(kind)) => { sides.set(e.id, side); if (kind && side === theirs) { worths.set(e.id, worth); e.byShare = true; } return e; };
   let paid = 0;
   /** The share of their force that you and your wing have broken since it was last asked: what is to be paid for it. */
   const earned = () => { const due = Math.min(1, reckoning.share) - paid; paid += due; return due; };
@@ -444,15 +455,15 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     /** The deck of dropship `ship` is shot off it by `by`, and its load with it: the share of their force to pay for. */
     spill(ship, by) {
       const lost = drops.fell(ship, true);
-      if (sideOf(ship.id) === theirs) reckoning.fell(lost, by, sim.time);
-      if (lost) words.say(sideOf(ship.id) === theirs ? SAID.ferryShot : SAID.ferryLost);
+      if (sideOf(ship.id) === theirs) reckoning.fell(lost.places, by, sim.time);
+      tells(ship, lost);
       return earned();
     },
     fell(ship, by) {
       air.fell(ship, by);
       if (ship.grounded && sides.has(ship.id)) reckoning.stirs(sim.time);
       const aboard = drops.fell(ship);
-      if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
+      tells(ship, aboard);
       const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)
       if (p?.side === theirs) {
         p.opened ||= yours === 'player' || yours === 'wing';
@@ -461,7 +472,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
           if (asked.next && postAt(asked.next) === p) { words.say(SAID.open); gives(asked.next); }
         }
       }
-      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);
+      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard.places, yours, sim.time);
     },
     step(dt) {
       words.step();

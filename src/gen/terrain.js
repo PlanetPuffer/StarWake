@@ -150,6 +150,9 @@ export function withoutShaping(plan) {
   return { ...plan, overlay: null, liquid: BIOME[plan.biome].liquid && { ...BIOME[plan.biome].liquid } };
 }
 
+/** What the ground of each biome never comes higher than: its shape in createTerrain with every noise in it at its most, which is 1. */
+const MOST = Object.freeze({ rocky: 370, ice: 75, desert: 213, lava: 90, ocean: 210, city: 54, forest: 259, gas: BIOME.gas.mean, alien: 177 });
+
 const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
 const NO_PADS = Object.freeze([]);
 
@@ -261,7 +264,7 @@ export function createTerrain(plan, pads = [], field = null) {
     }
     return h;
   };
-  const heightAt = field ? field.over(padded) : padded;
+  const laid = field?.over(padded, Math.max(plan.highest ?? (plan.land || SHAPING.includes(plan.overlay?.kind) ? Infinity : MOST[plan.biome]), ...pads.map((p) => p.level))), heightAt = laid ? laid.heightAt : padded;
   const { liquid } = plan;
   const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
   const mean = plan.mean ?? BIOME[plan.biome].mean;
@@ -285,8 +288,8 @@ export function createTerrain(plan, pads = [], field = null) {
     mean,
     /** What nothing of the surface is higher than, where the plan says. */
     highest: plan.highest ?? Infinity,
-    /** …and nothing of it from (x0, z0) to (x1, z1): here the same all over; a base's fight knows it square by square (sim/basestands.js). */
-    highestIn: () => plan.highest ?? Infinity,
+    /** …and nothing of it from (x0, z0) to (x1, z1): the same all over, but for a battlefield's strip (battlefield.js `over`) and a base's fight (sim/basestands.js), which know it square by square. */
+    highestIn: laid ? (x0, z0, x1, z1) => Math.max(laid.highestIn(x0, z0, x1, z1), liquid ? liquid.level : -Infinity) : () => plan.highest ?? Infinity,
     /** The level of a gas giant's sea of cloud, which your ship and your shots go through (see sim/gasgiant.js), or null. */
     cloud: plan.biome === GAS ? mean : null,
     ceiling: mean + SURFACE.ceiling,

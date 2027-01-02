@@ -11,6 +11,7 @@ import { gunPoint, pivotPoint, reaches, turnPivot } from './pivots.js';
 import { hostile } from './sides.js';
 import { openCloud } from './smoke.js';
 import { createVehicles, leftOf } from './vehicles.js';
+import { WAITS } from './warwords.js';
 
 /**
  * What it is: `from` which sector, its `hull` and `speed`; it stands `back` behind the middle of its side's last place, `aside` (so far off the middle, the first that lies even), and drives in over the last `drives` of that.
@@ -66,7 +67,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       return { way, points, breach: 1, hold: 1, left, rank: left };
     };
     const ways = [{ from: 'end', points: null, breach: 0 }], weapons = ground.weapons(a), c = { a, site, ship: null, v: null, parts: [], quick: [], flares: null, guard: null, foe: null, cloud: null, tears: 0, calls: 0, said: 0, down: false };
-    const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
+    const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind, ground.size), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
         prey: a.prey, also: ground.also(a), spares: a.prey ? null : ground.spares, mute: () => a.shaken > 0, pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, wide: ground.wide, foeBy,
@@ -180,7 +181,10 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   function hurts(c, dt) {
     const left = c.ship.dmg.hull / c.ship.dmg.hullMax;
     if (left <= 1 - CRAWLER.calls && (c.calls -= dt) <= 0) { c.calls = CRAWLER.again; call(c.a, c); }
-    if (c.ship.friendly && c.said < SAYS.length && left <= SAYS[c.said][0]) world.say(SAYS[c.said++][1]);
+    if (c.ship.friendly && c.said < SAYS.length && left <= SAYS[c.said][0]) { // (before whatever waits, and not once it is worse than that)
+      const n = ++c.said;
+      world.say(SAYS[n - 1][1], true, WAITS, () => c.ship.alive && c.said === n);
+    }
   }
 
   return {
@@ -206,7 +210,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
           c.down = true;
           c.a.skips = CRAWLER.squads;
           c.a.slow = CRAWLER.slower;
-          world.say(c.ship.friendly ? LOST.yours : LOST.theirs);
+          world.say(c.ship.friendly ? LOST.yours : LOST.theirs, true);
         }
       }
     },

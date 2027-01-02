@@ -61,7 +61,7 @@ test('it comes down over a wall of light, on whoever is behind it', () => {
 /** Shots of yours, `n` of 10 each, at `at` along `dir` from 40 off. */
 const shoot = (sim, at, dir, n, damage = 10) => { for (let i = 0; i < n; i++) sim.projectiles.spawn({ pos: at.clone().addScaledVector(dir, -40), vel: dir.clone().multiplyScalar(400), damage, owner: 'player', life: 0.4, radius: 0.5, source: -1 }); };
 const _a = new Vector3(), _b = new Vector3();
-const pairMiddle = (it) => { pairAt(it.ship, 1.25, it.salvo.up, _a, _b); return _a.clone().lerp(_b, 0.5); };
+const pairMiddle = (it) => { pairAt(it.ship, it.ship.sized, it.salvo.up, _a, _b); return _a.clone().lerp(_b, 0.5); };
 
 test('shot on their rails they go up, and take whoever stands by with them, of either side; the hull alone does not feel it', () => {
   for (const a of [0, 1]) {
@@ -266,7 +266,7 @@ test('its hull broken as the rails rise, or between the two, nothing more leaves
       foes[1].flight.position.copy(before(12, 22));
       const was = foes[1].dmg.hull;
       it.ship.dmg.hull = 0.01;
-      shoot(sim, it.ship.flight.position.clone(), new Vector3(Math.sin(it.yaw), 0, Math.cos(it.yaw)).multiplyScalar(-1), 3, 50);
+      shoot(sim, it.ship.flight.position.clone(), new Vector3(-Math.sin(it.yaw), -0.3, -Math.cos(it.yaw)).normalize(), 3, 50); // (a little down on it: along the ground a rise hides one so low)
       const events = run(6);
       assert.ok(!it.ship.alive, `${name}: it is lost`);
       assert.equal(of(events, 'greatRocket').length, 0, `army ${a}, ${name}: none leaves`);

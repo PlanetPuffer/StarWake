@@ -486,7 +486,7 @@ const freeze = (v) => { Object.values(v).forEach((x) => { if (x && typeof x === 
  * `reach`: how far from its middle it goes. `guns`: in the order of the state's `turrets`, the last two fired as a pair:
  * where each turns, where its barrels hinge, how far it turns (to its left) and lifts (radians), its muzzles.
  * `hold`: `floor` how high its floor is as it lies open (and `lift` how much higher it rides shut, where it is let down), `wide` and `high` the room over it, shut or open; `places` where what it
- * carries stands, the first out first: three vehicles, a heavy one and another, or one stalker, folded up (see `placesIn`); `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
+ * carries stands, the first out first: three vehicles, a heavy one and another, or one stalker or two smaller, folded up (see `placesIn`); `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
  * `solids`: boxes, `[x, y, z, half x, half y, half z]`: the hull's own, and those of all that moves (jaws, deck, legs, engines, fans) as it flies and as it stands open.
  * `solids.room`: the room of a hold with no walls fore and aft, solid as it flies with its deck drawn up under it: its middle, which every gun is laid on, is in it.
  * `solids.of`: which of the flying and of the landed ones, by their places, go with each part that can be shot off.
@@ -500,7 +500,8 @@ export const DROPSHIPS = freeze({
     guns: GUNS.map(aimed),
     hold: {
       floor: FLOOR - FOOT, wide: 2 * IN, high: HIGH - FLOOR,
-      places: { three: [-15.8, 2.7, 19.95].map((z) => over([0, FLOOR, z])), heavy: [-8, 19.95].map((z) => over([0, FLOOR, z])), stalker: [over([0, FLOOR, 1])] },
+      places: { three: [-15.8, 2.7, 19.95].map((z) => over([0, FLOOR, z])), heavy: [-8, 19.95].map((z) => over([0, FLOOR, z])),
+        seven: [-17, -4.6, 7.8, 20.2].flatMap((z) => [-4.1, 4.1].map((x) => over([x, FLOOR, z]))).slice(0, 7), five: [[0, -13.6], ...[1, 13.4].flatMap((z) => [[-4.1, z], [4.1, z]])].map(([x, z]) => over([x, FLOOR, z])), stalker: [over([0, FLOOR, 1])], stalkers: [-8, 9].map((z) => over([0, FLOOR, z])) },
       way: [[0, FLOOR, Z], [0, LIP, TIP], [0, 0, TIP - 2], [0, 0, TIP - 20]].map(over),
     },
     solids: {
@@ -525,7 +526,8 @@ export const DROPSHIPS = freeze({
     guns: ROOF_GUNS.map(aimed),
     hold: {
       floor: RAFT.deck - FOOT, lift: RAFT.lift, wide: 38.2, high: 14.8,
-      places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), heavy: [[-8.8, 0], [9.6, 1.6]].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])] },
+      places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), heavy: [[-8.8, 0], [9.6, 1.6]].map(([x, z]) => over([x, RAFT.deck, z])),
+        seven: [...[-4.5, 4.5, -13.4, 13.4].map((x) => [x, -7.6]), ...[-4.5, 4.5, 13.4].map((x) => [x, 4.8])].map(([x, z]) => over([x, RAFT.deck, z])), five: [[0, -5.6], ...[-5.1, 5.6].flatMap((z) => [[-9.6, z], [9.6, z]])].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])], stalkers: [-6, 6].map((x) => over([x, RAFT.deck, 0.2])) },
       way: [[0, RAFT.deck, RAFT.front], [0, RAFT.lip, RAFT.tip], [0, 0, RAFT.tip - 2], [0, 0, RAFT.tip - 38]].map(over),
     },
     solids: {
@@ -549,9 +551,10 @@ export const DROPSHIPS = freeze({
 });
 
 const MIDDLE_LAST = [0, 2, 1]; // three abreast: a squad's siege gun or flak tank stands between its tanks
-/** Where each of `n` who ride in `side`'s stands, in a squad's order. */
-export function placesIn(side, n) {
-  const { places: { three, heavy, stalker } } = DROPSHIPS[side].hold;
-  if (n < 3) return n === 2 ? heavy : stalker;
+/** Where each of `n` who ride in `side`'s stands, in a squad's order; `walks`: they are stalkers. */
+export function placesIn(side, n, walks = false) {
+  const { places: { three, heavy, stalker, stalkers, five, seven } } = DROPSHIPS[side].hold;
+  if (n > 3) return (n > 5 ? seven : five).slice(0, n); // (drawn smaller: sim/smallforce.js; a battle's are six)
+  if (n < 3) return n === 1 ? stalker : walks ? stalkers : heavy;
   return three[0][2] === three[1][2] ? MIDDLE_LAST.map((i) => three[i]) : three;
 }

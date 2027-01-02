@@ -182,18 +182,18 @@ test('the row of sectors without a boss is as it was, whichever way it went', ()
 test('the other half is shared over what you and your wing break: all of theirs is all of it, what your army breaks pays nothing, and none of it pays points', () => {
   const run = { ...runTo('attack'), leg: 'surface' }, sim = build(run), g = sim.groundFight, half = 10 * frontPay(sim.sector) * (1 - FRONT_WIN);
   fly(sim, 0.5);
-  const theirs = g.armies[1].driven.list.filter((v) => v.ship.alive).map((v) => v.ship), score = sim.score, one = half / g.reckoning.force;
+  const up = g.armies[1].driven.list.filter((v) => v.ship.alive), theirs = up.map((v) => v.ship), score = sim.score, one = half / g.reckoning.force;
   const hit = (e, owner) => { sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, e.radius + 3, 0)), vel: new Vector3(0, -420, 0), damage: 1e6, owner, life: 1, radius: 0.6 }); fly(sim, 0.1); };
   const before = g.reckoning.broken.you;
   hit(theirs[0], 'player');
   const broke = g.reckoning.broken.you - before;
-  assert.ok(broke >= 1, 'it was broken by you');
+  assert.equal(broke, up[0].counts, 'it was broken by you: all that it counts for');
   assert.ok(Math.abs(sim.score - score - broke * one) <= 2, `${sim.score - score} for ${broke} at ${one}`);
   assert.equal(g.worth(), 0, 'once only');
   const now = sim.score, army = g.reckoning.broken.army;
   theirs[1].dmg.hull = 1;
   sim.groundFight.fell(theirs[1], 'enemy');
-  assert.equal(g.reckoning.broken.army, army + 1);
+  assert.equal(g.reckoning.broken.army, army + up[1].counts);
   assert.equal(g.worth(), 0);
   assert.equal(sim.score, now);
 });

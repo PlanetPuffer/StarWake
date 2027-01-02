@@ -23,6 +23,18 @@ test('each line once, at most one in eight seconds, none that has waited too lon
   assert.deepEqual(out.slice(2), [[60, 'e'], [68, 'g'], [76, 'end']].map(([at, l]) => [at, l]));
 });
 
+test('one that is no longer so as its turn comes is not said, and the next has that turn', () => {
+  let t = 0, holds = true;
+  const out = [], w = createWords((text) => out.push([t, text]), () => t), till = (end) => { for (; t < end; t += 0.5) w.step(); };
+  w.say('a'); w.say('b'); w.say('c', true, WAITS, () => holds); w.say('d', true, WAITS, () => !holds);
+  till(4);
+  assert.deepEqual(out, [[0, 'c']]);
+  w.say('e', true, WAITS, () => holds);
+  holds = false;
+  till(APART + 4);
+  assert.deepEqual(out.slice(1), [[APART, 'a']]);
+});
+
 test('a whole battle is told so: the start, every wave of theirs, the dropships, and how it ended with the gate', () => {
   for (const [role, side] of [['attack', 'compact'], ['defend', 'hegemony']]) {
     const sim = warSim({ role, side, sector: 8, seed: 3, forces: null }), said = [];

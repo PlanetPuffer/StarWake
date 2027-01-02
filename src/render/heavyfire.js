@@ -9,7 +9,7 @@ import { gunPoint } from '../sim/pivots.js';
 import { calm } from './playership.js';
 import { NAVY } from './warshots.js';
 
-const ROCKETS = 8, SIZE = 1.25;             // drawn at once, and how many times Cairn's size
+const ROCKETS = 8, FULL = 1.25;             // drawn at once, and the size, as built, of the vehicle that fire and smoke below are for: a smaller one's are as much smaller
 const LONG = Object.freeze(Object.fromEntries(Object.keys(NAVY).map((side) => [side, ATTACKERS[`${side} ${onField(side, 'greatrockets')}`].rails]))); // so many times as long, as they lie on their rails, by navy
 const COLUMN = Object.freeze({ apart: 4, wide: 8.5, stands: 6.5 }); // a puff every so many units behind one, how large, and for how long (s)
 const STEAMS = 0.05;                        // s between two puffs of steam as the rails rise
@@ -117,32 +117,32 @@ export function createHeavyFire(scene, sim, effects) {
     from.needsUpdate = to.needsUpdate = color.needsUpdate = true;
   }
   /** Smoke and dust thrown out all round over the ground at `p`, as a rocket leaves. */
-  function cloud(p) {
+  function cloud(p, k) {
     const y = sim.terrain.surfaceAt(p.x, p.z) + 2;
-    for (let i = 0; i < CLOUD; i++) { const a = (i / CLOUD) * 2 * Math.PI, v = 17 + 9 * ((i * 0.618) % 1); effects.billow(_p.set(p.x, y, p.z), Math.cos(a) * v, 2.5, Math.sin(a) * v, 7, 2.6); }
+    for (let i = 0; i < CLOUD; i++) { const a = (i / CLOUD) * 2 * Math.PI, v = k * (17 + 9 * ((i * 0.618) % 1)); effects.billow(_p.set(p.x, y, p.z), Math.cos(a) * v, 2.5, Math.sin(a) * v, 7 * k, 2.6); }
   }
   function flying(o) {
     if (o.kind !== 'missile' || !(o.skin > 0) || o.clearOf?.rogue || o.big || o.pierce || seen >= ROCKETS) return; // (the rogues' cruiser's: roguerockets.js; a destroyer's: greatmissile.js)
-    const n = seen++, by = navyOf(o.source, o.side);
+    const n = seen++, by = navyOf(o.source, o.side), size = o.drawn, k = size / FULL;
     _d.copy(o.vel).normalize();
-    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * LONG[by])));
+    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(size, size, size * LONG[by])));
     rockets.setColorAt(n, _c.copy(NAVY[by]));
     let was = null;
     for (const l of last) if (l.slot === o && l.serial === o.serial) was = l;
     if (!was) { was = last[0]; for (const l of last) if (!l.slot?.active || l.slot.serial !== l.serial) { was = l; break; } was.slot = o; was.serial = o.serial; was.left = 0; was.at.copy(o.pos); }
-    const tail = (RAILS.nose + RAILS.tail) * 0.5 * SIZE * LONG[by];
-    effects.flame(_p.copy(o.pos).addScaledVector(_d, -tail - 1.5), FIRE, 9, 0.05);
+    const tail = (RAILS.nose + RAILS.tail) * 0.5 * size * LONG[by];
+    effects.flame(_p.copy(o.pos).addScaledVector(_d, -tail - 1.5 * k), FIRE, 9 * k, 0.05);
     const gone = was.at.distanceTo(o.pos);
-    for (was.left += gone; was.left >= COLUMN.apart; was.left -= COLUMN.apart) effects.billow(_p.copy(o.pos).addScaledVector(_d, -tail - 4 - was.left), 0, 1.4, 0, COLUMN.wide, COLUMN.stands);
+    for (was.left += gone; was.left >= COLUMN.apart; was.left -= COLUMN.apart) effects.billow(_p.copy(o.pos).addScaledVector(_d, -tail - 4 * k - was.left), 0, 1.4, 0, COLUMN.wide * k, COLUMN.stands);
     was.at.copy(o.pos);
   }
 
   return {
     ladders, rockets,
     handle(ev) {
-      if (ev.type === 'greatRocket') { cloud(ev.pos); effects.greatMuzzle(ev.pos, _d.copy(ev.dir).negate(), 8); }
+      if (ev.type === 'greatRocket') { cloud(ev.pos, ev.drawn / FULL); effects.greatMuzzle(ev.pos, _d.copy(ev.dir).negate(), 8 * (ev.drawn / FULL)); }
       else if (ev.type === 'warArc' && ev.what === 'strikes') ev.links.forEach((l, i) => {
-        link(l.from, l.to, navyOf(ev.id, ev.side), i ? 0.62 : 1, i ? 0 : 1);
+        link(l.from, l.to, navyOf(ev.id, ev.side), (i ? 0.62 : 1) * (ev.drawn / FULL), i ? 0 : 1);
         for (let k = 0; k < 6; k++) effects.arcSpark(l.to, NAVY[navyOf(ev.id, ev.side)]);
       });
     },
@@ -157,12 +157,13 @@ export function createHeavyFire(scene, sim, effects) {
       if (puffs) steam %= STEAMS;
       for (const { side, driven: { list } } of sim.groundFight?.armies ?? ofGarage) for (const { ship, kind, salvo, lit } of list) {
         if (!ship.alive) continue;
+        const k = ship.sized / FULL;
         if (kind === 'greatrockets' && puffs && salvo.mode === 'set') { // steam from under both tails as they fill
-          pairAt(ship, SIZE, salvo.up, _a, _b);
-          for (const s of [-1, 1]) { _d.set(s, 0, 0).applyQuaternion(ship.flight.quaternion); effects.billow(_p.copy(_a).addScaledVector(_d, 5), _d.x * 15, 1, _d.z * 15, 3 + 1.6 * salvo.up, 1.5); }
+          pairAt(ship, ship.sized, salvo.up, _a, _b);
+          for (const s of [-1, 1]) { _d.set(s, 0, 0).applyQuaternion(ship.flight.quaternion); effects.billow(_p.copy(_a).addScaledVector(_d, 5 * k), _d.x * 15 * k, 1, _d.z * 15 * k, (3 + 1.6 * salvo.up) * k, 1.5); }
         } else if (kind === 'arcgun' && lit > 0) { // the light between its horns grows, white in its middle
-          effects.flame(gunPoint(ship, 0, _p), NAVY[side], 8 + 24 * ship.ai.charge, 0.05);
-          effects.flame(_p, WHITE, 2 + 7 * ship.ai.charge, 0.05);
+          effects.flame(gunPoint(ship, 0, _p), NAVY[side], (8 + 24 * ship.ai.charge) * k, 0.05);
+          effects.flame(_p, WHITE, (2 + 7 * ship.ai.charge) * k, 0.05);
         }
       }
       seen = 0;

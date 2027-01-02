@@ -4,7 +4,7 @@ import { onField } from '../gen/shipkit/vehicles.js';
 import { planVehicle } from '../gen/shipplan.js';
 import { createDamageable } from './damage.js';
 import { FRONT_PLACES, FRONT_WIN, frontPay } from './fronts.js';
-import { BUNKER, LARGER, theirForce } from './groundwar.js';
+import { BUNKER, sizeOf, theirForce } from './groundwar.js';
 import { VEHICLES } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
 import { forceOf, worthOf } from './warend.js';
@@ -32,7 +32,7 @@ export function unitPoints(id, k) {
 /** Page `id`'s vehicles of `side` stood on `sim`'s bare ground, side by side, their looks drawn from `rng`. */
 export function stageUnits(sim, id, side, rng) {
   WAR_UNITS[id].forEach((kind, i, all) => {
-    const e = sim.spawnGround('vehicle', (i - (all.length - 1) / 2) * APART, 0, rng.int(0, 0xffffffff), { objective: false, side, yaw: TURNED, body: planVehicle(rng, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) });
+    const e = sim.spawnGround('vehicle', (i - (all.length - 1) / 2) * APART, 0, rng.int(0, 0xffffffff), { objective: false, side, yaw: TURNED, body: planVehicle(rng, side, onField(side, kind), sizeOf(kind)), paint: fieldPaint(side, kind) });
     e.dmg = createDamageable({ hull: unitHull(id), shield: 0 });
   });
 }

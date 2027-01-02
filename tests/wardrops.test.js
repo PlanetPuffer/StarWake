@@ -6,6 +6,7 @@ import { DROPSHIPS } from '../src/gen/shipkit/dropships.js';
 import { LARGER } from '../src/sim/groundwar.js';
 import { GUARD } from '../src/sim/warair.js';
 import { DROPS_MOST, LANDS } from '../src/sim/wardrops.js';
+import { SAID } from '../src/sim/warwords.js';
 import { clearSky, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -49,7 +50,7 @@ test('each comes down behind its side\'s foremost place, off the lanes and on le
   }
 });
 
-test('it stands till its three are out, by its ramp and clear of each other, and they drive on to the line; then it lifts off and is gone', () => {
+test('it stands till its six are out, by its ramp and clear of each other, and they drive on to the line; then it lifts off and is gone', () => {
   for (const [side, n] of [['compact', 0], ['compact', 1], ['hegemony', 0], ['hegemony', 1]]) {
     const sim = battle({ side, seed: 3 }), k = first(sim, n, 'unload'), { ship } = k, g = sim.groundFight;
     let least = Infinity, most = 0;
@@ -59,7 +60,7 @@ test('it stands till its three are out, by its ramp and clear of each other, and
       k.squad.forEach((v, i) => { for (const o of k.squad.slice(i + 1)) if (v.ship.alive && o.ship.alive) least = Math.min(least, hullGap(v, o)); });
     } });
     assert.equal(k.phase, 'landed', `${side} ${n}: off again`);
-    assert.deepEqual(k.squad.map((v) => v.kind), ['tank', 'tank', 'flaktank']);
+    assert.deepEqual(k.squad.map((v) => v.kind), ['tank', 'tank', 'tank', 'tank', 'flaktank', 'flaktank']);
     assert.ok(most > 1, 'they stood on its floor');
     assert.ok(least > -0.6, `${least} apart`);
     const was = k.squad.map((v) => v.war.u);
@@ -71,15 +72,16 @@ test('it stands till its three are out, by its ramp and clear of each other, and
 
 test('one that is out and backs off stays out: it never counts as in its dropship again, where it could go nowhere', () => {
   const sim = battle({ seed: 3 }), k = first(sim, 1, 'unload');
-  fly(sim, 40, { until: () => k.squad.length === 3 && k.squad.every((v) => v.next >= v.exits) });
+  fly(sim, 40, { until: () => k.squad.length === 6 && k.squad.every((v) => v.next >= v.exits) });
   for (const v of k.squad) v.war.backs = 55;
   fly(sim, 12, { each: () => { for (const v of k.squad) assert.ok(!v.ship.alive || v.next >= v.exits, `${v.kind}: ${v.next} of ${v.exits}`); } });
 });
 
-test('shot down with its load aboard it takes its three with it, and they count for whoever did it; so does its deck; empty, it is one ship', () => {
+test('shot down with its load aboard it takes those with it, and they count for whoever did it; so does its deck; empty, it is one ship', () => {
   for (const how of ['down', 'deck', 'empty']) {
     const sim = battle({ side: 'hegemony', seed: 2 }), { force } = sim.groundFight.reckoning, posts = sim.groundFight.places.filter((p) => p.side === sim.groundFight.theirs).length, k = first(sim, 1, how === 'empty' ? 'lift' : 'glide'), g = sim.groundFight, { ship } = k, was = g.reckoning.broken.army;
     assert.equal(force, 8 * 3 + 6 + posts * 3);
+    const aboard = ship.lander.cargo?.all.length;
     if (how === 'deck') {
       ship.lander.off.add('deck');
       assert.equal(g.spill(ship, 'player'), 3 / force); // its load's share of their force, which is what it pays
@@ -88,6 +90,11 @@ test('shot down with its load aboard it takes its three with it, and they count 
     } else sim.groundFight.fell(ship, null);
     if (how === 'down') assert.equal(g.reckoning.broken.army, was + 4);
     if (how === 'empty') assert.equal(g.reckoning.broken.army, was + 1);
+    if (how !== 'empty') {
+      assert.ok(aboard > 3, `${aboard} aboard`);
+      const told = fly(sim, 30).filter((e) => e.type === 'callout').map((e) => e.text);
+      assert.ok(told.includes(SAID.ferryShot(aboard)), `${aboard}: ${told}`);
+    }
   }
 });
 
@@ -113,4 +120,16 @@ test('their dropships have their darts with them from sector 5, and their raider
     fly(sim, 30, { until: () => k.phase === 'landed' || !k.ship.alive, each: () => { if (sim.groundFight.air.theirs.some((e) => e.raids === k.ship)) went |= 1 << seed; } });
   }
   assert.ok(went, 'some of them did');
+});
+
+test('of two alike let out together, each keeps to the side it came out on: nobody turns across another', () => {
+  for (const n of [0, 1]) for (let seed = 1; seed <= 4; seed++) {
+    const sim = battle({ seed }), k = first(sim, n, 'unload');
+    fly(sim, 5, { until: () => k.squad.length > 0 });
+    const { at } = sim.groundFight.field, out = (v) => { const { x, z } = v.lane.points[v.exits - 1]; return at.v(x, z); };
+    for (const kind of new Set(k.squad.map((v) => v.kind))) {
+      const sides = k.squad.filter((v) => v.kind === kind).sort((a, b) => out(a) - out(b)).map((v) => v.war.side);
+      assert.ok(sides.length > 1 && sides.every((side, i) => i === 0 || side >= sides[i - 1]), `seed ${seed}, ${kind}: ${sides}`);
+    }
+  }
 });

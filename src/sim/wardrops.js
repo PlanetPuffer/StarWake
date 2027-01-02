@@ -6,7 +6,9 @@ import { APART, PLACES } from '../gen/battlefield.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
 import { wayOut } from './vehicles.js';
-import { SQUAD } from './warforces.js';
+import { warSquadOf } from './smallforce.js';
+import { squadOf } from './vehicles.js';
+import { DROPS, SQUAD } from './warforces.js';
 
 /** Where one comes down: so far behind its side's foremost place, so far off the middle, past where squads drive, its nose toward the front and turned inward by so much (radians). */
 export const LANDS = Object.freeze({ behind: [150, 250], off: [275, 325], inward: [0.7, 1.25] });
@@ -30,8 +32,9 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const landings = [], ahead = new Vector3(Math.sin(heading), 0, -Math.cos(heading)), right = new Vector3(Math.cos(heading), 0, Math.sin(heading));
 
+  const RIDE = warSquadOf(squadOf(0, [DROPS.third])).length;
   /** Where each of a squad of `a` leaves the ramp of one that stands as `pose`: `[{ u (along its own way), v }]`. */
-  const rampEnds = (a, pose) => Array.from({ length: SQUAD }, (_, i) => { const { x, z } = wayOut({ side: a.side, size }, pose, i, SQUAD).at(-1); return { u: along(a, at.u(x, z)), v: at.v(x, z) }; });
+  const rampEnds = (a, pose) => Array.from({ length: RIDE }, (_, i) => { const { x, z } = wayOut({ side: a.side, size }, pose, i, RIDE).at(-1); return { u: along(a, at.u(x, z)), v: at.v(x, z) }; });
   /** By how much the ground rises and falls under one at (x, z) with its nose along `nose`. */
   function uneven(x, z, nose) {
     let low = Infinity, high = -Infinity;
@@ -92,7 +95,7 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
     landings,
     /** Whether another of `a` may set out now. */
     room(a) { let n = 0; for (const k of landings) if (k.a === a && loaded(k)) n++; return n < (a.prey ? DROPS_MOST.yours : DROPS_MOST.theirs); },
-    /** How many vehicles of `a` are on their way down. */
+    /** How many places those of `a` on their way down take. */
     aboard(a) { let n = 0; for (const k of landings) if (k.a === a && loaded(k)) n += SQUAD; return n; },
     /** The one of `a` that settles, stands or lifts off, or null. */
     down(a) { for (const k of landings) if (k.a === a && k.ship.alive && k.phase !== 'glide' && k.phase !== 'landed') return k.ship; return null; },
@@ -107,13 +110,14 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
       came(k.ship, a);
       return true;
     },
-    /** `ship` is shot down, or (`spill`) the deck its load stands on is shot off it: how many vehicles went with it. */
+    /** `ship` is shot down, or (`spill`) the deck its load stands on is shot off it: how many places and how many vehicles went with it. */
     fell(ship, spill = false) {
       const k = landings.find((l) => l.ship === ship);
-      if (!k || k.out) return 0;
+      if (!k || k.out) return { places: 0, vehicles: 0 };
+      const vehicles = k.ship.lander.cargo.all.length;
       unload(k);
       if (spill) carriers.get(k.a).leave(k);
-      return SQUAD;
+      return { places: SQUAD, vehicles };
     },
     /** The battle is over: whoever still has its load aboard turns back. */
     ends() {

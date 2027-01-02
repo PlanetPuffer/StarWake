@@ -53,6 +53,7 @@ export function createOrdnance(max = 160) {
     through: null, // a blade's: the wingmen it has been through
     out: 0, // a blade's: seconds left in which it cuts
     size: 1, // how big it is drawn, and how near a shot must pass to break it (a Dreadnought's flak shell is bigger)
+    drawn: 1, // …and how many times that size it is only drawn: what a vehicle drawn smaller fires
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
@@ -234,6 +235,7 @@ export function createOrdnance(max = 160) {
       s.sap = spec.sap ?? false;
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
+      s.drawn = spec.drawn ?? 1;
       s.rack = spec.rack ?? false;
       s.skin = spec.skin ?? 0;
       s.air = spec.air ?? 0;
