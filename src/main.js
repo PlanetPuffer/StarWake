@@ -2762,10 +2762,8 @@ window.starwake = {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
       for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
-      for (let i = 0; i < steps; i++) {
-        if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
-        step(dt);
-      }
+      if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
+      for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });
   },
