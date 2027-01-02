@@ -156,11 +156,107 @@ One of each new flyer at once (`WAVE_CAP`); 8 flyers over the ground and 4 to 6 
 
 ## 8. Over a front line
 
-Today there is no battle on the ground against the Bloom: `src/sim/fronts.js` `frontRole` gives none where it has a part, and ground §11 calls it "a second set of units". So this comes last.
+The plan of 1 January 2027; nothing of it is built. *(Ruling)*: the coordinating session's. *(Proposed)*: this page's. Figures are first figures unless a constant is named. It is the navies' battle (`groundwar.js`) with another army on the far side: you **attack** a planet the Bloom holds. Defending one comes with row 11.
+### 8a. What the player meets
 
-- A navy's pilot in a sector the Bloom holds, on front-line ground: your army as it is against packs of bells. `warforces.js` fields 12 squads in four waves of three: here each squad is a pack of six, a later unit in one of three.
-- **The Crescent hangs overhead** *(Owner)*, small and pale, out of reach, and drops its eight behind the Bloom's side, where a navy's dropships set down (`wardrops.js` `LANDS`, 150 to 250 behind). The first wave stands on the ground; of the nine packs after it eight are the ship's and one falls alone.
-- **Open**: what holds a place for the Bloom, where a navy has a bunker and a mast: it must not be growth on a building. And whether its old bands (`landingforce.js`, a Bloom pilot's own ground) stay as they are: here, yes.
+| | You see and hear | You do |
+|---|---|---|
+| The card | `Front line: attack`, and under it `Against the Bloom` *(Ruling: it is told)*. Two waves in space first, as at every front line (`FRONT_WAVES`) | choose it, or another |
+| 0:00 | Out of the haze over your own six or so vehicles. Ahead a loose crowd hangs over the ground, green slits lit. Behind it three open shells, seams glowing. Far up, small and pale, the Crescent | |
+| 0:20 | The first place: a bulwark dug in between the shells, and a hundred or more off, where a navy has its mast, a sky guard, its one gun turning to you | Take the sky guard from behind, or the bulwark from the side, or sweep the bells your tanks are held by |
+| 1:00 | Both broken: the seams go dark, the packs there draw back, your tanks drive in, your mast goes up | Go on with them, or turn on who comes round |
+| 1:40 | A breath. Then three seams light on the Crescent, and three thin lines of fire come down behind the Bloom's side | Shoot a shell as it falls (5 s in reach) or drills (3 s), or hold the line |
+| 2:10 | A pack walks in behind a bulwark; from now on not every pack is bells alone | Flank it, or hit it so that your guns do |
+| 3:30, to 4 or 6 min | The fourth wave: the Crescent, empty, turns away and the last shell falls alone. The last place dark, the bells' lights going out one by one. The gate opens over your end | |
+### 8b. The places
+- **A place the Bloom holds** *(Ruling)*: three of its own shells, opened and empty, in a loose triangle, 20 to 35 from each other, each leaning its own way. The bulwark stands dug in between them at the bunker's spot, the sky guard planted at the mast's, 95 to 175 away; the flak gun's spot stays empty. Nothing grows on anything.
+- In the code the bulwark is the place's `bunker` and the sky guard its `gun`, with the hulls those have (`BUNKER.hull`, the flak gun's, times `POSTS`), so `guarded`, `falls`, `opened`, `MORE` and the pay need no second rule *(Proposed)*. Both keep to their place to the end. Yours is place 1, with your navy's bunker, gun and mast; theirs are four, so four of each, besides those that walk with packs.
+- **The shells are a sign, not a target** *(Proposed)*: solid, no bracket, no pay; shots spark off them. Their seams say who holds the place: green, beating as it is being taken, dark once lost. Your navy's mast goes up where the sky guard stood, in the 4 seconds of `TAKES`. Retaken, the mast goes dark and the seams light again; no new guards, as for a navy.
+- **Gunning the places does not win it** *(Owner: "somehow prevent the user from just gunning the objective")*: as today, a place falls only to a vehicle of yours that stands there 4 s with none of theirs, and only after the one before it. Breaking its guards weakens that side, "but not significantly": its packs give ground for 22 s (`OPENED`) and two squads more of yours come. Never a dead end: a lost place can be taken back while you have a squad.
+### 8c. The force and how it stands
+
+| | A navy | The Bloom |
+|---|---|---|
+| A squad | three vehicles | a pack: six bells, or three bells and one later unit |
+| In all, at every sector (`SQUADS.attack`) | 12, in waves of three | the same 12 packs, in the same waves: 72 bells at the most |
+| At once (`ARMY` 12) | 12 vehicles | four packs, 24 bells: a bell takes half a place, a later unit one and a half. Never over 30 bells, those climbing out counted *(Ruling)* |
+| On the ground as it begins | three squads | three packs |
+| The nine after them | one or two of three fly, the rest drive | **all nine fall**: eight off the Crescent, the ninth alone *(Ruling)* |
+| A later unit | from the second wave | bulwark from the second wave, sky guard from the third; one pack in three; at most two walking bulwarks and one walking sky guard *(Proposed)*. At sectors 3 and 4 packs are bells alone |
+| Walker, command crawler | from sectors 5 and 8 | none *(Owner: "No giant")*. Yours keeps its crawler |
+
+- **Where a pack stands.** Each has a way of its own across the strip and a loose clump on it, as `packs.js` has it: no row, no ring. Two packs keep 60 apart across the strip, and halt at different depths, 45 to 105 short of whom they fight. One in three goes wide and comes at your squads from the side *(Proposed, against "they are all lined up")*.
+- **How it takes ground.** Bells come on at 9, as fast as a tank. They push between two bursts, a pack at a time, while the one beside it fires. Four seconds of any bell level with a mast, its guards gone and none of yours there, takes it.
+- **How it loses ground.** A pack down to two bells falls back on the next one behind it and joins it. Your taking a place, or opening one, sends those before it back at a run, still turned to you. There they stand about the shells.
+- **Where shells come down**: 150 to 250 behind their foremost place, as dropships do (`LANDS.behind`), 60 to 325 off the middle, on either side, no two of a wave within 120, none within 75 of a vehicle. A shell needs far less level ground than a dropship.
+### 8d. Who shoots at whom, and how often
+*(Owner: "the shots are all over the place and super frequent".)* One rule: **few at a time, in bursts, each from a muzzle to a mark you can see.** The navies' battle has it: one to three exchanges at once (`warexchange.js` `AT_ONCE`), 6 to 10 s each, then 3 to 7 s of rest. The packs go by the same table.
+
+| | Goes for | How often |
+|---|---|---|
+| Bells | the nearest vehicle, then a guard of yours. One that hits them from within reach is turned on, by all but a third. A flier within 110: you three times in four, else a squadmate | a pack in an exchange: three of its six fire, two or three bolts each (one in 1.3 to 1.9 s, `BELL_FIRE`), then others. At fliers two packs at once at the most |
+| Bulwark, dug in or walking | your siege guns, rocket racks and crawler first, then any vehicle. Never a flier | four missiles, every 9 s; no two bulwarks within 3 s |
+| Sky guard, dug in or walking | fliers to 420 by `markFor`: you, one time in four a squadmate or your navy's; with none, single shots at a vehicle | a burst of four, then a rest of 2.6 s, as your post's gun has; two at you at once at the most |
+| Its flyers | eight at once, as a navy's: skimmers, leeches, needlefins, from sector 5 strikers and gunners. One lot in two goes for your armour, the rest for you and your wing | as `warair.js` sends them |
+| Your army | as today: harder at what you hit (`FIRE`) | as today |
+
+Of their hits you and your wing take the share `HITS_YOU` gives. Your squadmates are marks for all of it, and a pilot who sits out loses, as against a navy.
+### 8e. The later units without a wall
+- **Bulwark.** Dug in: lower by a third, its gate to your side; it takes shots from ahead as it does on Cairn, so the way in is the side, the back or above. Walking: it goes 19 ahead of three bells, which keep behind it. It is the one thing that lets a pack cross open ground before tanks. It slows you and never stops you: each first gun alone breaks it.
+- **Sky guard.** It holds the air over a place or a pack. It turns slowly and stands still to fire: come from behind. Breaking it is worth it for a pilot who wants the sky, and the tanks can do it without you.
+- **Digger.** *(Proposed: in, as the last step, from sector 6, in the third and fourth wave, one at a time.)* It has no wall to go under, so it goes under **your line**: in at its pack, up behind your foremost squads beside a siege gun, a rocket rack or your crawler that has stood for 6 s, and drills that. Those stand still behind the tanks, and nothing else of the Bloom reaches them. You see the ground break along its way, 8 s ahead. A rocket, missile, cannon or mortar near it throws it out; with light guns it is open while it drills. Until that step it is left out, and the battle is whole without it.
+### 8f. The Crescent
+As over Cairn on the ground alone (`src/sim/crescentabove.js`, `OVERHEAD`: 3,600 off): small, pale, out of reach, no target, no fight, no pay. It hangs over the Bloom's end, never over yours. Its eight seats are its whole part: three, three and two shells, a seam lit 1.3 s before each goes. **With its last gone it turns away**, and the ninth falls alone from far out. Shells shot down stay lost; nothing is sent in their place.
+### 8g. Winning, losing, pay, words
+- **Won, lost, both spent**: word for word as §3 of the ground war has it, by the same `createReckoning`. A lost attack: the gate opens, the run goes on. Won, it is a sector of the Bloom's cleared as any other: its anger at Cairn goes by section 2, and the navies' war moves as it does for one today.
+- **Pay**: `frontPay`, half for winning, the rest over their force. A bell is worth ½, a later unit 1½, so a pack is a squad's 3; a shell shot down loaded is the pack and 1, as a dropship; a place 1 and 2. What the battle pays at the most is a navy's to the credit.
+- **How often**: `frontRole` gives `attack` where the Bloom holds the planet (`bloomHeld`), none on its borders; the odds of `FRONT_ODDS.attack` and `hired`. *(Question 1.)* The run keeps its bosses: one owed comes first, as today.
+- **Pilots.** A navy's: with its own army. Of no side: hired, by either navy, drawn (`frontOn` would take the first navy for both, since `otherNavy('bloom')` always finds the same one). The Bloom's: its own ground keeps the landing force *(Ruling)*.
+- **Radio**, by whoever speaks for your army, never in the middle of the screen. It begins: "That's our armour below you. The Bloom's dug in past it. Open it up for us." The first battle against it: "The big one faces us. Get round it." and "The tall one's watching the sky. Come in behind it."
+  A wave: "Second wave. Shells coming down behind them." A shell shot down: "That one never opened." The Crescent goes: "It's empty. It's leaving." A place opened, taken or lost, the battle won or lost: as today.
+- **Guide**: one page, `The Bloom's front line`, beside `frontline`. The bells and later units have their pages: each gets a line on what it does here. The goal line stays `TAKE THEIR POSTS`.
+### 8h. What is shared, and what is handed in
+Shared as it is: the strip and its five places (`battlefield.js`), your army, `waves.js`, `warexchange.js`, `warend.js`, `spotted.js`, the run's card, pay and outcome.
+
+| File | What ties it today | Instead |
+|---|---|---|
+| `packs.js`, `packway.js`, `bulwark.js`, `skyguard.js` | they import `offWall`, `openAt` (and `SPOTS`) of Cairn | `place: { open, offWall, spots }` handed in by `basepods.js`; the strip has no wall, so `offWall` is far everywhere and `closes` gives null |
+| `digger.js` | the same, and `inWall`: the way under is the wall's | its way under and where it comes up handed in; only with its own step |
+| `basepods.js` `createBasePods` | one pod's fall, drill and opening sit in one with Cairn's waves, outposts and `WAYS` | the pod's life alone in a file of its own, where it lands handed in |
+| `groundwar.js` `createGroundWar` | both armies are `createVehicles`, `fortify` makes a gun and a bunker, `lines` asks for `tank`, `spent` for `JOBS`, `POSTS`' gun and `RATTLE` are a navy's | an army is handed in: `{ driven (list, step), send, flyIn, fortify, leads(v), breaks(v), worthOf }`. The navies' is today's code moved; the Bloom's is a new `src/sim/warbloom.js` |
+| `warforces.js` `createForces` | `squadOf`, `DROPS.third` a flak tank, heavy ones by `PLACES_OF` | the kinds, their places and what flies handed in, today's as defaults |
+| `wardrops.js` | a dropship is a lander with a ramp | not used for the Bloom: its shells answer `room`, `aboard`, `send`, `fell`, `ends`, `step` by the same names |
+| `warsquads.js`, `warair.js`, `warexchange.js` | read `a.driven.list` of either army: `ship`, `kind`, `war` | the packs give the same three. Where one asks more of a vehicle, that is handed in |
+| `world.js` `placeGroundWar` | navies' paints, bodies and dropships | `soldier`, `darts` and the pod's body, as `createBaseFight` is given them |
+| `render/bloomarmy.js`, `crescentabove.js`, `groundwar.js` | the first two look at the base's fight | at whichever ground fight there is; the shells' seams beside the masts |
+
+**The proof that the navies' battles stay the same to the last bit** *(Ruling)*: before anything moves, traces on main of whole battles (attack and push, both navies, sectors 3, 5, 8, 12) and of the Bloom's attacks on Cairn (sectors 5, 8, 12) with `tests/tools/simtrace.mjs`, which is taught whichever of these it does not fly yet. After steps 1, 2, 4 and 9 they must be equal. No stream is drawn from that was not before: the Bloom's has labels of its own.
+### 8i. Numbers held, costs, tests
+- **Fair** *(Ruling: as a navy's in the same sector; no band loosened)*: `LIMITS` of `tests/frontbands.js` at sectors 3, 5, 8, 12: weak 60 in 100 at least, average 80 to 95, good 93, nobody there 10 at the most; only stands, vehicles or from high up 65, only fliers 60; the middle length 4 to 6 minutes. The new files of bands run the same pilots. First dials: the bells' hull on the strip, then the share their bolts do to vehicles; never the number of packs.
+- **The step**: `tests/groundwarperf.test.js` with a case of its own: 30 bells, four guards dug in, the later units at their most, the air full. The limit is 2 times the busiest boss's; today's battle is at 1.93, so **there is no room to add, only to put in place of**. Packs think at Cairn's pace (a look each 0.5 s); guards with nobody in reach only look.
+- **The frame**: 12 ms on High at the most, aim 10.5. The crowd is already drawn in a few draws. New: 12 standing shells, four guards, 9 falling lines. If it is over: fewer loose pieces about the bells far off, then shells farther than 600 in the simple shape.
+- **Tests**, each seen failing first: a place falls only with guards gone and a vehicle there; bells take one back; never over 30 bells; nine shells, eight from the ship; a pack's clump is no row; never more than the exchanges allow at once, and two packs at you; squadmates are shot at; a shell shot loaded takes its pack and pays it; the pay adds up to `frontPay`; each first gun alone breaks a bulwark and a sky guard; every battle ends; the card, the hired pilot, the Bloom's pilot.
+### 8j. The build, in steps
+Each is one helper's, and 1, 2 and 4 change nothing a player sees. Sizes in thousands of tokens.
+
+| | What | Reads | Size | Done when |
+|---|---|---|---|---|
+| 1 | The traces; then `place` handed to packs, packway, bulwark, sky guard | those four, `basepods.js`, `basevehicles.js` `baseGround`, `simtrace.mjs` | 75 | Cairn's traces equal; `packs`, `packway`, `bulwark`, `skyguard` tests green |
+| 2 | An army handed to `createGroundWar` and `createForces` | `groundwar.js`, `warforces.js`, `warsquads.js`, `groundwarkit.js` | 85 | the navies' traces equal; `ground*`, `war*` tests green |
+| 3 | **A rough film in play**: `warbloom.js` with bells alone, three packs at the start, the rest walking in from the haze, stand-in guards, behind a debug key | 2's seam, `packs.js`, `world.js` `placeGroundWar`, `bloomarmy.js` | 85 | 40 to 60 s of film: not lined up, few shots, tanks and bells hold a line. **The owner looks here**, before 4 |
+| 4 | One pod's life pulled out of `basepods.js` | `basepods.js`, `podsboth.js`, their tests | 60 | Cairn's traces equal |
+| 5 | Shells on the strip, the Crescent overhead | 4's file, `wardrops.js`, both `crescentabove.js` | 75 | nine shells, eight off the ship; a picture |
+| 6 | The places: shells, bulwark and sky guard dug in, seams, mast | `groundwar.js` `fortify` to `turns`, both `render/groundwar.js` and `bloomarmy.js` | 85 | taken and retaken in a test; pictures; the frame measured |
+| 7 | Later units with packs, the flyers, the shots' rule | `bulwark.js`, `skyguard.js`, `warair.js`, `warexchange.js` | 85 | the tests of 8d; the step's limit held |
+| 8 | Dealt into runs: card, hired, pay, radio, guide, sounds | `fronts.js`, `run.js` about 250, `warunits.js`, `warwords.js`, `warend.js` | 80 | a run flown to one and out; `fronts`, `hiredfronts`, guide tests green |
+| 9 | The digger | `digger.js`, `diggerstands.js` | 85 | Cairn's traces equal; seen drilling a siege gun |
+| 10 | The balance, measured on GitHub (`npm run remote`), and the last film | `frontbands.js`, `warpilots.js`, `warfight.mjs` | 80 | every limit of 8i met |
+
+The balance is looked at once roughly after 7 (a few battles a sector), so that 10 only trims. Steps 8 and 10 are what ships it; until 10 is green the odds stay 0.
+### 8k. Questions for the owner
+1. **How often?** A planet the Bloom holds would be a front line as often as the rival navy's: about two in three of those with the ground for it. That takes the place of most landings on its ground as they are now. *Pick: yes, the same.*
+2. **The digger under your line, at your standing guns?** *Pick: yes, as the last step.*
+3. **The three shells of a place cannot be broken**, only go dark when it is yours? *Pick: yes: the fight is with what guards them.*
 
 ## 9. What is shared, and what must be pulled apart first
 
