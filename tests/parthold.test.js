@@ -5,6 +5,8 @@ import { createSim } from '../src/sim/world.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { multiplier } from '../src/sim/matchups.js';
+import { HULL } from '../src/sim/roguecruiser.js';
+import { difficulty } from '../src/sim/run.js';
 import { FADES, PART_HOLDS, SIZES, partHold } from '../src/sim/parthold.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { harden, hardness, stepStaying } from '../src/sim/staying.js';
@@ -16,11 +18,11 @@ import { far, ground, hold, strike } from './walkerkit.js';
 
 test('the hold fades in by sector, none up to one and whole from another, and only for a role of the table', () => {
   for (const [role, size] of Object.entries(SIZES)) {
-    const [knee, free] = PART_HOLDS[size], at = (sector) => partHold(role, 100, sector);
+    const [knee, free, keeps = 1] = PART_HOLDS[size], at = (sector) => partHold(role, 100, sector);
     for (const s of [1, 2, FADES.none]) assert.equal(at(s), null, `${role} ${s}`);
     for (const s of [4, 5, FADES.whole, 8, 20]) {
       const its = at(s);
-      assert.deepEqual([its.knee, its.free, its.full, its.marks], [knee, free, 100, []], `${role} ${s}`);
+      assert.deepEqual([its.knee, its.free, its.keeps, its.full, its.marks], [knee, free, keeps, 100, []], `${role} ${s}`);
       assert.ok(Math.abs(its.weight - Math.min(1, (s - FADES.none) / (FADES.whole - FADES.none))) < 1e-9, `${role} ${s}`);
     }
   }
@@ -118,6 +120,39 @@ test('a stronger gun is never slower through a part', () => {
     const took = SHIPS.map((ship) => (STOOD[size][ship][i] - 1) * gunOf(ship).period);
     assert.ok(took[0] <= took[1] + DT && took[1] <= took[2] + DT, `${size} ${s}: ${took}`);
   }
+});
+
+test('weaker gear: a half-upgraded ship breaks a small part within 2.5 s of steady fire, a big one within 5 and a core within 12, in any sector', () => {
+  for (const [size, most] of [['small', 2.5], ['big', 5], ['core', 12]]) {
+    const took = STOOD[size].half.map((n) => (n - 1) * gunOf('half').period);
+    assert.ok(took.every((t) => t <= most), `${size}: ${took}`);
+  }
+});
+
+/** The seconds `gun` needs through the rogues' cruiser's own hull of sector 8, hardening or `bare`, when it is on it for `on` seconds of every `of`. */
+function through(gun, bare, on = 1, of = 1) {
+  const full = HULL * difficulty(8).hull, s = partHold('sheath', full, 8);
+  let hull = full, t = 0, n = 0;
+  for (; hull > 0; t += DT) {
+    assert.ok(t < 900);
+    if (t >= n * gun.period) {
+      if (t % of < on) hull -= bare ? gun.damage : harden(s, gun.damage);
+      n++;
+    }
+    stepStaying(s, DT);
+  }
+  return t;
+}
+
+test('the rogues\' cruiser\'s hull holds against strong blows and leaves weaker gear as it was: on it for 1 s in 4 the half-upgraded ship is hardly slower, the full one half as slow again', () => {
+  const [full, half] = ['full', 'half'].map((ship) => [1, 4].map((of) => ['', 'bare'].map((bare) => through(gunOf(ship), bare, 1, of)))), said = JSON.stringify({ full, half });
+  assert.ok(half[1][0] <= half[1][1] * 1.05, said);
+  assert.ok(half[0][0] <= half[0][1] * 2.7, said); // (and never off it at all, which no fight allows)
+  for (const i of [0, 1]) {
+    assert.ok(full[i][0] >= 1.4 * full[i][1], said);
+    assert.ok(full[i][0] <= half[i][0] + DT, said);
+  }
+  assert.ok(full[0][0] >= 3 * full[0][1], said);
 });
 
 test('a missile of 90 takes a third of a small part or more', () => {

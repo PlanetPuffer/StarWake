@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, TAKES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
 import { stepLines } from '../src/sim/lineshot.js';
@@ -112,7 +112,7 @@ test('each part shot off takes half its share of the hull and what it was for: a
   const sim = sector(), c = called(sim), off = (name) => { const p = c.parts.find((q) => q.of === name); shoot(sim, p, p.flight.position, p.plate.kind === 'engine' ? nose(c).negate() : outOf(c, p), 1e6, ['fin', 'engine'].includes(p.plate.kind) ? 60 : 16); assert.equal(p.alive, false, name); };
   const was = c.dmg.hull;
   off('fin 2');
-  assert.ok(Math.abs(was - c.dmg.hull - TAKES * 0.07 * c.dmg.hullMax) < 1e-6);
+  assert.ok(Math.abs(was - c.dmg.hull - 0.07 * c.dmg.hullMax) < 1e-6);
   assert.deepEqual(c.fly.fins.map((f) => f.on), [true, false, true]);
   off('engine 1'); off('engine 3');
   assert.equal(c.fly.engines, 1);
@@ -261,7 +261,7 @@ test('as it leaves its plates take off most of a shot while it is fresh, and not
     while (c.fly.state !== 'glide') run(sim, 1);
     tire(c.fly, fire);
     const before = c.struckHull(1);
-    wear(sim, c, LEAVES);
+    c.dmg.hull = LEAVES * c.dmg.hullMax; // (shot down to it, it would be under fire the longer the harder its hull)
     run(sim, 6);
     assert.ok(c.fly.leaving && c.fly.act === 0);
     return [before, c.struckHull(1)];

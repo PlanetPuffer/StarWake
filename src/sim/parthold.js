@@ -2,8 +2,11 @@
 // own hull. One table, read wherever one is given its hull (the world's `partHull`, roguecruiser.js): a role that is not in SIZES never hardens. Pure.
 import { createStaying } from './staying.js';
 
-/** By size, `[knee, free]`: the shares of a part's whole hull a second of staying.js (`hull`: the rogues' cruiser's own). */
-export const PART_HOLDS = Object.freeze({ small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.0055, 0.0165]) });
+/**
+ * By size, `[knee, free, keeps]`: the shares of a part's whole hull a second, and the seconds of its free share it keeps (1 if none is given), of staying.js. `hull` is the rogues' cruiser's own:
+ * it lets little through at once, and keeps three seconds' worth, so a weak gun that hits now and then loses nothing to it and a strong one's blows do.
+ */
+export const PART_HOLDS = Object.freeze({ small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.001, 0.012, 3]) });
 /** The size of each part that hardens, by role: a great walker's, the prison barge's and the rogues' cruiser's. */
 export const SIZES = Object.freeze({
   walkergun: 'small', walkerknee: 'big', walkercore: 'core',
@@ -17,6 +20,6 @@ export const FADES = Object.freeze({ none: 3, whole: 6 });
 export function partHold(role, hull, sector) {
   const size = SIZES[role], weight = Math.min(1, (sector - FADES.none) / (FADES.whole - FADES.none));
   if (!size || weight <= 0) return null;
-  const [knee, free] = PART_HOLDS[size];
-  return Object.assign(createStaying(hull, knee, [], free), { weight, part: true });
+  const [knee, free, keeps] = PART_HOLDS[size];
+  return Object.assign(createStaying(hull, knee, [], free, keeps), { weight, part: true });
 }

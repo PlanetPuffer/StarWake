@@ -1,7 +1,7 @@
 // The rogues' cruiser, the sheath, as a ship of the sim (docs/superpowers/specs/2026-12-30-rogue-cruiser-design.md; its plan gen/roguecruiserplan.js,
 // its flying roguecruiserflight.js): a host of parts as the navies' cruisers are (cruiser.js), but its skin slides, its guns run out and its
 // fins fold, so its hull and its parts are stood anew as it opens and shuts. Its hull takes any shot of yours, more on its bare neck and
-// less on its skin; each part shot off takes some of that with it, and what it was for. What it fights with is roguecruiserguns.js. In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
+// less on its skin; each part shot off takes its share of that with it, and what it was for. What it fights with is roguecruiserguns.js. In `sim.cruisers`, which draws it, and `sim.waveCruiser`. Pure of drawing.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BREAKS, FINS, LENGTH, PART, PARTS, UNIT, runOut, slid, standing } from '../gen/roguecruiserplan.js';
 import { planShip } from '../gen/shipplan.js';
@@ -23,8 +23,6 @@ import { stepStaying } from './staying.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
 export const HULL = 2600, ARMED = 1.5, TIRED = 0.4;
-/** A part shot off takes this much of its share of the hull with it: whoever takes it apart has most of the hull still to shoot. */
-export const TAKES = 0.5;
 /** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */
 export const LEAVES = 0.15, ENGINES = 2;
 /** Leaving, it turns its plates to what is behind it: its hull takes this much of what it would, still fresh, and all of it when it is worn (the flight's `worn`). */
@@ -365,14 +363,14 @@ export function createRogueCruisers(world) {
     stand, down, wake,
     /** Whether it holds its wave open: it lives, and has not got away. */
     holds: () => !!its()?.alive && !sim.rogueCruiserEnd,
-    /** Its part `part` is off, by `by`: what it was for goes with it, and `TAKES` of its share of the hull. */
+    /** Its part `part` is off, by `by`: what it was for goes with it, and its share of the hull. */
     partDown(c, part, by) {
       const { name, kind, share } = part.plate;
       if (!c.alive || c.gone.has(name)) return;
       c.gone.add(name);
       if (kind === 'fin') lose(c.fly, FINS.findIndex((f) => f.name === name));
       if (kind === 'engine') c.fly.engines--;
-      loseHull(c.dmg, c.dmg.hullMax * share * TAKES);
+      loseHull(c.dmg, c.dmg.hullMax * share);
       if (c.dmg.hull <= 1e-6) down(c, by);
     },
     step(dt) {
