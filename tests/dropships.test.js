@@ -109,7 +109,7 @@ test("the vehicles drive for the wall", () => {
   fly(sim, 60, { until: () => landings[0]?.out });
   const { squad } = landings[0]; // (over an open base: how they come to a wall is vehicles.test.js's)
   const were = squad.map((v) => v.ship.flight.position.clone());
-  fly(sim, 10); // (row by row: the last waits at the top of the ramp while two rows go down it)
+  fly(sim, 2.5 * Math.ceil(LANDS / 2)); // (two by two down the ramp, and each row waits for the one before it)
   for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 12, `${v.kind} ${i} drives`);
   fly(sim, 80);
   for (const v of squad) { // the tanks are through a wall at I by now; what fires from outside stays there

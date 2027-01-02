@@ -180,7 +180,7 @@ test('the two of one ship get out beside each other, never touch as they fall, a
     assert.equal(two.length, STALKERS, `${tell}: both get out`);
     let near = Infinity;
     for (let i = 0; i < 15 / DT && two.some((v) => v.fall); i++) { near = Math.min(near, a.flight.position.distanceTo(b.flight.position)); step(sim); }
-    assert.ok(near > 10, `${tell}: ${near.toFixed(1)} from each other as they fall`);
+    assert.ok(near >= BAIL.passes, `${tell}: ${near.toFixed(1)} from each other as they fall`);
     assert.ok(two.every((v) => !v.fall) && a.flight.position.distanceTo(b.flight.position) > 20, `${tell}: down ${a.flight.position.distanceTo(b.flight.position).toFixed(1)} apart`);
   }
 });

@@ -262,7 +262,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /**
    * Dropship `ship` is shot down with `cargo` aboard: each stalker gets out of it as it breaks, and comes down by its own jets before a wall that stands or on a way in (see stalkers.js BAIL), the nearest it has a
-   * clear fall to that none beside it comes down at, and goes on from there. Gives those that do: vehicles are lost, and a stalker too low or too far off to brake.
+   * clear fall to, clear of the other of its ship too, and goes on from there. Gives those that do: vehicles are lost, and a stalker too low or too far off to brake.
    */
   function bailOut(ship, { n, all }) {
     if (all[0].kind !== 'stalker') return [];
@@ -274,20 +274,27 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       for (let i = JOINS; left[i] - left[breach] > BAIL.out; i++) places.push({ lane, i: i + 1, to: points[i], d: hypot2(points[i].x - x, points[i].z - z), springs: false });
     });
     places.sort((a, b) => a.d - b.d);
-    const { side, size: of } = ship.lander, [[mx, , mz]] = placesIn(side, 1, true), taken = [];
+    const { side, size: of } = ship.lander, [[mx, , mz]] = placesIn(side, 1, true);
     const from = placesIn(side, all.length, true).map(([sx, , sz]) => new Vector3((sx - mx) * of, 0, (sz - mz) * of).applyQuaternion(ship.flight.quaternion).add(p));
-    const fall = (k, place) => place && walkers.fallTo(ship, place.to, all[k].plan, place.springs, from[k]), far = (k, { to }) => (to.x - from[k].x) ** 2 + (to.z - from[k].z) ** 2;
-    let falls = all.map((_, k) => { const place = places.find((o) => taken.every(({ to }) => hypot2(to.x - o.to.x, to.z - o.to.z) >= BAIL.apart) && fall(k, o)); if (place) taken.push(place); return { place, by: fall(k, place) }; });
-    if (taken.length === 2 && far(0, taken[1]) + far(1, taken[0]) < far(0, taken[0]) + far(1, taken[1])) { // (each to the other's: the way they were flying carries both alike, and so they only draw apart)
-      const other = [1, 0].map((o, k) => ({ place: taken[o], by: fall(k, taken[o]) }));
-      if (other.every((f) => f.by)) falls = other;
-    }
-    return falls.flatMap(({ place, by }, k) => {
-      if (!by) return [];
+    const falls = all.map(({ plan }, k) => places.flatMap((place) => { const by = walkers.fallTo(ship, place.to, plan, place.springs, from[k]); return by ? [{ place, by, k }] : []; }));
+    const fits = (o, m) => hypot2(o.place.to.x - m.place.to.x, o.place.to.z - m.place.to.z) >= BAIL.apart && walkers.passes(o.by, m.by, all[0].plan);
+    /** The nearest places of those from the `k`th on that go with `out`, the ones before them: of as many as can get out. */
+    const most = (k, out) => {
+      if (k === falls.length) return out;
+      let best = null;
+      for (const f of falls[k]) {
+        if (!out.every((o) => fits(o, f))) continue;
+        const got = most(k + 1, [...out, f]);
+        if (got.length === out.length + falls.length - k) return got;
+        if (!best || got.length > best.length) best = got;
+      }
+      return best ?? most(k + 1, out);
+    };
+    return most(0, []).map(({ place, by, k }) => {
       const v = made(all[k], joined([place.to], place.lane, place.i), { n, i: k });
       walkers.bail(v, ship, by, from[k]);
       list.push(v);
-      return [v];
+      return v;
     });
   }
   /** Whether `v` is still in the dropship that brought it, or so near its ramp that it may not shut. */

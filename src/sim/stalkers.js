@@ -21,11 +21,11 @@ export function stalkersAmong(rng, sector, n) {
 const UNFOLDS = 1.6;
 export const CROUCHED = 2.2;
 /**
- * One whose dropship is shot down gets out of it (see vehicles.js bailOut), with `hull` of its own hull left, and a leg off where the last blow was `hard` of the ship's hull or more; two of one ship come down `apart` from each other at the least. Its ship would have gone
+ * One whose dropship is shot down gets out of it (see vehicles.js bailOut), with `hull` of its own hull left, and a leg off where the last blow was `hard` of the ship's hull or more; two of one ship come down `apart` from each other at the least, and are never nearer than `passes` to each other as they fall. Its ship would have gone
  * on for `drifts` seconds: within `springs` units of there it comes down right before a wall and springs over it from its landing; else on the nearest place of a way in, `out` units from the wall
  * at least. It counts, and pays, as so much of a whole one (`counts`).
  */
-export const BAIL = Object.freeze({ out: 150, drifts: 2.5, springs: 260, hull: 0.4, hard: 0.15, counts: 0.5, apart: 30 });
+export const BAIL = Object.freeze({ out: 150, drifts: 2.5, springs: 260, hull: 0.4, hard: 0.15, counts: 0.5, apart: 30, passes: 10 });
 const SPRUNG = { after: 0.3, at: 0.55 }; // s after its landing, crouched from the blow, it is as far into its leap as this…
 const SPRINGS = SPRUNG.after + WHEN.go - SPRUNG.at; // …and so goes up so long after it
 const CLEARS = 8; // units it comes down clear of whatever it falls past
@@ -194,6 +194,15 @@ export function createStalkers({ emit, ground, surface, tall, list, wallGone, on
         if ((i < 14 && low < surface(x, z) + CLEARS) || tall(x, z)) return null;
       }
       return l;
+    },
+    /** Whether two of `plan` falling by `l` and `m` (fallTo's) stay out of each other's way, all the way down. */
+    passes(l, m, plan) {
+      const { rig } = ATTACKERS[plan.design], high = (f, t) => f.y + fallAt(rig, f, f.high, t, f.dials).up;
+      for (let t = 0, long = Math.max(l.long, m.long); t < long; t += 0.05) {
+        const { x, z } = along(l, t, _at), o = along(m, t, _at);
+        if (Math.hypot(x - o.x, high(l, t) - high(m, t), z - o.z) < BAIL.passes) return false;
+      }
+      return true;
     },
     /** `v`, just made, gets out of dropship `ship`, `from` its place in it, by `l` (fallTo's). */
     bail(v, ship, l, from) {
