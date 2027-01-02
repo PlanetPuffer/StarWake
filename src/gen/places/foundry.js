@@ -11,9 +11,11 @@ export const STAGE = Object.freeze({ z: 168, r: 30 });
 const mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 
 /** A yard's point (x, y, z) in the world, `of` the foundry or a thing. */
-export function fromYard({ x, y, z, yaw, size = 1 }, [a, b, c]) {
+export const fromYard = (of, [a, b, c]) => intoWorld([0, 0, 0], of, a, b, c);
+function intoWorld(out, { x, y, z, yaw, size = 1 }, a, b, c) {
   const s = Math.sin(yaw), k = Math.cos(yaw);
-  return [x + size * (a * k + c * s), y + size * b, z + size * (c * k - a * s)];
+  out[0] = x + size * (a * k + c * s); out[1] = y + size * b; out[2] = z + size * (c * k - a * s);
+  return out;
 }
 
 /** The chain from `a` to `b`, hanging `sag` in the middle: where it is, `t` of the way along. */
@@ -67,8 +69,8 @@ export function working(works, time, out = { jib: 0, tip: 0, trolleys: [], dips:
   const u = beat(time, 46, works.jib.phase), swing = u < 0.3 ? 0 : u < 0.5 ? ease((u - 0.3) / 0.2) : u < 0.8 ? 1 : 1 - ease((u - 0.8) / 0.2); // over the deck's edge to be filled, out over the lake to pour
   out.jib = mix(-0.12, 0.82, swing);
   out.tip = u > 0.52 && u < 0.78 ? Math.min(1, (u - 0.52) / 0.05, (0.78 - u) / 0.05) : 0;
-  works.trolleys.forEach((t, i) => { out.trolleys[i] = t.at + t.reach * Math.sin(TAU * beat(time, 38 + 7 * i, t.phase)); });
-  for (const i of [0, 1]) out.dips[i] = -50 + 24 * Math.sin(TAU * beat(time, 52, works.phase + i * 0.5));
+  for (let i = 0; i < works.trolleys.length; i++) { const t = works.trolleys[i]; out.trolleys[i] = t.at + t.reach * Math.sin(TAU * beat(time, 38 + 7 * i, t.phase)); }
+  for (let i = 0; i < 2; i++) out.dips[i] = -50 + 24 * Math.sin(TAU * beat(time, 52, works.phase + i * 0.5));
   return out;
 }
 
@@ -98,23 +100,23 @@ function stands(works) {
 /** The balls of what moves, `{ pos, radius }` in the world, and `move(time)` to set them where `working` has them. */
 function moves(works) {
   const jib = [0.25, 0.4, 0.55, 0.7, 0.85, 1], yard = [...jib.map(() => 6), 13, ...works.trolleys.map(() => 12), 17, 17], spheres = yard.map((r) => ball([0, 0, 0], r * works.size)), now = working(works, 0);
-  const put = (k, x, y, z) => { spheres[k].pos = fromYard(works, [x, y, z]); };
+  const put = (k, x, y, z) => intoWorld(spheres[k].pos, works, x, y, z);
   return {
     spheres,
     move(time) {
       working(works, time, now);
       const s = works.jib.side * Math.sin(now.jib) * JIB.long, c = Math.cos(now.jib) * JIB.long, x = works.jib.side * JIB.x;
-      jib.forEach((t, k) => put(k, x + s * t, JIB.high, JIB.z + c * t));
+      for (let k = 0; k < jib.length; k++) put(k, x + s * jib[k], JIB.high, JIB.z + c * jib[k]);
       put(6, x + s, JIB.high - 40, JIB.z + c);
-      now.trolleys.forEach((at, i) => put(7 + i, at, 26, GANTRY.z));
-      [-1, 1].forEach((e, i) => put(7 + now.trolleys.length + i, e * DIP.x, now.dips[i], DIP.z));
+      for (let i = 0; i < now.trolleys.length; i++) put(7 + i, now.trolleys[i], 26, GANTRY.z);
+      for (let i = 0; i < 2; i++) put(7 + now.trolleys.length + i, i ? DIP.x : -DIP.x, now.dips[i], DIP.z);
     },
   };
 }
 
-const REACH = 290; // how far from its middle the foundry goes, its pylons' feet with it
+const GROUND = 290; // how far from its middle the foundry stands on the ground, its pylons' feet with it
 /** The ground the foundry has to itself: `{ x, z, r, built }`. */
-export const roomOf = ({ x, z, size }) => ({ x, z, r: REACH * size, built: true });
+export const roomOf = ({ x, z, size }) => ({ x, z, r: GROUND * size, built: true });
 
 /** What is left in each other region: how many, how far across the level ground each wants, and its balls in its own frame ([x, y, z, radius]). */
 const LEFT = Object.freeze({
@@ -141,15 +143,20 @@ export function planLeft(r, region, level, land) {
   return out;
 }
 
+/** A built thing of balls that stand still: how far it reaches is theirs to say. */
+function piece(plan, clear, spheres) {
+  const { x, y, z } = plan, reach = spheres.reduce((far, { pos, radius }) => Math.max(far, Math.hypot(pos[0] - x, pos[1] - y, pos[2] - z) + radius), 0);
+  return { plan, pos: [x, y, z], reach, clear, spheres };
+}
+
 /**
  * The built things of `country` that stand: the foundry, and of what is left about the land all that keeps out of `circles` ({ x, z, r }) and whose
  * ground is still as it was laid out (`heightAt`, the ground with what a battle or a ruin has made of it): none hangs in the air.
- * Each `{ plan, pos, reach, spheres, clear ({ x, z, r }) }`, its balls solid for good, and the foundry's `moving` ({ spheres, move(time) }).
+ * Each `{ plan, pos, reach, spheres, clear ({ x, z, r }) }`: `reach` how far from `pos` any of it goes, its tops and chains with it, `clear` the ground it has to itself; its balls solid for good, and the foundry's `moving` ({ spheres, move(time) }).
  */
 export function worksOf({ works, left, land }, circles = [], heightAt = land) {
-  const out = left.filter((t) => Math.abs(heightAt(t.x, t.z) - land(t.x, t.z)) < 1 && circles.every((c) => Math.hypot(c.x - t.x, c.z - t.z) > c.r + t.reach)).map((plan) => ({
-    plan, pos: [plan.x, plan.y, plan.z], reach: plan.reach + 20, clear: { x: plan.x, z: plan.z, r: plan.reach + 20, built: true }, spheres: plan.balls.map(([x, y, z, radius]) => ball(fromYard(plan, [x, y, z]), radius)),
-  }));
-  if (works) out.push({ plan: works, pos: [works.x, works.y, works.z], reach: REACH * works.size, clear: roomOf(works), spheres: stands(works), moving: moves(works) });
+  const out = left.filter((t) => Math.abs(heightAt(t.x, t.z) - land(t.x, t.z)) < 1 && circles.every((c) => Math.hypot(c.x - t.x, c.z - t.z) > c.r + t.reach)).map((plan) =>
+    piece(plan, { x: plan.x, z: plan.z, r: plan.reach + 20, built: true }, plan.balls.map(([x, y, z, radius]) => ball(fromYard(plan, [x, y, z]), radius))));
+  if (works) out.push({ ...piece(works, roomOf(works), stands(works)), moving: moves(works) }); // (what moves of it stays within its pylons)
   return out;
 }

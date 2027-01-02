@@ -10,6 +10,7 @@ import { createHeights } from '../src/gen/places/heights.js';
 import { createSim } from '../src/sim/world.js';
 import { STRIP } from '../src/gen/battlefield.js';
 import { warSim } from './groundwarkit.js';
+import { DT, controls } from './simkit.js';
 
 const START = { x: 0, z: 0 }, SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const ROLES = ['hive', 'generator', 'hive', 'generator', 'hive', 'hive'];
@@ -88,10 +89,22 @@ test('the foundry and what is left about the land are solid, clear of the start 
       for (const { spheres } of [w]) for (const { pos, radius } of spheres) assert.ok(sim.obstacleGrid.query(sim.zero.clone().fromArray(pos), 1, []).some((o) => o.radius === radius), 'solid');
       for (const site of sim.sites ?? []) for (const c of site.clear ?? []) assert.ok(w.spheres.every(({ pos, radius }) => Math.hypot(pos[0] - c.x, pos[2] - c.z) + radius > c.r * 0.5), `seed ${seed}: a target stands in it`);
       if (!w.moving) continue;
-      const was = w.moving.spheres.map((s) => [...s.pos]);
+      const was = w.moving.spheres.map((s) => [...s.pos]); let put = 0;
+      const { insert } = sim.obstacleGrid; sim.obstacleGrid.insert = (...a) => { put++; insert(...a); };
+      for (let i = 0; i < 240; i++) sim.step(DT, controls(sim));
+      for (const { pos, radius } of w.moving.spheres) assert.ok(sim.obstacleGrid.query(sim.zero.clone().fromArray(pos), 1, []).some((o) => o.radius === radius && o.pos.x === pos[0]), 'solid where it has swung to');
+      assert.ok(put < 20000, `${put} balls put in the grid anew in two seconds: for what moves about the foundry, all of it is`);
       w.moving.move(12);
       assert.ok(w.moving.spheres.some((s, i) => Math.hypot(...s.pos.map((v, k) => v - was[i][k])) > 20));
     }
+  }
+});
+
+test('no part of what is built lies outside its own reach, whatever moves about it, nor the reach far outside what is built', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const { pos, reach, spheres, moving } of worksOf(planLava(seed))) {
+    const far = ({ pos: at, radius }) => Math.hypot(at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]) + radius, most = Math.max(...spheres.map(far));
+    assert.ok(most <= reach && reach < most + 20, `seed ${seed}: ${most} of ${reach}`);
+    for (let time = 0; moving && time < 120; time += 3) { moving.move(time); assert.ok(Math.max(...moving.spheres.map(far)) <= reach, `seed ${seed} at ${time} s`); }
   }
 });
 

@@ -1027,7 +1027,7 @@ export function createSim({
   /** What the Swarm's formation needs of the world (see droneswarm.js). */
   const swarmIo = {
     rocks: asteroids,
-    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (the rogues' space has no derelicts)
+    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (where there are great pieces there are no derelicts)
     get wrecks() { return wreckHulks; },
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
@@ -1099,9 +1099,10 @@ export function createSim({
   const debris = createDebris(MAX_DEBRIS);
   const debrisRng = createRng(seed).fork('debris'); // its pieces' sizes and orbits, so they shift no other draw
   const cranes = works.find((w) => w.moving)?.moving ?? null, craneSpheres = (cranes?.spheres ?? []).map(({ radius }) => ({ pos: new Vector3(), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: cranes })); // what moves about the foundry, solid too
-  const rebuildObstacleGrid = (time = 0) => {
+  const moveCranes = (time) => { cranes.move(time); for (let i = 0; i < craneSpheres.length; i++) craneSpheres[i].pos.fromArray(cranes.spheres[i].pos); };
+  if (cranes) { moveCranes(0); obstacleGrid.follow(craneSpheres); }
+  const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
-    if (cranes) { cranes.move(time); craneSpheres.forEach((s, i) => { s.pos.fromArray(cranes.spheres[i].pos); obstacleGrid.insert(s, s.pos, s.radius); }); }
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
     for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay, ...fittings, ...(towed?.spheres ?? [])]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
     for (const p of debris.pieces) if (p.alive && p.mode !== 'flung' && !inBall(p)) obstacleGrid.insert(p, p.pos, p.radius);
@@ -14678,8 +14679,9 @@ const at = new Vector3(), turn = new Quaternion();
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     stepTethers(dt); // and a Tether's tractor reels in what it holds
-    if (gridMoved || cranes) {
-      rebuildObstacleGrid(sim.time);
+    if (cranes) moveCranes(sim.time);
+    if (gridMoved) {
+      rebuildObstacleGrid();
       gridMoved = false;
     }
     stepFalling(dt);

@@ -5,7 +5,7 @@ export function createSpatialGrid(cellSize) {
   const cells = new Map();
   const used = [];
   const still = new Map(); // what never moves nor breaks (see fix): `[item, the last query that found it]` by cell
-  let asked = 0;
+  let asked = 0, roving = []; // (see follow)
   const inv = 1 / cellSize;
   const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
   /**
@@ -13,7 +13,7 @@ export function createSpatialGrid(cellSize) {
    * is looked for in `out` itself: a query finds a few things, and a set made for each costs more than the look.
    */
   function gather(ax, ay, az, bx, by, bz, out) {
-    if (used.length === 0 && still.size === 0) return out; // nothing is in it: over your base there is no rock, and a beam's box is a thousand cells
+    if (used.length === 0 && still.size === 0 && roving.length === 0) return out; // nothing is in it: over your base there is no rock, and a beam's box is a thousand cells
     const from = out.length;
     const x0 = Math.floor(ax * inv), x1 = Math.floor(bx * inv);
     const y0 = Math.floor(ay * inv), y1 = Math.floor(by * inv);
@@ -22,6 +22,10 @@ export function createSpatialGrid(cellSize) {
       const arr = cells.get(key(x, y, z));
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) if (out.indexOf(arr[i], from) < 0) out.push(arr[i]);
+    }
+    for (const item of roving) {
+      const { pos, radius } = item;
+      if (pos.x - radius < (x1 + 1) * cellSize && pos.x + radius >= x0 * cellSize && pos.z - radius < (z1 + 1) * cellSize && pos.z + radius >= z0 * cellSize && pos.y - radius < (y1 + 1) * cellSize && pos.y + radius >= y0 * cellSize) out.push(item);
     }
     if (still.size === 0) return out;
     asked++;
@@ -47,6 +51,8 @@ export function createSpatialGrid(cellSize) {
         if (!arr.includes(held)) arr.push(held);
       }
     },
+    /** `items` ({ pos, radius }), a few that are always moving, in it for good and wherever they are when it is asked: each is looked at by itself, so none is ever put in again. */
+    follow(items) { roving = items; },
     insert(item, pos, radius) {
       const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
       const y0 = Math.floor((pos.y - radius) * inv), y1 = Math.floor((pos.y + radius) * inv);
