@@ -38,6 +38,7 @@ function here(design, { wing = 0, seed = 3 } = {}) {
 }
 /** One of your shots into part `p` from over it. */
 function shoot(sim, p, damage = 1e6) {
+  p.dmg.staying = null; // broken by hand: what follows is asked, not how long it stood (parthold.js)
   sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage, owner: 'player', life: 1, radius: 0.6 });
   return [...step(sim), ...step(sim)];
 }
