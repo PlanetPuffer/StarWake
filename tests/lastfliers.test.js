@@ -50,6 +50,13 @@ test('one that cannot get away is gone once you do not look at it', () => {
   assert.equal(run(1), true);
 });
 
+test('one far off as their time is up is not taken away while you look at it, unless it is but a speck', () => {
+  for (const [far, looked] of [[LAST.off + 100, false], [LAST.speck + 50, true]]) {
+    assert.equal(lastOf([ship(0, 0, -far)]).run(LAST.leaves + LAST.gone + 5), looked, `looked at, ${far} off`);
+    assert.equal(lastOf([ship(0, 0, far)]).run(LAST.leaves + 1), true, `behind you, ${far} off`);
+  }
+});
+
 test('those still on their way to you are waited for', () => {
   let waiting = 1;
   const { last } = lastOf([], { waiting: () => waiting });
@@ -184,7 +191,7 @@ test('their destroyer taken away as it has drones out takes them with it', () =>
   runs(up, 29, () => { position.copy(ship.flight.position).add(beside); return out().length > 0; });
   const drones = out();
   assert.ok(drones.length > 0 && drones.every((e) => e.alive), 'none came out');
-  runs(up, 40, () => { position.copy(ship.flight.position).addScaledVector(beside, 20); return !ship.alive; });
+  runs(up, 40, () => { position.copy(ship.flight.position).addScaledVector(beside, 30); return !ship.alive; });
   assert.ok(!ship.alive);
   assert.equal(drones.filter((e) => e.alive).length, 0);
 });
@@ -198,7 +205,7 @@ for (const [role, by] of [['minelayer', 'hegemony'], ['tether', 'hegemony'], ['a
     });
     const { position, quaternion } = sim.player.flight, home = position.clone(), to = new Vector3();
     let e = null;
-    const step = (done) => runs(sim, 30, () => {
+    const step = (done) => runs(sim, 60, () => {
       e ??= theirs(sim).find((o) => o.role === role) ?? null;
       position.copy(home);
       if (e) { e.dmg.hull = e.dmg.hullMax; quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to.copy(e.flight.position).sub(home).normalize()); }
@@ -207,7 +214,7 @@ for (const [role, by] of [['minelayer', 'hegemony'], ['tether', 'hegemony'], ['a
     step(() => e?.leaves);
     assert.ok(e.leaves);
     const took = step(() => !e.alive);
-    assert.ok(took < 27, `it still flies ${e.flight.position.distanceTo(home).toFixed(0)} from you`);
+    assert.ok(took < 47, `it still flies ${e.flight.position.distanceTo(home).toFixed(0)} from you`);
     assert.ok(e.latch === null && !e.ai.held, 'it has hold of somebody');
   });
 }

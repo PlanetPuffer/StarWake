@@ -3,9 +3,9 @@ import { forwardOf } from './flight.js';
 
 /**
  * The end of an attack on your base, asked by both its fights (basefight.js, basespace.js): with none of its force left it is won once nobody of theirs flies any more. Those left fight on for
- * `leaves` s, then turn and fly off, each gone once it is `off` units from you; one that has not got away `gone` s after that is gone as soon as you look elsewhere.
+ * `leaves` s, then turn and fly off, each gone once it is out of your view and `off` units from you, or a speck at `speck`; one that has not got away `gone` s after that is gone as soon as you look elsewhere.
  */
-export const LAST = Object.freeze({ leaves: 45, gone: 20, off: 1500 });
+export const LAST = Object.freeze({ leaves: 45, gone: 20, off: 1500, speck: 2600 });
 const OUT = Object.freeze({ far: 9000, up: 900 }), SEEN = 0.35; // the point they fly for, from you; and the cosine of how far off your nose you still see one
 const _to = new Vector3(), _nose = new Vector3();
 
@@ -49,7 +49,8 @@ export function createLastFliers({ sim, emit, ships, leave, unhand, waiting = ()
       if (s.t < LAST.leaves) return false;
       for (const e of left) {
         const off = _to.copy(e.flight.position).sub(position).length();
-        if (off > LAST.off || (s.t >= LAST.leaves + LAST.gone && _to.dot(forwardOf(quaternion, _nose)) < SEEN * off)) leave(e);
+        const seen = _to.dot(forwardOf(quaternion, _nose)) >= SEEN * off;
+        if (off > LAST.speck || (!seen && (off > LAST.off || s.t >= LAST.leaves + LAST.gone))) leave(e);
         else if (!e.leaves) turnsAway(e, _to.clone());
       }
       return false;
