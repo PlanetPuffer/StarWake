@@ -681,7 +681,7 @@ test('shutting the page fades its example out, then closes its context', async (
 test('noise lasts as long as its sound, however long that is, and a big ship is not heard breaking up for ever', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar'], ['section'], ['shipDies']]) {
+  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar'], ['section'], ['shipDies', 5, 'steel']]) {
     fake.nodes.length = 0;
     audio[name](...args);
     const { dur } = SOUNDS[name], lasts = typeof dur === 'function' ? dur(...args) : dur;
