@@ -72,6 +72,8 @@ whole. Each tool's own header says more.
   (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
   ground, their shadow taken away with them, and to what is round them) for every convoy paint on every ground (`--grounds ice`), with a sheet of them, from real shots on the GPU (see that file).
+- `node tests/tools/rockfit.mjs [seeds] [points]`: how far the lava country's columns and ground, as drawn, lie from the land a ship
+  meets on its ledges and cliffs (land unseen, rock standing out), and its columns' triangles; `tests/rockfit.test.js` holds the aims.
 - `node tests/tools/placelight.mjs <out dir> --html main=a.html,new=b.html [--planets rocky,ice]`: how light each planet's pictures are, one build beside
   another, from the same five places low over its ground, the most shaded among them: for a change to the ground's light, its shade or the air (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).

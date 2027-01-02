@@ -39,7 +39,7 @@ float sunAt(vec3 at) {
   return all(greaterThan(p, vec3(0.002))) && all(lessThan(p, vec3(0.998))) ? sunIn(uSunDepthWide, p, 0.0005) : 1.0;
 }`;
 
-/** A sun's depth picture of `meshes` round `middle`, `half` to each side: uniforms (their names ending in `tag`), and `draw(renderer)`, once. */
+/** A sun's depth picture of `meshes` round `middle`, `half` to each side: uniforms (their names ending in `tag`), `draw(renderer, meshes)`, once, and `size(side)`, to be drawn again after. */
 export function sunPicture(way, middle, half, tag = '', side = 4096) {
   const target = new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(side, side, THREE.FloatType) }); // (only its depth is read: the least colour there is)
   const eye = new THREE.OrthographicCamera(-half, half, half, -half, 1, half * 4);
@@ -50,6 +50,7 @@ export function sunPicture(way, middle, half, tag = '', side = 4096) {
   const depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
   return {
     uniforms: { [`uSunDepth${tag}`]: { value: target.depthTexture }, [`uSunMatrix${tag}`]: { value: matrix } },
+    size(side) { target.setSize(side, side); },
     draw(renderer, meshes) {
       const scene = new THREE.Scene(), was = renderer.getRenderTarget();
       scene.overrideMaterial = depth;

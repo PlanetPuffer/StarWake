@@ -47,7 +47,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   forget.push(gfx.bake(sky.bake));
   root.add(sky.mesh);
   yield;
-  const middle = new THREE.Vector3(0, 60, 0), fine = gfx.quality === 'low' ? 2048 : 4096, near = keep(sunPicture(sunWay, middle, 1100, '', fine)), wide = keep(sunPicture(sunWay, middle, 3000, 'Wide', fine));
+  const middle = new THREE.Vector3(0, 60, 0), FINE = 4096, first = gfx.quality === 'low' ? FINE / 2 : FINE, near = keep(sunPicture(sunWay, middle, 1100, '', first)), wide = keep(sunPicture(sunWay, middle, 3000, 'Wide', first));
   const falls = fallsOf(country, heightAt, r.fork('falls')).slice(0, FEET), feet = Array.from({ length: FEET }, (_, i) => (falls[i] ? new THREE.Vector4(falls[i].x, falls[i].z, falls[i].wide * 1.3, 1) : new THREE.Vector4(0, 0, 1, 0)));
   const uTime = { value: 0 }, glow = keep(yield* glowOf(heightAt, liquid.level, falls)), plates = keep(yield* platesOf(r.fork('plates')));
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sunWay }, uTime, uGlow: { value: glow }, uPlates: { value: plates }, ...near.uniforms, ...wide.uniforms };
@@ -58,7 +58,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const small = sim.clearings.filter((c) => c.r <= SPOT_CLEAR); // a vent's glow and a buried creature: nothing loose lies over them
   const ground = yield* buildGround(cut ? (x, z) => cut(x, z, heightAt(x, z)) : heightAt, country, land, dug, small), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear), ...small], r.fork('plain'));
   uGlass.value.set(...plain.glass);
-  const columns = yield* buildColumns(heightAt, ground.drawnAt, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
+  const columns = yield* buildColumns(heightAt, ground, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
   const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, small, r.fork('scree'), rock), broken = yield* plain.make(land, holed, rock);
   for (const mesh of [...scree, ...broken]) mesh.name = 'loose';
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), paint(LAVA, AT, { uFeet: { value: feet }, uDrift: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)).multiplyScalar(2.2) } }));
@@ -69,9 +69,11 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   if (sim.ruins) all.push(new THREE.Mesh(propsGeometry(sim.ruins.pieces, groundColors(terrain.plan), {}), keep(new THREE.MeshLambertMaterial({ vertexColors: true }))));
   const foundry = sim.countryWorks.find((w) => w.moving)?.plan, stacks = (foundry?.stacks ?? []).map((s) => { const [x, y, z] = fromYard(foundry, [s.x, s.h, s.z]); return { x, y, z, r: s.r * foundry.size }; });
   for (const mesh of buildSmoke({ stacks, falls, cones: country.cones, works: foundry }, liquid.level, heightAt, wind, r.fork('smoke'), uniforms)) { keep(mesh.material); all.push(mesh); }
-  let low = false;
+  let low = false, coarse = first < FINE;
   /** Low draws the same country of fewer triangles and plainer paint. */
-  function* plainer(on) { low = on; yield* ground.draw(on); for (const m of made) if (m.isShaderMaterial) { if (on) m.defines.LOW = ''; else delete m.defines.LOW; m.needsUpdate = true; } }
+  function* plainer(on) { low = on; yield* ground.draw(on); for (const m of made) if (m.isShaderMaterial) { if (on) m.defines.LOW = ''; else delete m.defines.LOW; m.needsUpdate = true; } if (!on && coarse) finer(); }
+  /** High's own pictures of the sun, for a landing begun on Low. */
+  function finer() { coarse = false; for (const picture of [near, wide]) { picture.size(FINE); gfx.bake((renderer) => picture.draw(renderer, solid))(); } }
   if (gfx.quality === 'low') yield* plainer(true);
   root.add(...all, ...works.meshes.slice(1));
   yield;

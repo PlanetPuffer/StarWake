@@ -10,7 +10,9 @@ export const SPAN = 8320;             // how far across the picture of the fire 
 const MOLTEN = 0.75;                  // how hot the floor of a great pit is, gone through the crust
 const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low may leave out a point (see thinned), in units: near, out to the fire's picture, and beyond
 const OUT = 12000;                    // …and where the ground ends, in the haze
-const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
+const PITCH = 9.5, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next: what a ship meets is the land's slope, so the wider, the further off it they stand
+const RISE = 0.6, UNEVEN = [-2, 4];   // a column's top: so far from the land's height at its middle to the highest under it, then by chance so much lower or higher
+const BARE = 5, FOOT = 19;            // a column stands where the ground is drawn this much under the land, or so much at a corner uphill of its middle
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
 const LEDGE = [11, 16];               // …and so does ground that falls this far for each step to a point beside it, however low the face
 const SQUARE = 640;                   // columns and scree are kept by squares of this side, so those behind you are not drawn
@@ -135,13 +137,13 @@ export function* buildGround(heightAt, { cones, liquid }, material, dug = null, 
   return { meshes: [...parts.flatMap((p) => p.meshes), ...torn], drawnAt, near, draw };
 }
 
-/** A six-sided post of radius 1 from y 0 down to -1, its upper edge worn off; flat faces, a corner kept once for each. */
-function post() {
-  const ring = (r, y) => Array.from({ length: 6 }, (_, k) => [r * Math.sin((k * Math.PI) / 3), y, r * Math.cos((k * Math.PI) / 3)]), a = ring(0.88, 0), b = ring(1, -1), out = [[0, 0, 0], ...a], index = [];
+/** A six-sided post of radius 1 from y 0 down to -1, its upper edge worn off; flat faces, a corner kept once for each; `open`: without the two sides that meet at its first corner (+z). */
+function post(open) {
+  const ring = (r, y) => Array.from({ length: 6 }, (_, k) => [r * Math.sin((k * Math.PI) / 3), y, r * Math.cos((k * Math.PI) / 3)]), a = ring(0.88, 0), b = ring(1, -1), out = [...a], index = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5];
   const slant = Math.hypot(1, 0.12 * Math.cos(Math.PI / 6)), up = (0.12 * Math.cos(Math.PI / 6)) / slant, normal = out.map(() => [0, 1, 0]);
-  for (let k = 0; k < 6; k++) {
+  for (let k = open ? 1 : 0; k < (open ? 5 : 6); k++) {
     const n = (k + 1) % 6, o = out.length, turn = ((k + 0.5) * Math.PI) / 3, face = [Math.sin(turn) / slant, up, Math.cos(turn) / slant];
-    index.push(0, k + 1, n + 1, o, o + 1, o + 2, o, o + 2, o + 3); out.push(a[k], b[k], b[n], a[n]); normal.push(face, face, face, face);
+    index.push(o, o + 1, o + 2, o, o + 2, o + 3); out.push(a[k], b[k], b[n], a[n]); normal.push(face, face, face, face);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal.flat(), 3)); g.setIndex(index);
   return g;
@@ -156,19 +158,24 @@ export function* strewn(shape, list, material) {
   return meshes;
 }
 
-/** A column wherever the ground is drawn lower than the land is, as high as the land there, give or take less than the cliff's own fall. */
-export function* buildColumns(heightAt, drawnAt, r, material) {
-  const list = [], radius = PITCH / Math.sqrt(3) * 0.985;
+/** Columns wherever the ground of `near` (see buildGround) is drawn lower than the land is, as high as the land there (RISE, UNEVEN). */
+export function* buildColumns(heightAt, { near, drawnAt }, r, material) {
+  const whole = [], backed = [], radius = PITCH / Math.sqrt(3) * 0.985, { n, step, half, high, drawn } = near, corner = [0, 1, 2, 3, 4, 5].map((k) => [Math.sin(k * Math.PI / 3), Math.cos(k * Math.PI / 3)]);
+  const lowered = (x, z) => { const i = Math.floor((x + half) / step), j = Math.floor((z + half) / step); for (let b = j - 1; b < j + 3; b++) for (let a = i - 1; a < i + 3; a++) if (drawn[b * n + a] < high[b * n + a]) return true; return false; };
+  /** Whether a column stands beside (x, z), on the side whose way is `turn`, well over `h`. */
+  const over = (x, z, turn, h) => { const a = x + PITCH * Math.sin(turn), b = z + PITCH * Math.cos(turn), q = heightAt(a, b); return q - h > 6 && q - drawnAt(a, b) >= BARE; };
   for (let j = 0, z = 30 - NEAR; z < NEAR - 30; z += ROW, j++) {
     for (let x = 30 - NEAR + (j % 2) * PITCH / 2; x < NEAR - 30; x += PITCH) {
-      const h = heightAt(x, z), up = h - drawnAt(x, z);
-      if (up < 5) continue;
-      const top = h + (r.next() - 0.5) * Math.min(13, up * 0.4);
-      list.push([x, z, new THREE.Matrix4().makeScale(radius, top - h + up + 30, radius).setPosition(x, top, z)]);
+      if (!lowered(x, z)) continue;
+      const h = heightAt(x, z), up = Math.max(0, h - drawnAt(x, z)); let stands = up >= BARE, most = h, back = 0;
+      corner.forEach(([a, b], k) => { const cx = x + a * radius, cz = z + b * radius, q = heightAt(cx, cz), gap = q - drawnAt(cx, cz); if (gap >= (q < h ? BARE : FOOT)) stands = true; if (q > most) { most = q; back = k; } });
+      if (!stands) continue;
+      const top = h + (most - h) * RISE + (UNEVEN[0] + r.next() * (UNEVEN[1] - UNEVEN[0])) * Math.min(1, up / 15), turn = back * Math.PI / 3, hid = over(x, z, turn - Math.PI / 6, h) && over(x, z, turn + Math.PI / 6, h); // (on a steep face two of its sides are behind higher ones)
+      (hid ? backed : whole).push([x, z, new THREE.Matrix4().makeRotationY(hid ? turn : 0).scale(new THREE.Vector3(radius, top - h + up + 30, radius)).setPosition(x, top, z)]);
     }
     if (j % 12 === 0) yield;
   }
-  return yield* strewn(post(), list, material);
+  return [...(yield* strewn(post(false), whole, material)), ...(yield* strewn(post(true), backed, material))];
 }
 
 /** Broken rock where a cliff has shed it and along the lava's edge: small, for nothing stops at it. None lies in `clear` ({ x, z, r }). */
