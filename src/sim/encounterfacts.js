@@ -868,7 +868,7 @@ export function encounterFacts(id) {
   const section = ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title;
   const stats = statsOf(id), found = foundOf(id, section);
   const parts = section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [];
-  const partly = parts.some((p) => p.role in SIZES);
+  const partly = parts.length > 0 && parts.every((p) => p.role in SIZES); // (a satellite's point defence hardens, but not its dishes or its heart)
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,

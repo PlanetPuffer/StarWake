@@ -7,12 +7,18 @@ import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { multiplier } from '../src/sim/matchups.js';
 import { HULL } from '../src/sim/roguecruiser.js';
 import { difficulty } from '../src/sim/run.js';
-import { FADES, PART_HOLDS, SIZES, partHold } from '../src/sim/parthold.js';
+import { FADES, PART_HOLDS, SIZES, partHold, toughenPart } from '../src/sim/parthold.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { applyDamage, createDamageable } from '../src/sim/damage.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { CRUISER_PLANS, PART_ROLES } from '../src/gen/cruiserplan.js';
+import { CRESCENT_PLAN, PART_ROLES as CRESCENT_ROLES } from '../src/gen/crescentplan.js';
+import { TOUGH } from '../src/sim/cruiserwave.js';
 import { harden, hardness, stepStaying } from '../src/sim/staying.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { controls, DT } from './simkit.js';
 import { GEARS, geared } from './gearkit.js';
+import { raidSector, watch } from './capitalkit.js';
 import { madeBy } from './madekit.js';
 import { far, ground, hold, strike } from './walkerkit.js';
 
@@ -164,7 +170,7 @@ test('a missile of 90 takes a third of a small part or more', () => {
 });
 
 test('parts that harden make nothing anew, hit or cooling', () => {
-  const holds = Object.keys(SIZES).map((role) => partHold(role, 300, 5));
+  const holds = Object.entries(SIZES).filter(([, size], i, all) => all.findIndex((r) => r[1] === size) === i).map(([role]) => partHold(role, 300, 5)); // (one of each size)
   assert.ok(madeBy((i) => { for (const s of holds) { if (i % 20 === 0) harden(s, 40); stepStaying(s, DT); } }) < 0.1);
 });
 
@@ -176,4 +182,70 @@ test('what shows is what is so: a part reads as hard as the share of the next po
     assert.ok(Math.abs(1 - passed - reads) < 1e-4, `sector ${sector}: reads ${reads}, refuses ${1 - passed}`);
     assert.ok(reads > 0.5, `sector ${sector}: ${reads}`);
   }
+});
+
+/** The hull each part of the two navies' cruisers of an ordinary sector, the Crescent, a capital, a diving warship and a sky fortress has, before the sector's scale: `[name, role, hull]`. */
+const AFLOAT = [
+  ...Object.entries(CRUISER_PLANS).flatMap(([id, plan]) => plan.parts.map((p) => [`${id} ${p.kind}`, PART_ROLES[p.kind], p.hull * (p.vital ? TOUGH[id] : 1)])),
+  ...CRESCENT_PLAN.parts.map((p) => [`crescent ${p.kind}`, CRESCENT_ROLES[p.kind], p.hull]),
+  ...['pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant', 'root', 'divergun', 'divercore', 'fortfan', 'fortgun', 'fortcore'].map((role) => [role, role, ROLE_STATS[role].hull]),
+];
+/** The shots `ship`'s own gun needs for a part of `role` and `hull` in sector `s`, whole and cool, and the seconds they take. */
+function shotsAt(role, hull, s, ship) {
+  const gun = gunOf(ship), cls = ROLE_STATS[role].class, k = difficulty(s).hull, dmg = createDamageable({ hull: hull * k, shield: ROLE_STATS[role].shield * k });
+  dmg.staying = partHold(role, dmg.hullMax, s);
+  let n = 0, t = 0;
+  for (; !dmg.dead; t += DT) {
+    if (t >= n * gun.period) { applyDamage(dmg, gun.damage, { shield: multiplier(gun.kind, 'shield'), hull: multiplier(gun.kind, cls) }); n++; }
+    if (dmg.staying) stepStaying(dmg.staying, DT);
+  }
+  return { n, t };
+}
+
+test('a fully upgraded ship\'s slugs, for every part of a cruiser, the Crescent, a capital, a diving warship and a sky fortress: from sector 6 none falls to fewer than 4, a core stands 18 or more and nothing else over 9; up to sector 3 as few as ever', () => {
+  for (const [name, role, hull] of AFLOAT) {
+    assert.ok(SIZES[role], name);
+    const its = SECTORS.map((s) => shotsAt(role, hull, s, 'full').n), [least, most] = SIZES[role] === 'core' ? [18, 25] : [role === 'root' ? 4 : 5, 9];
+    assert.ok(its.slice(4).every((n) => n >= least && n <= most), `${name}: ${its}`);
+    for (let i = 1; i < its.length; i++) assert.ok(its[i] >= its[i - 1], `${name}: ${its}`);
+  }
+});
+
+test('weaker gear on the same parts: half upgraded, under 5.5 s of steady fire and 12 for a core, and never quicker than the full ship', () => {
+  for (const [name, role, hull] of AFLOAT) for (const s of SECTORS) {
+    const [full, half, stock] = SHIPS.map((ship) => shotsAt(role, hull, s, ship).t);
+    assert.ok(half <= (SIZES[role] === 'core' ? 12 : 5.5), `${name} ${s}: ${half}`);
+    assert.ok(full <= half + DT && half <= stock + DT, `${name} ${s}: ${[full, half, stock]}`);
+  }
+});
+
+test('a part tougher than its plan keeps a hold of its new hull, and of what was left of it', () => {
+  const dmg = createDamageable({ hull: 100 });
+  dmg.staying = partHold('engine', 100, 8);
+  dmg.hull = 50;
+  toughenPart(dmg, 1.5);
+  assert.deepEqual([dmg.hull, dmg.hullMax], [75, 150]);
+  assert.deepEqual(dmg.staying, partHold('engine', 150, 8));
+  const bare = createDamageable({ hull: 100 });
+  toughenPart(bare, 2);
+  assert.deepEqual([bare.hull, bare.hullMax, bare.staying], [200, 200, null]);
+});
+
+test('a part the fleets fight over hardens under your fire alone: a wingman\'s hit passes whole and heats nothing, on a part you have hardened as on a cool one', () => {
+  const sim = raidSector(3, 8);
+  watch(sim, 20, () => sim.capitals[0]?.arrival <= 0);
+  const [cap] = sim.capitals, part = cap.parts.find((p) => p.role === 'engine'), { dmg } = part, s = dmg.staying, shot = dmg.hullMax * 0.3;
+  const hit = (owner) => {
+    const up = part.mount.up, was = dmg.hull;
+    sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.clone().multiplyScalar(-400), damage: shot, owner, life: 1, radius: 0.6 });
+    sim.step(DT, controls(sim));
+    return was - dmg.hull;
+  };
+  assert.ok(s.yours && s.full === dmg.hullMax);
+  assert.ok(Math.abs(hit('wing') - shot) < 1e-6 && s.heat === 0, `${s.heat}`);
+  dmg.hull = dmg.hullMax;
+  assert.ok(hit('player') < 0.8 * shot && s.heat > 0);
+  dmg.hull = dmg.hullMax;
+  const warm = s.heat;
+  assert.ok(Math.abs(hit('wing') - shot) < 1e-6 && s.heat < warm);
 });

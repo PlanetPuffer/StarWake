@@ -22,6 +22,7 @@ import { createDamageable, loseHull } from './damage.js';
 import { upOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 import { addLine } from './lineshot.js';
+import { toughenPart } from './parthold.js';
 import { EASE, lieAt, wayIn, wayOn, wayRound } from './ring.js';
 import { bloomHeld } from './territory.js';
 
@@ -111,7 +112,7 @@ export function createWaveCruiser(world) {
     armCruiser(world, c, rng, { cone: GUN_CONE, paid: Boolean(errand) });
     c.fireEvery = { pdturret: FIRES[design].pdturret * (errand?.rests ?? 1) };
     for (const p of c.parts) p.wave = wave;
-    for (const p of c.vital) p.dmg.hull = p.dmg.hullMax *= TOUGH[design] * hull;
+    for (const p of c.vital) toughenPart(p.dmg, TOUGH[design] * hull);
     for (const l of c.lamps) l.on = null; // the ship it covers
     if (errand?.again) asLeft(c, errand.again);
     sim.waveCruiser = c;
