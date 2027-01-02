@@ -47,20 +47,21 @@ export function pilot(flies = 'straight', does = null) {
   };
 }
 
-/** Part `name` of it shot off, open as it is, from right by it: and from nearer if what was shot off before drifts into the way. */
+/** Part `name` of it shot off, open as it is, from right by it: and from nearer if what was shot off before drifts into the way. Then from the start again: as it opens, a gun still comes out of its hull. */
 export function knock(sim, c, name) {
   const p = c.parts.find((q) => q.of === name);
-  let far = p.plate.kind === 'fin' ? 60 : 16;
+  const first = p.plate.kind === 'fin' ? 60 : 16;
+  let far = first;
   const fire = () => {
     const at = p.flight.position, nose = new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion), out = at.clone().sub(c.flight.position).projectOnPlane(nose).normalize();
     sim.projectiles.spawn({ pos: at.clone().addScaledVector(out, far), vel: out.multiplyScalar(-400).add(c.flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
   };
   const flies = () => { let on = false; sim.projectiles.forEachActive((s) => { on ||= s.owner === 'player' && s.damage === 1e6; }); return on; };
-  for (let i = 0; i < 60 && p.alive; i++) {
-    if (!flies()) { fire(); far /= 2; }
+  for (let i = 0; i < 240 && p.alive; i++) {
+    if (!flies()) { fire(); far = far > 1 ? far / 2 : first; }
     sim.step(DT, controls(sim));
   }
-  assert.equal(p.alive, false, name);
+  assert.ok(!p.alive && c.alive, name);
 }
 
 /**

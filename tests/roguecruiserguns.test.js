@@ -358,7 +358,7 @@ test('broken while its lightning still runs over you, it leaves no line and no r
     mends(sim);
     if (at === null && evs.some((e) => e.what === 'shocks')) {
       at = t;
-      sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+      sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: Infinity, owner: 'player', life: 1, radius: 3 });
     }
     if (at === null || t < at + 0.6) return;
     assert.equal(c.alive, false);
@@ -438,7 +438,7 @@ test('a warning that comes to nothing says it stops, once, and no other does: it
   const end = tale({ each({ sim, c }, open) {
     if (broken || !open.size) return;
     broken = [...open.keys()];
-    sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+    sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: Infinity, owner: 'player', life: 1, radius: 3 });
   } });
   assert.ok(broken && end.open.size === 0, `broken as it warned: ${[...end.open.keys()]}`);
 });
