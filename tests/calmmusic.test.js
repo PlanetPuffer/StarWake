@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHTS, createTurns } from '../src/audio/turns.js';
+import { CALM, FIGHTS, PLACES, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -233,7 +233,7 @@ test('a sound that is over is let go, not held until its layer ends', async () =
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
   const [piece, next] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
-  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : file === FIGHT.file ? { ok: true, arrayBuffer: async () => bytesOf(FIGHT) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
+  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : [FIGHT, PLACES.over, PLACES.jump].some((x) => x.file === file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
   packs.fights([FIGHT]);
   packs.turn(piece, next);
   assert.equal(packs.of(piece), null);
@@ -242,10 +242,10 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   packs.fetch();
   assert.ok(packs.coming(piece) && packs.of(piece) === null, 'heard of before it has come');
   assert.deepEqual(asked, [piece.file], 'the next one asked for beside it');
-  await settled();
+  for (let i = 0; i < 4; i++) await settled();
   assert.ok(packs.of(piece).layers.swell && !packs.coming(piece));
   assert.ok(packs.of(FIGHT).levels.length, "the fight's pack was not there by itself");
-  assert.deepEqual(asked, [piece.file, FIGHT.file, next.file]);
+  assert.deepEqual(asked, [piece.file, PLACES.over.file, PLACES.jump.file, FIGHT.file, next.file]);
   packs.drop(piece);
   for (const bad of [async () => ({ ok: false }), async () => { throw new TypeError('no line'); }, async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece).slice(0, 5000) })]) {
     const before = of(piece.file);
@@ -278,18 +278,18 @@ test('a game without its music folder asks once in all; one pack that is not the
   assert.equal(asked.filter((file) => file === lacks).length, 1);
 });
 
-test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
+test('the packs of this sector and of the next are kept, and of no other; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
   packs.fights([FIGHT]);
-  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); waiting.get(FIGHT.file)?.(); await settled(); };
+  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); for (const { file } of [PLACES.over, PLACES.jump, FIGHT]) { waiting.get(file)?.(); await settled(); } };
   const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {
     enter(n);
     await come(n);
     assert.ok(packs.of(CALM[n]));
     await come((n + 1) % 4);
-    assert.ok(packs.of(CALM[(n + 1) % 4]) && packs.of(FIGHT) && kept().length <= 3, kept().join(' '));
+    assert.ok(packs.of(CALM[(n + 1) % 4]) && packs.of(FIGHT) && packs.of(PLACES.over) && packs.of(PLACES.jump) && kept().length <= 2, kept().join(' '));
   }
   enter(2, 3); // and on, before it has come
   enter(3, 0);

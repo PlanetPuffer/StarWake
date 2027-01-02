@@ -236,6 +236,13 @@ function setMode(m) {
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
 }
 
+/** Where you are round the fights, for the music (audio.js setPlace). */
+function placeNow() {
+  if (mode === 'route') return endingPage.shown ? 'won' : 'map';
+  if (mode === 'jump') return 'jump';
+  return mode === 'summary' || (mode === 'playing' && !sim.player.alive) ? 'over' : null;
+}
+
 const liveRun = () => run !== null && !run.over;
 
 const saveClient = createSaveClient(globalThis, (u, o) => fetch(u, o), (u, body) => navigator.sendBeacon(u, new Blob([body], { type: 'text/plain' })));
@@ -1076,6 +1083,7 @@ function frame(dt, alpha, interval = null) {
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   conduct(events, sim);
+  audio.setPlace(placeNow());
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
@@ -1384,6 +1392,7 @@ function openHangar(tab = 'shop') {
 /** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
 function leaveRunOver(tab) {
   storage.set('lastRun', null);
+  audio.setPlace(null);
   showBackdrop();
   openHangar(tab);
 }
@@ -1558,6 +1567,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
+  audio.setPlace('over');
   if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen

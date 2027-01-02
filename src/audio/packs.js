@@ -1,6 +1,9 @@
-// The packs of recorded music as they are wanted: each fetched from beside the page, the fights' and the next sector's while this one is flown. A calm piece's is kept for
-// every sound built from the sector before its own to the one after; the page's own cache makes a second fetch cheap. The fights' are kept for good.
+// The packs of recorded music as they are wanted: each fetched from beside the page, the fights' and the next sector's while this one is flown. A calm piece's is kept
+// from the sector before its own to the end of it; the page's own cache makes a second fetch cheap. The fights' and the places' round them are kept for good.
 import { readPack } from './pack.js';
+import { PLACES } from './turns.js';
+
+const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAST = PLACES.won.file; // a run may be over at any moment; the run won can wait
 
 const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.baseURI));
 
@@ -10,7 +13,7 @@ const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.ba
  */
 export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null) {
   const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
-  let before = null, here = null, next = null; // the files of the last sector's piece, which may still be heard, of this one's and the next one's
+  let here = null, next = null; // the files of this sector's piece and of the next one's
   let fights = []; // the files of the ordinary fights' styles, as they are wanted
   const missing = new Set(); // files that are not there
   let came = false; // whether any pack has
@@ -31,9 +34,9 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     kept.set(file, own);
     ask(file, own);
   }
-  /** Has this sector's pack fetched, once it is here the fights', one after the other, and then the next sector's. */
+  /** Has this sector's pack fetched, once it is here the places', the fights' and the next sector's, one after the other. */
   function fetch() {
-    for (const file of [here, ...fights, next]) {
+    for (const file of [here, ...ALWAYS, ...fights, next, LAST]) {
       want(file);
       if (kept.get(file)?.coming) return;
     }
@@ -46,11 +49,10 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     coming: ({ file }) => kept.get(file)?.coming ?? false,
     /** `piece` could not be unpacked. */
     drop({ file }) { kept.set(file, { coming: false, pack: null }); },
-    /** A new sector, whose piece is `piece`, and the next one's `coming`: only those, the last sector's and the fights' are kept, and what was broken may be asked for once more. */
+    /** A new sector, whose piece is `piece`, and the next one's `coming`: only those, the fights' and the places' are kept, and what was broken may be asked for once more. */
     turn({ file }, coming) {
-      if (file !== here) [before, here] = [here, file];
-      next = coming.file;
-      const wanted = [before, here, next, ...fights];
+      [here, next] = [file, coming.file];
+      const wanted = [here, next, LAST, ...ALWAYS, ...fights];
       for (const [name, { coming: due, pack }] of kept) if (!(due || pack) || !wanted.includes(name)) kept.delete(name);
     },
     /** The ordinary fights' pieces, the first one's first. */

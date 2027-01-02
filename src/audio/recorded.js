@@ -92,7 +92,8 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
   function feedOne(one, pack, clock) {
     const { spare, piece: long } = pack, { pieces } = one.layer;
     for (;;) {
-      const b = one.start + one.next * long, n = one.round ? one.next % pieces.length : one.next, begin = bars.timeOf(b);
+      const n = one.round ? one.next % pieces.length : one.next, past = one.round ? one.start + Math.floor(one.next / pieces.length) * one.layer.bars : one.start; // the bar its round began on
+      const b = past + n * long, begin = bars.timeOf(b);
       if (n >= pieces.length || b >= one.out || clock < bars.timeOf(b - AHEAD)) return;
       one.sound ??= soundOf(pack, one.name, n);
       const { buffer, failed } = one.sound;
@@ -102,7 +103,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
         one.edge = null;
       }
       if (!buffer && !failed) return;
-      const end = bars.timeOf(!one.round && n === pieces.length - 1 ? one.start + one.layer.bars : b + long);
+      const end = bars.timeOf(n === pieces.length - 1 ? past + one.layer.bars : b + long);
       const breath = live && one.from === null && !one.round && n === 0, due = one.from ?? (breath ? begin - spare : begin);
       // late: the rest of it, from the next bar
       const from = clock + (live ? SEAM : SOON + spare) < due ? due : bars.timeOf(Math.max(b, Math.ceil(bars.at(clock + SOON)))), late = from > due;

@@ -195,7 +195,7 @@ test('an ending or a fill asked for with the music at nothing is not kept for wh
   assert.equal(drums(fake), 0);
 });
 
-test('a run lost: its ending is heard out on the summary with the sounds of what was gained, and then it sleeps', async () => {
+test('a battle lost and the run left on it: its ending is heard out on the summary with the sounds of what was gained, and then it sleeps', async () => {
   const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer), ctx = fake.clock();
   audio.setMusic(3, 'belt');
   audio.setScene({ scene: 'iron', stage: 1, theirs: 'hegemony' });
@@ -207,7 +207,7 @@ test('a run lost: its ending is heard out on the summary with the sounds of what
   await heardFrom();
   assert.equal(ctx.state, 'running');
   assert.ok(musicBus(fake).gain.events.at(-1).v > 0, 'the music is heard');
-  assert.equal(timer.timers.length, 0, 'nothing more is queued');
+  assert.equal(timer.timers.length, 1, 'the music of the run over needs its timer there');
   const left = timer.due.at(-1).ms;
   assert.ok(left > 2000 && left < 6000, `${left} ms`);
   audio.setMusic(9, 'corona'); // on to the dock: the title's own sector behind it

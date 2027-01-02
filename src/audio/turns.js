@@ -14,6 +14,10 @@ export const FIGHTS = Object.freeze([
   { name: 'chase-fight', file: 'chase-fight.772107b7.pack', cards: 1 },
   { name: 'synth-fight', file: 'synth-fight.d62ef47a.pack', cards: 1 },
 ]);
+/** The places round the fights (places.js); the map's pack is hyperspace's too. */
+const JUMP = { name: 'jump', file: 'jump.8ccf366e.pack' };
+export const PLACES = Object.freeze({ map: JUMP, jump: JUMP, over: { name: 'over', file: 'over.39bc11ed.pack' }, won: { name: 'won', file: 'won.e8857274.pack' } });
+
 /** Enemies back within so many bars of the last are the same fight, in its style. */
 const SAME = 8;
 /** How loud each kind is played: 2 dB down and 2 up, so that a hot fight, where blasts and warnings take their share of the speaker, is louder than calm flight (tests/fightloud.test.js). */

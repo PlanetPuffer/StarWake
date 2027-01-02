@@ -23,7 +23,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   const { lane, soundOf, take: takeOf, feed, letGo: drop, held, count } = createRecorded(ctx, bars, unpack, (name, n) => LOOPS.includes(name) || (name === 'bed' && n === 0));
   const timeOf = (b) => bars.timeOf(b);
   let planned = -1;              // the last bar laid out
-  let wanted = null, near = false;
+  let wanted = null, near = false, rests = false, bedFrom = 0; // the pack to play; whether something great is near; whether its tune rests; and the bar before which its bed does not come
   let now = null;                // the piece playing
   const leaving = [];            // pieces falling, until they are out
 
@@ -47,7 +47,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   const beats = (way, b) => way.map(([beat, loud]) => [timeOf(b) + beat * bars.bar / 4, loud]);
 
   function begin(piece, b) {
-    Object.assign(piece, { began: b, runs: b, bedNext: b });
+    Object.assign(piece, { began: b, runs: b, bedNext: Math.max(b, bedFrom) });
     piece.tick.go(timeOf(b), beats(RISE, b));
     piece.air.go(timeOf(b), [[timeOf(b + 1), 1]]);
   }
@@ -57,16 +57,17 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
       for (const name of loopsOf(piece.pack)) take(piece, name, b);
       piece.runs = b + piece.pack.layers.air.every;
     }
-    const { swell } = piece;
+    const { swell } = piece, great = near && !rests;
+    if (rests) for (const x of piece.takes) if (['first', 'second'].includes(x.name) && x.out > b + FALL) fall(x, b);
     if (swell !== null && b >= swell.start) {
-      if (!near && b < swell.start + hornOf(piece.pack)) { // left early
+      if (!great && b < swell.start + hornOf(piece.pack)) { // left early
         fall(swell, b);
         for (const x of piece.takes) if (x.name === 'horn') [x.start, x.out] = [b, b + x.layer.bars];
         piece.tick.go(timeOf(b), [[timeOf(b + 3), 1]]);
         piece.bedNext = b + FALL;
         piece.swell = null;
       } else if (b >= piece.bedNext) piece.swell = null;
-    } else if (swell === null && near && b > piece.began) {
+    } else if (swell === null && great && b > piece.began) {
       const age = b - piece.bed, young = age < YOUNG && !piece.after;
       if (piece.bed !== null && (age >= WAITS || young)) {
         const s = young ? b + FALL : b;
@@ -90,7 +91,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
       piece.bed = b;
       piece.bedNext = b + piece.pack.layers.bed.every;
       take(piece, 'bed', b);
-      piece.phrase = rng.pick(['first', 'second', null].filter((x) => x !== piece.phrase));
+      piece.phrase = rests ? null : rng.pick(['first', 'second', null].filter((x) => x !== piece.phrase));
       if (piece.phrase) take(piece, piece.phrase, b + piece.pack.layers[piece.phrase].from);
     }
   }
@@ -118,10 +119,23 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   const firstOf = (pack) => [...loopsOf(pack), 'bed'].map((name) => soundOf(pack, name, 0));
 
   return {
-    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it. */
-    play(pack) {
+    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it. Its bed waits for bar `bed`, where a lead into it lands. */
+    play(pack, bed = 0) {
       if (pack === wanted) return;
-      wanted = pack;
+      [wanted, bedFrom] = [pack, bed];
+      letGo();
+    },
+    /** Whether what `pack` starts with is unpacked, or cannot be; it is kept till something is played. */
+    ready(pack) { return firstOf(pack).every((s) => s.buffer || s.failed); },
+    /** Whether its tune and its swell rest, and its bed plays on alone. */
+    rest(on) { rests = on; },
+    /** What plays goes from the next bar over two, under the gathering of a jump. */
+    sink(clock) {
+      if (!wanted) return;
+      const t = bars.origin === null ? clock : timeOf(Math.ceil(bars.at(clock + SOON)));
+      wanted = null;
+      if (now) leave(now, t, [[t + FALL * bars.bar, 0]]);
+      now = null;
       letGo();
     },
     /** Whether something great is near: the swell comes, when it may. */
