@@ -136,7 +136,7 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
 
 test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it and pay as if shot off, 600 in all, and their bounty once', () => {
   const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty;
-  for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90);
+  for (let i = 0; i < 1000 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90); // (its hull hardens: a shot every step or so, let through at its own pace)
   assert.equal(c.alive, false);
   assert.ok(c.parts.every((p) => !p.alive));
   assert.equal(c.parts.reduce((n, p) => n + POINTS[p.role], 0), 600);
@@ -149,7 +149,7 @@ test('hull alone wins too: with nothing shot off it, it breaks up, and its parts
 test('destroyed by you it counts as defeated, which unlocks its page; destroyed by a squadmate it does not, as a navy cruiser', () => {
   for (const [by, count] of [['player', 1], ['wing', undefined]]) {
     const sim = sector(), c = called(sim);
-    for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90, by);
+    for (let i = 0; i < 1000 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90, by);
     assert.equal(c.alive, false, by);
     assert.equal(sim.defeated.sheath, count, by);
   }
