@@ -134,10 +134,10 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const star = place ? null : createStar(sim.plan.star); // (a place draws its own)
   if (star) root.add(star.object);
 
-  const sun = new THREE.DirectionalLight(place?.light.color ?? star.color, 2.6);
+  const sun = new THREE.DirectionalLight(place?.light.color ?? star.color, place ? 1.2 : 2.6); // (a place's glow is as wide as a cloud: little of it glints, most is its sky's)
   if (place) sun.position.copy(place.light.way).multiplyScalar(1000); else sun.position.fromArray(sim.plan.star.pos);
   root.add(sun, sun.target);
-  const round = new THREE.AmbientLight(0x2a3550, 0.9), over = place ? new THREE.HemisphereLight(place.light.sky, place.light.ground, 2.5) : new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6), lights = [sun, round, over].map((light) => [light, light.intensity]);
+  const round = new THREE.AmbientLight(0x2a3550, 0.9), over = place ? new THREE.HemisphereLight(place.light.sky, place.light.ground, 3.0) : new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6), lights = [sun, round, over].map((light) => [light, light.intensity]);
   root.add(round, over);
 
   yield;
