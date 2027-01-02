@@ -14,7 +14,8 @@ const close = (at, more = {}) => meet(at, { stage: 1, wants: ['flak'], ...more }
 
 for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60), 'in her yard': V(0, 78, 10), 'on her right': V(330, 0, 40), 'on her left': V(-330, 20, 0) })) test(`who stays ${where}: a glow at the ports nearest, then scrap, again and again, each burst once at the most`, () => {
   const m = close(at);
-  const stays = blindTo(m.boss, m.sim.player.flight.position) ? FLAK.stays : FLAK.beside.stays;
+  const stays = { over: 6, yard: 4, null: 5 }[blindTo(m.boss, m.sim.player.flight.position)];
+  assert.equal(stays, where === 'in her yard' ? 4 : where.startsWith('on her') ? 5 : 6, where);
   assert.ok(!on(m, stays - 0.1, () => said(m, 'ports').length > 0), 'not before they have stayed');
   assert.ok(on(m, 0.3, () => said(m, 'ports').length > 0), 'then it glows');
   assert.ok(m.ai.flak.ports.length > 0 && m.ai.flak.ports.length <= FLAK.ports);
@@ -29,15 +30,15 @@ for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60)
 
 test('who leaves while it glows is met by nothing, and passing by sets nothing off', () => {
   const m = close(ABOVE);
-  assert.ok(on(m, 6, () => said(m, 'ports').length > 0));
+  assert.ok(on(m, FLAK.stays.over + 1, () => said(m, 'ports').length > 0));
   on(m, 6, () => false, { each: () => { if (m.at.y < 900) m.at.y += 110 / 60; } }); // at 110 a second: no boost
   assert.equal(m.hurt, 0);
   const by = close(FAR);
   for (let pass = 0; pass < 4; pass++) {
     by.at.copy(ABOVE);
-    on(by, FLAK.stays / 2);
+    on(by, FLAK.stays.over / 2);
     by.at.copy(FAR);
-    on(by, FLAK.stays / 2 / FLAK.back); // as long as its time takes to run back
+    on(by, FLAK.stays.over / 2 / FLAK.back); // as long as its time takes to run back
   }
   assert.equal(said(by, 'ports').length, 0);
 });
@@ -79,7 +80,7 @@ test('a squadmate who stays by her is thrown at as well, and it says so', () => 
 
 test('a moment out of it does not wipe out how long one has stayed: it runs back at a third of the rate', () => {
   const m = close(ABOVE);
-  on(m, 3);
+  on(m, 5);
   m.at.copy(FAR);
   on(m, 1.5);
   m.at.copy(ABOVE);

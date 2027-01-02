@@ -8,11 +8,11 @@ import { flyPlates, hash } from './bargeplates.js';
 import { hullGap, shipHit } from './boss.js';
 
 /**
- * Within `near` of her hull for `stays` seconds in her blind place, `steep` or more over or under her sides or in her yard, or within `beside.near` for `beside.stays` at her sides; out of it that time runs back at `back` of the rate. Then the ports nearest glow for `tell`, `each` of them that bear on one and `ports` in all; then `plates` out of each, in a cone
+ * Within `near` of her hull in her blind place, `steep` or more over or under her sides for `stays.over` seconds or in her yard for `stays.yard`, or within `beside.near` for `beside.stays` at her sides; out of it that time runs back at `back` of the rate. Then the ports nearest glow for `tell`, `each` of them that bear on one and `ports` in all; then `plates` out of each, in a cone
  * (half, radians) about where they will be, each `speed` and `wide` (half its size), out to `reach` from her hull or to what it meets of her, none that would go less than `least`; again `every` so often while anyone stays. A burst takes `damage`, before the sector's scale, once off whom it hits.
  * A port bears no lower over her side than `low` (a cosine off the way it looks).
  */
-export const FLAK = Object.freeze({ near: 170, stays: 4, steep: 34 * Math.PI / 180, back: 1 / 3, beside: Object.freeze({ near: 120, stays: 5 }), tell: 1.5, every: 7, each: 4, ports: 10, plates: 12, cone: 26 * Math.PI / 180, speed: Object.freeze([190, 260]), wide: Object.freeze([2.5, 4.5]), reach: 170, least: 30, low: 0.25, damage: 36 });
+export const FLAK = Object.freeze({ near: 170, stays: Object.freeze({ over: 6, yard: 4 }), steep: 34 * Math.PI / 180, back: 1 / 3, beside: Object.freeze({ near: 120, stays: 5 }), tell: 1.5, every: 7, each: 4, ports: 10, plates: 12, cone: 26 * Math.PI / 180, speed: Object.freeze([190, 260]), wide: Object.freeze([2.5, 4.5]), reach: 170, least: 30, low: 0.25, damage: 36 });
 
 /** `mode` rest or glows, `t` seconds into it, `wait` till it may glow again; `stayed` and `beside`, how long each has been in her blind place and at her sides, by id; `warned`, who has been told of it since they came; `ports` that glow, `blasts` in the air (bargeplates.js). */
 export const createFlak = () => ({ mode: 'rest', t: 0, wait: 0, stayed: new Map(), beside: new Map(), warned: new Set(), ports: [], blasts: [], serial: 0 });
@@ -22,11 +22,13 @@ const PLACES = PORTS.map(({ at }) => new Vector3(...at).multiplyScalar(UNIT)), W
 const _mouth = new Vector3(), _way = new Vector3(), _to = new Vector3(), _mid = new Vector3(), _u = new Vector3(), _v = new Vector3(), _q = new Quaternion();
 const NONE = new Vector3();
 const MIDDLE = (CELLS.at[1] + 3.1 + CELLS.tall / 2) * UNIT, BOW = -67.6 * UNIT, STERN = 80 * UNIT; // how high the gap between her decks is, and her ends
-/** Whether `at` is where her broadside cannot look: `steep` over or under her sides and ends, or between her cell blocks. */
+const YARD = { half: 15.2 * UNIT, floor: -7.4 * UNIT, top: 20 * UNIT, bow: -41 * UNIT, stern: 48.6 * UNIT }; // between her cell blocks, up to the gantries over it
+/** Where her broadside cannot look: 'yard', between her cell blocks, 'over', `steep` over or under her sides and ends, or null, `at` is in neither. */
 export function blindTo(ship, at) {
   const p = _to.copy(at).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
   const out = Math.hypot(Math.max(0, Math.abs(p.x) - FLANK * UNIT), Math.max(0, BOW - p.z, p.z - STERN));
-  return out === 0 || Math.abs(p.y - MIDDLE) - CELLS.tall * UNIT > out * Math.tan(FLAK.steep);
+  if (Math.abs(p.x) < YARD.half && p.y > YARD.floor && p.y < YARD.top && p.z > YARD.bow && p.z < YARD.stern) return 'yard';
+  return out === 0 || Math.abs(p.y - MIDDLE) - CELLS.tall * UNIT > out * Math.tan(FLAK.steep) ? 'over' : null;
 }
 /** `clock`'s time for `id` a step on, `there` or not, up to `most`. */
 function runs(clock, id, there, most, dt) {
@@ -91,10 +93,10 @@ export function stepFlak(ship, sim, dt, io, { told }) {
   const { flak, grip } = ship.ai, { stayed, beside, warned } = flak, staying = [];
   io.each((s) => {
     if (grip.held === s) return; // one her beam holds cannot leave
-    const gap = hullGap(ship, s.flight.position, FLAK.near), blind = blindTo(ship, s.flight.position), close = blind && gap < FLAK.near, sits = !blind && gap < FLAK.beside.near;
-    const over = runs(stayed, s.id, close, FLAK.stays, dt), by = runs(beside, s.id, sits, FLAK.beside.stays, dt);
+    const gap = hullGap(ship, s.flight.position, FLAK.near), blind = blindTo(ship, s.flight.position), most = FLAK.stays[blind ?? 'over'], close = blind && gap < FLAK.near, sits = !blind && gap < FLAK.beside.near;
+    const over = runs(stayed, s.id, close, most, dt), by = runs(beside, s.id, sits, FLAK.beside.stays, dt);
     if (over === 0 && by === 0) warned.delete(s.id);
-    if ((close && over >= FLAK.stays - 1e-9) || (sits && by >= FLAK.beside.stays - 1e-9)) staying.push(s);
+    if ((close && over >= most - 1e-9) || (sits && by >= FLAK.beside.stays - 1e-9)) staying.push(s);
   });
   flak.wait = Math.max(0, flak.wait - dt);
   if (flak.mode === 'glows') {
