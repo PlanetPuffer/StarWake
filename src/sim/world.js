@@ -5834,6 +5834,7 @@ export function createSim({
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
+    if (isDestroyer(role)) partHull(enemy, enemy.dmg.hullMax);
     if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()), attacks: createAttacks(enemy) }) && sim.slugLanes.push(enemy.attacks.lane);
     if (role === 'destroyercompact') Object.assign(enemy, { small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()), attacks: createSalvos() });
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open

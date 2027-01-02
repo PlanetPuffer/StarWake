@@ -840,7 +840,7 @@ function partsOf(id) {
 const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
 
 /** What `id`'s page says of parts that harden (parthold.js), and of its own hull where that hardens as they do. */
-const partsHarden = (id) => `From sector ${FADES.none + 1} its ${SIZES[id] === 'hull' ? 'hull and its ' : ''}parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
+const partsHarden = (id) => `From sector ${FADES.none + 1} its ${['hull', 'ship'].includes(SIZES[id]) ? 'hull and its ' : ''}parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
 
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, where it seals, and whether its parts harden (`partly`). */
 function stayingOf(id, partly) {
@@ -868,7 +868,7 @@ export function encounterFacts(id) {
   const section = ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title;
   const stats = statsOf(id), found = foundOf(id, section);
   const parts = section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [];
-  const partly = parts.length > 0 && parts.every((p) => p.role in SIZES); // (a satellite's point defence hardens, but not its dishes or its heart)
+  const partly = (parts.length > 0 || id in SIZES) && parts.every((p) => p.role in SIZES); // (a satellite's point defence hardens, but not its dishes or its heart)
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
