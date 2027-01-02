@@ -140,7 +140,15 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     const left = menu === 'ending' ? endingLeft() : 0; // heard out, whatever is pressed over it
     menu = left > 0 ? 'ending' : what;
     settle();
-    forget = left === Infinity ? NOOP : later(() => { menu = null; settle(); }, Math.max(seconds + LINGER, left) * 1000);
+    forget = left === Infinity ? NOOP : later(rest, Math.max(seconds + LINGER, left) * 1000);
+  }
+  /** What a menu's sound was for is over. A run that is over is heard all the same, for as long as its place is up and has music. */
+  function rest() {
+    forget();
+    menu = null;
+    if (inPlay || paused || place !== 'over' || endingLeft() === 0) return settle();
+    menu = 'ending';
+    stir('ending', 0);
   }
   /** Seen again, from a hidden tab or the settings page: what a menu's sound had left is heard from where it was. */
   function goOn() {
@@ -257,7 +265,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
         return;
       }
       start(); // on the click that turned it on, as a browser wants
-      settle();
+      if (place === 'over' && menu !== 'ending') rest();
+      else settle();
       settleExample();
     },
     /** On the settings page, what kind `id` (volume.js KINDS, or `overall`) sounds like: some of the music, or one sound. */
@@ -334,7 +343,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
   let paused = false, taken = 0;       // whether the game stands still; when this was last settled
   let heat = 0, hurt = false;          // how hot the fight is (heat.js), and whether your hull is nearly gone
   const isQuiet = () => calmly(asked);
-  const settleBattle = (to) => { [battle, won] = [to, false]; };
+  const settleBattle = (to) => { [battle, won] = [to, false]; return to; };
   /** Who plays the fight that starts: recorded music, if any style's pack is there, or the band. */
   const startBattle = () => settleBattle(packs && music?.fights.begin() ? 'pack' : 'band');
   /** Whether the recorded fight has what is asked for: an ordinary fight, and the breaths between its waves. Won, or after longer, it ends on its chord. */
@@ -365,7 +374,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     const at = place === 'won' && (places.done(clock) || places.now() === 'jump') ? 'jump' : place, pack = packOf(at);
     if (pack) places.tell(at, pack, clock);
     else if (places.now() !== 'jump' || place === 'out' || !asked) places.tell(null, null, clock);
-    else if (ordinary(asked) && battle !== 'band') { // its own lead comes over the run
+    else if (ordinary(asked) && (battle ?? startBattle()) === 'pack') { // its own lead comes over the run
       if (fight.holds(clock)) places.tell(null, null, clock);
       return false;
     } else if (!isQuiet()) places.tell(null, null, clock, 'up');
@@ -847,7 +856,11 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     heard: () => [...(places.now() ? [places.now()] : []), ...(fight.level() !== null || fight.left(ctx.currentTime) > 0 ? [music.fights.now().name] : []), ...CALM.filter((piece) => packs && calm.heard().includes(packs.of(piece))).map(({ name }) => name), ...(band.resting(ctx.currentTime) ? [] : ['band'])].join(', '),
     fightLevel: () => fight.level(),
     /** Seconds the music's ending has yet to run. */
-    ending: () => (place === 'over' && packOf(place) ? Infinity : Math.max(band.ending(ctx.currentTime), places.left(ctx.currentTime))),
+    ending() {
+      if (place === 'over' && packOf(place)) return Infinity;
+      const due = place === 'over' && packs && [PLACES.over, music?.piece].some((piece) => piece && packs.coming(piece)); // this sector's own comes before it
+      return Math.max(band.ending(ctx.currentTime), places.left(ctx.currentTime), due ? 1 : 0); // and then it is asked again
+    },
     close() {
       falling?.();
       this.still();

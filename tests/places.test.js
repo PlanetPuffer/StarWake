@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SCENES, SECTOR, calmly, ordinary } from '../src/audio/score.js';
 import { PLACES } from '../src/audio/turns.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { halves, largestFall } from './fightscene.js';
 import { COMES, IS, JOINS, endsOf, hide, launch } from './placescene.js';
 import { bar, heard, packs, play } from './placeheard.js';
@@ -72,6 +73,18 @@ test('out of a run that is over its music sinks, and flying again brings the cal
   }
 });
 
+test('on the summary its music is heard whenever sound and music are on: turned off and on, or up from nothing, its pack there or still to come', async () => {
+  const set = (t, volume) => [t, (audio) => audio.setVolume(mergeVolume({ music: 1, effects: 0.5, off: false, ...volume }))], dying = JOINS['calm to run over'].script(30);
+  const ways = { 'sound off and on': [set(40, { off: true }), set(44)], 'music to nothing and back': [set(40, { music: 0 }), set(44)], 'dead with the music at nothing': [set(20, { music: 0 }), set(44)] };
+  for (const [way, turns] of Object.entries(ways)) for (const late of [{}, { over: 50 }]) {
+    const { said, ctx } = await play([...dying, ...turns].sort(([a], [b]) => a - b), 80, { deaf: Infinity, late }), at = `${way}, ${late.over ? 'its pack late' : 'its pack there'}`;
+    assert.equal(said.at(-1)[1], 'over', at);
+    assert.ok(ctx.playing().some(({ name, loud }) => name === 'over:alone' && loud > 0.1), `${at}: no piano`);
+    const { said: left } = await play([...dying, ...turns, [80, (audio) => audio.setPlace(null)]].sort(([a], [b]) => a - b), 88, { deaf: Infinity, late });
+    assert.equal(left.at(-1)[1], '', `${at}: left, it plays on`);
+  }
+});
+
 test('a place whose pack is not there: what played goes on, and after a run there is silence', async () => {
   const { jump, over, won, ...rest } = packs;
   assert.ok(jump && over && won);
@@ -99,12 +112,37 @@ test('in the tunnel: its tune is heard by 6 s, its bed after it and the tune aga
   }
 });
 
+test('in the tunnel a layer that is not heard has no source for longer than two bars', async () => {
+  const silent = new Map();
+  await play(into(30), 120, { deaf: Infinity, each(now, { ctx }) {
+    if (now < 34) return;
+    const loud = layersNow(ctx);
+    for (const name of ['jump:run', 'jump:map']) {
+      if (!(loud[name] < CUT)) silent.delete(name);
+      else if (!silent.has(name)) silent.set(name, now);
+      else assert.ok(now - silent.get(name) < 2 * bar, `${name}, ${(now - 30).toFixed(1)} s in`);
+    }
+  } });
+});
+
 test('out of the tunnel, tune or bed: what played holds till its lead is there, by the next beat', async () => {
   for (const stay of [8, 15, 30]) for (const x of MOMENTS) {
     const t = 30 + stay + x * bar, [{ ctx, ...game }, stayed] = await Promise.all([[...into(30), out(t)], into(30)].map((script) => play(script, t + 8, { deaf: t - 2 }))), go = ctx.starts.find(({ name }) => name === 'jump:go');
     assert.ok(go && go.t - t < 0.25 + bar / 4 + 0.05, `${stay} s, ${x}: the lead after ${go?.t - t} s`);
     const [{ dB, at }, own] = [game, stayed].map((of) => largestFall(halves(of, t + 8).slice(Math.round(t * 10) - 5).slice(0, 25))); // the bed's own phrases fall by more
     assert.ok(dB <= Math.max(4, own.dB + 0.5), `${stay} s, ${x}: falls by ${dB.toFixed(1)} dB ${(at - 0.5).toFixed(1)} s after`);
+  }
+});
+
+test('into a fight whose pack is not there: the band comes in once, on the bar the lead out of the tunnel leads to', async () => {
+  const { 'chase-fight': fight, ...rest } = packs;
+  assert.ok(fight);
+  for (const name of ['jump to a fight', 'jump to a fight, boosted']) for (const x of MOMENTS) {
+    const { at, script } = JOINS[name], t = at + x * bar, { said, ctx } = await play(script(t), t + 12, { packs: rest, deaf: Infinity }), came = said.filter(([when]) => when >= t);
+    const lead = ctx.starts.find(({ name: of }) => of === 'jump:up'), lands = lead.t - lead.offset + packs.jump.spare + bar, band = came.filter(([, is], i) => /band/.test(is) && !/band/.test(came[i - 1]?.[1]));
+    assert.equal(band.length, 1, `${name}, ${x}: ${JSON.stringify(came)}`);
+    assert.equal(came.at(-1)[1], 'band');
+    assert.ok(band[0][0] < lands + 0.05 && band[0][0] > lands - 0.6, `${name}, ${x}: the band at ${band[0][0]}, its bar at ${lands}`);
   }
 });
 
@@ -141,6 +179,15 @@ test('every pair of places the game goes between has its join here, and main.js 
   const played = new Set(Object.keys(JOINS).map((name) => endsOf(name).join(' to '))), never = Object.values(NEVER).flat();
   assert.deepEqual(pairs.filter((pair) => !played.has(pair) && !never.includes(pair)), [], 'with no join');
   assert.deepEqual(never.filter((pair) => played.has(pair) || !pairs.includes(pair)), [], 'never, and yet it is played or is no pair');
+});
+
+test('the place follows the mode, and is told by nothing else: what sets the mode tells it, and each frame', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), told = [...main.matchAll(/audio\.setPlace\((.*)\);/g)].map(([, what]) => what);
+  assert.deepEqual(told, ['placeNow()', 'placeNow()']);
+  assert.match(main.match(/\nfunction setMode\(m\) \{.*?\n\}/s)[0], /mode = m;.*audio\.setPlace\(placeNow\(\)\);/s);
+  const leave = main.match(/\nfunction leaveRunOver\(tab\) \{.*?\n\}/s)[0];
+  assert.match(leave, /setMode\('hangar'\);\n\s*showBackdrop\(\);/, 'no frame is drawn with the summary still the mode');
+  assert.match(main.match(/\nfunction enterRoute\(.*?\n\}/s)[0], /endingPage\.show\(.*setMode\('route'\);/s, 'the run won is no jump first');
 });
 
 const INTO = [0.5, 1.6]; // bars into a join that it is cut into at

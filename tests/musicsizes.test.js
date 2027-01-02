@@ -92,12 +92,12 @@ function flight() {
     assert.ok(late <= early + 0.5, `${name}: ${late} objects a step late, ${early} early`);
     assert.ok(bytes < 8 * STEPS, `${name}: ${(bytes / STEPS).toFixed(1)} bytes kept a step`);
   };
-  return { audio, most, stay };
+  return { audio, most, stay, to };
 }
 
-/** A run of four sectors, each calm flight, a fight, calm again, hyperspace with its star map, the last one winnable; then a death. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
+/** A run of four sectors, each calm flight, a fight, calm again, hyperspace with its star map, the last one won, its theme first; then a death in a fifth. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
 async function run({ hot = false } = {}) {
-  const { audio, most, stay } = flight();
+  const { audio, most, stay, to } = flight();
   for (let sector = 1; sector <= 4; sector++) {
     audio.setMusic(sector, 'belt', sector === 4);
     audio.setScene({ scene: 'sector', stage: 0 });
@@ -115,10 +115,16 @@ async function run({ hot = false } = {}) {
     audio.setHeat(0);
     audio.setScene({ scene: 'sector', stage: 0 });
     await stay(`sector ${sector}, calm after it`, 24);
-    if (sector === 4) break;
-    audio.setPlace('jump');
+    if (sector === 4) {
+      audio.setPlace('won');
+      await stay('the run won', 12);
+      await to(28); // its theme is played out, and hyperspace comes by itself
+      assert.equal(audio.music(), 'jump');
+    } else audio.setPlace('jump');
     await stay(`sector ${sector}, the star map and the jump`, 32);
   }
+  audio.setMusic(5, 'belt');
+  audio.setPlace(null);
   audio.setScene({ scene: 'sector', stage: 1 });
   await stay('the last fight', 20);
   audio.setPlace('over');
