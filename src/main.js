@@ -234,13 +234,14 @@ function setMode(m) {
   document.body.dataset.mode = m;
   document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
+  audio.setPlace(placeNow());
 }
 
-/** Where you are round the fights, for the music (audio.js setPlace). */
+/** Where you are round the fights, for the music (audio.js setPlace): told by setMode, and by each frame, as you may fall or shut the story's last page between two modes. */
 function placeNow() {
   if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
   if (mode === 'jump') return 'jump';
-  return mode === 'summary' || (mode === 'playing' && !sim.player.alive) ? 'over' : null;
+  return mode === 'summary' || ((mode === 'playing' || mode === 'paused') && !sim.player.alive) ? 'over' : null;
 }
 
 const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
@@ -1394,7 +1395,7 @@ function openHangar(tab = 'shop') {
 /** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
 function leaveRunOver(tab) {
   storage.set('lastRun', null);
-  audio.setPlace(null);
+  setMode('hangar');
   showBackdrop();
   openHangar(tab);
 }
@@ -1569,8 +1570,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  audio.setPlace('over');
-  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  const flown = ['playing', 'paused', 'aboard', 'route', 'jump', 'takeoff', 'docked'].includes(mode);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
@@ -1581,6 +1581,7 @@ function finishRun() {
   dock.close();
   bay.close();
   setMode('summary');
+  if (flown) stopPlaying(audio.finish); // the mode has told the music that the run is over: it is heard out
   screens.showSummary(r.summary);
   soundGains(audio, r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1591,17 +1592,17 @@ function finishRun() {
  * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
 function enterRoute(more = []) {
+  const left = behind(), ends = endsStory(left);
+  if (ends) endingPage.show(endOf(run.side), showRoute); // before the mode, which tells the music where you are
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
   deal(left, more);
-  if (endsStory(left)) endingPage.show(endOf(run.side), showRoute);
-  else showRoute();
+  if (!ends) showRoute();
 }
 
 /** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */
