@@ -18,8 +18,8 @@ import { DT, controls } from './simkit.js';
 
 const other = (side) => (side === 'compact' ? 'hegemony' : 'compact');
 /** A battle under way for `side` with no fleet ship to be in the way, and its two cruisers by design. */
-function battle(side = 'compact', seed = 3) {
-  const sim = launched(battleSector({ seed, side, rival: other(side) }));
+function battle(side = 'compact', seed = 3, destroyers) {
+  const sim = launched(battleSector({ seed, side, rival: other(side), destroyers }));
   return { sim, ...capitalsOf(sim), vigil: sim.cruisers.find((c) => c.design === 'vigil'), bombard: sim.cruisers.find((c) => c.design === 'bombard') };
 }
 const step = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents(); };
@@ -164,7 +164,7 @@ test('no Vigil burns your missile or your mates\', nor its own side\'s; your own
 });
 
 test('a lamp broken as it lights its missile spares it, and a lamp gone burns none', () => {
-  const { sim, vigil } = battle('hegemony');
+  const { sim, vigil } = battle('hegemony', 3, false); // no dish of the Compact's destroyer to turn the missile
   for (const l of vigil.lamps.slice(1)) l.wait = 1e9;
   const o = missile(sim, vigil, new Vector3(0, 90, 0));
   fly(sim, 1, () => Boolean(vigil.lamps[0].shot));

@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
-import { HEAVIES, MANY, ON_YOU, RAIDERS_UP, RAIDER_PAY, createRaiders } from '../src/sim/baseraiders.js';
+import { BIG, HEAVIES, MANY, ON_YOU, RAIDERS_UP, RAIDER_PAY, createRaiders } from '../src/sim/baseraiders.js';
 import { WITH_YOU, baseThink, withYouOf } from '../src/sim/baseships.js';
 import { fair } from '../src/sim/wing.js';
 import { sideQuarry } from '../src/sim/ai.js';
@@ -251,13 +252,13 @@ test('the same attack twice is the same fight, and things break that are there',
   assert.equal(new Set(a.fight.broken).size, a.fight.broken.length);
 });
 
-/** The raiders of an attack flown for `seconds` with nobody shooting at them but the base's ships, counted each step from the time the first came. */
+/** The raiders of an attack flown for `seconds` with nobody shooting at them but the base's ships, counted each step from the time the first came: the places they fill (`n`, a destroyer BIG.room) and whether a heavy one or the destroyer, which comes in the heavies' place, is among them. */
 function counted(opts, seconds = 170) {
   const { sim, fight, go } = over(opts), up = [], roles = new Set(), seen = { ship: 0, cruiser: 0, you: 0, ours: 0 };
   go(seconds, () => {
     if (fight.over) return;
     const now = fight.fliers.filter((e) => e.alive);
-    up.push({ n: now.length, heavy: now.some((e) => HEAVIES[e.role]) });
+    up.push({ n: now.reduce((n, e) => n + (isDestroyer(e.role) ? BIG.room : 1), 0), heavy: now.some((e) => HEAVIES[e.role] || isDestroyer(e.role)) });
     for (const e of now) {
       roles.add(e.role);
       if (e.raider.beside?.landing) seen.ship++;
@@ -270,7 +271,7 @@ function counted(opts, seconds = 170) {
   return { up, roles, seen, share, mean: up.reduce((n, u) => n + u.n, 0) / up.length };
 }
 for (const by of ['hegemony', 'compact']) {
-  test(`the ${by} keeps four to six raiders up through an assault, a heavy ship among them, from its whole roster`, () => {
+  test(`the ${by} keeps four to six raiders' places filled through an assault, a heavy ship or its destroyer among them, from its whole roster`, () => {
     const roles = new Set();
     for (const seed of [2, 3, 4]) {
       const c = counted({ by, side: null, seed });
@@ -281,6 +282,7 @@ for (const by of ['hegemony', 'compact']) {
       assert.ok(c.seen.ours > 0.15 * (c.seen.ours + c.seen.you) && c.seen.you > 0, `at the base's ships ${c.seen.ours}, at you ${c.seen.you}`);
       for (const r of c.roles) roles.add(r);
     }
+    assert.ok(roles.has(`destroyer${by}`), 'its destroyer came');
     assert.ok(roles.has('gunboat') && roles.has('frigate') && roles.has(by === 'compact' ? 'aegis' : 'tether') && !roles.has(by === 'compact' ? 'tether' : 'aegis'), [...roles].join());
     assert.ok(roles.size >= 8, [...roles].join());
   });

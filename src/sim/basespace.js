@@ -280,7 +280,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   let bigShip = null; // (with its place full as you come back up, it is there as soon as there is room)
   /** Their destroyer comes in high over the base, far out their way, or stands as you left it. */
   const bigComes = {
-    due: () => bigShip === null && big.at !== 'gone' && clock >= BIG.after,
+    due: () => bigShip === null && big.at !== 'gone' && clock >= BIG.after[size],
     bring() {
       const at = way.clone().multiplyScalar(bigRng.range(...BIG.far)).addScaledVector(OUT, bigRng.range(...BIG.high)).addScaledVector(across, bigRng.range(-BIG.aside, BIG.aside));
       return world.destroyer(at, big.at === 'here' ? big : null);

@@ -4,6 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 import { BOXES, PORTS, SMALL, bears } from './destroyer.js';
 
+const LOOK = 0.1; // s: how long a gun that is due and has nobody waits before it looks again
 const _turn = new Quaternion(), _local = new Vector3(), _from = new Vector3(), _dir = new Vector3();
 
 /** One ship's four, each `left` seconds from its next shot: they do not fire as one. */
@@ -15,12 +16,12 @@ export function stepSmallGuns(ship, foes, dt, fire, navy = 'hegemony') {
   let marks = null;
   for (let i = 0; i < left.length; i++) {
     if ((left[i] -= dt) > 0) continue;
-    left[i] = 0;
+    left[i] = LOOK;
     if (!marks) { marks = foes(ship); _turn.copy(f.quaternion).invert(); }
     const port = PORTS[navy][i];
     let mark = null, near = SMALL.range;
     for (const o of marks) {
-      if (o.hidden || o.unseen || o.mount) continue;
+      if (o.alive === false || o.hidden || o.unseen || o.mount) continue;
       const d = reach(f, o.flight, port, navy);
       if (d < near) { mark = o.flight; near = d; }
     }

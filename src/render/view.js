@@ -241,7 +241,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
   yield;
-  const destroyers = createDestroyers(root, new THREE.Vector3(...sim.plan.star.pos)); // (only a debug key brings one into a run yet)
+  const destroyers = createDestroyers(root, new THREE.Vector3(...sim.plan.star.pos)); // (in a navy's ordinary sectors; see destroyerwaves.js)
   const actors = yield* buildActors(sim, root, world.shade ?? null, gfx.bake, destroyers);
   yield;
   const { effects, poseOf } = actors;

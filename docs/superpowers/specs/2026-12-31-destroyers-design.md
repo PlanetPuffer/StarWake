@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** builds 1 to 3 of section 10 and the fleet battles of build 4 are built (see the "Built" sections). No run brings one yet: only the debug keys Tab+F2, Tab+F4 and Tab+X do. Bases, ordinary sectors, pages and sounds are not built. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 to 6 of section 10 are built (see the "Built" sections). They come in ordinary sectors, in fleet battles and with attacks on the base. Their guide pages, own sounds and comms came in build 6. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -46,7 +46,7 @@ All *(Proposed)* but the counts, which are the owner's.
 
 | Where | From | How many | In place of |
 |---|---|---|---|
-| Ordinary sectors in a navy's space, with a wave in space; planet skies high enough for it; never in a ground fight | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 7 of its wave's weight, gunboats and frigates first |
+| Ordinary sectors in a navy's space, with a wave in space; never in a ground fight, so never in a planet's sky (see build 5) | sector 5 | one in 40 of 100 sectors; from sector 8 in 60 of 100, and in a quarter of those two, in two different waves | 8 of its wave's weight, gunboats and frigates first |
 | Border sectors | the same | the same odds once; the navy by the wave's own sides | the same |
 | Fleet battle, the rival's side | whenever there is one | 2; 3 from sector 9. One comes with the capital, the others with later waves | the first: the gunboat and the frigate of `BATTLE_ESCORT` (`battle.js`). The others: 14 of weight each (`DESTROYER_WEIGHT.theirs`) |
 | Fleet battle, your own side (you fly for that navy) | the same | 1; 2 from sector 9 | none: your capital's `BATTLE_ESCORT` pair comes too. The second: 1 of weight (`DESTROYER_WEIGHT.ours`) |
@@ -54,13 +54,13 @@ All *(Proposed)* but the counts, which are the owner's.
 
 - **Never:** in the final wave (a cruiser or an elite leads it), in the wave with a bounty's ace, a boss's sector, a rogue sector or raid, a duel, the home landing strip. A Bloom pilot meets both navies' at the same odds.
 - **Cap:** `WAVE_CAP` 1. The first of two may still be alive when the second comes. In a fleet battle three a side, five in all at the most.
-- **How the draw gets to 40 and 60.** They are the result, not a first throw that is then refused. One throw a sector at 0.40 (0.60 from 8). It then takes a wave that weighs at least 9, so that 2 are left beside it: by `waveSize` the four waves weigh 9, 10, 12, 13 at sector 5 and 10, 12, 13, 15 from 6, so there is always one before the last. A wave without a lone elite is taken first. Where every one has an elite, it takes that elite's place: the elite flies as a plain ship. A second throw, at 0.25 from sector 8, gives the second one another wave by the same rule.
-- **What leaves the wave:** whole groups until 7 are free, gunboats and frigates first, then the heaviest; what is freed over 7 comes back as darts.
+- **How the draw gets to 40 and 60.** They are the result, not a first throw that is then refused. One throw a sector at 0.40 (0.60 from 8). It then takes a wave that weighs at least 10, so that 2 are left beside it: by `waveSize` the four waves weigh 9, 10, 12, 13 at sector 5 and 10, 12, 13, 15 from 6, so there is always one before the last. A wave without a lone elite is taken first. Where every one has an elite, it takes that elite's place: the elite flies as a plain ship. A second throw, at 0.25 from sector 8, gives the second one another wave by the same rule.
+- **What leaves the wave:** whole groups until 8 are free, gunboats and frigates first, then the heaviest; what is freed over 8 comes back as darts.
 - **Counted** with `planWaves`, 2,000 seeds a line, boss-less sectors of a navy's space, before groups are taken out:
 
 | Sector | Has one | Has two | Took an elite's place (of all sectors; with a bounty) |
 |---|---|---|---|
-| 5 | 40.9% | 0 | 1.0% (4.5%) |
+| 5 | 40.9% | 0 | 6.0% (12.4%) |
 | 6 | 40.0% | 0 | 3.9% (8.0%) |
 | 8 | 61.1% | 14.7% | 20.2% (29.8%) |
 | 9 | 60.5% | 14.8% | 18.6% (27.9%) |
@@ -310,7 +310,7 @@ A rack fills again 20 s after the last of its three is dead. In 40 s against one
 
 ## Built: build 4, step 1 (fleet battles)
 
-Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **Off in play:** a battle brings them only when its options say `destroyers: true`, which `run.js` does not set. Without it a battle is the same to the last bit (`simtrace.mjs`, two battles, three seeds each, against the branch before). Attacks on your base: step 2, below.
+Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, your own side's 1, one more each from sector 9. **In play since build 5:** every battle brings them; only the tests and tools that compare say `destroyers: false`. Without them a battle is the same to the last bit as before they were built (`simtrace.mjs`, two battles, three seeds each). Attacks on your base: step 2, below.
 
 - **Where:** `src/sim/battle.js` (how many, when), `fleetjobs.js` (`makeRoom`: what gives way), `world.js` (`bringDestroyer`, `bringLater`, who is hurt), `destroyer.js` (`AT_CAPITAL`, the turn at a capital's part).
 - **To see it:** the debug key Tab+X, in flight.
@@ -370,14 +370,14 @@ Each navy's destroyers fight in a fleet battle, on both sides: the rival's 2, yo
 
 ## Built: build 4, step 2 (attacks on your base)
 
-A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **Off in play:** it comes only when the fight says `destroyers: true`, which `run.js` does not set.
+A navy's attack on your base brings one destroyer from sector 7, over the planet. The Bloom's and the rogues' bring none. **In play since build 5:** only the tests and tools that compare say `destroyers: false`.
 
 - **Where:** `src/sim/baseraiders.js` (`BIG`: when, its room, its place), `basespace.js` (it comes; it is kept), `baseboth.js` (the record of a fight on the ground and over it), `pieces.js` (what had come off it).
-- **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: it comes once the attack is 45 s old and there is room for it.
-- **To measure it:** `basefight.mjs --kind space --destroyers`, the same seeds without it beside it.
+- **To see it:** Tab+A twice from sector 7 (the second time the fight is over the planet too), and climb: a raid's is the first to come, an assault's or a siege's comes once the attack is 45 s old and there is room for it.
+- **To measure it:** `basefight.mjs --kind space`, and the same seeds with `--without-destroyers` beside it.
 
 **Rulings as it was built**
-- **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. From 45 s the next 3 places are held for it. A heavy one already there fights on.
+- **Its weight.** An attack over the planet has no sum of weight: it has places, 4 to 6 raiders up at once in an assault, and sends the next as one falls. So its weight is places: it fills 3, and no heavy raider comes while it is up. In an assault or a siege the next 3 places are held for it from 45 s on; in a raid, which has 4 in all, it is the first to come. A heavy one already there fights on.
 - **As their other raiders it comes at half:** half the hull and plates, half the harm (its drones too), and 15% of the pay, its parts' too. Its drones pay nothing, as anywhere.
 - **It stays over the planet,** never in the air or on the ground. It comes in 900 to 1,150 out their way and 300 to 480 over the base. Its flight turns it out of the planet's air whoever it is after.
 - **Go down and come up again,** and it is where you left it, with what you had shot off it; its drones are in their racks again. Killed once, it does not come again.
@@ -400,9 +400,134 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - **A raid is a little harder a minute** (8 to 12%) and sooner over, so a whole one does you 1 to 7% more harm. In sector 12 it is just past the aim by the minute, not by the fight.
 - **An assault is a little easier.** The 3 places it fills hold the heavies and light ships that would else be there: some 3.7 raiders up, not 4.2.
-- A siege was not measured.
+- **Sieges,** the usual base, 48 fights a row, won with it and (without it); things broken of yours the same way. They too are a little easier with it, never harder by more than one fight in 48:
 
-**Base bands to run before it is switched on** (GitHub only): `basebandsspace`, `basebandsboth`, `basebandssat`, `basebandssatboth`, `basebandsships`, `basebandssizes`, `basebandsstock`, `basebandsweak`, `basebandsfull`, `basebands`. The Bloom's should not move.
+  | Hands | sector 8 | sector 12 |
+  |---|---|---|
+  | weak, in space | 90% (77%); 6.8 (7.9) | 92% (92%); 6.3 (8.0) |
+  | average, in space | 98% (94%); 3.9 (5.4) | 100% (94%); 4.2 (4.5) |
+  | average, above while the ground fights too | 98% (94%); 1.4 (2.5) | 96% (98%); 2.0 (1.9) |
+
+**The base bands with it on:** under build 5.
+
+## Built: build 5 (a navy's ordinary sectors)
+
+`src/sim/destroyerwaves.js` (`withDestroyers`), the last step of `planWaves` on a random stream of its own; `sectorOptions` in `run.js` switches it (`destroyers: true`; a sector made by hand in a test has none unless it says so). Fleet battles and attacks on a base bring theirs unasked.
+
+**Rulings as it was built**
+
+- **The sector:** space sectors that end on a last wave. None in a sector with a boss, on a planet's way down or in its sky, in an escort, a defence, an intercept or a raid. Planets' skies are left out (below).
+- **How often:** of 100 sectors that can have one, 40 from sector 5 and 60 from sector 8, a quarter of those with two, never both in one wave.
+- **The wave:** one before the last, of weight 10 or more, with that navy's ships in it; never one with a bounty's ace, an elite wave's ships or the rogues, nor the first of a jump trap, which is flown there.
+- **Weight 8** (7 as first built). Whole groups leave till 8 are free, gunboats and frigates first, then the heaviest; what is freed past 8 comes back as darts. A wave with a lone elite is taken only where no other will do, and then it stands in the elite's place.
+- **A sector without one is the same to the last bit** (`simtrace.mjs` against the base: with the switch off, 32 of 32 fights the same; with it on, every one that differs has a destroyer in its first line that does).
+
+**Measured: the whole sector flown, the pulse gun, 100 sectors each that have one** (`destroyersectors.mjs`, at weight 7), with / without. The last column but one is its wave's harm with one over without, and the range it lies in.
+
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its wave's harm | It stood |
+|---|---|---|---|---|---|---|
+| Hegemony, 5 | weak | 0% / 2% | 309 / 301 | 127 / 266 | 0.34 (0.25 to 0.46) | 101 s |
+| | average | 65% / 56% | 212 / 211 | 57 / 84 | 0.64 (0.48 to 0.83) | 34 s |
+| | good | 91% / 97% | 272 / 180 | 33 / 45 | 1.10 (0.60 to 1.67) | 11 s |
+| Hegemony, 8 | weak | 0% / 0% | 286 / 302 | 175 / 331 | 0.32 (0.24 to 0.39) | 134 s |
+| | average | 47% / 43% | 248 / 215 | 101 / 136 | 0.88 (0.45 to 1.52) | 47 s |
+| | good | 90% / 88% | 248 / 202 | 47 / 66 | 0.83 (0.55 to 1.34) | 13 s |
+| Hegemony, 12 | weak | 0% / 0% | 298 / 312 | 193 / 351 | 0.30 (0.22 to 0.38) | 159 s |
+| | average | 33% / 29% | 241 / 247 | 120 / 214 | 0.57 (0.34 to 0.91) | 59 s |
+| | good | 92% / 82% | 200 / 220 | 59 / 82 | 0.59 (0.49 to 0.73) | 17 s |
+| Compact, 5 | weak | 1% / 0% | 355 / 357 | 182 / 290 | 0.51 (0.40 to 0.64) | 188 s |
+| | average | 19% / 29% | 304 / 286 | 77 / 110 | 0.83 (0.50 to 1.38) | 45 s |
+| | good | 88% / 87% | 292 / 243 | 38 / 49 | 0.77 (0.57 to 1.03) | 13 s |
+| Compact, 8 | weak | 0% / 0% | 336 / 361 | 258 / 401 | 0.42 (0.32 to 0.53) | 204 s |
+| | average | 10% / 5% | 297 / 301 | 145 / 172 | 0.77 (0.62 to 0.94) | 63 s |
+| | good | 76% / 74% | 305 / 269 | 62 / 67 | 1.50 (0.98 to 2.02) | 22 s |
+
+- **Its wave is shorter for every hand, and mostly does less harm.** Only a good hand may find it over the 10%: 1.10 against the Hegemony's at 5 and 1.50 against the Compact's at 8, both with a range too wide to say.
+- **These pilots are weaker than people:** the weak one wins next to none of these sectors, with or without.
+- **Flown again at weight 7:** the good hand over 400 sectors each, and the Compact's at 12 over 100. Against the Compact's at 8 its wave really is more harmful, by more than 10%:
+
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its wave's harm | It stood |
+|---|---|---|---|---|---|---|
+| Hegemony, 5 | good | 96% / 98% | 190 / 181 | 32 / 45 | 0.82 (0.62 to 1.13) | 11 s |
+| Compact, 8 | good | 72% / 74% | 310 / 263 | 61 / 71 | 1.36 (1.08 to 1.58) | 22 s |
+| Compact, 12 | weak | 0% / 0% | 384 / 361 | 236 / 388 | 0.68 (0.43 to 1.08) | 241 s |
+| | average | 5% / 4% | 289 / 287 | 165 / 235 | 0.72 (0.50 to 1.00) | 87 s |
+| | good | 62% / 65% | 282 / 281 | 76 / 88 | 1.01 (0.71 to 1.53) | 29 s |
+
+- **Flown at weight 8, the one built:** 200 sectors each, with / without, and the wave's time and harm with one over without and the range each lies in. No wave costs more with one, as far as its middle figure says: 1.00 at the most, for the good hand against the Compact's at 8. (The flights at weight 7 above, and their wide ranges, hold a fault of the tool since mended: its pilot flew with a hull of 100,000, of which a star's flare burns a share, so that one flare could outweigh a hundred fights.)
+
+| Navy, sector | Hand | Won | Harm a minute | Its wave, seconds | Its time | Its harm | It stood |
+|---|---|---|---|---|---|---|---|
+| Hegemony, 5 | average | 68% / 58% | 212 / 217 | 60 / 83 | 0.73 (0.63 to 0.83) | 0.61 (0.49 to 0.75) | 28 s |
+| | good | 98% / 98% | 163 / 174 | 26 / 44 | 0.59 (0.55 to 0.64) | 0.45 (0.37 to 0.53) | 8 s |
+| Hegemony, 8 | average | 45% / 38% | 236 / 233 | 89 / 136 | 0.66 (0.56 to 0.76) | 0.48 (0.36 to 0.58) | 48 s |
+| | good | 94% / 91% | 194 / 205 | 45 / 67 | 0.68 (0.61 to 0.75) | 0.53 (0.42 to 0.62) | 15 s |
+| Hegemony, 12 | average | 30% / 33% | 236 / 241 | 105 / 198 | 0.53 (0.46 to 0.61) | 0.41 (0.34 to 0.47) | 50 s |
+| | good | 90% / 83% | 210 / 213 | 52 / 79 | 0.66 (0.60 to 0.73) | 0.52 (0.45 to 0.61) | 19 s |
+| Compact, 5 | average | 26% / 25% | 290 / 295 | 67 / 114 | 0.59 (0.48 to 0.72) | 0.51 (0.41 to 0.65) | 38 s |
+| | good | 92% / 88% | 215 / 224 | 31 / 46 | 0.66 (0.59 to 0.75) | 0.58 (0.48 to 0.68) | 10 s |
+| Compact, 8 | average | 9% / 6% | 288 / 286 | 123 / 176 | 0.70 (0.61 to 0.82) | 0.70 (0.61 to 0.83) | 54 s |
+| | good | 74% / 75% | 256 / 247 | 56 / 70 | 0.81 (0.73 to 0.90) | 1.00 (0.87 to 1.10) | 19 s |
+| Compact, 12 | average | 4% / 5% | 296 / 280 | 135 / 225 | 0.60 (0.51 to 0.71) | 0.62 (0.50 to 0.78) | 65 s |
+| | good | 65% / 66% | 259 / 251 | 61 / 93 | 0.66 (0.59 to 0.73) | 0.74 (0.65 to 0.86) | 27 s |
+
+**The curve's model does not know of destroyers** *(Ruling)*. `tests/curvekit.js` prices a wave as it was planned before one took its places; only what the sector pays is counted with them, as it is really earned. So the curve bands hold as they did without destroyers, and **they say nothing of them**. What guards a sector with one is flying it: the tables here, and `tests/destroyerborders.test.js`, which holds its wave's harm and time to at most 1.10 of the same wave without one.
+
+- **Why not a figure for it in the model.** By its hull the model had a wave with one at 2.4 to 3.4 times the work; flown it is 0.56 to 0.84 times the time. A figure a navy, fitted to the flights, was tried and is gone: set in the navy's own space it made a border with the Bloom 15% dearer, where the ships it replaces are lighter, and squadron sectors cheaper, and 115 of the 1,688 checks failed on that alone.
+- **So the weight is 8.** At 9 and 10 the odds above do not hold: 28 of 100 sectors at 5 and not 40, 19 with a second and not 25, as many waves do not weigh that much.
+
+**Flown where the curve's figures had it wrong:** at a border, and in squadron sectors, at weight 8, 200 sectors each. The middle figure of the harm is 0.99 at the most, so the weight is 8 there too.
+
+| Where, sector | Hand | Won | Harm a minute | Its wave, seconds | Its time | Its harm | It stood |
+|---|---|---|---|---|---|---|---|
+| Compact's border with the Bloom, 8 | average | 29% / 31% | 264 / 255 | 128 / 160 | 0.80 (0.72 to 0.92) | 0.84 (0.73 to 1.02) | 59 s |
+| | good | 88% / 85% | 215 / 214 | 66 / 85 | 0.78 (0.68 to 0.89) | 0.99 (0.87 to 1.12) | 24 s |
+| Compact's border with the Bloom, 12 | average | 16% / 17% | 274 / 275 | 169 / 221 | 0.76 (0.65 to 0.87) | 0.73 (0.62 to 0.91) | 86 s |
+| | good | 77% / 80% | 218 / 233 | 93 / 98 | 0.96 (0.76 to 1.25) | 0.87 (0.66 to 1.12) | 34 s |
+| Hegemony's border with the Bloom, 8 | average | 51% / 51% | 213 / 221 | 111 / 136 | 0.82 (0.71 to 0.92) | 0.65 (0.55 to 0.76) | 51 s |
+| | good | 93% / 90% | 199 / 211 | 59 / 71 | 0.83 (0.72 to 0.95) | 0.79 (0.65 to 0.95) | 15 s |
+| Border between the navies, 8 | average | 38% / 39% | 218 / 219 | 109 / 154 | 0.71 (0.60 to 0.82) | 0.73 (0.60 to 0.86) | 61 s |
+| | good | 92% / 92% | 199 / 192 | 48 / 66 | 0.73 (0.67 to 0.80) | 0.85 (0.75 to 0.98) | 19 s |
+| Hegemony, squadron of 3, 10 | average | 84% / 83% | 181 / 189 | 58 / 69 | 0.84 (0.78 to 0.90) | 0.68 (0.61 to 0.78) | 24 s |
+| | good | 100% / 99% | 144 / 157 | 40 / 53 | 0.74 (0.71 to 0.78) | 0.63 (0.53 to 0.75) | 11 s |
+| Compact, squadron of 3, 10 | average | 55% / 60% | 243 / 235 | 67 / 83 | 0.81 (0.72 to 0.90) | 0.85 (0.73 to 1.01) | 30 s |
+| | good | 93% / 95% | 194 / 188 | 48 / 60 | 0.79 (0.64 to 0.99) | 0.76 (0.62 to 0.92) | 18 s |
+
+- **Its worst waves are gentler, its usual ones not always.** The harm above is the sum over all waves, which the long ones lead. With each wave counted for a hull and shield's worth (300) at the most, the Compact's at 8 is at 0.99 to 1.17 of the wave without, and beside the Bloom at 1.11 to 1.44 (four sets of 80 pairs); the Hegemony's stays under 0.81. As many sectors are won with one as without.
+- **The standing test** (`destroyerborders.test.js`) flies 80 pairs in each of three spaces in some 90 s. Over four sets of seeds the harm is 0.55 to 0.67 for the Hegemony's, 0.72 to 1.06 for the Compact's and 0.78 to 1.08 beside the Bloom. With a destroyer of double harm the set it flies gives 1.13 and 1.33 for the last two, and fails; two of the three other sets would not. The Hegemony's comes to 0.81 and passes there, but `destroyersectorfights.test.js` holds what it lands a second within 15%.
+
+**The base bands with it on.** An assault in space on a full base, average hand, 64 fights at each of sectors 8 and 12: won 97% and 98%, and 100% without a destroyer.
+
+- **A destroyer counts as a heavy raider up:** it comes in place of the heavies, so "a heavy one up 7 tenths of the time" asks for either. A heavy of the old kind is up 64% and 65% of the time, and 95% and 96% without a destroyer.
+- **The test of the average pilot over a full base flies 64 fights and not 24.** Its limit is 90 in 100 as before: of 24 fights at a true 97% one run in thirty fell under it.
+- **Four places and not three was tried:** 4.0 raiders up, the band's least (4.7 without a destroyer). It stays at three.
+- **A raid's comes first.** It came at 45 s like an assault's, when a raid, 4 raiders at most, had no room for it or was over (41 to 66 s at sector 7): in 64 raids at 7 the good hand met none, the average one 4, and 54 to 64 at 8 and 12. Now it is the first of a raid to come: 64 of 64 at 7, 8 and 12 for the weak, the average and the good hand, and each of them still wins every one. While it is up it fills nearly all of a raid's places, so nobody goes for your satellite; it never does itself.
+- **Someone who never fires** loses none of those raids, but does not end them either: the base's guns do not reach the Compact's so high up. Half of 32 raids at sector 7 still ran after 12 minutes, and 4 of 32 at 12.
+
+**Planets' skies are left out.** A planet's sky has room (900 high; flown there 90 s from 12 seeds, one kept 87 or more over the ground with a hull that reaches 58, and 410 under the ceiling). But every such sky is a ground fight, its enemies come one at a time and not in waves, so there is no weight for one to take, and the Hegemony's never rolled its charge there.
+
+**The load of a step** (`tests/capitalperf.test.js`, this Mac): the busiest boss's fight 0.187 ms; a belt sector without one 0.039; with two of the Compact's, their drones and a salvo up, 0.079; with two of the Hegemony's 0.062. The limits are 15% over the boss's fight, and half of it for what they add.
+
+**What is made each step:** the same sector makes 200 to 650 objects a step with or without one, by who is in it. Of a destroyer's own code, two parts' look-ups made one or two a step and no longer do; its small guns and its drones made 1 to 6, the list of whom they may fire at, emptied and filled anew each step, and now make none but their bolts (`tests/destroyerguns.test.js`).
+
+**The kinds of gun** (one against one, the average hand, 24 fights each, seconds, Hegemony's / Compact's): pulse 31.8 / 33.0, beam carbine 31.1 / 33.3, scatter 14.9 / 26.3, needlegun 25.5 / 39.3, acid sprayer 22.4 / 21.6. **Accepted** (the coordinator's ruling): the best kind's time over the slowest's is 0.48 and 0.65, under the two thirds aimed at. The scatter gun lands every pellet in a hull that size, and must come close to do it. The test holds these figures. Explosives have no gun and were not measured.
+
+**Who sits off** never clears such a sector, and is shot down more often than a good hand who fights in the same ship (12 sectors each, a test).
+
+**What remains**
+
+- Build 6: their guide pages, own sounds and comms.
+- The load of a frame with one in a sector; the film.
+
+## Built: build 6 (pages, sounds, comms)
+
+`encounterfacts.js` (a page each), `src/audio/destroyer.js` (ten sounds, their levels in `sheet.js`), `messages.js` (the lines), and the events they need in `world.js` and `ordnance.js`. How they fight, look and how often they come are unchanged.
+
+**Rulings as it was built**
+
+- **Pages:** one each in Ships, open once met: every attack, its answer and what can be shot off, its figures read from the sim's. Where they are found is said apart, as they are in no wave's mix. Neither is longer than the longest page there was (the rogues' cruiser's).
+- **Sounds:** all tones and soft noise. Each of the five warnings stands 20 to 34 dB over the heaviest fight (`tests/destroyercomms.test.js`); the whine, drop, knocks and hum are turned down to hold that. The static is silent in a pause. A rack filling keeps the sound the game has.
+- **Comms,** for an enemy's only: on the field and sides bare, once a sector; its gun or dish off and down, once for each ship (added to section 7's lines). Section 7's jammed, turned and drones lines were there from build 3. The jammed, turned and drones lines are now once a sector too: build 3 said them again once no Compact destroyer was left. A dish shot off while it jams is told by the radar's own line, and once that has been said, by its own. Nothing new stands in the middle of the screen.
 
 ## 11. Doubts about the drawing
 

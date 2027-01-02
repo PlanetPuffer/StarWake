@@ -119,12 +119,14 @@ test('a snared sector pays as an ambush more; dying or restarting it there banks
 
 test('the sector behind a trap leaves out ships as tough as the three claws, so it costs what any other does', () => {
   const tough = (waves) => waves.reduce((n, w) => n + w.reduce((m, g) => m + g.count * (ROLE_STATS[g.role].hull + ROLE_STATS[g.role].shield), 0), 0);
+  // Without a navy's destroyer: the trap's own wave never has one, so it may stand in another of the two sectors' waves (destroyersectors.test.js has it with the claws).
+  const quiet = (run) => { const of = sectorOptions(run); return createSim({ ...of, sector: { ...of.sector, destroyers: false }, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({}) }); };
   let seen = 0;
   for (let seed = 1; seed < 200; seed++) {
     for (const { run } of flown(seed, 14)) {
       if (run.leg !== 'trap') continue;
       const next = { ...run, leg: 'space', carry: null };
-      const plain = simOf({ ...next, snared: false }), after = simOf(next);
+      const plain = quiet({ ...next, snared: false }), after = quiet(next);
       assert.ok(tough(plain.waves) - tough(after.waves) >= 3 * CLAW_HULL, `run ${seed}, sector ${run.sector}: ${tough(plain.waves)} to ${tough(after.waves)}`);
       assert.deepEqual(after.waves[0], plain.waves[0], 'the trap\'s own wave is untouched');
       assert.ok(after.waves.every((w) => w.length > 0));

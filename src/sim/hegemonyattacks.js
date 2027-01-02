@@ -59,7 +59,8 @@ const ATTACKS = inOrder({
     step: (ship, mark, dt, io) => stepCradle(ship, dt, io),
   }),
 });
-const gunStands = (ship) => !ship.pieces.list.some((p) => p.does === 'gun' && p.off);
+const gunOff = (p) => p.does === 'gun' && p.off;
+const gunStands = (ship) => !ship.pieces.list.some(gunOff);
 const muzzleOf = (ship, out) => out.fromArray(RAILGUN.from).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
 /** Where `lane`'s mark will be as the slug leaves, into `out`. */

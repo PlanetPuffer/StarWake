@@ -698,6 +698,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
   assert.deepEqual(o.sector, {
     number: 4, curve: 4, boss: run.boss, twist: run.twist, mix: SOLO, territory: run.territory, hull: null, score: 0, slot: 0, capital: null, battle: null, planet: true, stage: 'surface', carry: run.carry, arena: 1600,
+    destroyers: true,
     spaceWaves: 1, // a planet run made without its flow flies one wave
     consumables: [], pick: 0, pilots: null, squadron: [], hires: [], yours: null, foes: null,
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },

@@ -14,13 +14,13 @@ const HOOK = `export async function load(url, context, next) {
   if (!url.endsWith('/src/sim/world.js')) return read;
   const text = String(read.source), head = '  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1,';
   if (!text.includes(head)) throw new Error('destroyerwar.mjs: world.js no longer has the hurt it reads');
-  const counts = '(sector.battle?.destroyers ? destroyersOf(';
+  const counts = '(sector.battle.destroyers !== false ? destroyersOf(';
   if (!text.includes(counts)) throw new Error('destroyerwar.mjs: world.js no longer has the count it reads');
   const takes = '= DESTROYER_WEIGHT[';
   if (!text.includes(takes)) throw new Error('destroyerwar.mjs: world.js no longer has the weight it reads');
   const field = '  function freeEnemies() {';
   if (!text.includes(field)) throw new Error('destroyerwar.mjs: world.js no longer has the field it reads');
-  return { ...read, source: text.replace(takes, '= (globalThis.takeWeights ?? DESTROYER_WEIGHT)[').replace(field, () => '  globalThis.inField = freeEnemies;\\n' + field).replace(counts, () => '(sector.battle?.destroyers && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
+  return { ...read, source: text.replace(takes, '= (globalThis.takeWeights ?? DESTROYER_WEIGHT)[').replace(field, () => '  globalThis.inField = freeEnemies;\\n' + field).replace(counts, () => '(sector.battle.destroyers !== false && (!globalThis.onlySide || fleet === battle[globalThis.onlySide]) ? destroyersOf(').replace(head, () => '  function hurt(...a) { const was = layersOf(a[0]); hurtIt(...a); const fell = was - layersOf(a[0]); if (fell > 0) globalThis.harmed?.(a[0], fell, a[6], player); }\\n' + head.replace('hurt(', 'hurtIt(')) };
 }`;
 const NEAR = 1000; // off the enemy capital's middle
 const opts = { sector: 8, side: 'compact', hands: 'average', seeds: 12, from: 1, only: '', weights: '' }, args = process.argv.slice(2);

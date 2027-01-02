@@ -8,6 +8,7 @@ import { PACK_SOURCE } from '../src/sim/pack.js';
 import { DEAF_TIME, FLEET_LAST, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
 import { BOMBERS_LEAST, HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { behindDoor, keeperOf, open, shielded } from '../src/sim/capitalraid.js';
 import { doorShut } from '../src/sim/capitaldoors.js';
 import { hullPoint } from '../src/sim/boss.js';
@@ -152,13 +153,14 @@ test('a battle needs a side: an unaligned pilot has none', () => {
   assert.throws(() => battleSector({ side: null }), /side/);
 });
 
-test('an escort of larger ships jumps in beside each capital, of its side', () => {
+test("an escort of larger ships jumps in beside each capital, of its side: yours its destroyer beside them, the rival's its destroyer in their place", () => {
   const sim = battleSector();
   fly(sim, 0.5);
   const { ours, theirs } = capitalsOf(sim);
   for (const cap of [ours, theirs]) {
     const escort = fleetOf(sim, cap);
-    assert.deepEqual(escort.map((e) => e.role).sort(), BATTLE_ESCORT.flatMap((g) => Array(g.count).fill(g.role)).sort());
+    const larger = cap === ours ? BATTLE_ESCORT.flatMap((g) => Array(g.count).fill(g.role)) : [];
+    assert.deepEqual(escort.map((e) => e.role).sort(), [`destroyer${cap.side}`, ...larger].sort());
     for (const e of escort) assert.equal(e.side, cap.side);
   }
   for (const e of fleetOf(sim, ours)) assert.equal(e.friendly, true, 'yours are your side');
@@ -173,7 +175,7 @@ test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart, eac
       const log = logs.get(cap.id), out = fleetOf(sim, cap);
       log.most = Math.max(log.most, out.length);
       if (ev.type === 'groupAway' && ev.capital === cap.id) log.sent.push({ ...ev, at: sim.time });
-      for (const e of out) if (e.task.kind !== 'escort') log.left.set(e.id, e);
+      for (const e of out) if (e.task.kind !== 'escort' && !isDestroyer(e.role)) log.left.set(e.id, e);
     }
   });
   assert.equal(logs.size, 2);
@@ -284,7 +286,7 @@ test('a hull bar down to half is the turning point: more may be out, the Hegemon
       caps.forEach((cap, i) => { cap.hullBar.hp = cap.hullBar.max * bars[i]; }); // held: what the guns do is another matter
       if (ev.type === 'reservesOut') first[ev.id] = sim.time;
       if (ev.type === 'groupAway') sent.get(ev.capital).push({ job: ev.job, last: ev.last, spent: ev.capital in first, heavy: fleetOf(sim, ev.capital === ours.id ? ours : theirs).filter((e) => e.bomber && !e.bought).length });
-      if (ev.type === 'spawn' && heads.has(ev.ship.carrier) && heads.get(ev.ship.carrier).length < sent.get(ev.ship.carrier).length) heads.get(ev.ship.carrier).push(Boolean(ev.ship.elite));
+      if (ev.type === 'spawn' && !isDestroyer(ev.ship.role) && heads.has(ev.ship.carrier) && heads.get(ev.ship.carrier).length < sent.get(ev.ship.carrier).length) heads.get(ev.ship.carrier).push(Boolean(ev.ship.elite));
       for (const cap of caps) {
         const out = fleetOf(sim, cap);
         // How soon ships are lost, and so how soon there is room for a group, is the fight's: here it is made.
@@ -388,7 +390,7 @@ function quiet(options) {
 }
 
 test("a fleet ship's fire does FLEET_FIRE times as much to a ship of the other fleet, and what it did to anyone else", () => {
-  const sim = quiet(), { ours, theirs } = capitalsOf(sim);
+  const sim = quiet({ destroyers: false }), { ours, theirs } = capitalsOf(sim); // (the rival's destroyer would come in its frigate's place)
   const mine = fleetOf(sim, ours).find((e) => e.role === 'frigate'), foe = fleetOf(sim, theirs).find((e) => e.role === 'frigate');
   const other = sim.spawnEnemy('frigate', foe.flight.position.clone().add(new Vector3(0, 200, 0)), undefined, foe.look, { side: theirs.side });
   other.stun = Infinity;
@@ -580,7 +582,7 @@ test("a Grand Marshal's fleet flies tougher: a tier up, its bombers' hulls, an e
   near(hull(marshal.escort.ours, 'gunboat'), hull(plain.escort.ours, 'gunboat') * TIER_HULL.regular, 'the escort a tier up');
   near(hull(marshal.escort.ours, 'frigate'), hull(plain.escort.ours, 'frigate') * TIER_HULL.regular, 'the escort, no bomber hull');
   near(hull(marshal.launched, 'frigate', true), hull(plain.launched, 'frigate', true) * TIER_HULL.regular * gm.bomberHull * LEADER_HULL, "a round's bomber leading it");
-  assert.equal(hull(marshal.escort.theirs, 'gunboat'), hull(plain.escort.theirs, 'gunboat'), "the rival's as ever");
+  assert.equal(hull(marshal.escort.theirs, 'destroyerhegemony'), hull(plain.escort.theirs, 'destroyerhegemony'), "the rival's as ever");
 });
 
 test("a bomber never holds its run on a bay behind a shut door: the Bastion's bays are open to it only as they open", () => {
@@ -719,7 +721,7 @@ test('a fighter making for a bay that has missed its mouth lines up again, as yo
   const sim = opened();
   const { theirs } = capitalsOf(sim);
   fly(sim, 20);
-  const [e] = fleetOf(sim, theirs).filter((f) => !f.arrival);
+  const [e] = fleetOf(sim, theirs).filter((f) => !f.arrival && !isDestroyer(f.role));
   e.dmg.hull = 0.1 * e.dmg.hullMax;
   fly(sim, 1);
   assert.ok(e.dock, 'making for a bay');

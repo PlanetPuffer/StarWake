@@ -15,7 +15,7 @@ const offRocks = (sim, at) => Math.min(...sim.asteroids.filter((o) => o.alive).m
 
 for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: each comes in out of both capitals' turrets, within 1000 of the middle, on top of nobody and clear of rocks, and fights there`, () => {
   for (const seed of [3, 4]) {
-    const sim = battleSector({ seed, side, rival: OTHER[side], number: 10, destroyers: true }), seen = new Set(), steps = { all: 0, under: 0 };
+    const sim = battleSector({ seed, side, rival: OTHER[side], number: 10 }), seen = new Set(), steps = { all: 0, under: 0 };
     for (let t = 0; t < 200; t += DT) {
       sim.step(DT, controls(sim));
       sim.drainEvents();
@@ -42,7 +42,7 @@ for (const side of ['compact', 'hegemony']) test(`flying for the ${side}: each c
 
 test('with a rock on its station it comes in beside it', () => {
   const where = (rock) => {
-    const sim = battleSector({ number: 10, destroyers: true });
+    const sim = battleSector({ number: 10 });
     fly(sim, 20);
     if (rock) {
       const o = sim.asteroids.find((x) => x.alive && x.radius > 5);

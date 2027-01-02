@@ -635,7 +635,7 @@ export const SCENES = {
     sw.sim.invincible = true; sw.advance(1);
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
-  destroyers: DESTROYERS([-1, 0, 1].flatMap((i) => [['hegemony', [i * 130, 45, -330]], ['compact', [i * 130, -45, -330]]])), // three of each navy's ahead of you, all near enough to be drawn whole (in no run yet)
+  destroyers: DESTROYERS([-1, 0, 1].flatMap((i) => [['hegemony', [i * 130, 45, -330]], ['compact', [i * 130, -45, -330]]])), // three of each navy's ahead of you, all near enough to be drawn whole (a run never has as many)
   destroyersnone: DESTROYERS([]), // the same without
   destroyersfar: DESTROYERS([['hegemony', [-60, 0, -640]], ['compact', [60, 0, -640]]]), // one of each just past where its cheap drawing takes over, for --nearing
   destroyerrail: SPACE('belt', 12, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor; // the Hegemony's, a tenth of a second after its slug left at you: its flash, its first embers
