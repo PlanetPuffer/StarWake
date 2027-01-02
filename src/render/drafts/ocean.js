@@ -33,7 +33,7 @@ function carved(x, y, z, r) {
   return 0.5 * lobe + 0.72 * panel - 0.3 * ease(0.15 - joint, 0, 0.15) - 0.14 * ease(0.12 - crack, 0, 0.12) + 0.13 * ledge * here + 0.12 * small + 0.36 * Math.exp(-Math.max(y, 0) / 16) - 0.1 * Math.exp(-(((y - 7) / 5) ** 2));
 }
 /** A tube of rock along `path(t)`, `thick(t)` of `r`, closed at its far end where `thick` comes to nothing. */
-function rock(out, path, thick, r, rings, round, turf = 0) {
+function rock(out, path, thick, r, rings, round, turf = 0, cut = 1) {
   const first = out.at.length / 3, a = V(0, 0, 0), b = V(0, 0, 0), side = V(0, 0, 0), over = V(0, 0, 0);
   for (let i = 0; i <= rings; i++) {
     const t = i / rings, mid = path(t);
@@ -41,7 +41,7 @@ function rock(out, path, thick, r, rings, round, turf = 0) {
     side.crossVectors(b, Math.abs(b.z) > 0.9 ? V(1, 0, 0) : V(0, 0, 1)).normalize(); over.crossVectors(side, b);
     for (let j = 0; j < round; j++) {
       const q = (j / round) * 6.28319, way = side.clone().multiplyScalar(Math.cos(q)).addScaledVector(over, Math.sin(q)), p = mid.clone().addScaledVector(way, r), w = thick(t);
-      p.copy(mid).addScaledVector(way, r * w * (1 + carved(p.x, p.y, p.z, r)));
+      p.copy(mid).addScaledVector(way, r * w * (1 + cut * carved(p.x, p.y, p.z, r)));
       if (w < 0.9 && t > 0.5) p.y += 7 * (noise(p.x * 0.06, 1, p.z * 0.06) - 0.5);
       out.at.push(p.x, p.y, p.z); out.turf.push(t * turf);
       if (i < rings) { const o = first + i * round, n = (j + 1) % round; out.index.push(o + j, o + n, o + round + j, o + n, o + round + n, o + round + j); }
@@ -55,7 +55,7 @@ function rocks() {
     // The last tenth of the rings is the top, drawn in to the middle and a little domed.
     rock(out, (t) => { const u = Math.min(t / 0.9, 1), v = Math.max(0, (t - 0.9) / 0.1); return V(x + lean * h * u, -14 + (h + 14) * u + r * 0.16 * Math.sin(v * 1.57), z - lean * 0.6 * h * u); }, (t) => (t <= 0.9 ? 1.16 - 0.46 * (t / 0.9) ** 0.8 : 0.7 * Math.max(0, Math.cos(((t - 0.9) / 0.1) * 1.5708)) ** 0.45), r, main ? 190 : small ? 46 : 96, main ? 130 : small ? 36 : 72, 1);
   });
-  for (const [[x, z], [u, w], h, r] of ARCHES) rock(out, (t) => { const q = t * Math.PI, c = (1 - Math.cos(q)) / 2; return V(mix(x, u, c), -16 + h * Math.sin(q) ** 0.72, mix(z, w, c)); }, (t) => 0.86 + 0.8 * Math.abs(Math.cos(t * Math.PI)) ** 5, r, 170, 84);
+  for (const [[x, z], [u, w], h, r] of ARCHES) rock(out, (t) => { const q = t * Math.PI, c = (1 - Math.cos(q)) / 2; return V(mix(x, u, c), -16 + h * Math.sin(q) ** 0.72, mix(z, w, c)); }, (t) => 0.86 + 0.8 * Math.abs(Math.cos(t * Math.PI)) ** 5, r, 170, 84, 0, 0.45);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out.at, 3));
   g.setAttribute('aTurf', new THREE.Float32BufferAttribute(out.turf, 1)); // how near the top: the grass hangs over the edge there
