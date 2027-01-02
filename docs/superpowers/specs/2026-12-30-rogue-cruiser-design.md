@@ -389,3 +389,21 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 - **Cages:** bars round each engine, open where another engine stands. One goes with its engine.
 - **What it costs:** nothing that can be measured on High (5.4 ms a frame in its fight, as before). The ship is now drawn a part at a time: no step over 4.2 ms once warm, where the whole drawing was one of 14.
 - **To see it:** `npm run shot -- rogue-cruiser-back` (all kinds in a row), `rogue-cruiser-returned` and `rogue-cruiser-returned-seat` (in the fight).
+
+## Built: its parts and its hull harden
+
+A full ship broke it some 15 seconds after its first hit. Now its parts and its own hull harden under fire as a boss's hull does (`src/sim/staying.js`): the more goes into one at once, the less each shot takes, and it softens again when you let up.
+
+- **How hard, by size** (`src/sim/parthold.js`): guns and peaks are small, fins, points and engines big; a great walker's and the prison barge's parts go by the same table.
+- **By sector:** none of it up to sector 3, in full from sector 6, and between them the shots it takes rise by even steps.
+- **Its hull** lets little through at once but keeps three seconds of what it does let through. So a weaker gun that hits now and then loses next to nothing, and a strong one's blows are held.
+- **A lost part** still takes its whole share of the hull with it.
+- **Seen:** a hit on a hardened part glows orange, more the harder it is.
+- **First hit to its end,** the mean of an average and a good hand in sectors 7, 8 and 10, 32 seeds each (`node tests/tools/roguecruiserfight.mjs --gear full|half --aim engines`), with the share of sectors won. "Alone" is a fight with it met alone at the edge (`--ways edge`):
+
+| Ship | Before | Now |
+|---|---|---|
+| Full, in raids | 12 to 16 s | 40 s, won 95% |
+| Full, alone | not measured | 42 s, won 93% |
+| Half upgraded, in raids | 113 s, won 43% | 140 s, won 41% |
+| Half upgraded, alone | 132 s, won 44% | 167 s, won 42% |

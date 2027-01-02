@@ -99,6 +99,9 @@ whole. Each tool's own header says more.
   [--back 0,1:energy,3:energy] [--guns pulse,rail] [--second seeker|penetrator|none]`, or `--held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good]`: how strong the rogues' cruiser is: the sectors it comes to beside the same without it
   (won, died, destroyed, escaped, lost, neither, and when), by how often it has got away and what it is plated against (`--back`), by your weapons, and by stage what it does to you: harm and attacks a minute, the share that land, the most one did, by attack (`--by`). For a change
   to its hull, its rests, its attacks, their choice or what it comes back with. Many seeds: `npm run remote -- roguecruiserfight`.
+  Both it and `rogueboss.mjs` take `--gear half|full`, a whole outfit of `tests/gearkit.js` (`full`: a fully upgraded gunship with a rail driver,
+  three missiles, a nova shield, flares and a drone, all of it used); `rogueboss.mjs` also hands that hang at one place by the boss and
+  shoot, dodging nothing (`--hands above,under,abeam,behind,ahead`, `--off 60,140` units off), and `--by`: what hurt you, by attack.
 - `node tests/tools/cruiserruns.mjs [--runs 500] [--sectors 12] [--sides compact,hegemony,bloom,none]`: how many runs in a hundred have met
   the rogues' cruiser by that sector, by who flies, where first, and how it came. 1,200 runs take about a minute. For a change to `SHEATH_*`,
   the raids' odds or what makes a sector an ordinary one.

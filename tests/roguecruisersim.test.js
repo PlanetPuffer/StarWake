@@ -127,7 +127,7 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   assert.equal(c.gone.size, 15);
   run(sim, 20);
   assert.ok(c.alive);
-  shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 1e6, 90);
+  for (let i = 0; c.alive && i < 400; i++) { shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 500, 90); run(sim, 0.25); } // (it hardens: no one shot ends it)
   assert.equal(c.alive, false);
   run(sim, DYING + 0.5);
   assert.ok(c.apart);
@@ -136,7 +136,7 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
 
 test('hull alone wins too: with nothing shot off it, it breaks up, and its parts go with it and pay as if shot off, 600 in all, and their bounty once', () => {
   const sim = sector(), c = called(sim), score = sim.score, bounty = sim.bounty;
-  for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90);
+  for (let i = 0; i < 1000 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90); // (its hull hardens: a shot every step or so, let through at its own pace)
   assert.equal(c.alive, false);
   assert.ok(c.parts.every((p) => !p.alive));
   assert.equal(c.parts.reduce((n, p) => n + POINTS[p.role], 0), 600);
@@ -149,7 +149,7 @@ test('hull alone wins too: with nothing shot off it, it breaks up, and its parts
 test('destroyed by you it counts as defeated, which unlocks its page; destroyed by a squadmate it does not, as a navy cruiser', () => {
   for (const [by, count] of [['player', 1], ['wing', undefined]]) {
     const sim = sector(), c = called(sim);
-    for (let i = 0; i < 400 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90, by);
+    for (let i = 0; i < 1000 && c.alive; i++) shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 60, 90, by);
     assert.equal(c.alive, false, by);
     assert.equal(sim.defeated.sheath, count, by);
   }
@@ -261,7 +261,7 @@ test('as it leaves its plates take off most of a shot while it is fresh, and not
     while (c.fly.state !== 'glide') run(sim, 1);
     tire(c.fly, fire);
     const before = c.struckHull(1);
-    wear(sim, c, LEAVES);
+    c.dmg.hull = LEAVES * c.dmg.hullMax; // (shot down to it, it would be under fire the longer the harder its hull)
     run(sim, 6);
     assert.ok(c.fly.leaving && c.fly.act === 0);
     return [before, c.struckHull(1)];
@@ -331,8 +331,9 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
       host.parts.push(part);
       return part;
     },
+    partHull(part, hull) { part.dmg.hull = part.dmg.hullMax = hull; },
   });
-  const c = its.stand({ palette: {} }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
+  const c = its.stand({ palette: {}, sector: 8 }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
   const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); stepLines(sim.lines, DT, io); states.add(c.fly.state); });
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)

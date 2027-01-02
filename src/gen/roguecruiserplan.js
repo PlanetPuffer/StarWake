@@ -195,8 +195,8 @@ export function noseClear(target, state = WHOLE) {
   if (-_t.z < Math.cos(LEANS)) return false;
   for (let j = 0; j < GUNS.length; j++) {
     if (gone.includes(GUNS[j].name)) continue;
-    const [c, d, r] = MUZZLE[GUNS[j].kind].body;
-    if (!past(_a, target, NOSE_BORE, onGun(j, c, act, AHEAD, _c), onGun(j, d, act, AHEAD, _d), r * GUNS[j].size)) return false;
+    const { body } = MUZZLE[GUNS[j].kind];
+    if (!past(_a, target, NOSE_BORE, onGun(j, body[0], act, AHEAD, _c), onGun(j, body[1], act, AHEAD, _d), body[2] * GUNS[j].size)) return false;
   }
   return true;
 }
