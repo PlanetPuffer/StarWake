@@ -1548,7 +1548,7 @@ export function createSim({
       const great = raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : [];
       const led = [cruiserDue, this.baseFight?.cruiserDue].filter(Boolean).map((design) => CRUISER_PLANS[design]?.side ?? 'bloom'); // (the Crescent has a plan of its own)
       const fleets = battleRival ? [ship.side, battleRival].filter((side) => CRUISER_OF[side]) : [];
-      const here = [...this.cruisers.filter((c) => !c.sat && !c.apart), ...this.enemies.filter((e) => isDestroyer(e.role))].map(({ side }) => side);
+      const here = [...[...this.cruisers, this.crescent].filter((c) => c && !c.sat && !c.apart), ...this.enemies.filter((e) => isDestroyer(e.role))].map(({ side }) => side);
       return [...great.map((side) => ({ side, lesser: false })), ...[...this.destroyersDue, ...led, ...fleets, ...(this.rogueCruiserDue ? ['rogue'] : []), ...here].map((side) => ({ side, lesser: true }))];
     },
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
@@ -6357,7 +6357,8 @@ export function createSim({
     const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
     const wreck = !hauls && bodily(ship) && !ship.stand && ship.role !== 'airfield' ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(wreck?.fall && { side: ship.side }), ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
+    const ends = ship === sim.boss && !wreck?.fall && ship.role !== 'greatgate'; // a boss gone at once, never falling apart after (a Swarm's last body, an Ironmaw)
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...((wreck?.fall || ends) && { side: ship.side }), ...(ends && { ends }), ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
     if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
@@ -6890,7 +6891,7 @@ const at = new Vector3(), turn = new Quaternion();
     });
     if (!boss.plan.breaks && boss.role !== 'greatgate') for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern; a warship's go off as it falls, and the Gate's as it opens
       const at = new Vector3(0, 0, z * boss.radius);
-      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
+      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role, splits: true });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
     if (boss.role === 'greatgate') sim.gateWreck = breakOpen(boss, gateIo);
@@ -6920,7 +6921,7 @@ const at = new Vector3(), turn = new Quaternion();
   function ironmawEnds(boss) {
     const from = gunPoint(boss, 0, new Vector3()), way = from.clone().sub(player.flight.position).normalize().addScaledVector(upOf(boss.flight.quaternion, _up), 0.8).normalize();
     emit({ type: 'beam', from, to: from.clone().addScaledVector(way, RAIL.reach), owner: 'enemy', heavy: true });
-    emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role });
+    emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role, splits: true });
   }
 
   /** What burns `ship` or presses on it this step, from the way `from`: it lands nowhere, a little at a time. */

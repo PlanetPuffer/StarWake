@@ -120,6 +120,7 @@ export const QUIET = Object.freeze({
   shutterFed: 'each step it is fuller is heard (shutterFills), and the shot as it is fired',
   airfieldLaunch: 'the fighter rolls out at a walk; its run down the strip is heard (airfieldRun)',
   shellLands: 'a tank\'s gun is heard as it fires, and a hit on a hull as any hit; the earth its shell throws is there to be seen',
+  capitalBreak: 'she comes apart as her death, heard from her loss (shipDies), reaches its blast',
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
   waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,

@@ -6,11 +6,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { createAudio } from '../src/audio/audio.js';
+import { bringsLoss, deathIn } from '../src/audio/deaths.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { RATE, filter, loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { FINDS, ORDER, USERS, deathsDue, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, deathOf, deathsDue, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
+import { FALLS } from '../src/sim/breakup.js';
+import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
+import { DYING } from '../src/gen/cruiserplan.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { SOLO } from '../src/sim/sectormix.js';
 import { SPLIT } from '../src/audio/baked/recipes.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
@@ -246,18 +254,30 @@ test('the game says itself what of a place a sector has, whoever made it', () =>
     assert.deepEqual(sectorSounds({ ...quiet, ...due }).sort(), [...sounds].sort());
 });
 
-test("a great ship's death is baked with its sector, as what she is of, whoever she flies for", () => {
-  const dies = (sim) => sectorSounds(sim).filter((name) => soundOf(name) === 'shipDies'), of = [];
+/** The great deaths heard in `sim` over `seconds`, or till it is `over`, everything hostile there shot down as often as it comes, or as `each` has it: what `deathIn` (audio/deaths.js) makes of its events. */
+function deathsHeard(sim, seconds, each = () => sim.killAllEnemies(), over = () => false) {
+  const heard = [];
+  for (let i = 0; i < seconds / DT && !over(); i++) {
+    if (i % 30 === 0) each(i * DT);
+    for (const ev of sim.drainEvents()) { const death = deathIn(ev, sim); if (death) heard.push({ ...death, role: ev.role ?? ev.design, at: i * DT }); }
+    sim.step(DT, controls(sim));
+  }
+  return heard;
+}
+test("every boss dies one great ship's death, baked with its sector, as what she is of, whoever she flies for", () => {
+  const of = [];
   for (const boss of Object.keys(BOSS_WEIGHT).filter((role) => role !== 'greatgate')) for (const territory of [null, { kind: 'rival', sides: ['hegemony'] }]) {
     const sim = inSector(boss, { territory });
     sim.spawnBoss(new Vector3(0, 0, -500), boss);
     sim.drainEvents();
-    sim.killAllEnemies();
-    const lost = sim.drainEvents().find((ev) => ev.type === 'explode' && ev.wreck?.fall);
-    if (lost) assert.deepEqual(dies(sim), [`shipDies.${madeOf(lost.side)}`], boss);
-    if (lost) of.push(madeOf(lost.side));
+    const heard = deathsHeard(sim, 4);
+    assert.deepEqual(heard.map((d) => d.role), [boss], 'one');
+    assert.equal(heard[0].split, ['ironmaw', 'droneswarm'].includes(boss) ? 0 : FALLS, `${boss}: as she is seen to go`);
+    assert.deepEqual(sectorSounds(sim).filter((name) => soundOf(name) === 'shipDies'), [`shipDies.${deathOf(heard[0].side, heard[0].lesser)}`], boss);
+    of.push(madeOf(heard[0].side));
   }
   assert.deepEqual([...new Set(of)].sort(), ['living', 'scrap', 'steel']);
+  const dies = (sim) => sectorSounds(sim).filter((name) => soundOf(name) === 'shipDies');
   for (const sim of [raidSector(), raidSector(3, 8, 'bloom'), battleSector()]) {
     const asked = dies(sim);
     for (let i = 0; i < 30 && !sim.capitals.length; i++) sim.step(DT, controls(sim));
@@ -266,19 +286,92 @@ test("a great ship's death is baked with its sector, as what she is of, whoever 
   }
 });
 
+/** An ordinary sector with no boss in `of`'s space (the rogues' is open space), as a run has it, with destroyers in its waves or none. */
+function ordinary(of, { destroyers = false } = {}) {
+  const side = of === 'compact' ? 'hegemony' : 'compact', territory = { kind: of === 'rogue' ? 'open' : 'rival', sides: [of] };
+  const { sector, ...rest } = sectorOptions({ ...createRun(4, [], 'wayfarer', side), sector: 8, boss: null, planet: false, twist: null, capital: null, battle: null, territory, mix: SOLO });
+  const sim = createSim({ ...rest, sector: { ...sector, destroyers }, ship: shipStats({ ...startingProgress(0), side }) });
+  sim.invincible = true;
+  return sim;
+}
+const behind = (c) => new Vector3(0, 0, 1).applyQuaternion(c.flight.quaternion);
+/** One shot of yours into `ship`, `out` from it. */
+const shot = (sim, ship, out, damage = 1e6) => sim.projectiles.spawn({ pos: ship.flight.position.clone().add(out), vel: out.clone().setLength(400).negate().add(ship.flight.velocity), damage, owner: 'player', life: 1, radius: 0.6 });
+/** A shot of yours that goes towards ending cruiser `c`: at a part it cannot do without, else at its hull. */
+function strike(sim, c) {
+  const part = c.vital?.find((p) => p.alive);
+  if (part) shot(sim, part, part.mount.up.clone().setLength(part.radius + 6));
+  else shot(sim, c, behind(c).multiplyScalar(130));
+}
+const LESSER = { split: DYING, lesser: true };
+
+test("a cruiser that leads a sector's last wave, a navy's or the Bloom's, dies once, with the sound her sector had baked from its start", () => {
+  for (const [of, design, kind] of [['hegemony', 'bombard', 'steel'], ['compact', 'vigil', 'steel'], ['bloom', 'crescent', 'living']]) {
+    const sim = ordinary(of), due = [`shipDies.${kind}.lesser`];
+    assert.deepEqual([sim.cruiserDue, deathsDue(sim)], [design, due]);
+    const heard = deathsHeard(sim, 240, () => { if (sim.waveCruiser?.alive) strike(sim, sim.waveCruiser); else sim.skipWave(); }, () => sim.waveCruiser?.apart);
+    assert.ok(sim.waveCruiser?.apart, design);
+    assert.deepEqual(heard.map(({ role, split, lesser, side }) => ({ role, split, lesser, as: `shipDies.${deathOf(side, lesser)}` })), [{ role: design, ...LESSER, as: due[0] }]);
+  }
+});
+
+test("the rogues' cruiser dies once where she is shot down, and not at all where she gets away", () => {
+  for (const away of [false, true]) {
+    const sim = ordinary('rogue');
+    assert.ok(sim.rogueCruiserDue);
+    assert.deepEqual(deathsDue(sim), ['shipDies.scrap.lesser']);
+    const ship = () => sim.cruisers.find((c) => c.design === 'sheath');
+    const heard = deathsHeard(sim, 240, () => {
+      const c = ship();
+      if (!c?.alive) return void sim.skipWave();
+      if (away) c.dmg.hull = Math.min(c.dmg.hull, 0.14 * c.dmg.hullMax); // she runs at this
+      if (!away || !c.fly.leaving) shot(sim, c, behind(c).multiplyScalar(130), away ? 1 : 1e6);
+      if (c.fly.leaving) sim.player.flight.position.copy(c.flight.position).addScaledVector(behind(c), 3000);
+    }, () => (away ? sim.rogueCruiserEnd && !ship() : ship()?.apart));
+    assert.ok(away ? sim.rogueCruiserEnd?.fled && !ship() : ship()?.apart);
+    assert.deepEqual(heard.map(({ role, split, lesser, side }) => ({ role, split, lesser, side })), away ? [] : [{ role: 'sheath', ...LESSER, side: 'rogue' }]);
+  }
+});
+
+test('each destroyer of an ordinary wave dies once, and her sector had the sound baked from its start', () => {
+  for (const of of ['hegemony', 'compact']) {
+    const sim = ordinary(of, { destroyers: true }), they = sim.waves.flat().filter((g) => isDestroyer(g.role));
+    assert.ok(they.length > 0 && deathsDue(sim).includes('shipDies.steel.lesser'));
+    const last = Math.max(...sim.waves.flatMap((groups, w) => (groups.some((g) => isDestroyer(g.role)) ? [w] : [])));
+    const heard = deathsHeard(sim, 240, undefined, () => sim.waveIndex > last || sim.waveCruiser).filter((d) => isDestroyer(d.role));
+    assert.equal(heard.length, they.reduce((n, g) => n + g.count, 0));
+    for (const { split, lesser, side } of heard) assert.deepEqual([split, lesser, side], [FALLS, true, of]);
+  }
+});
+
+test('the last duel has no death to hear: the Starwake is not killed', () => {
+  const sim = starwakeSim();
+  assert.deepEqual(deathsDue(sim), []);
+  assert.deepEqual(deathsHeard(sim, 40, (t) => { if (t > 5) sim.skipWave(); }), []);
+  assert.ok(sim.mission.won && sim.mission.beaten > 30, 'it is beaten, and its ending over');
+});
+
 test("a cruiser's and a destroyer's death is baked with its sector, or as it comes, and is the great ships' own a size smaller", () => {
   const lesser = (sim) => deathsDue(sim).filter((name) => name.endsWith('.lesser'));
+  const told = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents().some(bringsLoss); }; // the game hears of her, and makes her death ready
   const due = (more) => lesser(createSim({ seed: 3, sector: { number: 8, curve: 8, boss: null, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } }));
   assert.deepEqual(due({}), [], 'none in a sector with none');
   for (const [design, kind] of [['vigil', 'steel'], ['bombard', 'steel'], ['crescent', 'living']]) {
     const sim = inSector(null);
-    if (design === 'crescent') sim.cruisers.push({ design, side: 'bloom' }); // (it comes only with wrecks to take)
-    else sim.callCruiser(design, new Vector3(0, 0, -1));
+    sim.drainEvents();
+    if (design === 'crescent') sim.callCrescent(new Vector3(0, 0, -1)); else sim.callCruiser(design, new Vector3(0, 0, -1));
+    assert.ok(told(sim), design);
     assert.deepEqual(lesser(sim), [`shipDies.${kind}.lesser`], `${design}, once it is here`);
   }
   const rogue = inSector(null);
   rogue.callRogueCruiser(8);
+  assert.ok(told(rogue));
   assert.deepEqual(lesser(rogue), ['shipDies.scrap.lesser']);
+  const stray = inSector(null);
+  stray.spawnGroup('destroyerhegemony', new Vector3(0, 0, -900), 1, undefined, undefined, { side: 'hegemony' });
+  assert.ok(told(stray));
+  assert.deepEqual(lesser(stray), ['shipDies.steel.lesser']);
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /if \(bringsLoss\(ev\)\) audio\.also\(deathsDue\(sim\)\);/);
   assert.deepEqual(lesser(battleSector()), ['shipDies.steel.lesser'], 'both navies of a fleet battle, once');
   assert.ok(sectorSounds(battleSector()).includes('shipDies.steel.lesser'));
   for (const kind of ['steel', 'living', 'scrap']) {
@@ -318,8 +411,26 @@ test('the blasts a great ship splits in are silent only while her death is heard
   audio.shipDies(5, 'steel', { level: 1, near: 1, side: 0, of: 'death' });
   assert.ok(audio.sounding('death'));
   assert.ok(!audio.sounding('another'));
+  audio.cut('death', 0);
+  assert.ok(!audio.sounding('death'), 'cut, the blasts after are heard');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /ev\.splits && audio\.sounding\('death'\)/);
+  for (const boss of ['dreadnought', 'ovarch', 'ironmaw', 'droneswarm', 'destroyerhegemony']) { // so told only once she is lost, as her death reaches its split
+    const sim = inSector(isDestroyer(boss) ? null : boss), at = [];
+    let lost = Infinity;
+    if (isDestroyer(boss)) sim.spawnGroup(boss, new Vector3(0, 0, -900), 1, undefined, undefined, { side: 'hegemony' }); else sim.spawnBoss(new Vector3(0, 0, -500), boss);
+    sim.drainEvents();
+    for (let t = 0; t < 5; t += DT) {
+      if (Math.round(t / DT) % 30 === 0) sim.killAllEnemies();
+      for (const ev of sim.drainEvents()) {
+        const death = deathIn(ev, sim);
+        if (death) lost = t + death.split;
+        if (ev.splits) at.push(t - lost);
+      }
+      sim.step(DT, controls(sim));
+    }
+    assert.ok(at.length > 0 && at.every((off) => off > -0.1 && off < 3), `${boss}: ${at}`);
+  }
 });
 
 test('while both places of an attack on your base stand, what either can play is kept', () => {
