@@ -15,9 +15,9 @@ const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`, n
 const MID = V(0, 0, -2700), A = V(0.847, 0.377, -0.375).normalize(), B = V().crossVectors(A, V(0, 1, 0)).normalize(), C = V().crossVectors(B, A).normalize();
 /** Each world's radius, and half the gap between them. */
 const R = 4400, GAP = 1300, BLUE = MID.clone().addScaledVector(A, -R - GAP), RED = MID.clone().addScaledVector(A, R + GAP);
-const SUN = V(0.2, 0.68, 0.7).normalize();
+const SUN = V(0.16, 0.8, 0.58).normalize();
 /** The ring's own way through it: near the rope's, leant toward you, so that one sees through it. */
-const RING_UP = A.clone().add(V(0.05, 0.1, 0.34)).normalize(), RING_X = V().crossVectors(RING_UP, V(0, 0, 1)).normalize(), RING_Z = V().crossVectors(RING_X, RING_UP).normalize();
+const RING_UP = A.clone().add(V(0, 0.03, -0.14)).normalize(), RING_X = V().crossVectors(RING_UP, V(0, 0, 1)).normalize(), RING_Z = V().crossVectors(RING_X, RING_UP).normalize();
 const IVORY = 0xd9cdb4, PALE = 0xa99f8d, COPPER = 0x3f8577, GOLD = 0xc8912f, IRON = 0x2c323c, STEEL = 0x69727c, WARM = 0xffb964, COOL = 0x8fd4ff, RED_LAMP = 0xff4a22;
 
 // ---- light and air, the same for all: the sun, each world's shine on what faces it, and each world's shadow.
@@ -35,10 +35,10 @@ float far(vec3 d, vec3 pole) { return acos(clamp(dot(d, pole), -1.0, 1.0)); }
 vec3 wound(vec3 d, vec3 pole, float by) { float a = by * exp(-far(d, pole) / 0.24), s = sin(a), c = cos(a); return d * c + cross(pole, d) * s + pole * dot(pole, d) * (1.0 - c); }
 float arms(vec3 d, vec3 pole, float n) { float off = far(d, pole), turn = atan(dot(d, ${glsl(C)}), dot(d, ${glsl(B)})); return 0.5 + 0.5 * sin(n * turn + 6.0 * log(off + 0.03)); }
 vec3 towns(vec3 d, float where, float seed) {
-  float some = smoothstep(0.5, 0.62, many(d * 5.0 + seed)) * where, core = smoothstep(0.52, 0.7, many(d * 17.0 + seed)) * some; if (some < 0.01) return vec3(0.0);
+  float some = smoothstep(0.42, 0.56, many(d * 5.0 + seed)) * where, core = smoothstep(0.48, 0.64, many(d * 17.0 + seed)) * some; if (some < 0.01) return vec3(0.0);
   float web = smoothstep(0.022, 0.0, abs(many(d * 11.0 + seed + 4.0) - 0.5)) + smoothstep(0.03, 0.0, abs(many(d * 23.0 + seed + 9.0) - 0.5)) * 0.8;
   vec3 dots = stars(d, 130.0, 0.5, seed) + stars(d, 260.0, 0.6, seed + 3.0) * 0.8;
-  return vec3(1.0, 0.58, 0.24) * (some * 0.03 + core * 0.16 + web * some * (0.16 + 0.8 * core) + dot(dots, vec3(0.3)) * (some * 0.5 + core * 1.4));
+  return vec3(1.6, 0.9, 0.36) * (some * 0.03 + core * 0.16 + web * some * (0.16 + 0.8 * core) + dot(dots, vec3(0.3)) * (some * 0.5 + core * 1.4));
 }`;
 const WORLD = (ground, at, toOther, shine, air) => /* glsl */ `
 varying vec3 vAt, vFace;
@@ -54,10 +54,10 @@ void main() {
   vec3 c = ground(d, rough, glint, night), f = normalize(d + rough);
   float day = smoothstep(-0.06, 0.22, sun) * past(vAt, ${glsl(at.clone().addScaledVector(toOther, 2 * (R + GAP)))}), on = max(dot(f, uSunWay), 0.0) * day, near = max(dot(f, POLE), 0.0); near = near * near * ${shine};
   float gold = exp(-max(sun, 0.0) * 6.0); vec3 light = SUNLIGHT * 0.62 * mix(vec3(1.0), vec3(1.15, 0.62, 0.36), gold);
-  vec3 lit = c * (light * on * (1.0 - 0.72 * over) + ${shine === '1.0' ? 'RED_SHINE' : 'BLUE_SHINE * 1.5'} * near * 0.9 + vec3(0.006, 0.01, 0.02));
+  vec3 lit = c * (light * on * (1.0 - 0.72 * over) + ${shine === '1.0' ? 'RED_SHINE' : 'vec3(0.14, 0.15, 0.3)'} * near * 0.9 + vec3(0.006, 0.01, 0.02));
   float shape = clamp(0.72 + (cover - lee) * 2.4, 0.25, 1.5), low = max(sun + 0.08, 0.0);
-  vec3 top = CLOUDS * (light * min(low * 1.25, 1.0) * day * shape * 0.8 + ${shine === '1.0' ? 'RED_SHINE' : 'BLUE_SHINE * 1.5'} * near * 0.8 * (0.6 + 0.4 * cover) + vec3(0.006, 0.01, 0.02));
-  float dark = smoothstep(0.1, -0.1, sun), edge = max(dot(d, to), 0.0), thick = 1.0 - exp(-0.13 / (edge + 0.07));
+  vec3 top = CLOUDS * (light * min(low * 1.25, 1.0) * day * shape * 0.8 + ${shine === '1.0' ? 'RED_SHINE' : 'vec3(0.14, 0.15, 0.3)'} * near * 0.8 * (0.6 + 0.4 * cover) + vec3(0.006, 0.01, 0.02));
+  float dark = smoothstep(0.12, -0.04, sun), edge = max(dot(d, to), 0.0), thick = 1.0 - exp(-0.13 / (edge + 0.07));
   lit += glint * on * (1.0 - cover) + night * dark * (1.0 - 0.85 * cover) * (1.0 - 0.6 * near);
   lit = mix(lit, top, cover * 0.96);
   lit = lit * (1.0 - 0.75 * thick) + ${air} * thick * (1.25 * day * (0.25 + max(sun, 0.0)) + 0.1 * near);
@@ -66,20 +66,20 @@ void main() {
 }`;
 const BLUE_GROUND = /* glsl */ `
 const vec3 CLOUDS = vec3(0.93, 0.95, 1.0);
-float high(vec3 d) { float off = far(d, POLE); return many(d * 1.3 + 4.2) * 0.8 + 0.2 * many(d * 4.3 + 1.0) - 0.16 * exp(-off * off / 0.05); }
+float high(vec3 d) { float off = far(d, POLE); return many(d * 1.3 + 4.2) * 0.8 + 0.2 * many(d * 5.3 + 1.0) - 0.16 * exp(-off * off / 0.05); }
 float cloud(vec3 d) {
   float off = far(d, POLE), eye = smoothstep(0.034, 0.06, off), near = exp(-off * off / 0.16); vec3 q = wound(d, POLE, 2.6); float warp = many(q * 1.5 + 8.0);
-  float c = many(vec3(q.x, q.y * 1.7, q.z) * 4.2 + warp * 2.6) * 0.62 + 0.38 * many(q * 13.0 + warp * 4.0) + near * (arms(d, POLE, 2.0) - 0.5) * 0.17;
+  float c = many(vec3(q.x, q.y * 1.7, q.z) * 4.2 + warp * 2.6) * 0.58 + 0.3 * many(q * 13.0 + warp * 4.0) + 0.16 * many(q * 46.0 + warp * 9.0) - 0.02 + near * (arms(d, POLE, 2.0) - 0.5) * 0.17;
   return smoothstep(0.465, 0.62, c) * eye;
 }
 vec3 ground(vec3 d, out vec3 rough, out vec3 glint, out vec3 night) {
-  float h = high(d), e = 0.004, land = smoothstep(0.455, 0.461, h), up = smoothstep(0.47, 0.6, h), wet = many(d * 3.1 + 17.0), pole = smoothstep(0.72, 0.86, abs(dot(d, normalize(vec3(-0.5, 0.2, 0.85)))) + 0.2 * (wet - 0.5));
+  float h = high(d), e = 0.004, land = smoothstep(0.435, 0.441, h), up = smoothstep(0.45, 0.58, h), wet = many(d * 3.1 + 17.0), pole = smoothstep(0.72, 0.86, abs(dot(d, normalize(vec3(-0.5, 0.2, 0.85)))) + 0.2 * (wet - 0.5));
   vec3 slope = vec3(high(d + vec3(e, 0.0, 0.0)), high(d + vec3(0.0, e, 0.0)), high(d + vec3(0.0, 0.0, e))) - h; rough = -slope * land * 26.0;
-  vec3 sea = mix(vec3(0.006, 0.05, 0.13), vec3(0.03, 0.3, 0.36), smoothstep(0.4, 0.46, h)); sea *= 0.85 + 0.3 * many(d * 30.0);
-  vec3 soil = mix(mix(vec3(0.045, 0.17, 0.03), vec3(0.34, 0.27, 0.12), smoothstep(0.46, 0.58, wet)), vec3(0.34, 0.31, 0.28), up * up); soil *= 0.7 + 0.6 * many(d * 19.0 + 2.0);
+  vec3 sea = mix(vec3(0.006, 0.05, 0.13), vec3(0.03, 0.3, 0.36), smoothstep(0.38, 0.44, h)); sea *= 0.85 + 0.3 * many(d * 30.0);
+  vec3 soil = mix(mix(vec3(0.045, 0.17, 0.03), vec3(0.34, 0.27, 0.12), smoothstep(0.52, 0.64, wet)), vec3(0.34, 0.31, 0.28), up * up); soil *= 0.7 + 0.6 * many(d * 19.0 + 2.0);
   vec3 c = mix(mix(sea, soil, land), vec3(0.8, 0.86, 0.92), pole * (0.5 + 0.5 * land));
   vec3 to = normalize(cameraPosition - vAt), wave = normalize(d + 0.05 * (vec3(n3(d * 900.0), n3(d * 900.0 + 7.0), n3(d * 900.0 + 13.0)) - 0.5)); float half_ = max(dot(wave, normalize(to + uSunWay)), 0.0);
-  glint = vec3(1.0, 0.86, 0.62) * (1.0 - land) * (pow(half_, 420.0) * 1.1 + pow(half_, 40.0) * 0.22);
+  glint = vec3(1.0, 0.86, 0.62) * (1.0 - land) * (pow(max(half_, 0.0), 420.0) * 1.1 + pow(max(half_, 0.0), 40.0) * 0.22);
   night = towns(d, land * smoothstep(0.58, 0.5, h) * (1.0 - pole), 3.0);
   return c;
 }`;
@@ -88,14 +88,14 @@ const vec3 CLOUDS = vec3(0.98, 0.83, 0.66);
 float high(vec3 d) { float n = many(d * 2.2 + 31.0), a = 1.0 - abs(2.0 * many(d * 3.7 + 5.0) - 1.0), b = 1.0 - abs(2.0 * many(d * 8.1 + 12.0) - 1.0); return n * 0.55 + 0.3 * a * a + 0.15 * b * b; }
 float cloud(vec3 d) {
   float off = far(d, POLE), eye = smoothstep(0.02, 0.05, off), near = exp(-off * off / 0.14); vec3 q = wound(d, POLE, -2.6), axis = normalize(vec3(-0.35, 0.9, 0.2)); float lat = dot(q, axis), warp = many(q * 1.3 + 3.0);
-  float c = many(vec3(q.x * 1.2, lat * 5.5, q.z * 1.2) + warp * 1.3) * 0.7 + 0.3 * many(q * 7.0 + warp * 2.0) + near * (arms(d, POLE, -2.0) - 0.4) * 0.22;
-  return smoothstep(0.545, 0.7, c) * 0.92 * eye;
+  float c = fbm(vec3(q.x * 0.7, lat * 5.0, q.z * 0.7) + warp * 1.1) * 0.8 + 0.2 * many(q * 5.0 + vec3(0.0, lat * 9.0, 0.0) + warp * 2.0) + near * (arms(d, POLE, -2.0) - 0.4) * 0.22;
+  return smoothstep(0.535, 0.72, c) * 0.9 * eye;
 }
 vec3 ground(vec3 d, out vec3 rough, out vec3 glint, out vec3 night) {
   float h = high(d), e = 0.004; vec3 axis = normalize(vec3(-0.35, 0.9, 0.2)); rough = -(vec3(high(d + vec3(e, 0.0, 0.0)), high(d + vec3(0.0, e, 0.0)), high(d + vec3(0.0, 0.0, e))) - h) * 17.0;
-  float warp = many(d * 1.9 + 21.0), belt = 0.5 + 0.13 * sin(dot(d, axis) * 11.0 + warp * 13.0) + 1.0 * (fbm(d * 2.3 + 50.0 + warp) - 0.5) + 0.22 * (many(d * 9.0 + 9.0) - 0.5), low = smoothstep(0.56, 0.44, h), vein = smoothstep(0.03, 0.0, abs(many(d * 4.3 + 77.0) - 0.5));
-  vec3 c = mix(vec3(0.36, 0.11, 0.04), vec3(0.55, 0.24, 0.09), smoothstep(0.4, 0.58, belt)); c = mix(c, vec3(0.72, 0.5, 0.31), smoothstep(0.6, 0.74, belt)); c = mix(c, vec3(0.13, 0.06, 0.17), smoothstep(0.42, 0.32, belt) * 0.9);
-  c = mix(c, vec3(0.1, 0.045, 0.13), low * 0.35) * (0.6 + 0.8 * many(d * 21.0 + 3.0)) * (1.0 - 0.45 * vein);
+  float warp = many(d * 1.9 + 21.0), belt = 0.5 + 0.17 * sin(dot(d, axis) * 15.0 + warp * 7.0) + 0.5 * (fbm(d * 1.7 + 50.0 + warp) - 0.5) + 0.3 * (many(vec3(d.x * 3.0, dot(d, axis) * 26.0, d.z * 3.0) + warp) - 0.5), low = smoothstep(0.56, 0.44, h), vein = smoothstep(0.03, 0.0, abs(many(d * 4.3 + 77.0) - 0.5));
+  vec3 c = mix(vec3(0.5, 0.11, 0.03), vec3(0.74, 0.27, 0.08), smoothstep(0.4, 0.58, belt)); c = mix(c, vec3(0.95, 0.64, 0.4), smoothstep(0.58, 0.7, belt)); c = mix(c, vec3(0.2, 0.07, 0.24), smoothstep(0.42, 0.33, belt) * 0.9);
+  c = mix(c, vec3(0.2, 0.07, 0.24), low * 0.3) * (0.8 + 0.4 * many(d * 21.0 + 3.0)) * (1.0 - 0.25 * vein);
   glint = vec3(0.0); night = towns(d, smoothstep(0.62, 0.5, h), 40.0) * vec3(1.0, 0.95, 1.1);
   return c;
 }`;
@@ -133,17 +133,17 @@ const vec3 MID = ${glsl(MID)}, ACROSS = ${glsl(B)}, UPON = ${glsl(C)};
 const float WIDE = 1250.0;
 /** x: how deep within the rope's strands (0 none, 1 their middle), y: how high between the grounds. */
 vec2 rope(vec3 p, out vec3 q) {
-  vec3 h = p - MID; float l = dot(h, ALONG), x = dot(h, ACROSS), y = dot(h, UPON), r = length(vec2(x, y)), a = max(length(p - BLUE_AT) - ${num(R)}, 0.0), b = max(length(p - RED_AT) - ${num(R)}, 0.0), up = a / (a + b + 1.0), e = abs(2.0 * up - 1.0), wide = 180.0 + 130.0 * e * e + 820.0 * pow(e, 9.0);
+  vec3 h = p - MID; float l = dot(h, ALONG), x = dot(h, ACROSS), y = dot(h, UPON), r = length(vec2(x, y)), a = max(length(p - BLUE_AT) - ${num(R)}, 0.0), b = max(length(p - RED_AT) - ${num(R)}, 0.0), up = a / (a + b + 1.0), e = abs(2.0 * up - 1.0), wide = 180.0 + 130.0 * e * e + 820.0 * pow(max(e, 0.0), 9.0);
   float turn = l * 0.0042 + 1.5 * log(r / wide + 0.25) * smoothstep(0.55, 1.0, e) * sign(l) - uTime * 0.03, s = sin(turn), c = cos(turn); vec2 m = vec2(x * c - y * s, x * s + y * c) / wide; q = vec3(m * 2.2, l / 260.0);
   float loose = smoothstep(0.55, 0.78, 1.0 - up), in_ = -9.0, off = length(m), sheet = 1.0 - abs(off - 0.95) / 0.5 + 0.42 * sin(atan(m.y, m.x) * 2.0) - 0.3;
   for (int i = 0; i < 3; i++) { float t = float(i) * 2.0944; in_ = max(in_, 1.0 - length(m - 0.5 * vec2(cos(t), sin(t))) / 0.56); }
   in_ = max(mix(max(in_, 1.0 - off / 0.55), sheet, loose), 1.1 * exp(-up * 30.0) - off * 0.35);
-  return vec2(in_, up);
+  return vec2(in_ - 1.6 * smoothstep(WIDE * 0.55, WIDE * 0.97, r + 260.0 * (fbm(p / 420.0) - 0.5)), up);
 }
 float dense(vec3 p, float fine, out float up) {
   vec3 q; vec2 k = rope(p, q); up = k.y; if (k.x < -0.55) return 0.0;
   float n = fbm(vec3(q.xy * 1.15, q.z * 0.9 + uTime * 0.03)); if (fine > 0.5) n = n * 0.62 + 0.26 * fbm(vec3(q.xy * 3.3, q.z * 2.2) + 5.0) + 0.2 * fbm(p / 42.0) - 0.04 + 0.1 * (fbm(p / 13.0) - 0.5);
-  return smoothstep(0.0, 0.42, k.x * 0.8 + (n - 0.5) * 2.1 - 0.02) * smoothstep(0.0, 0.012, up) * smoothstep(1.0, 0.988, up);
+  return smoothstep(0.0, 0.42, k.x * 0.8 + (n - 0.5) * 2.9 - 0.06) * smoothstep(0.0, 0.012, up) * smoothstep(1.0, 0.988, up);
 }
 void main() {
   vec4 a = uBack * vec4(vUv * 2.0 - 1.0, 1.0, 1.0), b = uBack * vec4(vUv * 2.0 - 1.0, texture2D(uSeen, vUv).r * 2.0 - 1.0, 1.0);
@@ -154,10 +154,10 @@ void main() {
     float s = sqrt(disc), from = max((-bb - s) / aa, 0.0), till = min((-bb + s) / aa, end), m = (till - from) / 110.0;
     if (till > from) for (int i = 0; i < 110; i++) {
       if (through < 0.01) break; float t = from + (float(i) + grain) * m, up; vec3 p = uEye + d * t; float k = dense(p, 1.0, up); if (k < 0.004) continue;
-      float u1, u2, u3, s1 = dense(p + uSunWay * 38.0, 1.0, u1), s2 = dense(p + uSunWay * 95.0, 0.0, u2), s3 = dense(p + uSunWay * 190.0, 0.0, u3), sun = exp(-(s1 * 1.5 + s2 * 1.5 + s3 * 1.1)) * past(p, BLUE_AT);
-      vec3 own = mix(mix(vec3(0.8, 0.9, 1.0), vec3(1.0, 0.95, 0.9), smoothstep(0.2, 0.55, up)), vec3(0.95, 0.64, 0.42), smoothstep(0.5, 0.95, up));
-      vec3 lit = own * (vec3(1.0, 0.9, 0.76) * sun * (1.0 - 0.5 * exp(-k * 3.0)) + vec3(0.06, 0.15, 0.26) * (1.1 - up) + vec3(0.3, 0.13, 0.07) * (0.15 + up) + vec3(0.02, 0.03, 0.05));
-      for (int j = 0; j < 4; j++) { vec3 g = p - uFlash[j].xyz; lit += vec3(0.5, 0.66, 1.0) * uFlash[j].w * (exp(-dot(g, g) / 30000.0) + 3.0 * exp(-dot(g, g) / 2800.0)); }
+      float u1, u2, u3, s1 = dense(p + uSunWay * 38.0, 1.0, u1), s2 = dense(p + uSunWay * 95.0, 0.0, u2), s3 = dense(p + uSunWay * 190.0, 0.0, u3), sun = exp(-(s1 * 2.2 + s2 * 2.0 + s3 * 1.4)) * past(p, BLUE_AT);
+      vec3 own = mix(mix(vec3(0.7, 0.9, 1.0), vec3(1.0, 0.95, 0.9), smoothstep(0.2, 0.55, up)), vec3(0.95, 0.64, 0.42), smoothstep(0.5, 0.95, up));
+      vec3 lit = own * (vec3(1.15, 1.0, 0.82) * sun * (1.0 - 0.5 * exp(-k * 3.0)) + vec3(0.04, 0.12, 0.24) * (1.1 - up) + vec3(0.24, 0.08, 0.06) * (0.1 + up) + vec3(0.02, 0.03, 0.05));
+      for (int j = 0; j < 4; j++) { vec3 g = p - uFlash[j].xyz; lit += vec3(0.16, 0.34, 1.0) * uFlash[j].w * (0.5 * exp(-dot(g, g) / 36000.0) + 0.9 * exp(-dot(g, g) / 3500.0)) * (1.25 - k); }
       float gone = 1.0 - exp(-k * m * 0.016); c += through * gone * lit; through *= 1.0 - gone;
     }
   }
