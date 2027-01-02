@@ -7,6 +7,9 @@ import { createProps } from '../src/gen/props.js';
 import { GEYSER } from '../src/sim/hazards.js';
 import { CORNERS, alive, allFreed, drawnAt, free, landed, places, readsLittle, ring, soundBody } from './lifekit.js';
 import { CUPS } from '../src/render/planetlife/cups.js';
+import { roomOf, worksOf } from '../src/gen/places/foundry.js';
+import { planLava } from '../src/gen/places/lava.js';
+import { createSim } from '../src/sim/world.js';
 import { FOUNTAINS, PLATED, boiling } from '../src/render/planetlife/lavalake.js';
 import { AIRSHIP, LINER, ROUNDS, along, lengthOf } from '../src/gen/citytraffic.js';
 import { createCityLiners } from '../src/render/cityliners.js';
@@ -69,6 +72,16 @@ test('a fountain is in a lake, all that it throws falls back into it, and it is 
     assert.ok(on / 3000 > 0.25 && on / 3000 < 0.6, `${on / 3000} of the time`);
   }
   assert.ok(seen > 12, `${seen} fountains`);
+});
+
+test('a fountain in a caldera’s lake keeps all that it throws clear of the foundry over it', () => {
+  for (const seed of [1, 5, 12]) {
+    const country = planLava(seed), room = roomOf(country.works), solid = worksOf(country)[0].spheres;
+    const a = alive(createSim({ seed, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 }, environment: 'belt', surface: { biome: 'lava', country } }));
+    const { fountains } = places(a, ['fountains'], [[room.x, room.z], ...ring(room.x, room.z, room.r, 8)]);
+    assert.ok(fountains.some((f) => Math.hypot(f.x - room.x, f.z - room.z) < room.r), `seed ${seed}: none in the lake`);
+    for (const f of fountains) for (const { pos: [x, y, z], radius } of solid) if (y - radius < f.y + f.high && y + radius > f.y) assert.ok(Math.hypot(x - f.x, z - f.z) > radius + thrown(f), `seed ${seed}: ${f.x | 0},${f.z | 0} throws at the foundry`);
+  }
 });
 
 /** Laps round the planet, `each()` after every frame. */
