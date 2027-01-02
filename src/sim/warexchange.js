@@ -54,8 +54,7 @@ export function createExchanges({ armies, rng, now }) {
     let first = false;
     for (const a of armies) for (const s of a.squads) {
       const aim = s.exchange || s.rests > 0 ? null : aimOf(s);
-      if (!aim) { s.since = null; continue; }
-      s.since ??= now();
+      if (!aim) continue;
       if (now() - s.since > HOLDS) held.push(s);
       if (list.some((x) => Math.abs(x.across - s.across) < APART)) continue;
       const hit = a === armies[0] && now() - (aim.spottedAt ?? -Infinity) < SPOTTED;
@@ -90,7 +89,12 @@ export function createExchanges({ armies, rng, now }) {
     },
     step(dt) {
       if (now() > till) { till = now() + rng.range(...TILL); most = rng.pick(AT_ONCE); }
-      for (const a of armies) for (const s of a.squads) if (!s.exchange) s.rests -= dt;
+      for (const a of armies) for (const s of a.squads) {
+        if (s.exchange) continue;
+        s.rests -= dt;
+        if (s.rests > 0 || !aimOf(s)) s.since = null; // how long it has had someone to shoot at, whether or not another exchange may open now
+        else s.since ??= now();
+      }
       for (let i = list.length - 1; i >= 0; i--) {
         const x = list[i];
         x.left -= dt;

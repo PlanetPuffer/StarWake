@@ -7,9 +7,9 @@ const aim = () => ({ alive: true, ai: {} });
 const squadAt = (across, e = aim()) => ({ across, rests: 0, exchange: null, all: [{ kind: 'tank', ship: { alive: true }, aim: { e }, wait: 0, gap: 0 }] });
 
 /** Three squads too near each other for two exchanges at once, and a chance that always takes the first of those that can: who opened, and when. */
-function openings(seconds, squads = [squadAt(0), squadAt(10), squadAt(20)], spot = () => {}) {
+function openings(seconds, squads = [squadAt(0), squadAt(10), squadAt(20)], spot = () => {}, pick = (list) => list[0]) {
   let t = 0;
-  const rng = { range: (a) => a, pick: (list) => list[0] };
+  const rng = { range: (a) => a, pick };
   const exchanges = createExchanges({ armies: [{ squads }, { squads: [] }], rng, now: () => t }), opened = [], seen = new Set();
   for (; t < seconds; t += 0.1) {
     spot(t);
@@ -46,4 +46,11 @@ test('a squad kept out by those on both sides of it in turn holds its place once
     else squads[1].rests = 1;
   }), middle = opened.find((o) => o.squad === 2);
   assert.ok(middle && middle.at < 25, `the middle one first opened at ${middle?.at.toFixed(1)} s`);
+});
+
+test('the wait is counted while as many exchanges are on as there may be', () => {
+  const squads = [squadAt(0), squadAt(300)];
+  squads[1].rests = 3; // (ready while the first one's exchange is the only one there may be)
+  openings(5, squads, undefined, (list) => (typeof list[0] === 'number' ? Math.min(...list) : list[0]));
+  assert.ok(Math.abs(squads[1].since - 3) < 0.2, `counted from ${squads[1].since}`);
 });
