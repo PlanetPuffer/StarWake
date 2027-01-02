@@ -3,7 +3,7 @@
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
-//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--fight synth-fight] [--page 3] [--balance]
+//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--fight synth-fight] [--page 3] [--balance] [--samples]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence, its three largest falls in half a second,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
@@ -12,11 +12,12 @@
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
+// --samples: what was recorded beside it, uncompressed (`.raw`, 16 bits, two channels, 44100 a second). `places`: the star map, hyperspace, run over and every join between them and the fights, from the real game.
 // --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --fight: this style in every ordinary fight. --page: the page's own chance from this number, so another bag of the fights' styles. --balance: no file, but the same flight recorded five times over,
 // whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightturns` (two fights, calm between) and `fightboss` (a fight, and its boss arriving) too; `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome, seededRandomSource } from '../../scripts/shot-lib.mjs';
@@ -31,7 +32,7 @@ import { pageScript } from './soundpage.mjs';
 import { SCENES, builtPage, launch, onlyPiece, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
-for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
+for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' || args[i] === '--samples' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
@@ -138,6 +139,57 @@ const FIGHTS = {
       [192, "told.push('192 s paused'); sw.flies = sw.advance; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' })); if (sw.mode !== 'paused') throw new Error('not paused: ' + sw.mode); sw.advance = () => {};"],
       [198, "told.push('198 s back'); sw.advance = sw.flies; document.querySelector('#btn-resume').click(); sw.loop.setPaused(true);"],
     ].sort(([a], [b]) => a - b),
+  },
+  places: { // the music round the fights, and every join between: calm flight, a gate flown through, the star map, its jump, calm, the next gate, map and jump, a wave met for real by the same hand, your end by their fire, the run over and its summary, the hangar, silent once the run over has sunk (`rests`: the last seconds, where a silence is no fault). Led by where the game is, not by the clock; the game's own loop runs, and what loads and waits keeps the page's own time
+    seconds: 106, rests: 6, real: true,
+    set: `${SECTOR(6, 'deadShip: false, territory: { kind: \"open\", sides: [\"rogue\"] }')} globalThis.told = [];
+      const stage = { at: 0, since: 0 }, CALM = [10, 7], MAP = 8, KEPT = 18, OVER = 15; // s: of calm flight before each gate opens, at the map, of the fight before you can fall, and of the run over
+      const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), on = () => { stage.at++; stage.since = sw.heardAt; };
+      const share = () => { const { shield, shieldMax, hull, hullMax } = sw.sim.player.dmg; return 'shield ' + Math.round(shield) + ' of ' + Math.round(shieldMax) + ', hull ' + Math.round(hull) + ' of ' + Math.round(hullMax); };
+      let mode = null, struck = 0, left = Infinity; // (your shield's points: they wear down, they do not come back)
+      sw.lead = () => {
+        const { sim } = sw, me = sim.player, lasted = sw.heardAt - stage.since, leg = Math.floor(stage.at / 4), step = stage.at % 4;
+        if (sw.mode !== mode) say((mode = sw.mode) + (mode === 'playing' ? ', sector ' + sw.run.sector : ''));
+        if (stage.at < 8) {
+          if (step < 2 && sw.mode === 'playing') { // no wave here, and no harm
+            sim.invincible = true;
+            if (sim.phase === 'wave') throw new Error('a wave where it is to be calm');
+            if (sim.phase !== 'gate') sim.phaseTimer = 3;
+          }
+          if (step === 0 && lasted >= CALM[leg]) { // the sector is clear: its gate, ahead of you
+            const f = me.flight, normal = f.position.clone().set(0, 0, 1).applyQuaternion(f.quaternion);
+            sim.gate = { pos: f.position.clone().addScaledVector(normal, -320), normal, radius: 40, hole: false, lit: false, given: 0 };
+            sim.phase = 'gate';
+            sw.audio.gateChime();
+            say('the gate opens');
+            on();
+          } else if (step === 1 && sw.mode === 'route') { // as you pass it: one card more, to an ordinary sector, and no jump trap on the way
+            sw.warpToRoute([{ index: 9, sectorSeed: 14 - leg, environment: 'belt', planet: false, biome: null, boss: null, twist: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }]);
+            sw.run.lastTrap = sw.run.sector;
+            on();
+          } else if (step === 2 && lasted >= MAP) {
+            const cards = document.querySelectorAll('.route-dest:not([data-base])');
+            cards[cards.length - 1].click();
+            say('the card picked');
+            on();
+          } else if (step === 3 && sw.mode === 'playing') on();
+        } else if (stage.at === 8) {
+          if (sim.enemies.some((e) => e.alive && !e.friendly)) { say('enemies are there'); me.dmg.hull = 0.35 * me.dmg.hullMax; on(); } // you come to it hurt
+        } else if (stage.at === 9) {
+          const d = me.dmg, now = Math.floor(sw.heardAt / 2);
+          if (me.alive && now !== struck) { struck = now; say(share()); }
+          left = d.shield = Math.min(d.shield, left);
+          if (me.alive && lasted < KEPT) d.hull = Math.max(d.hull, 0.35 * d.hullMax);
+          if (!me.alive) { say('you fall'); on(); }
+        } else if (stage.at === 10) {
+          if (sw.mode === 'summary') on();
+        } else if (stage.at === 11 && lasted >= OVER) {
+          document.querySelector('#btn-continue').click();
+          say('Continue pressed');
+          on();
+        }
+      };`,
+    cues: Array.from({ length: 106 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]),
   },
   battlemusic: {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],
@@ -257,7 +309,7 @@ const FIGHTS = {
 for (const [name, { seconds }] of Object.entries(FIGHTS)) if (opt.film && !seconds && opt.scenes.split(',').includes(name)) throw new Error(`${name} is no show: --film is for ${Object.keys(FIGHTS).filter((n) => FIGHTS[n].seconds)}`);
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, film, gain, mute }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, real, film, gain, mute }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -401,6 +453,10 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, aim, new V(0, 1, 0))), (aim === rammer ? 2.6 : 1.6) * dt);
       controls.throttle = 0; // its command drones fall by the cues, not by your gun
       controls.fire = !swarm.done && !swarm.launch && !leads && ahead.angleTo(aim.clone().sub(at)) < 0.12 && (aim === rammer || sw.sim.time % 4 < 2.2);
+    } else if (real && sw.sim.gate) { // through it
+      const { pos } = sw.sim.gate;
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, pos, new V(0, 1, 0).applyQuaternion(me.quaternion))), 2.2 * dt);
+      controls.throttle = 1;
     } else if (on) {
       if (best < 35) away = on === boss ? 2.5 : 1.2;
       away -= dt;
@@ -449,12 +505,33 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   const seenFromUnder = () => seenFrom(onBoss(55, -215, -105), onBoss(0, -95, 40), 50);
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
   const played = []; // `[second, the sim's phase, the music heard]`, each time it changed
+  // `real`: never ahead of the page's own clock, so what loads is there no later than for a player, and its timers run by what has been recorded.
+  const { setTimeout: wait, clearTimeout: forget } = window, began = performance.now(), timers = new Map();
+  let clock = 0, made = 0; // (ids under 0: none of the page's own)
+  if (real) {
+    window.setTimeout = (fn, ms = 0, ...a) => { timers.set(--made, { at: clock + ms / 1000, go: () => fn(...a) }); return made; };
+    window.clearTimeout = (id) => { if (!timers.delete(id)) forget(id); };
+  }
+  let drawn = []; // what the page does at its next refresh: its own loop
+  if (real) {
+    window.requestAnimationFrame = (fn) => { drawn.push({ id: --made, fn }); return made; };
+    window.cancelAnimationFrame = (id) => { drawn = drawn.filter((d) => d.id !== id); };
+    sw.loop.setPaused(false);
+  }
+  const keepTime = async (t) => {
+    clock = t;
+    const ahead = t * 1000 - (performance.now() - began);
+    if (ahead > 4) await new Promise((go) => wait(go, ahead));
+    for (const [id, { at, go }] of timers) if (at <= t) { timers.delete(id); go(); }
+  };
   const frame = async (n) => {
+    if (real) await keepTime(n / 60);
     while (due.length && due[0][0] <= n) {
       const side = (own) => sw.sim.capitals.find((c) => c.battle && (c.side === sw.sim.ship.side) === own);
       due.shift()[1](sw, strike, sw.sim.boss, side(true), side(false));
     }
-    sw.advance(1 / 60);
+    if (real) for (const { fn } of drawn.splice(0)) fn(began + n * 1000 / 60);
+    else sw.advance(1 / 60);
     const level = sw.audio.fightLevel?.() ?? -1, stands = [sw.sim.phase, sw.audio.music() + (level < 0 ? '' : ` at level ${level}`)], before = played.at(-1);
     if (stands.some((x, i) => x !== before?.[i + 1])) played.push([n / 60, ...stands]);
     if (opens || captions) wordsDue(n / 60);
@@ -465,6 +542,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   const pcm = await __sound.render(seconds, frame, gain);
+  if (real) told.push(`${seconds} s recorded in ${Math.round((performance.now() - began) / 1000)} s`);
   return { pcm, asked, played, told: globalThis.told };
 }
 
@@ -544,8 +622,9 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       const made = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', `${RECORDED}`, '-ac', '2', '-i', '-', ...(reel ? ['-r', `${FILM_RATE}`, '-i', picture, '-c:v', 'copy', '-movflags', '+faststart'] : []), ...(show.fade ? ['-af', `afade=t=out:st=${seconds - show.fade}:d=${show.fade}`] : []), '-c:a', 'aac', '-b:a', '192k', to], { input: Buffer.from(pcm, 'base64') });
       if (made.status !== 0) throw new Error(`ffmpeg: ${made.stderr ?? made.error}`);
       if (reel) rmSync(picture);
+      if (opt.samples) writeFileSync(`${to}.raw`, Buffer.from(pcm, 'base64'));
       const heard = spawnSync('ffmpeg', ['-i', to, '-af', 'silencedetect=n=-60dB:d=0.2,volumedetect,ebur128=framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
-      const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_duration: (\S+)/g)].map((m) => Number(m[1])));
+      const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_start: (\S+)[^]*?silence_duration: (\S+)/g)].filter((m) => Number(m[1]) < (show.seconds ?? Infinity) - (show.rests ?? 0)).map((m) => Number(m[2])));
       const both = samples(pcm), ear = (n) => Float32Array.from({ length: both.length / 2 }, (_, i) => both[2 * i + n] / 32768), loudnesses = halves({ left: ear(0), right: ear(1), rate: RATE }, seconds - (show.fade ?? 0)), falls = [];
       for (const fall of loudnesses.map((v, i) => ({ at: i / 10, dB: (loudnesses[i - 5] ?? v) - v })).sort((a, b) => b.dB - a.dB)) if (falls.length < 3 && falls.every(({ at }) => Math.abs(at - fall.at) > 1)) falls.push(fall);
       const wrong = peak >= -0.1 || gap >= 1 || faults.size > 0;
