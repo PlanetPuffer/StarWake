@@ -1,5 +1,5 @@
 // What the prison barge throws, torn plate, girder ends and cut hull skin, out of her scrap guns (sim/bargefight.js) and out of the ports about her hull
-// (sim/bargeflak.js); and those ports as they heat, a fire at the bottom of each one's throat, a thread of smoke off each, with sparks and dark smoke as it throws. Every piece is where
+// (sim/bargeflak.js); and those ports as they heat, a fire at the bottom of each one's throat, dark smoke off each, with sparks and dark smoke as it throws. Every piece is where
 // the sim has it. Four draw calls at the most, none while she throws nothing. bargeview.js steps it; a port's mouth is drawn by gen/warships/barge.js.
 import { AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { PORTS, UNIT } from '../gen/warships/bargelayout.js';
@@ -10,7 +10,8 @@ import { FLAK, portAt } from '../sim/bargeflak.js';
 const COOLS = 1.1; // a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 const MOST = SCRAP.each * 3 * 2 + 2 * FLAK.ports * FLAK.plates; // two blasts of each in the air
-const DIES = 0.6, SMOKES = 0.22, TRAIL = { big: 3.7, lasts: 0.5, every: 0.035, clear: 40 }; // the plates so big trail smoke for so long, a puff so often, none so near you; how long a throat cools, and the seconds between its puffs as it heats
+const DIES = 0.6, SMOKES = 0.22; // how long a throat cools, and the seconds between its puffs as it heats
+const TRAIL = { big: 3.7, lasts: 0.5, every: 0.035, clear: 40 }; // a chute's plates so big trail smoke for so long, a puff so often, none so near you
 const SPARK = { wide: 0.5, tip: 0.1, hair: 0.0011, near: 12, tail: 5 }, SPARKS = 6, FLY = 0.32, FIRE = new Color(2, 0.9, 0.28);
 /** How many lines its sparks take. */
 export const SPARK_LINES = FLAK.ports * SPARKS;
@@ -93,6 +94,7 @@ const NEAR = `#include <begin_vertex>
   transformed *= away / length(vec2(away, 1.8 * across));`;
 /** What a plate was before it was torn off: `worn` paints its steel (seams, two rows of rivets along one, rust, scratches to the metal; on some a hazard band, on some a stencilled mark) and says how bare it is. Its edge shows the metal it is made of. */
 const WORN = `
+float fall(float lo, float hi, float x) { return 1.0 - smoothstep(lo, hi, x); }
 float bit(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + vMark * 7.3) * 43758.5453); }
 float blotch(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(bit(i), bit(i + vec2(1, 0)), f.x), mix(bit(i + vec2(0, 1)), bit(i + 1.0), f.x), f.y); }
 float worn(inout vec3 steel) {
@@ -101,24 +103,24 @@ float worn(inout vec3 steel) {
   if (vFlat < 0.5) { steel = mix(vec3(0.42, 0.4, 0.38), vec3(0.2, 0.11, 0.07), rusts) * (0.8 + 0.4 * blotch(vec2(p.x + p.y, vOn.z) * 60.0)); return 0.8; }
   vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p;
   float line = bit(vec2(floor(q.y * 70.0), 3.0)), runs = blotch(vec2(q.x * 5.0 + line * 40.0, floor(q.y * 70.0)));
-  float bare = step(0.72, line) * smoothstep(0.62, 0.7, runs) * smoothstep(0.5, 0.2, abs(fract(q.y * 70.0) - 0.5)) * smoothstep(0.03, 0.008, side);
+  float bare = step(0.72, line) * smoothstep(0.62, 0.7, runs) * fall(0.2, 0.5, abs(fract(q.y * 70.0) - 0.5)) * fall(0.008, 0.03, side);
   if (kind < 0.5) { // a hazard band
-    float band = smoothstep(side, 0.0, abs(p.x + 0.2) - 0.1), dark = smoothstep(-1.0, 1.0, (abs(fract((p.x + p.y) * 6.0) - 0.5) - 0.25) / (6.0 * side));
-    steel = mix(steel, mix(vec3(0.75, 0.4, 0.03), vec3(0.025), dark), band * smoothstep(0.72, 0.58, rusts));
+    float band = fall(0.0, side, abs(p.x + 0.2) - 0.1), dark = smoothstep(-1.0, 1.0, (abs(fract((p.x + p.y) * 6.0) - 0.5) - 0.25) / (6.0 * side));
+    steel = mix(steel, mix(vec3(0.75, 0.4, 0.03), vec3(0.025), dark), band * fall(0.58, 0.72, rusts));
   } else if (kind < 1.5) { // a stencilled number, and the corner it stands in
     vec2 s = (p - vec2(-0.32, 0.07)) / vec2(0.075, 0.14), cell = floor(s), in1 = abs(fract(s) - 0.5);
     float figure = step(0.0, s.x) * step(s.x, 4.0) * step(0.0, s.y) * step(s.y, 1.0) * step(in1.x, 0.36) * step(in1.y, 0.44);
     figure *= 1.0 - step(in1.x, 0.14) * step(0.1, abs(fract(s.y + 0.25 * step(0.5, bit(cell))) - 0.5)) * step(abs(in1.y - 0.2), 0.16);
     figure = max(figure, step(abs(p.y - 0.04), 0.008) * step(-0.36, p.x) * step(p.x, 0.0));
-    steel = mix(steel, vec3(0.8, 0.78, 0.7), figure * smoothstep(0.68, 0.55, rusts));
+    steel = mix(steel, vec3(0.8, 0.78, 0.7), figure * fall(0.55, 0.68, rusts));
   }
   steel = mix(steel, vec3(0.16, 0.065, 0.03), 0.75 * smoothstep(0.5, 0.75, rusts));
   float seam = min(abs(p.y + 0.06), min(abs(p.x - 0.06), abs(p.x + 0.36))); // plates welded edge to edge
-  steel *= (1.0 - 0.8 * smoothstep(0.008 + side, 0.004, seam)) * (1.0 + 0.5 * smoothstep(0.008 + side, 0.0, abs(seam - 0.017)));
+  steel *= (1.0 - 0.8 * fall(0.004, 0.008 + side, seam)) * (1.0 + 0.5 * fall(0.0, 0.008 + side, abs(seam - 0.017)));
   vec2 r = vec2(fract(p.x / 0.07) - 0.5, (abs(p.y + 0.06) - 0.045) / 0.07); // a row on each side of the long seam
-  float head = length(r), fine = smoothstep(0.03, 0.01, side);
-  steel *= 1.0 - fine * 0.65 * smoothstep(0.42, 0.25, head);
-  bare = max(bare, fine * smoothstep(0.24, 0.16, head) * (0.55 + 0.45 * sign(p.y + 0.06) * r.y * 4.0));
+  float head = length(r), fine = fall(0.01, 0.03, side);
+  steel *= 1.0 - fine * 0.65 * fall(0.25, 0.42, head);
+  bare = max(bare, fine * fall(0.16, 0.24, head) * (0.55 + 0.45 * sign(p.y + 0.06) * r.y * 4.0));
   steel = mix(steel, vec3(0.62, 0.6, 0.56), clamp(bare, 0.0, 1.0) * 0.85);
   return clamp(bare, 0.0, 1.0);
 }`;
@@ -130,9 +132,9 @@ export function createBargeScrap(group, effects) {
   const steel = new MeshStandardMaterial({ color: 0x9a968f, roughness: 0.65, metalness: 0.25, vertexColors: true }), glow = new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   // A plate is hot along its torn edges, which shine in shade too; its faces keep a little of their own colour there, or it is a black hole in her yard.
   steel.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float torn, heat;\nvarying vec2 vHeat;\nvarying vec3 vOn;\nvarying float vMark, vFlat;\nvoid main() {\n  vHeat = vec2(fract(heat), torn);\n  vMark = floor(heat);\n  vOn = position;\n  vFlat = abs(normal.z);')
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float torn, heat;\nvarying vec2 vHeat;\nvarying vec3 vOn;\nflat varying float vMark;\nvarying float vFlat;\nvoid main() {\n  vHeat = vec2(fract(heat), torn);\n  vMark = floor(heat);\n  vOn = position;\n  vFlat = abs(normal.z);')
       .replace('#include <begin_vertex>', NEAR);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vHeat;\nvarying vec3 vOn;\nvarying float vMark, vFlat;\n${WORN}\nvoid main() {`)
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vHeat;\nvarying vec3 vOn;\nflat varying float vMark;\nvarying float vFlat;\n${WORN}\nvoid main() {`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n  float bare = worn(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor -= 0.3 * bare;')
       .replace('#include <emissivemap_fragment>', 'float burns = vHeat.x * smoothstep(1.0 - 0.7 * vHeat.x, 1.1, vHeat.y);\n  totalEmissiveRadiance += diffuseColor.rgb * 0.2 + burns * mix(vec3(0.5, 0.03, 0.005), vec3(1.7, 0.3, 0.03), burns);');
@@ -210,7 +212,7 @@ export function createBargeScrap(group, effects) {
       const trails = trailed >= TRAIL.every;
       if (trails) trailed = 0;
       for (const mesh of all) mesh.count = 0;
-      if (barge && left > 0) for (const { blasts } of [barge.ai.scrap, barge.ai.flak]) for (const blast of blasts) flies(blast, after, left, trails, you);
+      if (barge && left > 0) for (const from of [barge.ai.scrap, barge.ai.flak]) for (const blast of from.blasts) flies(blast, after, left, trails && from === barge.ai.flak, you);
       if (barge && stands) ports(barge, dt, poseOf(barge), light);
       for (const mesh of all) if (mesh.visible = mesh.count > 0) {
         mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.heat.needsUpdate = (mesh === throats ? mesh.geometry.attributes.deep : mesh.instanceColor).needsUpdate = true;

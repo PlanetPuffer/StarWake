@@ -31,7 +31,9 @@ for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60)
 test('who leaves while it glows is met by nothing, and passing by sets nothing off', () => {
   const m = close(ABOVE);
   assert.ok(on(m, FLAK.stays.over + 1, () => said(m, 'ports').length > 0));
-  on(m, 6, () => false, { each: () => { if (m.at.y < 900) m.at.y += 110 / 60; } }); // at 110 a second: no boost
+  on(m, 0.6); // as long as it takes to notice
+  let fast = 0; // …and from a standstill up to 110 a second: no boost
+  on(m, 6, () => false, { each: () => { if (m.at.y < 900) m.at.y += (fast = Math.min(110, fast + 110 / 60)) / 60; } });
   assert.equal(m.hurt, 0);
   const by = close(FAR);
   for (let pass = 0; pass < 4; pass++) {
