@@ -5187,21 +5187,23 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of two richer places beside today (--gpu; PLACE=harvest|pillars): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
+    describe: 'rough pictures of richer places beside today (--gpu; PLACE=harvest|pillars|wrecks): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
-      const star = (process.env.PLACE ?? 'harvest') === 'harvest', only = (process.env.ONLY ?? 'today,first,near,within').split(','), env = star ? 'corona' : 'nebula';
-      const views = star
-        ? [['first', [0, 60, 90], [20, 60, -1000], 'As you arrive'], ['near', [-130, 110, -700], [-520, 230, -1150], 'Before the mirrors'], ['within', [150, 60, -450], [500, 330, -1180], 'In their shade']]
-        : [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [-120, -150, -420], [300, 70, -760], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']];
-      const face = star ? 'new V(...sim.plan.star.pos)' : 'new V(0, 0, -1000)';
+      const place = process.env.PLACE ?? 'harvest', only = (process.env.ONLY ?? 'today,first,near,within').split(',');
+      // Each: the sector it is of, what today is looked at, its three views, and those without your ship in them.
+      const [env, face, views, bare = ''] = {
+        harvest: ['corona', 'new V(...sim.plan.star.pos)', [['first', [0, 60, 90], [20, 60, -1000], 'As you arrive'], ['near', [-130, 110, -700], [-520, 230, -1150], 'Before the mirrors'], ['within', [150, 60, -450], [500, 330, -1180], 'In their shade']]],
+        pillars: ['nebula', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [-120, -150, -420], [300, 70, -760], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']], 'near'],
+        wrecks: ['wrecks', 'new V(0, 0, -1000)', [['first', [90, 130, 1000], [30, 70, 0], 'As you arrive'], ['near', [225, 25, 375], [10, 0, 0], 'At the wound'], ['within', [-640, -190, 330], [90, 120, -90], 'From a third side']], 'near'],
+      }[place];
       return [
         ...launchRun(side, 6), ...invincible, { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(env, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) }, { settle: 5 },
         { call: `(() => { const sw = starwake, { sim } = sw; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden'; const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; for (const e of [...sim.enemies]) e.flight.position.set(0, -4000, 0);
           const at = f.position.clone(), to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
         ...(only.includes('today') ? [{ shot: 'today', say: 'Today' }] : []),
-        { call: `(window.__draft = starwake.draft('${star ? 'harvest' : 'pillars'}'), 'ok')` },
-        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name !== 'near' || star}); console.log(said); return said; })()` }, { shot: name, say }, ...(process.env.COST ? [{ call: `window.__draft.cost(${process.env.COST})` }] : [])]),
+        { call: `(window.__draft = starwake.draft('${place}'), 'ok')` },
+        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name !== bare}); console.log(said); return said; })()` }, { shot: name, say }, ...(process.env.COST ? [{ call: `window.__draft.cost(${process.env.COST})` }] : [])]),
       ];
     },
   },

@@ -1,11 +1,12 @@
-// Rough pictures of two richer places (by a star, in a nebula), for the owner to choose by. Off in play: only
+// Rough pictures of richer places (by a star, in a nebula, among wrecks), for the owner to choose by. Off in play: only
 // `npm run shot -- richer` asks for one, through `starwake.draft(name)`; it covers the sector on screen with the draft.
 import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
+import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars };
+const PLACES = { harvest: createHarvest, pillars: createPillars, wrecks: createWrecks };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {

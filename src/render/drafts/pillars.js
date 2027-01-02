@@ -3,9 +3,7 @@
 // The gas's shape and its light are worked out once, into a volume; each frame walks through that volume for what is seen.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { createCubeBake } from '../cubebake.js';
-import { OUT, PARS, builder, builtPaint, sunPicture } from './kit.js';
-import { uNoise } from '../roguenoise.js';
+import { PARS, builder, builtPaint, gasWalk, paintedSky, sunPicture } from './kit.js';
 
 const SIDE = 192, LOW = new THREE.Vector3(-2600, -1500, -5200), SIZE = new THREE.Vector3(5200, 3600, 5400); // the volume, and where it lies
 const SUN = new THREE.Vector3(0.42, 0.5, -0.76).normalize(); // the great light that gives the pillars their rose edges, beyond the canyon's end
@@ -63,7 +61,7 @@ void main() {
   vec3 d = normalize(vDir), q = d * 1.9 + 8.0;
   float f = fbm(q), g = fbm(q * 2.2 + f * 2.8), fine = fbm(q * 7.0 + g * 3.0), sun = max(dot(d, ${vec(SUN)}), 0.0), gas = smoothstep(0.36, 0.64, f * 0.5 + g * 0.55);
   vec3 c = mix(vec3(0.008, 0.02, 0.045), vec3(0.02, 0.1, 0.14), gas * (0.3 + 1.3 * fine)) + vec3(0.12, 0.04, 0.26) * smoothstep(0.45, 0.7, g) * fine;
-  c += vec3(0.42, 0.17, 0.2) * pow(sun, 8.0) * (0.3 + 0.9 * smoothstep(0.35, 0.65, g * 0.6 + fine * 0.4)) + vec3(0.95, 0.6, 0.42) * 0.55 * pow(sun, 34.0) * (0.55 + 0.9 * fine);
+  c += vec3(0.42, 0.17, 0.2) * pow(max(sun, 0.0), 8.0) * (0.3 + 0.9 * smoothstep(0.35, 0.65, g * 0.6 + fine * 0.4)) + vec3(0.95, 0.6, 0.42) * 0.55 * pow(max(sun, 0.0), 34.0) * (0.55 + 0.9 * fine);
   c = mix(c, vec3(0.035, 0.07, 0.12), smoothstep(0.05, -0.5, d.y) * 0.8);
   vec2 star = vec2(n3(floor(d * 300.0)), n3(floor(d * 300.0) + 50.0));
   c += vec3(0.85, 0.92, 1.0) * step(0.9972, star.x) * (0.4 + 2.0 * star.y * star.y) * smoothstep(0.45, 0.05, length(fract(d * 300.0) - 0.5));
@@ -83,7 +81,7 @@ void main() {
   t += 14.0 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   // The beam in open space, met where the look passes nearest to it.
   vec3 w = uEye - lamp; float dw = dot(d, way), k = 1.0 - dw * dw, tb = (dw * dot(way, w) - dot(d, w)) / k, along = dot(w + d * tb, way), wide = 9.0 + max(along, 0.0) * 0.05, apart = length(w + d * tb - way * along);
-  float ray = along > 0.0 && tb > 0.0 && tb < end ? (exp(-pow(apart / wide, 2.0) * 1.6) + 0.16 * exp(-apart / (wide * 2.2))) * min(0.6 * 30.0 / (wide + 12.0) / sqrt(k) + 0.16, 1.5) * exp(-along / 1900.0) : 0.0;
+  float ray = along > 0.0 && tb > 0.0 && tb < end ? (exp(-pow(max(apart / wide, 0.0), 2.0) * 1.6) + 0.16 * exp(-apart / (wide * 2.2))) * min(0.6 * 30.0 / (wide + 12.0) / sqrt(k) + 0.16, 1.5) * exp(-along / 1900.0) : 0.0;
   bool met = ray <= 0.0;
   for (int i = 0; i < 170; i++) {
     if (t >= end || clear < 0.015) break;
@@ -96,11 +94,11 @@ void main() {
       if (dense > 0.002) {
         float much = fbm(p * 0.0016 + 2.0), high = smoothstep(-900.0, 1300.0, p.y), crease = smoothstep(-34.0, 30.0, fine);
         vec3 tint = mix(vec3(0.02, 0.36, 0.44), vec3(0.24, 0.1, 0.56), smoothstep(0.4, 0.66, much * 0.6 + 0.4 * high));
-        vec3 light = tint * (0.06 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + vec3(1.0, 0.4, 0.3) * pow(g.g, 3.0) * (0.55 + 0.45 * crease) * 0.95;
-        light += mix(vec3(0.75, 0.16, 0.42), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(g.b, 1.25) * 3.2 * (0.7 + 0.3 * crease);
+        vec3 light = tint * (0.06 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + vec3(1.0, 0.4, 0.3) * pow(max(g.g, 0.0), 3.0) * (0.55 + 0.45 * crease) * 0.95;
+        light += mix(vec3(0.75, 0.16, 0.42), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * 3.2 * (0.7 + 0.3 * crease);
         vec3 f = p - ${vec(FLASH)}; light += (vec3(0.4, 0.5, 1.1) * 0.7 * exp(-dot(f, f) / 42000.0) + vec3(0.2, 0.25, 0.8) * 0.35 * exp(-length(f) / 210.0)) * (0.3 + 0.8 * crease);
         vec3 v = p - lamp, lit = vec3(0.0); float s = dot(v, way), o = length(v - way * s), r = 9.0 + max(s, 0.0) * 0.05;
-        if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.5 * (exp(-pow(o / r, 2.0)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / 2200.0) * exp(-max(deep - 25.0, 0.0) / 55.0);
+        if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.5 * (exp(-pow(max(o / r, 0.0), 2.0)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / 2200.0) * exp(-max(deep - 25.0, 0.0) / 55.0);
         lit += mix(vec3(0.9, 0.2, 0.3), vec3(1.0, 0.7, 0.4), g.b) * 0.5 * smoothstep(0.25, 0.9, g.b); light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
         light = mix(light, sky * 1.15, 1.0 - exp(-t / 5200.0));
         float took = 1.0 - exp(-dense * step_ / 26.0);
@@ -111,23 +109,6 @@ void main() {
   }
   if (!met) glow += vec3(0.8, 0.95, 1.0) * 0.8 * ray * clear;
   gl_FragColor = vec4(held(c) + glow, clear);
-}`;
-// The walk is made at half the width and height; here it is laid over the frame, each pixel taking from those of its four neighbours that lie as far off as itself, for what is built to keep its edges.
-const LAID = /* glsl */ `
-varying vec2 vUv; uniform sampler2D uLow, uSeen;
-float away(vec2 at) { return 60000.0 / (60000.0 - texture2D(uSeen, at).r * 59999.0); }
-void main() {
-  vec2 size = vec2(textureSize(uLow, 0)), q = vUv * size - 0.5, i = floor(q), f = q - i;
-  float own = away(vUv), all = 0.0;
-  vec4 c = vec4(0.0);
-  for (int k = 0; k < 4; k++) {
-    vec2 o = vec2(float(k & 1), float(k >> 1)), at = (i + o + 0.5) / size, b = mix(1.0 - f, f, o);
-    float w = (b.x * b.y + 0.001) / (0.01 + abs(log(away(at) / own)));
-    c += texture2D(uLow, at) * w; all += w;
-  }
-  gl_FragColor = c / all;
-  ${OUT.replace('#include <colorspace_fragment>', '')}
-  gl_FragColor.a = c.a / all;
 }`;
 const AIR = /* glsl */ `
 vec3 hazed(vec3 c, vec3 at) { float far = length(at - cameraPosition); return mix(c, textureLod(uSky, normalize(at - cameraPosition), 4.0).rgb, 1.0 - exp(-far / 5200.0)); }
@@ -155,12 +136,9 @@ function freighter(b) { // some 120 long, its nose to -z
 }
 
 export function createPillars() {
-  const r = createRng(5).fork('pillars'), object = new THREE.Group(), round = new THREE.SphereGeometry(40000, 48, 24);
-  const map = createCubeBake(round, { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKYWARD, uniforms: { uNoise } }, null, { face: 1280, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const sky = new THREE.Mesh(round, new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }', fragmentShader: `uniform samplerCube uSky; varying vec3 vDir; void main() { gl_FragColor = vec4(textureCube(uSky, normalize(vDir)).rgb, 1.0); ${OUT} }`, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: { value: map.texture } } }));
-  sky.frustumCulled = false;
-  sky.renderOrder = -1;
-  const sun = sunPicture(SUN, new THREE.Vector3(300, -200, -1300), 900), uniforms = { uSky: { value: map.texture }, uSunWay: { value: SUN }, uTime: { value: 0 }, ...sun.uniforms };
+  const r = createRng(5).fork('pillars'), object = new THREE.Group();
+  const sky = paintedSky(SKYWARD);
+  const sun = sunPicture(SUN, new THREE.Vector3(300, -200, -1300), 900), uniforms = { uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime: { value: 0 }, ...sun.uniforms };
   const b = builder();
   lighthouse(b.at(LAMP.x, LAMP.y, LAMP.z), 0);
   freighter(b.at(205, -255, -1180, -2.0, 0.03, 0.04));
@@ -174,47 +152,15 @@ export function createPillars() {
   bolt([1010, 1010, -1260], [730, 520, -1240], 2, 15);
   const built = b.mesh(builtPaint(AIR, uniforms, [0.3, 0.32, 0.36]));
 
-  const volume = new THREE.WebGL3DRenderTarget(SIDE, SIDE, SIDE, { depthBuffer: false });
-  Object.assign(volume.texture, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); // three drops these from a 3D target's options: as bytes, all that is outside the gas would read as its edge
-  const seen = new THREE.WebGLRenderTarget(1600, 900, { depthTexture: new THREE.DepthTexture(1600, 900, THREE.FloatType) }), back = { value: new THREE.Matrix4() }, eye = { value: new THREE.Vector3() };
-  const flat = (z) => `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, ${z}, 1.0); }`, plane = new THREE.PlaneGeometry(2, 2);
-  const low = new THREE.WebGLRenderTarget(800, 450, { type: THREE.HalfFloatType, depthBuffer: false }), walked = new THREE.Scene(), step = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-    vertexShader: flat('0.0'), fragmentShader: WALK.replace('void main()', `${SHAPE.slice(SHAPE.indexOf('float billow'), SHAPE.indexOf('float deepAt'))}\nvoid main()`), uniforms: { uNoise, ...uniforms, uGas: { value: volume.texture }, uSeen: { value: seen.depthTexture }, uBack: back, uEye: eye },
-    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-  }));
-  step.frustumCulled = false;
-  walked.add(step);
-  const walk = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-    vertexShader: flat('0.95'), fragmentShader: LAID, uniforms: { uLow: { value: low.texture }, uSeen: { value: seen.depthTexture } },
-    depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
-  }));
-  walk.frustumCulled = false;
-  walk.renderOrder = 50;
-  object.add(sky, built, walk);
+  const gas = gasWalk({ bake: BAKE, walk: WALK.replace('void main()', `${SHAPE.slice(SHAPE.indexOf('float billow'), SHAPE.indexOf('float deepAt'))}\nvoid main()`), side: SIDE, uniforms });
+  object.add(sky.mesh, built, gas.mesh);
   return {
     object, sun: SUN,
     bake(renderer) {
-      map.bake(renderer);
+      sky.bake(renderer);
       sun.draw(renderer, [built]);
-      const was = renderer.getRenderTarget(), layer = { value: 0 }, scene = new THREE.Scene(), lens = new THREE.Camera();
-      const drawn = new THREE.Mesh(plane, new THREE.ShaderMaterial({ vertexShader: flat('0.0'), fragmentShader: BAKE, uniforms: { uNoise, uLayer: layer }, depthTest: false }));
-      drawn.frustumCulled = false;
-      scene.add(drawn);
-      for (let i = 0; i < SIDE; i++) { layer.value = (i + 0.5) / SIDE; renderer.setRenderTarget(volume, i); renderer.render(scene, lens); }
-      renderer.setRenderTarget(was);
+      gas.bake(renderer);
     },
-    update(time, camera, renderer) {
-      back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-      eye.value.copy(camera.position);
-      const was = renderer.getRenderTarget(), scene = new THREE.Scene();
-      scene.overrideMaterial = new THREE.MeshBasicMaterial({ colorWrite: false });
-      scene.add(built);
-      renderer.setRenderTarget(seen);
-      renderer.clear();
-      renderer.render(scene, camera);
-      if (walk.visible) { renderer.setRenderTarget(low); renderer.render(walked, camera); }
-      renderer.setRenderTarget(was);
-      object.add(built);
-    },
+    update(time, camera, renderer) { gas.update(camera, renderer, [built]); },
   };
 }

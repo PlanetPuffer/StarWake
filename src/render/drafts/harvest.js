@@ -54,7 +54,7 @@ vec3 arch(float a, float h, vec3 k, float seed) { // a loop of fire; k: where al
     float at = 1.04 - 0.04 * j + (fbm(vec3(turn * 1.6 + j * 2.7, seed, j)) - 0.47) * 0.5 * up, wide = mix(0.012, 0.045, own) * (0.5 + 0.7 * up), e = (r - at) / wide;
     s += exp(-e * e) * smoothstep(0.34, 0.66, fbm(vec3(turn * 3.0 + j * 5.0, seed, r * 2.0))) * (0.4 + own);
   }
-  float body = exp(-pow((r0 - 0.9) / 0.2, 2.0)) * smoothstep(0.35, 0.7, fbm(vec3(x * 3.0, y * 3.0, seed)) ) + 0.18 * exp(-r0 * r0 * 1.6);
+  float body = exp(-pow(max(abs((r0 - 0.9) / 0.2), 0.0), 2.0)) * smoothstep(0.35, 0.7, fbm(vec3(x * 3.0, y * 3.0, seed)) ) + 0.18 * exp(-r0 * r0 * 1.6);
   return (vec3(1.5, 0.42, 0.07) * s + vec3(0.6, 0.1, 0.03) * body) * (0.55 + 0.45 * smoothstep(1.1, 0.0, y));
 }
 void main() {
@@ -70,7 +70,7 @@ void main() {
     float h = acos(clamp(along, -1.0, 1.0)) - asin(WIDE), a = atan(dot(d, side), dot(d, ahead));
     vec3 q = d * 2.0 + 3.0;
     float f = fbm(q), g = fbm(q * 2.3 + f * 2.5), dust = fbm(q * 6.0 + g * 3.0);
-    c = vec3(0.006, 0.012, 0.045) + vec3(0.022, 0.045, 0.15) * smoothstep(0.38, 0.62, f * 0.5 + g * 0.5) * (0.3 + dust) + vec3(0.1, 0.05, 0.14) * pow(smoothstep(0.42, 0.68, g), 2.0) * dust;
+    c = vec3(0.006, 0.012, 0.045) + vec3(0.022, 0.045, 0.15) * smoothstep(0.38, 0.62, f * 0.5 + g * 0.5) * (0.3 + dust) + vec3(0.1, 0.05, 0.14) * pow(max(smoothstep(0.42, 0.68, g), 0.0), 2.0) * dust;
     float ray = fbm(vec3(a * 7.0, h * 0.8, 2.0)), fine = fbm(vec3(a * 26.0, h * 1.5, 7.0)); // its streamers
     c += vec3(0.62, 0.2, 0.05) * exp(-h * 9.0) * (0.12 + 0.75 * smoothstep(0.3, 0.7, ray * 0.7 + fine * 0.35)) + vec3(1.0, 0.36, 0.07) * 0.4 * exp(-h * 40.0) + vec3(0.13, 0.04, 0.08) * exp(-h * 2.6) * 0.5;
     c += vec3(1.5, 0.62, 0.2) * exp(-h * 190.0) * (0.6 + 0.8 * fbm(vec3(a * 130.0, h * 160.0, 1.0)));
@@ -162,7 +162,7 @@ void main() {
     vec3 m = normalize(n + (vec3(its, n3(vIts * 0.7 + 3.0), own) - 0.5) * vec3(0.1, 0.1, 0.04));
     vec3 s = textureLod(uSky, reflect(d, m), 2.2).rgb;
     c = s * vec3(1.5, 1.85, 2.5) * (0.9 + 0.35 * its) * (1.0 - 0.45 * smoothstep(0.52, 0.7, grime * 0.6 + fine * 0.4)) + vec3(0.06, 0.06, 0.09);
-    c += vec3(1.0, 0.75, 0.4) * pow(smoothstep(0.82, 1.0, its), 2.0) * 0.9;
+    c += vec3(1.0, 0.75, 0.4) * pow(max(smoothstep(0.82, 1.0, its), 0.0), 2.0) * 0.9;
     c *= 1.0 - 0.5 * seam;
   } else {
     c = vec3(0.05, 0.095, 0.2) * (0.55 + 0.5 * its + 0.35 * own) * (0.7 + 0.6 * grime) * (1.0 - 0.55 * seam) * (1.0 - 0.35 * smoothstep(0.46, 0.5, rows));
@@ -211,7 +211,7 @@ void main() {
   const beams = new THREE.Mesh(light, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNoise, ...uniforms },
     vertexShader: 'attribute float aFar; varying float vFar; varying vec3 vAt, vFace; void main() { vFar = aFar; vAt = position; vFace = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying float vFar; varying vec3 vAt, vFace;\n${PARS}\nvoid main() { vec3 d = normalize(vAt - cameraPosition), w = ${vec(WAY)}; vec3 a = normalize(d - w * dot(d, w)); float s = pow(abs(dot(a, normalize(vFace))), 1.6) * 0.5; gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * 0.075 * s * pow(1.0 - vFar, 1.3) * (0.4 + 1.1 * fbm(vAt * 0.02)) * smoothstep(20.0, 160.0, length(vAt - cameraPosition)), 1.0); ${OUT} }`,
+    fragmentShader: `varying float vFar; varying vec3 vAt, vFace;\n${PARS}\nvoid main() { vec3 d = normalize(vAt - cameraPosition), w = ${vec(WAY)}; vec3 a = normalize(d - w * dot(d, w)); float s = pow(max(abs(dot(a, normalize(vFace))), 0.0), 1.6) * 0.5; gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * 0.075 * s * pow(max(1.0 - vFar, 0.0), 1.3) * (0.4 + 1.1 * fbm(vAt * 0.02)) * smoothstep(20.0, 160.0, length(vAt - cameraPosition)), 1.0); ${OUT} }`,
   }));
   beams.frustumCulled = false;
   object.add(beams);
