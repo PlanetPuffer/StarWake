@@ -210,7 +210,7 @@ As over Cairn on the ground alone (`src/sim/crescentabove.js`, `OVERHEAD`: 3,600
 ### 8g. Winning, losing, pay, words
 - **Won, lost, both spent**: word for word as §3 of the ground war has it, by the same `createReckoning`. A lost attack: the gate opens, the run goes on. Won, it is a sector of the Bloom's cleared as any other: its anger at Cairn goes by section 2, and the navies' war moves as it does for one today.
 - **Pay**: `frontPay`, half for winning, the rest over their force. A bell is worth ½, a later unit 1½, so a pack is a squad's 3; a shell shot down loaded is the pack and 1, as a dropship; a place 1 and 2. What the battle pays at the most is a navy's to the credit.
-- **How often**: `frontRole` gives `attack` where the Bloom holds the planet (`bloomHeld`), none on its borders; the odds of `FRONT_ODDS.attack` and `hired`. *(Question 1.)* The run keeps its bosses: one owed comes first, as today.
+- **How often**: `frontRole` gives `attack` where the Bloom holds the planet (`bloomHeld`), none on its borders; the odds of `FRONT_ODDS.attack` and `hired`. *(Ruling.)* The run keeps its bosses: one owed comes first, as today.
 - **Pilots.** A navy's: with its own army. Of no side: hired, by either navy, drawn (`frontOn` would take the first navy for both, since `otherNavy('bloom')` always finds the same one). The Bloom's: its own ground keeps the landing force *(Ruling)*.
 - **Radio**, by whoever speaks for your army, never in the middle of the screen. It begins: "That's our armour below you. The Bloom's dug in past it. Open it up for us." The first battle against it: "The big one faces us. Get round it." and "The tall one's watching the sky. Come in behind it."
   A wave: "Second wave. Shells coming down behind them." A shell shot down: "That one never opened." The Crescent goes: "It's empty. It's leaving." A place opened, taken or lost, the battle won or lost: as today.
@@ -253,10 +253,10 @@ Each is one helper's, and 1, 2 and 4 change nothing a player sees. Sizes in thou
 | 10 | The balance, measured on GitHub (`npm run remote`), and the last film | `frontbands.js`, `warpilots.js`, `warfight.mjs` | 80 | every limit of 8i met |
 
 The balance is looked at once roughly after 7 (a few battles a sector), so that 10 only trims. Steps 8 and 10 are what ships it; until 10 is green the odds stay 0.
-### 8k. Questions for the owner
-1. **How often?** A planet the Bloom holds would be a front line as often as the rival navy's: about two in three of those with the ground for it. That takes the place of most landings on its ground as they are now. *Pick: yes, the same.*
-2. **The digger under your line, at your standing guns?** *Pick: yes, as the last step.*
-3. **The three shells of a place cannot be broken**, only go dark when it is yours? *Pick: yes: the fight is with what guards them.*
+### 8k. Settled *(Ruling, 1 January 2027; the owner may still say otherwise after the film)*
+1. A planet the Bloom holds is a front line as often as the rival navy's, in place of most landings on its ground.
+2. The digger comes up under your line, at your standing guns, as the last step.
+3. A place's three shells cannot be broken, only go dark when it is yours: the fight is with what guards them.
 
 ## 9. What is shared, and what must be pulled apart first
 
