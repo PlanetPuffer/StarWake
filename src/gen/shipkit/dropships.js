@@ -554,7 +554,7 @@ const MIDDLE_LAST = [0, 2, 1]; // three abreast: a squad's siege gun or flak tan
 /** Where each of `n` who ride in `side`'s stands, in a squad's order; `walks`: they are stalkers. */
 export function placesIn(side, n, walks = false) {
   const { places: { three, heavy, stalker, stalkers, five, seven } } = DROPSHIPS[side].hold;
-  if (n > 3) return n > 5 ? seven : five; // (drawn smaller: sim/smallforce.js; a battle's are six)
+  if (n > 3) return (n > 5 ? seven : five).slice(0, n); // (drawn smaller: sim/smallforce.js; a battle's are six)
   if (n < 3) return n === 1 ? stalker : walks ? stalkers : heavy;
   return three[0][2] === three[1][2] ? MIDDLE_LAST.map((i) => three[i]) : three;
 }
