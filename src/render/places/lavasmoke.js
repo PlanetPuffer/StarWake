@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { OUT, PARS } from './kit.js';
 
 const CONES = 6, FAR = 1900; // the cones that smoke: so many, the nearest to the start, within so far
-const STACK = { puffs: 9, size: 15, grow: 62, climb: 250, lean: 190, time: 26, lit: 0.35, thick: 0.24 }; // `grow`, `climb`, `lean`: over its life of `time` seconds; `lit`: by the fire under it
-const CONE = { puffs: 9, size: 30, grow: 120, climb: 420, lean: 340, time: 40, lit: 0.5, thick: 0.24 };
-const FALL = { puffs: 7, size: 34, grow: 46, climb: 120, lean: 36, time: 17, lit: 1, thick: 0.26 };
+const STACK = { puffs: 9, size: 15, grow: 62, climb: 250, lean: 190, time: 26, lit: 0.35, thick: 0.46 }; // `grow`, `climb`, `lean`: over its life of `time` seconds; `lit`: by the fire under it
+const CONE = { puffs: 9, size: 30, grow: 120, climb: 420, lean: 340, time: 40, lit: 0.5, thick: 0.44 };
+const FALL = { puffs: 7, size: 34, grow: 46, climb: 120, lean: 36, time: 17, lit: 1, thick: 0.36 };
 const EMBERS = 22; // over each fall and each side of the foundry
 
 const PUFF = /* glsl */ `

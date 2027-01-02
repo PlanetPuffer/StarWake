@@ -77,15 +77,15 @@ void main() {
   if (uGlass.x < 1.0) glass = smoothstep(0.0, 0.012, fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.07 * (mid - 0.5) + 0.02 * (fine - 0.5) - uGlass.x) * (1.0 - steep) * (1.0 - vOn.x);
   vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine; crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
   f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)) - 0.48));
-  float rope = sin(dot(p, vec2(0.34, 0.21)) + 34.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.13 * near * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
+  float rope = sin(dot(p, vec2(0.2, 0.13)) + 30.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.3 * smoothstep(450.0, 80.0, l) * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
-  vec3 c = mix(mix(cinder, vec3(0.15, 0.062, 0.042) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
+  vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
   c = mix(c, mix(vec3(0.24, 0.15, 0.045), vec3(0.22, 0.2, 0.17), fine), 0.3 * smoothstep(0.64, 0.72, fbm(vec3(p * 0.021, 8.0)) + 0.1 * (fine - 0.5)) * (1.0 - steep)); // sulphur
   c = mix(c, vec3(0.017, 0.018, 0.026) * (0.7 + 0.6 * fine), glass);
   float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + plain * 3.0);
   vec3 e = normalize(vAt - cameraPosition), back = reflect(e, f); back.y = abs(back.y); float rim = pow(1.0 - clamp(dot(f, -e), 0.0, 1.0), 4.0);
   vec3 lit = lightOn(c, sun, f) + c * fireOn(vAt, f) * 2.4 + crusted * textureLod(uSky, back, 3.0).rgb * (0.05 + 0.35 * rim) * (0.3 + b.y) * (1.0 - glass);
-  if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.16 + 0.8 * rim) + vec3(0.95, 1.0, 0.9) * 0.9 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));
+  if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.1 + 0.42 * rim) + vec3(0.95, 1.0, 0.9) * 0.22 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));
   lit *= 1.0 - crusted * 0.62 * max(crack, small * 0.5);
   float warm = smoothstep(0.02, 0.32, g + 0.5 * (broad - 0.47) + 0.3 * (mid - 0.47)), bank = smoothstep(17.0, 11.0, vAt.y + 6.0 * (fine - 0.5));
   vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8 + heat(vOn.z * (0.55 + 0.9 * fine)) * vOn.z;
