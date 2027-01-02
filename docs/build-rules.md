@@ -42,7 +42,14 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   waited for: it ends your part, see `docs/build-brief.md`). Never loop on `pgrep -f <pattern>`: the
   loop's own command line often matches it, and it never ends (16 such loops ran for a day). Any loop that waits has a limit.
   Before you report, stop every server, browser and waiting command you started.
+- Never print whole command lines of processes (`ps` with arguments): they hold secrets.
 - Determinism: the sim is seeded via `createRng(seed).fork(label)`; keep it deterministic. Seeds from before the sides project may replay differently; that is accepted.
+- Solid and drawn agree: everything the sim makes solid is drawn, and what is drawn as solid is solid.
+- Replacing an old place, ship or sound: first list what it has, then show each of those again in the new one.
+- Seeds: a fight measured over 24 seeds can hide or invent a fault, and even 144 cannot show a gain of 5 in 100.
+- A test red because its premise changed (more vehicles, another planet) is given the premise by hand; what it checks
+  stays, and is seen failing.
+- A new name in a long function can hide an import (a local `const works` did, and a battle threw): grep the file for it.
 - Squad numbers: after changing a mate's numbers (Training, the Wing kit, `MATE_LEVEL`, squadron perks), run
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before you hand over.
 - Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite runs as the PR lands. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
