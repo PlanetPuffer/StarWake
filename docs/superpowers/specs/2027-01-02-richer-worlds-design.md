@@ -64,6 +64,8 @@ If L1 shows that a mission does not fit a region, the region is made flatter the
 
 On a battlefield the strip (1500 long, 260 to each side) is laid over the land. The great place then stands beside it or past its end, never under it.
 
+**Built (lava-look), sections 3 and 4.** Every lava surface is the country of its seed: `planSurface` plans it, and the jump fills its heights beforehand in steps, the music already playing. Regions, heights, the foundry and the checks of section 3 are in `src/gen/places/`, the picture in `src/render/places/`. Rulings: a cone broken toward the start, near enough to reach it, breaks the other way; `parts.js`, `light.js` and the shadows of the crane and ladles were not built. The lava draft is out. Left for a change of its own: what only today's look used (`planetlife/lavalake.js` and its tests, lava's rows in the surface world's tables).
+
 ## 5. The first space: the nebula *(Proposal)*
 
 Chosen because it is among the best liked, measured (2.2 to 2.8 ms for the whole picture), and has no world in its picture that must also be one you can land on.

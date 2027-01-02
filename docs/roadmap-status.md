@@ -53,6 +53,8 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
   #690, #697, #700, #717).
 - **Also since 29 December:** the Swarm's smaller cannon and a longer Storm Fort (#706).
 
+- **Richer worlds, the first planet (lava-look):** every lava landing is a country of its seed (caldera and foundry, rivers, column stairs or cones). Next of the spec: the nebula. `starwake.country(seed)` picks a seed.
+
 ## Behind a debug key
 
 Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` has them all. There is no "assisted run"
