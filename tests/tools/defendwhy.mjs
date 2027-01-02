@@ -16,8 +16,8 @@ const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 if (args.includes('--set')) {
   const at = tuned(JSON.parse(opt('set'))), i = args.indexOf('--set'), file = join(at, 'src/sim/objectives.js');
-  writeFileSync(file, readFileSync(file, 'utf8').replace('weight: 0.93', `weight: ${opt('weight', 0.93)}`));
-  console.log(opt('set'), 'weight', opt('weight', 0.93));
+  writeFileSync(file, readFileSync(file, 'utf8').replace('weight: 0.93, field: 1', `weight: ${opt('weight', 0.93)}, field: ${opt('field', 1)}`));
+  console.log(opt('set'), 'weight', opt('weight', 0.93), 'field', opt('field', 1));
   const { status } = spawnSync(process.execPath, [join(at, 'tests/tools/defendwhy.mjs'), ...args.toSpliced(i, 2)], { stdio: 'inherit' });
   rmSync(at, { recursive: true, force: true });
   process.exit(status ?? 1);
