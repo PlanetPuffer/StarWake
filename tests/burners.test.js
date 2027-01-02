@@ -80,7 +80,8 @@ test('a jet is as wide as its mouth where it leaves, a few times that at its end
     size.setFromMatrixScale(m);
     const { flame, reach } = GROUND[burner.plan.design];
     assert.ok(Math.abs(size.x * 2 - flame.wide * burner.plan.radius / reach) < 1e-6, side);
-    assert.ok(1 + JET.spread * size.z / size.x < 5.5, `${side}: ${1 + JET.spread * size.z / size.x} times its mouth`);
+    const end = 1 + JET.spread * size.z / size.x; // how many times its mouth it is wide at its end
+    assert.ok(end > 2 && end < 5.5, `${side}: ${end} times its mouth`);
     const [near, by, bend] = jets.geometry.attributes.aFloor.array, mouth = new THREE.Vector3().setFromMatrixPosition(m), at = new THREE.Vector3();
     for (const s of [0, 0.25, 0.5, 0.8, 1]) {
       at.set(0, 0, s).applyMatrix4(m);
