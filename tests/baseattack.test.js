@@ -8,6 +8,7 @@ import { ATTACK_FROM, PUSHED, SIZES, attackCard, begunAt, bothDrops, comesNext, 
 import { ATTACKS, BETWEEN, DEFENCES, FEAST, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
+import { lostIfLeft } from '../src/sim/lastfliers.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, crossLeg, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, onBase, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
@@ -355,8 +356,8 @@ test('what a fight over it broke is kept, and its fall', () => {
 });
 
 test('leaving a fight over your base loses the tower only while it is under half', () => {
-  const run = on(coming(on(at(5))), over(), { pick: defend }), sim = (share, ended = null) => ({ ...over({ cleared: false }), ...fought({ over: ended, towerShare: () => share }) });
-  assert.deepEqual([leavingLoses(run, sim(0.49)), leavingLoses(run, sim(0.5)), leavingLoses(run, sim(0.3, 'won'))], [true, false, false]);
+  const run = on(coming(on(at(5))), over(), { pick: defend }), sim = (share, { ended = null, told = false } = {}) => ({ ...over({ cleared: false }), ...fought({ over: ended, lostIfLeft: lostIfLeft(ended, told, share) }) });
+  assert.deepEqual([leavingLoses(run, sim(0.49)), leavingLoses(run, sim(0.5)), leavingLoses(run, sim(0.3, { ended: 'won' })), leavingLoses(run, sim(0.3, { told: true }))], [true, false, false, false]);
 });
 
 test('held, it pays as any sector does with 2 of standing and 1 more', () => {

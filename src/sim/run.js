@@ -1596,9 +1596,9 @@ function sectorOutcome(run, sim) {
 
 /**
  * Whether leaving now would lose the run's fleet battle, not yet decided (see battleEnd), or your base's tower, under half its hull
- * with the attack on it not beaten (see basefight.js settle): the pause screen says so.
+ * with the attack on it not beaten (see lastfliers.js lostIfLeft): the pause screen says so.
  */
-export const leavingLoses = (run, sim) => (run.battle ? !sim.battleOver && battleEnd(sim) === 'lost' : Boolean(run.fight) && !sim.baseFight.over && sim.baseFight.towerShare() < 0.5);
+export const leavingLoses = (run, sim) => (run.battle ? !sim.battleOver && battleEnd(sim) === 'lost' : Boolean(run.fight) && sim.baseFight.lostIfLeft);
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js

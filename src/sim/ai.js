@@ -1392,8 +1392,11 @@ function dart(ship, sim, dt) {
   return { ...c, throttle, boost: false, fire: visible(sim, ship) && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
 }
 
+/** `ship` flies for the point it is bound for, and fires at nobody. */
+const boundFor = (ship, sim) => ({ ...steer(ship, sim, _desired.copy(ship.bound).sub(ship.flight.position).normalize(), 1.5), throttle: 1, boost: false, fire: false });
+
 function strafer(ship, sim, dt) {
-  if (ship.bound) return { ...steer(ship, sim, _desired.copy(ship.bound).sub(ship.flight.position).normalize(), 1.5), throttle: 1, boost: false, fire: false }; // on a bombing run (see warair.js)
+  if (ship.bound) return boundFor(ship, sim); // on a bombing run (see warair.js)
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles } = RUNS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
@@ -3106,7 +3109,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
   }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;
-  const flown = BEHAVIOURS[ship.role](ship, sim, clock);
+  const flown = ship.leaves ? boundFor(ship, sim) : BEHAVIOURS[ship.role](ship, sim, clock); // (`leaves`: it has broken off for good, see lastfliers.js)
   const c = e ? erraticControls(e, flown, dt) : flown;
   if (dodge) dodge(ship, sim, c, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;

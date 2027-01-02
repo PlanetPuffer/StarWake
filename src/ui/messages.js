@@ -1069,6 +1069,8 @@ export function messageFor(ev, sim) {
     case 'dropshipPast': return { news: news('bad', ev.pod ? `A POD GOT DOWN TO CAIRN${ev.stands === null ? '' : ` · ITS TOWER TAKES ${ev.stands || 'NO'} MORE`}` : 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
+    case 'lastFliers': if (ev.overPlanet) return { news: news('good', 'THEIR LAST SHIP IS OVER THE PLANET. CLIMB AFTER IT, OR IT LEAVES.', { key: 'last fliers' }) };
+      return { news: news('good', `${ev.ground ? 'NOTHING LEFT ON THE GROUND' : 'NOTHING MORE IS COMING'}. CLEAR THE SKY AND IT'S OVER.`, { key: 'last fliers' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
     case 'waveNext': if (ev.pods) return { news: news('bad', `MORE PODS${ev.from ? ` · ${podSidesText(ev.from).replace('every side but the', 'all but').toUpperCase()}` : ''}`) };
       return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
