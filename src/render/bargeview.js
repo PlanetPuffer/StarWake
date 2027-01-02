@@ -28,7 +28,7 @@ const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever i
 const DARK = 0.12, GLOWS = 0.3; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after
 
 const { lerp, smoothstep } = MathUtils;
-const CELLS = { low: 0.25, sinks: 0.5, back: 0.6, dips: [[0.16, 0.05, 0.4], [0.36, 0.035, 0.3]] }; // her cells' light: how low it sinks, in how long, how long till it is back; its flickers: when, half how long, how deep
+const CELLS = { low: 0.1, sinks: 0.5, back: 0.6, dips: [[0.16, 0.05, 0.4], [0.36, 0.035, 0.3]] }; // her cells' light: how low it sinks, in how long, how long till it is back; its flickers: when, half how long, how deep
 const INWARD = PORTS.map(({ at, way }) => way[1] > 0 || at[0] * way[0] < 0); // the ports over her roof and in her yard, by whose throats her cells stand
 /** How bright her cells' windows are, 0 to 1: as the ports by them heat, they sink with an uneven flicker, for the throats to be what burns there, and come back once those have thrown or died down. */
 export function cellLight({ mode, t, ports }) {
