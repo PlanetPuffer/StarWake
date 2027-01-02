@@ -140,6 +140,7 @@ export const JOINS = {
   'launch to the dock, in its lead': { ends: /^hangar$/, at: 40, seconds: 14, script: (t) => [...home(t - 2), ...launch(t - 2), pause(t - 1), dock(t), summary(t)] },
   'launch to the dock, in its start': { ends: /^hangar$/, at: 48, seconds: 14, script: (t) => [...home(t - 9), ...launch(t - 9), pause(t - 1), dock(t), summary(t)] },
   'launch to the dock': { ends: /^hangar$/, at: 70, seconds: 14, script: (t) => [...home(t - 30), ...launch(t - 30), pause(t - 1), dock(t), summary(t)] },
+  'calm to the dock, landing': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), dock(t)] },
   'calm to the dock': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), pause(t - 1), dock(t), summary(t)] },
 };
 

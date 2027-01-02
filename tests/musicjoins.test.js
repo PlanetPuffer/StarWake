@@ -192,6 +192,28 @@ test('a piece still on its way keeps the next one\'s from being asked for', asyn
   assert.equal(asked.length, 1);
 });
 
+test('the next sector\'s piece waits for the end of the launch\'s music, an example heard on the settings page while you are paused or not', async (t) => {
+  const { audio, ctx, asked, timer, to } = await flown(t), calm = () => asked.filter((file) => CALM.some((piece) => piece.file === file)).length;
+  audio.setPlace('launch');
+  audio.setMusic(8, 'belt'); // the run's first sector
+  await to(6);
+  const before = calm();
+  audio.pause();
+  await to(ctx.currentTime + 2);
+  audio.setPage(true);
+  audio.sample('music');
+  for (let i = 0; i < 200; i++) { timer.fire(); await new Promise(setImmediate); }
+  assert.ok(audio.music(), 'no example is heard');
+  assert.equal(calm(), before, 'the example let the next piece in');
+  audio.setPage(false);
+  audio.resume();
+  await to(ctx.currentTime + 6);
+  assert.equal(calm(), before, 'the next piece came in with the launch still on');
+  audio.setPlace(null);
+  await to(ctx.currentTime + 24);
+  assert.equal(calm(), before + 1);
+});
+
 test('no piece is fetched with the music off', async () => {
   const off = [], { every, later } = fakeTimer(), silent = createAudio(fakeContext().Ctx, { every, later, packs: createPacks((f) => { off.push(f); return new Promise(() => {}); }) });
   silent.setMusic(1, 'belt');

@@ -300,3 +300,22 @@ test('the packs of this sector and of the next are kept, and of no other; one le
   enter(1, 2);
   assert.ok(packs.coming(CALM[1]), 'not asked for again');
 });
+
+test('taking off wants the launch and the first sector\'s piece; the next one\'s waits till the launch\'s music is over, which is told once', async () => {
+  const asked = [], packs = createPacks(async (piece) => { asked.push(piece); return { ok: true, arrayBuffer: async () => bytesOf({ file: piece }) }; });
+  packs.fights([FIGHT]);
+  const fetched = async () => { for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise((r) => { setImmediate(r); }); } return CALM.filter((p) => packs.of(p)).map((p) => p.name); };
+  packs.turn(CALM[3], CALM[0]); // the run before
+  packs.between([PLACES.hangar, PLACES.launch]);
+  await fetched();
+  packs.takeOff();
+  packs.between(null);
+  assert.deepEqual(await fetched(), [CALM[0].name], 'the run before\'s piece is done with');
+  assert.ok(packs.of(PLACES.launch) && packs.of(PLACES.hangar), 'the hangar plays till its next bar, and once more if you turn back');
+  packs.turn(CALM[0], CALM[1]); // the run begins, under the launch's music
+  assert.deepEqual(await fetched(), [CALM[0].name], 'no room for two calm pieces yet');
+  assert.ok(packs.of(PLACES.launch) && !asked.includes(CALM[1].file));
+  assert.deepEqual([packs.landed(), packs.landed()], [true, false]);
+  assert.deepEqual(await fetched(), [CALM[0].name, CALM[1].name]);
+  assert.ok(packs.of(PLACES.launch) === null && packs.of(PLACES.hangar) === null, 'the launch is over, and is held still');
+});

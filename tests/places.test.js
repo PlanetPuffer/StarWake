@@ -301,6 +301,18 @@ test('docked at your base within a run, out of the tunnel: the hangar\'s music, 
   assert.match(last(62), /-calm$/);
 });
 
+test('you land on a visit: the calm piece lies under the piano\'s first notes, two bars of it', async () => {
+  for (const x of MOMENTS) {
+    let calm = [];
+    const t = 30 + x * bar, { ctx } = await play([fly(SECTORS.calm), [t, (audio) => audio.setPlace('hangar')]], 44, { each: (at, game) => { if (at > t) calm.push([at, Math.max(0, ...game.ctx.playing().filter(({ name }) => /-calm:/.test(name)).map(({ loud }) => loud))]); } });
+    const piano = ctx.starts.find(({ name }) => name === 'hangar:music').t, at = `landed ${x.toFixed(2)} bars in`, own = calm[0][1];
+    assert.ok(piano >= t - 0.1 && piano <= t + 1.2 * bar, `${at}: the piano ${(piano - t).toFixed(2)} s after`);
+    calm = calm.map(([when, loud]) => [(when - piano) / bar, loud]);
+    assert.ok(calm.filter(([bars]) => bars > 0 && bars < 0.5).every(([, loud]) => loud > 0.3 * own), `${at}: nothing under its first notes`);
+    assert.ok(calm.filter(([bars]) => bars > 2.1).every(([, loud]) => loud === 0), `${at}: still there after two bars`);
+  }
+});
+
 test('the hangar\'s pack late: the piano alone, or the title\'s loop, plays on till it is there, and there is no hole', async () => {
   for (const [name, more] of [['run over to the dock', 20], ['the title to the dock', 20]]) for (const x of MOMENTS) {
     const { at, script } = JOINS[name], t = at + x * bar, end = t + more + 12, game = await play(script(t), end, { late: { hangar: t + more - 8 }, deaf: t - 3 });
