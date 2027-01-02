@@ -8,6 +8,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Bigger landings at Cairn.** The vehicles on the ground are smaller, and
+  more of them come: a dropship lands seven where it landed three (five where
+  a shield vehicle comes with a gun), and two stalkers come where one did. A
+  landing is about as strong in all as the one it replaces: each vehicle has
+  its part of the hull and of the damage a second, fires less often and hits
+  harder. Shot down, it pays the score, combo and chance of pickups of the
+  vehicles it stands for. Your Garage's vehicles are drawn smaller too, and a
+  saved fight from before opens with the new landings.
 - **The alien world looks like itself.** Its veins are thin, faint aqua
   lines running in stretches through the ground, breathing slowly as
   before, instead of a bright white-aqua mesh over every face: the violet

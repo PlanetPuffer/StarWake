@@ -644,7 +644,7 @@ test('a chosen card starts its sector in space, a planet sector or not', () => {
 /** A leg's sim, as foldLeg reads it. */
 const LEG_LOADOUT = { primary: { id: 'pulse', level: 1 } };
 const legSim = (over = {}) => sectorSim({
-  combo: 3, comboTimer: 1.2, flawless: false, cleared: false, loadout: LEG_LOADOUT,
+  combo: 3, comboTimer: 1.2, comboPart: 0.4, flawless: false, cleared: false, loadout: LEG_LOADOUT,
   player: {
     dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false, consumables: [], pick: 0, overcharge: 0, perkUses: { secondWind: true, spare: false },
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5, phase: 'locking' }, { slot: 2, charges: 0, rechargeT: 3 }],
@@ -663,7 +663,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   assert.equal(next.kills, 15);
   assert.equal(next.chips, 75);
   assert.deepEqual(next.carry, {
-    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0, wing: [], beacon: null,
+    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, comboPart: 0.4, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0, wing: [], beacon: null,
     perkUses: { secondWind: true, spare: false },
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7 }], ability: null, dark: null,

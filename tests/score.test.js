@@ -337,3 +337,10 @@ test('drops fade after 20 s, and at most 12 float at once', () => {
   assert.equal(sim.pickups.filter((x) => x.alive).length, MAX_PICKUPS, 'the pool filled');
   assert.equal(announced, MAX_PICKUPS, 'no drop is made, or announced, past the cap');
 });
+
+test("the combo's fraction crosses a leg with it; a save from before it was carried starts at a whole step", () => {
+  const carry = { shield: 1, boost: 1, combo: 3, comboTimer: 2, flawless: true, secondaries: [], modules: [], overcharge: 0, scan: 0 };
+  const start = (over) => arena({}, {}, 5, { sector: { number: 2, boss: 'carrier', twist: null, carry: { ...carry, ...over } } }).comboPart;
+  assert.equal(start({ comboPart: 0.4 }), 0.4);
+  assert.equal(start({}), 1);
+});

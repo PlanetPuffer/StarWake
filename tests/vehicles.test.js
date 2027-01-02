@@ -10,6 +10,7 @@ import { openCloud } from '../src/sim/smoke.js';
 import { AFTER_LONG, JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
 import { SELDOM } from '../src/sim/smallforce.js';
 import { VEHICLES, squadOf } from '../src/sim/vehicles.js';
+import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 import { overlap, plotOf } from './vehiclekit.js';
@@ -88,13 +89,17 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
   });
 }
 
-/** Whether who stands first of those `v` waits behind has come as far as it goes, and fires from there: a landing is broader than its way's end, and a house there may hide the tower from its last. */
+/**
+ * Whether who stands first of those `v` waits behind has come as far as it goes, and fires from there: a landing is broader than its way's end, and a house there may hide the tower from its last.
+ * Who `waits` for nobody (`by` null) ends the line: only a long one stands so, with no room to swing, and could stand so for the very one behind it. No attacker of a base is long (held below), and on the war's field, where they are, who is barred backs away (warsquads.js BARRED).
+ */
 function queues(v) {
   let first = v.by;
   for (let i = 0; i < 28 && first?.waits && first.by; i++) first = first.by;
   return Boolean(first?.aim) && !(first.waits && first.by) && (!first.lane.points[first.next] || first.facing !== null); // (still waiting after them all: a ring, which is a jam)
 }
 test('two that wait for each other are a jam, not a queue', () => {
+  assert.deepEqual(Object.entries(ATTACKERS).filter(([name, a]) => !name.includes('field-') && a.long && a.boxes).map(([name]) => name), []);
   const head = { aim: {}, facing: 0, next: 1, lane: { points: [] } }, a = { ...head, waits: true }, b = { ...head, waits: true, by: a };
   a.by = b;
   assert.equal(queues(a), false);
