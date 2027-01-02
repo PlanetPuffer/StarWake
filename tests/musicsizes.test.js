@@ -109,6 +109,14 @@ async function run({ hot = false } = {}) {
   await to(12);
   await stay('the hangar', 100);
   assert.equal(audio.music(), 'hangar');
+  /** Off your base, over it for `seconds`; the sector flown to is told as you leave it. */
+  const takeOff = async (seconds) => {
+    audio.setPlace('launch');
+    audio.resume();
+    await stay('the launch', seconds);
+    assert.match(audio.music(), /launch/);
+  };
+  await takeOff(hot ? 7 : 40);
   for (let sector = 1; sector <= 4; sector++) {
     audio.setMusic(sector, 'belt', sector === 4);
     audio.setScene({ scene: 'sector', stage: 0 });
@@ -126,15 +134,6 @@ async function run({ hot = false } = {}) {
     audio.setHeat(0);
     audio.setScene({ scene: 'sector', stage: 0 });
     await stay(`sector ${sector}, calm after it`, 24);
-    if (sector === 2) { // docked at your own base, and off again
-      audio.suspend();
-      audio.setPlace('hangar');
-      await stay('docked within a run', 24);
-      assert.equal(audio.music(), 'hangar');
-      audio.setPlace(null);
-      audio.resume();
-      await stay('off from your base', 24);
-    }
     if (sector === 4) {
       audio.setPlace('won');
       await stay('the run won', 12);
@@ -142,6 +141,16 @@ async function run({ hot = false } = {}) {
       assert.equal(audio.music(), 'jump');
     } else audio.setPlace('jump');
     await stay(`sector ${sector}, the star map and the jump`, 32);
+    if (sector === 2) { // on a visit to your own base, and off again to the same star map
+      audio.setPlace(null);
+      await stay('the way in to your base', 12);
+      audio.setPlace('hangar');
+      await stay('docked within a run', 24);
+      assert.equal(audio.music(), 'hangar');
+      await takeOff(hot ? 7 : 40);
+      audio.setPlace('jump');
+      await stay('the star map after a visit', 24);
+    }
   }
   audio.setMusic(5, 'belt');
   audio.setPlace(null);

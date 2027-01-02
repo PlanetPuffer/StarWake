@@ -100,8 +100,9 @@ const CALMLY = /^[\w-]+-calm$/;
 const won = (t) => [[t, (audio) => audio.setScene({ scene: 'sector', stage: SECTOR.gate })]];
 export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.setPlace('launch'); audio.resume(); }]];
 /** A take-off at `t`, and `long` s after it you are in the first sector, in `scene`. */
-const away = (t, long, scene = quiet) => [...launch(t), [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
-const home = (t) => [fly(), pause(t - 31), dock(t - 30)];
+export const away = (t, long, scene = quiet) => [...launch(t), [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
+/** In the hangar from half a minute before `t`. */
+export const home = (t) => [fly(), pause(t - 31), dock(t - 30)];
 
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {
@@ -136,14 +137,15 @@ export const JOINS = {
   'launch to a boss': { ends: /^band$/, at: 70, seconds: 2.5, script: (t) => [...home(t - 30), ...away(t - 30, 30, boss)] },
   'launch to jump': { ends: /^jump$/, at: 70, seconds: 9, script: (t) => [...home(t - 30), ...launch(t - 30), place(t, 'jump')] },
   'launch to jump, straight off the strip': { ends: /^jump$/, at: 40, seconds: 12, script: (t) => [...home(t), ...launch(t), place(t + 2, 'jump')] },
-  'launch to the dock': { ends: /^hangar$/, at: 70, seconds: 14, script: (t) => [...home(t - 30), ...launch(t - 30), pause(t - 1), dock(t)] },
+  'launch to the dock, in its lead': { ends: /^hangar$/, at: 40, seconds: 14, script: (t) => [...home(t - 2), ...launch(t - 2), pause(t - 1), dock(t), summary(t)] },
+  'launch to the dock, in its start': { ends: /^hangar$/, at: 48, seconds: 14, script: (t) => [...home(t - 9), ...launch(t - 9), pause(t - 1), dock(t), summary(t)] },
+  'launch to the dock': { ends: /^hangar$/, at: 70, seconds: 14, script: (t) => [...home(t - 30), ...launch(t - 30), pause(t - 1), dock(t), summary(t)] },
   'calm to the dock': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), pause(t - 1), dock(t), summary(t)] },
-  'the dock to jump': { ends: /^jump$/, at: 40, seconds: 9, script: (t) => [...home(t), place(t, 'jump')] },
 };
 
 /** The two places of a join, by its name: 'calm to run over', 'jump to calm, boosted'. */
 export const endsOf = (name) => name.split(',')[0].replace(' flight by itself', ' to calm').split(' to ');
-/** What the game says as it comes to each at `t`, out of `from`: a jump out of the dock is a run begun. */
+/** What the game says as it comes to each at `t`, cut into what was playing. */
 export const COMES = {
   calm: (t) => [place(t, null), [t, (audio) => { audio.setScene(quiet); audio.resume(); }]],
   'a fight': (t) => [place(t, null), [t, (audio) => audio.setScene(wave)]],
