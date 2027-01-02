@@ -5,40 +5,16 @@ import { createRng } from '../../../src/core/rng.js';
 import { ALLY_COLOR, VEHICLE_PAINTS, wornPalette } from '../../../src/gen/palettes.js';
 import { TAU, hoop, lamp, loft, ngon, pipe, rect, run, slab, solid, stack, stand } from '../../../src/gen/shipkit/groundparts.js';
 import { ball } from '../../../src/gen/shipkit/raiderparts.js';
+import { RESCUE, blinker, drawBeacon, drawLifeboat, sail, scorch } from '../../../src/gen/shipkit/smallcraft.js';
 import { createRig } from '../../../src/gen/shipkit/satparts.js';
 import { planShip } from '../../../src/gen/shipplan.js';
 import { tongueGeometry } from '../../../src/render/burners.js';
 import { createDecoy } from '../../../src/render/decoy.js';
-import { podGeometry } from '../../../src/render/pods.js';
+import { lifeboat } from '../../../src/render/lostpods.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
 
 // ---------- the decoy: 2 of the drawing's units are one of the game's, its front -z; `act` 1 is open ----------
 
-/** A flat panel in the plane of x and y, `t` thick: a dark frame and, on both its faces, a sheet of `paint` in it; `line` its corners, `rim` how wide its frame is. */
-function sail(k, line, t, paint, rim = 0.86) {
-  const c = [0, 1].map((i) => line.reduce((s, p) => s + p[i], 0) / line.length), inner = line.map((p) => p.map((v, i) => c[i] + (v - c[i]) * rim));
-  loft(k, [[-t / 2, line], [t / 2, line]], { paint: 'dark', ends: ['dark', 'dark'] });
-  for (const s of [-1, 1]) loft(k, [[s * t * 0.4, inner], [s * t * 0.85, inner]].sort((a, b) => a[0] - b[0]), { paint, ends: [paint, paint] });
-}
-/** A: a beacon. A canister with its lamp behind a cage, and four vanes that lie along it as it is thrown and then fold out to a cross. */
-function beacon(k) {
-  const r = createRig(k), h = k.hull([[-2.3, 0.5, 0.5, 0.5, 0, 0], [-2.05, 0.72, 0.72, 0.72, 0, 0], [-1.35, 0.72, 0.72, 0.72, 0, 0]], { section: 'round', ends: ['dark', 'dark'], paint: 'body' });
-  k.plate(h, [-1.9, -1.6], [-8, 8], { rise: 0.03, paint: 'accent' });
-  k.drum([0, 0], [[-1.4, 0.44, 0.44, 'lamp'], [-0.2, 0.44, 0.44, 'lamp']], { seg: 16 }); // its lamp
-  for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * TAU; stand(k, [0, 0, 0], [0, 0, a], () => k.box([0.2, 0.16, 1.3], [0, 0.66, -0.78], { paint: 'dark', both: false })); }
-  const body = k.hull([[-0.25, 0.72, 0.72, 0.72, 0, 0], [0.1, 0.86, 0.86, 0.86, 0, 0], [1.5, 0.86, 0.86, 0.86, 0, 0], [1.95, 0.6, 0.6, 0.6, 0, 0]], { section: 'round', ends: ['dark', 'dark'], paint: (z) => (z > 1.5 ? 'dark' : 'body') });
-  k.plate(body, [0.35, 0.62], [-8, 8], { rise: 0.03, paint: 'dark' });
-  k.drum([0, 0], [[1.9, 0.34, 0.34, 'metal'], [2.3, 0.42, 0.42, 'metal'], [2.3, 0.32, 0.32, 'soot'], [1.98, 0.001, 0.001, 'soot']], { seg: 14 }); // the little push it was thrown with, spent
-  for (let i = 0; i < 4; i++) r.stand([0, 0, 0], [0, 0, ((i + 0.5) / 4) * TAU], () => {
-    k.box([0.9, 0.24, 0.34], [0, 0.9, 1.15], { paint: 'dark', both: false });
-    r.hinge([0, 1.0, 1.15], [1, 0, 0], (s) => (1 - s.act) * -1.5 + s.act * 0.2, () => r.stand([0, 1.0, 1.15], [0, 0, 0], () => {
-      k.box([0.5, 0.26, 0.2], [0, 0.1, 0], { paint: 'metal', both: false });
-      sail(k, [[-0.5, 0.2], [0.5, 0.2], [0.95, 1.2], [0.95, 2.6], [0.6, 2.95], [-0.6, 2.95], [-0.95, 2.6], [-0.95, 1.2]], 0.12, 'patch');
-      k.box([0.16, 2.3, 0.26], [0, 1.45, 0], { paint: 'body', both: false });
-      k.box([0.8, 0.14, 0.24], [0, 2.72, 0], { paint: 'lamp', both: false });
-    }));
-  });
-}
 /** B: a false hull. Foil stretched over light ribs to your ship's own shape, its wings folded up as it is thrown, all held by the canister in its middle. */
 function falseHull(k) {
   const r = createRig(k), ribs = [-2.9, -2.1, -1.3, -0.5, 0.3];
@@ -153,25 +129,6 @@ function flames(from, wide, long, droop) {
 // ---------- the escape pod: 2 of the drawing's units are one of the game's, its front -z ----------
 
 /** A burn on hull `h`: three uneven licks of soot up its skin from its tail at `z`. */
-const scorch = (k, h, z, list) => { for (const [s0, s1, long] of list) k.plate(h, [z - long, z], [s0, s1], { rise: 0.012, paint: 'soot' }); };
-/** A blinking light on `at`: a dark seat, its lens, and a guard over it. */
-function blinker(k, [x, y, z]) { k.box([0.6, 0.18, 0.6], [x, y + 0.05, z], { paint: 'dark', both: false }); ball(k, [x, y + 0.24, z], 0.2, 'lamp', { both: false }); }
-/** A: a lifeboat. A round hull one sits up in, a window over its nose, straps round it, four little thrusters at its tail. */
-function lifeboat(k) {
-  const h = k.hull([[-3.9, 0.7, 0.5, 0.6, 0, -0.35], [-3.3, 1.3, 1.0, 1.05, 0, -0.2], [-2.2, 1.75, 1.6, 1.5, 0, 0], [-0.6, 1.95, 1.9, 1.75, 0, 0], [1.9, 1.95, 1.9, 1.75, 0, 0], [3.0, 1.5, 1.45, 1.35, 0, 0]], { section: 'round', smooth: true, ends: ['dark', 'dark'], cuts: [-3.2, 2.1], paint: (z) => (z < -3.2 || z > 2.1 ? 'dark' : 'body') });
-  k.plate(h, [-2.9, -1.0], [-2.3, 2.3], { rise: 0.05, paint: 'dark' }); // the window's frame, and its three panes
-  k.plate(h, [-2.72, -1.2], [-0.75, 0.75], { rise: 0.09, paint: 'glass' }); k.plate(h, [-2.66, -1.25], [0.95, 2.05], { rise: 0.09, paint: 'glass', both: true });
-  for (const z of [-0.55, 1.35]) { k.plate(h, [z, z + 0.26], [-8, 8], { rise: 0.06, paint: 'dark' }); k.box([0.5, 0.42, 0.14], [1.98, 0.3, z + 0.13], { paint: 'metal', rot: [0, Math.PI / 2, 0] }); } // straps, a buckle each
-  k.plate(h, [-0.1, 1.15], [-3, 3], { rise: 0.03, paint: 'accent' });
-  k.plate(h, [0.0, 1.05], [3.3, 5.0], { rise: 0.06, paint: 'patch', both: true }); k.plate(h, [0.35, 0.7], [3.9, 4.4], { rise: 0.1, paint: 'dark', both: true }); // its hatch, and the handle in it
-  scorch(k, h, 2.95, [[-7.6, -5.9, 1.3], [-5.7, -4.6, 0.8], [-3.1, -1.9, 1.15], [-1.3, 0.4, 0.75], [1.3, 2.6, 1.3], [5.2, 6.4, 1.2]]);
-  for (const s of [-1, 1]) for (const y of [-1, 1]) {
-    k.box([0.5, 0.5, 1.1], [s * 1.42, y * 1.35, 2.0], { paint: 'dark', both: false, nose: [0.6, 0.6] });
-    k.drum([s * 1.42, y * 1.35], [[2.5, 0.2, 0.2, 'metal'], [2.85, 0.28, 0.28, 'metal'], [2.85, 0.2, 0.2, 'soot'], [2.6, 0.001, 0.001, 'soot']], { seg: 10, both: false });
-  }
-  k.drum([0, 0], [[2.95, 0.7, 0.7, 'metal'], [3.5, 0.9, 0.9, 'metal'], [3.5, 0.74, 0.74, 'soot'], [3.0, 0.001, 0.001, 'soot']], { seg: 16 });
-  blinker(k, [0, 1.95, 0.55]);
-}
 /** B: a capsule. A blunt cone with a burnt shield behind it, two windows in its side, and its little rocket pack strapped to the shield. */
 function capsule(k) {
   const h = k.hull([[-3.2, 0.85, 0.85, 0.85, 0, 0], [-2.5, 0.95, 0.95, 0.95, 0, 0], [-2.3, 1.1, 1.1, 1.1, 0, 0], [1.2, 2.15, 2.15, 2.15, 0, 0], [1.55, 2.2, 2.2, 2.2, 0, 0]], { section: 'round', ends: ['dark', 'dark'], cuts: [], paint: (z) => (z < -2.3 ? 'dark' : z > 1.2 ? 'dark' : 'body') });
@@ -194,10 +151,9 @@ function capsule(k) {
 // ---------- the sheet ----------
 
 const BLUE = { finish: 'clean', glare: 0.45, rim: ALLY_COLOR, body: 0xa2adba, accent: 0x2f6fc4, patch: 0xc9d2dc, dark: 0x3c4654, glow: 0x7db4ff };
-const RESCUE = { finish: 'worn', glare: 0.45, rim: null, body: 0xdcd6c8, accent: 0xd07a26, patch: 0xb4b0a6, dark: 0x3d434b, glow: 0xffb04a };
 const asIs = (name, wide, object) => ({ name, origin: true, size: [wide, wide, wide], pose() {}, pieces: { it: { object } } });
 function decoyToday() { const d = createDecoy(); d.sync({ left: 5, flight: { position: new THREE.Vector3() } }, 0.5); return d.object; }
-const podToday = () => new THREE.Mesh(podGeometry(false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
+const podToday = () => { const { geometry, material } = lifeboat(); return new THREE.Mesh(geometry, material); };
 const small = (name, draw, palette, radius) => ({ name, draw, palette, unit: 0.5, origin: true, radius });
 const SIDES = ['hegemony', 'compact'], RIG = 1.3; // one of a burner's drawn units, in the game's
 const rig = (name, draw, turret) => SIDES.map((side) => ({ name: `${name} ${side}`, draw, palette: VEHICLE_PAINTS[side], unit: RIG, origin: true, ground: 0, radius: 9, travel: { turretYaw: turret } }));
@@ -207,9 +163,9 @@ const YAW = 1.25, turnedAt = (x, z, [px, pz]) => [px + x * Math.cos(YAW) + z * M
 const A_FIRE = [-0.95, 0.95].map((x) => { const [a, b] = turnedAt(x, -4.15, [0, -0.8]); return [[a, HEAD, b], YAW]; });
 const B_FIRE = [0, 1, 2, 3].map((i) => { const a = (i / 4) * TAU + 0.3; const d = 1.9 + 2 * Math.cos(LEAN); return [[-Math.sin(a) * d, 2.6 - 2 * Math.sin(LEAN), -Math.cos(a) * d], a]; });
 export const MODELS = [
-  { ...small('decoy A', beacon, BLUE, 2.1), base: { act: 1 }, travel: { act: [0, 1] } }, { ...small('decoy B', falseHull, BLUE, 2.1), base: { act: 1 }, travel: { act: [0, 1] } }, asIs('decoy today', 5.4, decoyToday),
+  { ...small('decoy A', drawBeacon, BLUE, 2.1), base: { act: 1 }, travel: { act: [0, 1] } }, { ...small('decoy B', falseHull, BLUE, 2.1), base: { act: 1 }, travel: { act: [0, 1] } }, asIs('decoy today', 5.4, decoyToday),
   ...rig('burner A', carrier, [-Math.PI, Math.PI]), ...rig('burner B', standing, [-0.35, 0.35]), fire('fire A', A_FIRE, 0.78, 9, 0.3), fire('fire B', B_FIRE, 0.72, 6, Math.tan(LEAN)), { name: 'burner today', show: { kind: 'raider', role: 'burner' }, ground: -TODAY.foot }, { name: 'fire today', origin: true, size: [40, 10, 40], pose() {}, pieces: { it: { object: () => flames(TODAY.sears.map(({ at: p, out }) => [p, Math.atan2(-out[0], -out[2])]), 3.4, 13, 0.12) } } },
-  small('pod A', lifeboat, RESCUE, 2.2), small('pod B', capsule, RESCUE, 2.2), asIs('pod today', 4.4, podToday),
+  small('pod A', drawLifeboat, RESCUE, 2.2), small('pod B', capsule, RESCUE, 2.2), asIs('pod today', 4.4, podToday),
   asIs('ship', 5, () => buildShipMesh(planShip(createRng(3), 'wayfarer', null, { primary: { id: 'pulse', level: 5 }, secondaries: [], moduleSlots: 1, modules: [] }), wornPalette(createRng(3), 'compact'))),
 ];
 
