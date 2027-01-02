@@ -8,7 +8,7 @@ const STRUCK = 0.035; // s the D comes in over at the blow,
 const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow
 const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3, 0.016], [3.5, 0]]; // and of the run over as you leave it: 6 dB each half second
-const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar
+const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar: both loops are as long
 const LOUD = { gather: 0.8, run: 0.56, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
 const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, a tick of the music's timer late
 
@@ -41,12 +41,15 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     if (b > start) one.from = timeOf(b);
     return [b, start + pack.before[name]];
   }
-  /** Hyperspace's tune and its bed go round together, and take turns at being heard. */
+  /** Hyperspace's tune and its bed take turns, in step as if both went round all the while: each comes in the last bar of its loop, and goes with the first of the next. */
   function takeTurns(clock) {
     while (now === 'jump' && bars.at(clock) > since + (turned + 1) * TURN - 2) {
-      const b = since + ++turned * TURN, [comes, goes] = turned % 2 ? ['map', 'run'] : ['run', 'map'], to = (name) => all.findLast((x) => x.name === name).takes[0].to;
-      to(comes).go(timeOf(b - 1), [[timeOf(b), LOUD[comes]]]);
-      to(goes).go(timeOf(b), [[timeOf(b + 1), 0]]);
+      const b = since + ++turned * TURN, [comes, goes] = turned % 2 ? ['map', 'run'] : ['run', 'map'], { pack, takes: [old] } = all.findLast(({ name }) => name === goes);
+      old.to.go(timeOf(b), [[timeOf(b + 1), 0]]);
+      old.out = b + 1;
+      const one = lay(pack, comes, b - TURN, 0);
+      [one.next, one.from] = [Math.floor((TURN - 1) / pack.piece), timeOf(b - 1)];
+      one.to.go(one.from, [[timeOf(b), LOUD[comes]]]);
     }
   }
   const over = (n) => [[n * bars.bar, 0]];
@@ -56,7 +59,6 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       [begins, since] = run(pack, 'gather', clock);
       sink(timeOf(begins), over(2), ['gather']);
       lay(pack, 'run', since, LOUD.run);
-      lay(pack, 'map', since, 0);
       turned = 0;
     },
     won(pack, b) {
@@ -90,9 +92,8 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
         return ENTER[place](pack, b, clock);
       }
       if (was === 'over') return sink(clock + SEAM, GONE);
-      const own = all.findLast(({ name }) => name === 'run')?.pack;
       if (was !== 'jump' || !how) return sink(clock + SEAM, over(1)); // what comes is there
-      const [from, to] = run(own, how, clock);
+      const [from, to] = run(all.at(-1).pack, how, clock);
       sink(timeOf(from), over(0.5), [how]);
       [lands, lead] = [to, how];
     },

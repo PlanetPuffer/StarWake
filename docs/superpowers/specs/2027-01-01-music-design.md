@@ -240,7 +240,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 7 | Fight, hurt and back | everything: the same riff, shut down; heart and low choir over it | next beat | one bar; back over two | nothing |
 | 8 | Fight, next wave | everything; the number in section 7 falls and rises | no join | | |
 | 9 | Calm flight, hyperspace with its star map **(Built)** | the last chord drawn out, its drops gather into the tune | next beat | 2 bars at most, 4.6 s | nothing |
-| 10 | The tune and its bed, while you read the map **(Built)** | both run on together; one rises, then the other falls | every 8th bar | 1 bar each | nothing |
+| 10 | The tune and its bed, while you read the map **(Built)** | one rises in the last bar of its loop, then the other falls, and is let go of | every 8th bar | 1 bar each | nothing |
 | 11 | Hyperspace, calm **(Built)** | the tune or its bed holds till `go` is there; the synth's pad becomes the new bed | next beat after arrival | 2 bars at most | nothing |
 | 12 | Hyperspace, boss or fleet **(Built)** | the tune or its bed holds till `up` is there, a run up to E | F, all at once, a bar after the next | 1 bar, from the next | nothing |
 | 13 | Hyperspace, fight **(Built)** | where enemies wait, as 12; where they come just after you arrive, `go` gives way to the fight | as 12; else as 5, at once | as 12; else up to one bar | nothing |
