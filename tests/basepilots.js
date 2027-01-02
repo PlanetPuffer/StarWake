@@ -313,7 +313,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
       alive.delete(e);
     }
     for (const k of fight.landings) {
-      if (!k.ship) continue; // (a pod still in its ship's seat)
+      if (!k.ship || (fight.inSpace && k.phase === 'free' && !k.long)) continue; // (a pod still in its ship's seat; one that came up after you with nothing left to land: basespace.js followed)
       const key = k.drop?.n ?? k;
       if (!down.has(key)) { down.set(key, { side: by, opened: false, at: 0, by: null }); out.drops.push(down.get(key)); }
       const d = down.get(key);
