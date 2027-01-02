@@ -731,7 +731,8 @@ const GROUND_HIT = 2;          // below that, a hit hurts this per unit of closi
 const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
 const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
-const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
+const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart,
+const SHELL_STEP = 4;          // …and from one on the ground to whom it would fire at, this far: as a shell on its way is, or it would fire on and on into a bank too narrow for the other to find
 const _pose = { x: 0, z: 0, y: 0, dx: 0, dz: 1, nx: 0, ny: 1, nz: 0 }, _poseFwd = new Vector3(), _poseRight = new Vector3(), _poseBack = new Vector3(), _poseBasis = new Matrix4(); // a convoy's (see poseConvoy)
 /** A surface's required ground target is hit out to this share of its drawn radius, a little past its look (see spawnGround). */
 export const TARGET_HIT = 1.15;
@@ -2802,6 +2803,8 @@ export function createSim({
 
   const attackers = new Map(); // whoever has come for your base, by id, the dead too: a shot outlives who fired it
   const _open = new Vector3(); // where the line between two on the ground ends
+  /** Whether a shell from `from` on the ground gets to `to` with nothing but `except` in its way. */
+  function reaches(from, to, except) { const met = hitsTerrain(from, to, _open, null, false, false, null, SHELL_STEP); return met === null || met === except; }
   /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream; `battle`: two armies' (groundwar.js): each shot is known by its weapon (`arm`) and its navy, and is drawn so (render/warshots.js), and no siege gun's shell shows where it comes down, for it falls on nobody who flies. */
   function vehicleArms(draws, battle = false) {
     const way = new Vector3();
@@ -2964,7 +2967,7 @@ export function createSim({
       under(at, reach, harm) {
         for (const e of [player, ...sim.wing]) if (e.alive && !e.grounded && shipGap(e, at, HIT_SCALE) <= reach) hurt(e, harm * sim.difficulty.damage, e.flight.position.clone(), e.flight.position.clone().sub(at).normalize(), null, 'explosive');
       },
-      open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
+      open: reaches,
       marker: (at) => theirs(addEnemy('marker', at, new Quaternion(), looks.int(0, 0xffffffff), { side: by })),
       /** Their cruiser's shot goes through the rock: the tower loses `share` of its hull, whoever fights them. */
       quake(share) {
@@ -3076,7 +3079,7 @@ export function createSim({
         }
         return ships;
       },
-      clear: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
+      clear: reaches,
       walker(road, least, army) {
         const { theirs, walker: shape } = front, beat = planMarch(terrain, shape === true ? shapesFor(seed, theirs, surface.biome) : [shape], road, least);
         if (!beat) return null;
@@ -11979,17 +11982,17 @@ const at = new Vector3(), turn = new Quaternion();
 
   /**
    * Where (0–1) the segment from `p0` to `p1` first goes under the surface, or null if it stays above it: walked in
-   * steps of at most GROUND_STEP, so a long beam meets the first hill on its way even when it ends in open air, and
+   * steps of at most `step`, so a long beam meets the first hill on its way even when it ends in open air, and
    * the crossing found inside the first step that goes under. A gas giant's cloud stops only what the enemy has shot (`theirs`).
    */
-  function groundHit(p0, p1, theirs = false) {
+  function groundHit(p0, p1, theirs = false, step = GROUND_STEP) {
     if (cloud !== null && !theirs) return null;
     const under = (t) => {
       _ground.copy(p0).lerp(p1, t);
       return _ground.y < terrain.surfaceAt(_ground.x, _ground.z);
     };
     if (under(0)) return 0;
-    const steps = Math.max(1, Math.ceil(p0.distanceTo(p1) / GROUND_STEP));
+    const steps = Math.max(1, Math.ceil(p0.distanceTo(p1) / step));
     for (let k = 1; k <= steps; k++) {
       if (!under(k / steps)) continue;
       let lo = (k - 1) / steps, hi = k / steps;
@@ -14204,13 +14207,13 @@ const at = new Vector3(), turn = new Quaternion();
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
-   * the capital or section, or BODY_OR_GROUND; null if none. `own` and `clearOf` as for capitalEntry, `theirs` as for groundHit.
+   * the capital or section, or BODY_OR_GROUND; null if none. `own` and `clearOf` as for capitalEntry, `theirs` and `step` as for groundHit.
    */
-  function hitsTerrain(p0, p1, out, passes = null, own = false, theirs = false, clearOf = null) {
+  function hitsTerrain(p0, p1, out, passes = null, own = false, theirs = false, clearOf = null, step = GROUND_STEP) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
-    return firstMet(p0, p1, out, passes, own, theirs, clearOf);
+    return firstMet(p0, p1, out, passes, own, theirs, clearOf, step);
   }
   /** Where a long line from p0 to p1 stops, into `out`, as hitsTerrain has it; whether it does. (Not by what: of two rocks it starts inside at once the grid gives it either first.) */
   function lineStops(p0, p1, out, passes, clearOf) {
@@ -14219,7 +14222,7 @@ const at = new Vector3(), turn = new Quaternion();
     return firstMet(p0, p1, out, passes, false, false, clearOf) !== null;
   }
   /** hitsTerrain's answer, of what the grid has in `_near`. */
-  function firstMet(p0, p1, out, passes, own, theirs, clearOf) {
+  function firstMet(p0, p1, out, passes, own, theirs, clearOf, step = GROUND_STEP) {
     let first = Infinity, met = null;
     for (const a of _near) {
       if (!a.alive || passes?.(a)) continue;
@@ -14231,7 +14234,7 @@ const at = new Vector3(), turn = new Quaternion();
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     if (terrain) {
-      const t = groundHit(p0, p1, theirs);
+      const t = groundHit(p0, p1, theirs, step);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     const hull = capitalEntry(p0, p1, 0, clearOf, own);
