@@ -1,53 +1,44 @@
-// The places round the fights (src/audio/places.js) as the game plays them: every join of tests/placescene.js, with made sounds; `npm run music` packs give their lengths.
+// The places round the fights (src/audio/places.js) as the game plays them: every join of tests/placescene.js, heard by how loud the real pieces are (placeheard.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRng } from '../src/core/rng.js';
-import { calmPack, halves, largestFall } from './fightscene.js';
-import { JOINS, SILENT, playGame } from './placescene.js';
+import { SECTOR } from '../src/audio/score.js';
+import { halves, largestFall } from './fightscene.js';
+import { JOINS } from './placescene.js';
+import { bar, heard, packs, play } from './placeheard.js';
 
-const RATE = 2000, MOMENTS = [0, 0.3, 0.62, 0.97];
-const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
-const made = new Map(Object.entries(packs).flatMap(([pack, { layers, piece, spare }]) => Object.entries(layers).flatMap(([name, { pieces, bars }]) => pieces.map((bytes) => [bytes, { name: `${pack}:${name}`, sampleRate: RATE, channels: [new Float32Array(Math.ceil((Math.min(piece, bars) * bar + 2 * spare) * RATE)).fill(0.1)] }]))));
-const play = (script, seconds, more = {}) => playGame({ packs, sounds: (bytes) => made.get(bytes), rate: RATE, seconds, script, ...more });
-/** What each join ends in; the boss's music is the band's. */
-const ENDS = { map: /^map, [\w-]+-calm$/, jump: /^jump$/, calm: /^[\w-]+-calm$/, 'a fight': /^chase-fight$/, 'a boss': /^band$/, 'run over': /^over$/, 'the dock': /^$/ };
-/** The map over a fight still on: the fight's music goes on with it, as any page's does. */
-const endOf = (name) => name === 'a fight to map' ? /^map, chase-fight$/ : ENDS[name.split(' to ')[1]?.split(',')[0]];
-
-test('every join of the places, at any moment of a bar: it ends in the right place, and no sound is cut', async () => {
-  for (const [name, { at, script, seconds }] of Object.entries(JOINS).filter(([name]) => endOf(name))) for (const x of MOMENTS) {
-    const go = at + x * bar, { said, ctx } = await play(script(go), go + seconds + 3);
-    assert.match(said.at(-1)[1], endOf(name), `${name}, ${x} of a bar in`);
-    assert.deepEqual(ctx.cuts.filter(({ loud }) => loud > 0.0032), [], `${name}, ${x} of a bar in`);
-  }
-});
-
-const LOUD = JSON.parse(readFileSync(new URL('./placeloud.json', import.meta.url))); // how loud the real pieces are, by tenths of a second (placerecord.mjs --loud)
-const noises = new Map(Object.entries(packs).flatMap(([pack, { layers }]) => Object.entries(layers).flatMap(([name, { pieces }]) => pieces.map((bytes, n) => {
-  const key = `${pack}:${name}:${n}`, rng = createRng(1).fork(key), tenth = RATE / 10;
-  return [bytes, { name: key, sampleRate: RATE, channels: [Float32Array.from({ length: LOUD[key].length * tenth }, (_, i) => (rng.next() < 0.5 ? -1 : 1) * 10 ** ((LOUD[key].charCodeAt(Math.floor(i / tenth)) - SILENT - 90) / 20))] }];
-}))));
-/** The join `name`, asked for `x` of a bar in, as loud as the real one. */
-async function heard(name, x) {
-  const { at, script, seconds } = JOINS[name], go = at + x * bar, all = halves(await play(script(go), go + seconds, { sounds: (bytes) => noises.get(bytes) }));
-  return { all, from: Math.round(go * 10) - 5 };
+const BEFORE = [-0.065, -0.11]; // just before a bar: 0.15 s, too late for it, and a quarter
+const moments = (n) => [...Array.from({ length: n }, (_, i) => i / n), ...BEFORE];
+const MOMENTS = moments(4);
+/** The moments a join is heard at: all 16 of a bar out of a fight, into one and into a run that is over. */
+const momentsOf = (name) => moments(/fight|boss|to run over/.test(name) ? 16 : 6);
+const SILENCE = -70, CUT = 0.0032; // dB nobody hears; and -50 dB, as a gain
+const SECTORS = { calm: { scene: 'sector', stage: SECTOR.calm }, 'a fight': { scene: 'sector', stage: SECTOR.first } };
+const fly = (scene, seed = 1) => [0, (audio) => { audio.setMusic(seed, 'belt'); audio.setScene(scene); audio.resume(); }];
+/** The quietest and the loudest half second of each place by itself, and the most that one falls to the next, heard over `seconds` once it has come. */
+const OWN = {};
+const ALONE = { calm: [[fly(SECTORS.calm)], [fly(SECTORS.calm, 2)], [fly(SECTORS.calm, 5)]], 'a fight': [[fly(SECTORS['a fight'])]], ...Object.fromEntries([['map', 'map'], ['jump', 'jump'], ['run over', 'over'], ['run won', 'won']].map(([name, place]) => [name, [[fly(SECTORS.calm), [3, (audio) => audio.setPlace(place)]]]])) };
+for (const [name, scripts] of Object.entries(ALONE)) {
+  const seconds = name === 'run won' ? 36 : 84, all = [];
+  for (const script of scripts) all.push(halves(await play(script, seconds, { deaf: 11 })).slice(120));
+  OWN[name] = { low: Math.min(...all.flat()), high: Math.max(...all.flat()), fall: Math.max(...all.map((x) => largestFall(x).dB)) };
 }
+/** The two places of a join, by its name: 'calm to run over', 'jump to calm, boosted'. */
+const endsOf = (name) => name.split(',')[0].replace(' flight by itself', ' to calm').split(' to ');
 
-test('out of a fight into a jump or to the map, no half second falls by more than 6 dB', async () => {
-  for (const name of ['a fight to jump', 'a fight to map']) for (const x of MOMENTS) {
-    const { all, from } = await heard(name, x), { dB, at } = largestFall(all.slice(from));
-    assert.ok(dB <= 6, `${name}, ${x} of a bar in: ${dB.toFixed(1)} dB, ${(at - 0.5).toFixed(1)} s after`);
-  }
-});
-
-test('once the run has sunk under its blow, nothing falls faster than in the piano\'s own phrases', async () => {
-  const { layers: { alone }, piece, spare } = packs.over, own = new Float32Array(Math.ceil(alone.bars * bar * RATE));
-  for (const [n, bytes] of alone.pieces.entries()) own.set(noises.get(bytes).channels[0].subarray(Math.round(spare * RATE), Math.round((spare + piece * bar) * RATE)).subarray(0, own.length - Math.round(n * piece * bar * RATE)), Math.round(n * piece * bar * RATE));
-  const most = largestFall(halves({ left: own, right: own, rate: RATE })).dB;
-  for (const name of Object.keys(JOINS).filter((x) => x.endsWith('to run over'))) for (const x of MOMENTS) {
-    const { all, from } = await heard(name, x), { dB, at } = largestFall(all.slice(from + 20));
-    assert.ok(dB <= most + 0.5, `${name}, ${x} of a bar in: ${dB.toFixed(1)} dB, ${(at + 1.5).toFixed(1)} s after; by itself ${most.toFixed(1)} dB,`);
+test('every join of the places, at any moment of a bar: it ends in the right place, nothing is cut, late or falls away, and there is no hole and no heap', async () => {
+  for (const [name, { ends }] of Object.entries(JOINS)) for (const x of momentsOf(name)) {
+    const at = `${name}, ${x.toFixed(2)} of a bar in`, { said, ctx, go, all, from } = await heard(name, x, 3), [was, is] = endsOf(name);
+    assert.match(said.at(-1)[1], ends, at);
+    assert.deepEqual(ctx.cuts.filter(({ loud }) => loud > CUT), [], at);
+    assert.deepEqual(ctx.starts.filter(({ name: of, t, offset }) => t > go && offset > packs.jump.spare + 0.001 && of !== 'over:note'), [], `${at}: begun in its middle`);
+    if (/boss/.test(name)) continue; // the band is silent here
+    // in the piano's own phrases a half second falls by more; and a run that is left sinks by 6 dB each, whatever it plays
+    const loud = all.slice(from), silent = / dock/.test(` ${name}`), own = silent || is === 'run over' ? OWN['run over'].fall + 0.5 : 6, most = silent ? 6 + own : own;
+    const { dB, at: when } = largestFall(loud.map((x) => Math.max(x, SILENCE)));
+    assert.ok(dB <= most, `${at}: falls by ${dB.toFixed(1)} dB, ${(when - 0.5).toFixed(1)} s after`);
+    if (silent) continue; // before, or after
+    const low = Math.min(OWN[was].low, OWN[is].low) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
+    for (const [i, dB] of loud.entries()) assert.ok(dB >= low && dB <= high, `${at}: ${dB.toFixed(1)} dB ${(i / 10 - 0.5).toFixed(1)} s after, of ${low.toFixed(1)} to ${high.toFixed(1)}`);
   }
 });
 
@@ -68,13 +59,13 @@ test('the run is over: its high D is there in a tenth of a second and does not r
 
 test('out of a run that is over its music sinks, and flying again brings the calm music back', async () => {
   const { said } = await play([...JOINS['run over to the dock'].script(40), [50, (audio) => { audio.setMusic(5, 'belt'); audio.setScene({ scene: 'sector', stage: 0 }); audio.resume(); }]], 62);
-  assert.match(said.at(-1)[1], ENDS.calm);
+  assert.match(said.at(-1)[1], JOINS['map to calm'].ends);
 });
 
 test('a place whose pack is not there: what played goes on, and after a run there is silence', async () => {
   const { jump, over, won, ...rest } = packs;
   assert.ok(jump && over && won);
   const end = async (name) => { const { at, script, seconds } = JOINS[name]; return (await play(script(at), at + seconds, { packs: rest })).said.at(-1)[1]; };
-  for (const name of ['calm to map', 'calm to jump', 'jump to calm, boosted']) assert.match(await end(name), ENDS.calm, name);
+  for (const name of ['calm to map', 'calm to jump', 'jump to calm, boosted']) assert.match(await end(name), JOINS['map to calm'].ends, name);
   assert.equal(await end('calm to run over'), '');
 });

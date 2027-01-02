@@ -129,12 +129,11 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
     ready(pack) { return firstOf(pack).every((s) => s.buffer || s.failed); },
     /** Whether its tune and its swell rest, and its bed plays on alone. */
     rest(on) { rests = on; },
-    /** What plays goes from the next bar over two, under the gathering of a jump. */
-    sink(clock) {
+    /** What plays goes from bar `b` over two, under what comes on it. */
+    sink(b) {
       if (!wanted) return;
-      const t = bars.origin === null ? clock : timeOf(Math.ceil(bars.at(clock + SOON)));
       wanted = null;
-      if (now) leave(now, t, [[t + FALL * bars.bar, 0]]);
+      if (now) leave(now, timeOf(b), [[timeOf(b + FALL), 0]]);
       now = null;
       letGo();
     },

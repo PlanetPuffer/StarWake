@@ -389,7 +389,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       fight.tell(null, 0, false, paused, !ended); // under what comes it goes more slowly than under the blow
       band.set(null, 0, true);
       if (ended) calm.leave(clock);
-      else calm.sink(clock);
+      else calm.sink(places.begins());
       return;
     }
     if (fightHasIt(clock)) return;

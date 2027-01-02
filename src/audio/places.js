@@ -13,7 +13,7 @@ const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3,
 export function createPlaces(ctx, out, bars, unpack = unpackSound) {
   const { soundOf, take, feed, forgo, held, count } = createRecorded(ctx, bars, unpack, (name) => name === 'note', true);
   const all = []; // what is laid: `{ pack, name, takes }`, one take each
-  let now = null, since = 0, lands = 0; // the place playing, the bar its own music begins on, and the bar the last lead out of it leads to
+  let now = null, begins = 0, since = 0, lands = 0; // the place playing, the bar its first sound is for, the bar its own music begins on, and the bar the last lead out of it leads to
   const timeOf = (b) => bars.timeOf(b);
 
   /** Layer `name` of `pack` from bar `b`, over `rise` bars, if any. */
@@ -74,7 +74,7 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       const b = Math.ceil(bars.at(clock + NOTICE)), was = now;
       now = place;
       if (place !== null) {
-        lands = 0;
+        [begins, lands] = [b, 0];
         return ENTER[place](pack, b, clock);
       }
       if (was === 'over') return sink(clock + SEAM, GONE);
@@ -86,6 +86,8 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     },
     /** The place playing, by name. */
     now: () => now,
+    /** The bar the last place to come began on. */
+    begins: () => begins,
     /** Whether the theme of a won run has been played. */
     done: (clock) => now === 'won' && bars.at(clock + NOTICE) >= since + all.at(-1).pack.before.whole - 1,
     /** The bar the last lead out of hyperspace leads to. */
