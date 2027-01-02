@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { comingIn } from '../src/audio/arrivals.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
@@ -105,6 +106,19 @@ test('what plays of one that is gone ends with it, and nothing else does', () =>
   assert.equal(mix.playing(1, 'warn'), 1);
   mix.open('hits', 2, 1);
   assert.deepEqual([theirs, other, nobody].map((s) => s.to.length), [0, 1, 1]);
+});
+
+test("a great ship's death left behind fades for half a second, and is not taken off before", () => {
+  const { mix } = mixed(), death = mix.open('blasts', 0, 12, { of: 'death' });
+  mix.cut('death', 3, 0.5);
+  const last = death.gain.events.at(-1);
+  assert.deepEqual([last.kind, last.v, last.at, last.over], ['target', 0, 3, 0.1]);
+  mix.open('hits', 3.4, 1);
+  assert.equal(death.to.length, 1, 'taken off in the middle of its fade');
+  mix.open('hits', 4.5, 1);
+  assert.equal(death.to.length, 0);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), body = (name) => main.slice(main.indexOf(`\nfunction ${name}(`), main.indexOf('\n}', main.indexOf(`\nfunction ${name}(`)));
+  for (const name of ['show', 'setMode']) assert.match(body(name), /deathLeft\(\);/, `${name} lets a death sound on, or cuts it dead`);
 });
 
 test('no hit or blast turns its own bus down as far as a warning does', () => {

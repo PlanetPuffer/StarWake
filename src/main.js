@@ -147,8 +147,11 @@ const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
-/** A great ship of `side` is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (audio.cut). */
+/** A great ship of `side` is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (`deathLeft`). */
 const dies = (side, split, pos) => audio.shipDies(split, madeOf(side), { ...heard(pos, FULL), of: 'death' });
+const DEATH_FADES = 0.5; // s
+/** The sector left, the run over or the title up while a great ship's death still sounds: it fades, never cut dead. */
+const deathLeft = () => audio.cut('death', DEATH_FADES);
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
@@ -238,6 +241,7 @@ function setMode(m) {
   document.body.dataset.mode = m;
   document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
+  if (m === 'summary' || m === 'hangar' || m === 'title') deathLeft();
   audio.setPlace(placeNow());
 }
 
@@ -328,6 +332,7 @@ function show(next, made = null, place = null, other = null) {
   dropCrossing();
   const last = view;
   dropTitle();
+  deathLeft();
   sim = next;
   audio.expect(sectorSounds(...[sim, other?.sim].filter(Boolean))); // (one shown at once, or again after the other place of an attack)
   carried();
