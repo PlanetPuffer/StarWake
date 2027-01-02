@@ -14,7 +14,7 @@ import { SMALL_JITTER } from '../gen/props.js';
 const SHADE = 0.06;          // …and each corner's colour is up to this share lighter or darker
 const SEGMENT = 8;           // a big piece has a ring of corners at least this often up its height, and its surface
 const ROUGH_SCALE = 7;       // moves in or out by up to ROUGH of its radius over features about this many units across
-const CRISP = { basalt: 0.06, 'ruin wall': 0.05, 'ruin column': 0.04, 'tower stump': 0.04, 'tower block': 0.06 }; // kinds smoother than ROUGH: basalt and worked stone stay crisp
+const CRISP = { 'ruin wall': 0.05, 'ruin column': 0.04, 'tower stump': 0.04, 'tower block': 0.06 }; // kinds smoother than ROUGH: worked stone stay crisp
 const ARCH_SEGMENTS = 40;    // an arch's tube runs in this many segments…
 const ARCH_SIDES = 9;        // …each a ring of this many corners
 export const BAND = 7;       // layered stone changes colour in bands this tall
@@ -28,7 +28,7 @@ const TONE = {
   shard: 'high', blade: 'high', 'ice slab': 'high',
   shrub: 'plant', scrub: 'plant', moss: 'growth', fern: 'growth',
   'ruin wall': 'stone', 'ruin column': 'stone', 'tower stump': 'stone', 'tower block': 'stone',
-  'reef head': 'low', 'cinder cone': 'low',
+  'reef head': 'low',
   stalk: 'high', frond: 'high', polyp: 'low', blister: 'low', // an alien world's growths: green stalks and fronds, violet flesh
 };
 /**
@@ -150,9 +150,9 @@ function stackShape(p, seed) {
   });
 }
 
-/** A cinder cone: a rough wide frustum with a small top for its crater. */
+/** A polyp: a rough wide frustum with a small top for its crater. */
 function coneShape(p, seed) {
-  const geo = unit('cinder', () => new THREE.CylinderGeometry(CONE_TOP, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
+  const geo = unit('polyp', () => new THREE.CylinderGeometry(CONE_TOP, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
   return [stand(roughen(geo, ROUGH * 0.5 * p.size, seed, axis), p)];
 }
 

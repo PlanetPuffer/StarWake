@@ -7,6 +7,9 @@ import { createProps } from '../src/gen/props.js';
 import { GEYSER } from '../src/sim/hazards.js';
 import { CORNERS, alive, allFreed, drawnAt, free, landed, places, readsLittle, ring, soundBody } from './lifekit.js';
 import { CUPS } from '../src/render/planetlife/cups.js';
+import { roomOf, worksOf } from '../src/gen/places/foundry.js';
+import { planLava } from '../src/gen/places/lava.js';
+import { createSim } from '../src/sim/world.js';
 import { FOUNTAINS, PLATED, boiling } from '../src/render/planetlife/lavalake.js';
 import { AIRSHIP, LINER, ROUNDS, along, lengthOf } from '../src/gen/citytraffic.js';
 import { createCityLiners } from '../src/render/cityliners.js';
@@ -61,7 +64,7 @@ test('a fountain is in a lake, all that it throws falls back into it, and it is 
     for (const r of [6, 13, 20, thrown(f)]) for (const [x, z] of ring(f.x, f.z, r, 20)) { assert.ok(drawnAt(terrain, x, z) < level, `${say}: ${r} out it is over dry land`); free(sim, x, z, 1, level, level + f.high, say); }
     for (const p of terrain.pads) assert.ok(Math.hypot(p.x - f.x, p.z - f.z) > p.radius + FOUNTAINS.off, `${say}: by a target`);
     for (const v of sim.hazards.vents) assert.ok(Math.hypot(v.x - f.x, v.z - f.z) > thrown(f) + GEYSER.radius + 20, `${say}: by a vent that burns`);
-    assert.ok(f.high * 5 < GEYSER.height && thrown(f) * 2 > f.high * 1.5, `${say}: as broad as it is high, not a column`);
+    assert.ok(f.high * 4 < GEYSER.height && thrown(f) * 2 > f.high, `${say}: broader than it is high, not a column`); // (half as high again as at first, as the owner asked)
     const cell = (v) => Math.floor(v / FOUNTAINS.apart);
     for (const b of f.bars) for (const k of ['x', 'z']) assert.ok(cell(b[k] - b.r) === cell(f[k]) && cell(b[k] + b.r) === cell(f[k]), `${say}: over the edge of its square`);
     let on = 0;
@@ -69,6 +72,16 @@ test('a fountain is in a lake, all that it throws falls back into it, and it is 
     assert.ok(on / 3000 > 0.25 && on / 3000 < 0.6, `${on / 3000} of the time`);
   }
   assert.ok(seen > 12, `${seen} fountains`);
+});
+
+test('a fountain in a caldera’s lake keeps all that it throws clear of the foundry over it', () => {
+  for (const seed of [1, 5, 12]) {
+    const country = planLava(seed), room = roomOf(country.works), solid = worksOf(country)[0].spheres;
+    const a = alive(createSim({ seed, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 }, environment: 'belt', surface: { biome: 'lava', country } }));
+    const { fountains } = places(a, ['fountains'], [[room.x, room.z], ...ring(room.x, room.z, room.r, 8)]);
+    assert.ok(fountains.some((f) => Math.hypot(f.x - room.x, f.z - room.z) < room.r), `seed ${seed}: none in the lake`);
+    for (const f of fountains) for (const { pos: [x, y, z], radius } of solid) if (y - radius < f.y + f.high && y + radius > f.y) assert.ok(Math.hypot(x - f.x, z - f.z) > radius + thrown(f), `seed ${seed}: ${f.x | 0},${f.z | 0} throws at the foundry`);
+  }
 });
 
 /** Laps round the planet, `each()` after every frame. */
@@ -166,8 +179,8 @@ test('banners fly on the roofs of what is lived in, over the streets', () => {
   assert.ok(seen / 5 > 8, `${seen / 5} at once`);
 });
 
-test('they are fewer than the trial\'s, and smaller: 3 fountains 80 high, 4 beasts 84 long, 12 liners up to 170 long, cups up to 24 high', () => {
-  assert.ok(FOUNTAINS.near <= 2 && FOUNTAINS.high[1] <= 26 && PLATED.long[1] <= 30 && CUPS.high[1] <= 10);
+test('they are fewer than the trial\'s, and smaller (a fountain half as high again since): 3 fountains 80 high, 4 beasts 84 long, 12 liners up to 170 long, cups up to 24 high', () => {
+  assert.ok(FOUNTAINS.near <= 2 && FOUNTAINS.high[1] <= 26 * 1.5 && PLATED.long[1] <= 30 && CUPS.high[1] <= 10);
   assert.ok(ROUNDS.liners.of + ROUNDS.airships.of < 12 && LINER.long * 2 < 65);
 });
 

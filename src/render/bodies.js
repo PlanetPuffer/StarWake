@@ -120,8 +120,9 @@ void main() {
       float dunes = sin(dot(p, vec3(9.0, 3.0, 5.0)) + f.z * 3.0) * 0.5 + 0.5;
       col = mix(uC0, uC1, smoothstep(-0.25, 0.45, h) * 0.7 + dunes * 0.3);
       col = mix(col, uC2, smoothstep(0.32, 0.48, h) * 0.65);
-    } else if (uType == 4) { // lava: a dark crust split by glowing flows
-      col = mix(uC2, uC1, smoothstep(-0.3, 0.4, h));
+    } else if (uType == 4) { // lava: a dark crust split by glowing flows, pale ash on its heights alone
+      col = mix(uC2 * 0.35, uC0 * 0.5, smoothstep(-0.3, 0.3, h));
+      col = mix(col, uC1 * vec3(0.66, 0.57, 0.48), smoothstep(0.3, 0.4, h + detail * 0.4));
       float flow = 1.0 - smoothstep(0.0, 0.05, abs(f.z));
       float pools = smoothstep(-0.3, -0.45, h);
       glow = vec3(1.0, 0.36, 0.08) * max(flow, pools) * 1.4;

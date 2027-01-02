@@ -3,7 +3,8 @@
 // ruins, the liquid over its lows, a sky dome with the sun and the thin high cloud in it (and a desert's dust, once you
 // are in it), fog in the horizon's colour, the clouds (see skyclouds.js) and the war further off (farwar.js).
 import * as THREE from 'three';
-import { SURFACE, smooth } from '../gen/terrain.js';
+import { SURFACE } from '../gen/terrain.js';
+import { smooth } from '../core/noise.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
 import { OVERGROWN, propsGeometry } from './props.js';
@@ -50,9 +51,8 @@ const FOG_NEAR = { alien: 800, forest: 620, base: 700 }, FOG_FAR = { base: 2150 
 /** The surface fog's [near, far] for `biome`. */
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
-// Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
+// Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one (lava's only under the Crucible's core, on show: show.js).
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], forest: [-25, 135], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
-const LAVA = 0xff5a1a;
 const WOODED = [145, 183]; // over the mean ground, where a wood's floor gives way to open heights
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
@@ -96,7 +96,7 @@ function meetCoarser(terrain, i, j, h, g, cells) {
 /** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. `tear` lays it on `c` and says how much of the ground there is torn, 0 to 1. */
 const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
 /** …and on the kinds of planet whose torn ground has colours of its own (warland.js `warEarth`): those laid on `c`. A pit gone through lava's crust is not `torn` at its bottom: there it glows (grounddetail.js). */
-function tearInto(c, earth, soil) {
+export function tearInto(c, earth, soil) {
   _earth.copy(earth.low).lerp(earth.high, soil.grime).lerp(earth.turned, soil.turned * 0.7).lerp(earth.worn, soil.worn * 0.6).lerp(earth.black, soil.black * 0.92);
   const through = earth.molten ? soil.deep : 0;
   if (through > 0) _earth.lerp(earth.molten, 0.7 * through);
@@ -173,7 +173,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
 }
 
 /** The ground's colours on a surface planned as `plan` (the terrain's): low, high and steep, and lava's glow. */
-function groundColors(plan) {
+export function groundColors(plan) {
   return {
     low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
     glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c), glade: new THREE.Color(0xb09a4c), war: warEarth(plan),
@@ -367,10 +367,9 @@ export function* buildSurfaceWorld(sim, root, scene, bake) {
   }
 
   let liquid = null, water = null;
-  if (plan.liquid) {
-    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor, shade });
-    const material = water ? water.material : radialFog(new THREE.MeshBasicMaterial({ color: LAVA }));
-    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
+  if (plan.liquid) { // (water: a lava country is drawn by places/lava.js)
+    water = createWater({ horizon, sunDir, sunColor, shade });
+    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), water.material);
     liquid.rotation.x = -Math.PI / 2;
     liquid.position.y = plan.liquid.level;
     root.add(liquid);
@@ -513,7 +512,6 @@ export function* buildSurfaceWorld(sim, root, scene, bake) {
       if (liquid) {
         liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
         liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;
-        if (!water) liquid.material.color.setHex(LAVA).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
       }
     },
     /** Frees the pictures of its sky, to be drawn again (by what `bake` was given) before it is seen again: all it holds on the GPU but what its objects do. */

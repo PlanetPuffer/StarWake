@@ -404,7 +404,7 @@ async function biomeProps() {
   const THREE = await import('three');
   const { WILDS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { createProps, fieldChunks } = await import('../src/gen/props.js');
-  return WILDS.map((biome) => {
+  return WILDS.filter((biome) => !planSurface(7, biome).land).map((biome) => { // (nothing is strewn on a land planned by hand, lava's)
     const terrain = createTerrain(planSurface(7, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
     const props = createProps(terrain, 7, []);
     return { biome, colors: { low, high, steep, glow: new THREE.Color(0xff6a20) }, all: fieldChunks(2000).flatMap(([i, j]) => props.chunk(i, j)) };
@@ -418,7 +418,7 @@ test("a chunk's props are drawn within PROP_REACH of its centre: what the surfac
   const { BUILDING_SHAPES } = await import('../src/gen/formations.js');
   const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { PROP_CHUNK, PROP_REACH, createProps, fieldChunks } = await import('../src/gen/props.js');
-  for (const biome of BIOMES) for (const seed of [7, 8]) {
+  for (const biome of BIOMES.filter((b) => b !== 'lava')) for (const seed of [7, 8]) {
     const terrain = createTerrain(planSurface(seed, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
     const colors = { low, high, steep, glow: new THREE.Color(0xff6a20) }, props = createProps(terrain, seed, []);
     let worst = 0;
@@ -470,7 +470,7 @@ test("a column's drawn base stands on the ground all round: none of its rough fo
   const THREE = await import('three');
   const { WILDS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { createProps, fieldChunks } = await import('../src/gen/props.js');
-  for (const biome of WILDS) for (const seed of [6, 7]) { // rocky seed 6 has a spire whose foot reached past the ground sampled under it
+  for (const biome of WILDS.filter((b) => b !== 'lava')) for (const seed of [6, 7]) { // rocky seed 6 has a spire whose foot reached past the ground sampled under it
     const terrain = createTerrain(planSurface(seed, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
     const colors = { low, high, steep }, props = createProps(terrain, seed, []);
     let worst = -Infinity, what = '';
@@ -704,7 +704,7 @@ test("a platform's helipad is drawn: a disc and its ring on the deck", async () 
 test('a big piece is rough: its corners stray from a clean shape', async () => {
   const { propsGeometry } = await import('../src/render/props.js');
   for (const { biome, colors, all } of await biomeProps()) {
-    const p = all.find((q) => q.big && q.shape === 'column' && q.kind !== 'basalt') ?? all.find((q) => q.big && q.shape !== 'arch');
+    const p = all.find((q) => q.big && q.shape === 'column') ?? all.find((q) => q.big && q.shape !== 'arch');
     const geo = propsGeometry([{ ...p, tilt: [0, 0] }], colors), pos = geo.attributes.position;
     const rings = new Map(); // corner distance from the axis, by height
     for (let i = 0; i < pos.count; i++) {
@@ -788,7 +788,7 @@ test('only a city has streets in its ground, on its blocks and as wide as its av
   const { detailUniforms } = await import('../src/render/grounddetail.js');
   const { AVENUE, CITY_BLOCK } = await import('../src/gen/city.js');
   const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
-  for (const biome of BIOMES) {
+  for (const biome of BIOMES.filter((b) => b !== 'lava')) {
     const u = detailUniforms(createTerrain(planSurface(3, biome))).uStreet.value;
     if (biome === 'city') assert.deepEqual([u.x, u.y, u.z], [CITY_BLOCK, AVENUE, 1]);
     else assert.equal(u.z, 0, biome);

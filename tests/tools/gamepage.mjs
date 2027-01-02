@@ -177,6 +177,11 @@ const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
 const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
+/** Page code: on the lava planet's land by seed (`starwake.country`), your ship held over its great place `off` away and `up` over the ground there, looking at it. */
+const COUNTRY = (seed, off, up) => `${DOWN('lava', seedFor('belt', 4242))} sw.country(${seed}); sw.advance(2); sw.sim.invincible = true; {
+  const land = sw.sim.terrain, to = land.plan.country.views[0], g = land.surfaceAt(to.x, to.z), near = Math.hypot(to.x, to.z) || 1, x = to.x - to.x / near * ${off}, z = to.z - to.z / near * ${off}, y = Math.max(g, land.surfaceAt(x, z)) + ${up};
+  ${FACE('{ x, y, z }', '{ x: to.x, y: g + 20, z: to.z }')}
+}`;
 /** Page code: by a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings */
 const AT_SITE = `{
   const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
@@ -1055,6 +1060,17 @@ export const SCENES = {
   stormwall: STORM('storms', '{ x: s.x + c * out, y: mean + 90, z: s.z + n * out }', '{ x: s.x, y: mean + 100, z: s.z }'), // it filling the view
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
+  // the lava planet's land by seed: a caldera with its falls, and the stairs of basalt with the most columns
+  lavacaldera: COUNTRY(1, 900, 200),
+  lavabasalt: COUNTRY(2, 800, 120),
+  // …and the caldera in a fight: sixteen of theirs in the air about its foundry and your wing at them
+  lavafight: `${COUNTRY(1, 900, 200)} {
+    const s = sw.sim, w = s.countryWorks[0].plan, g = s.terrain.surfaceAt(w.x, w.z), on = (x, up, z) => s.player.flight.position.clone().set(w.x + x, g + up, w.z + z), k = Math.hypot(w.x, w.z), at = on(-w.x / k * 520, 150, -w.z / k * 520);
+    const more = (role, p, n) => { for (let k = 0; k < n; k++) s.spawnEnemy(role, p.clone().add({ x: 25 * Math.sin(k * 2.4), y: 12 * (k % 3), z: 25 * Math.cos(k * 2.4) })).called = true; }; // (past the eight a sector has in the air at once)
+    s.callWing(); s.beacon.left = 60;
+    more('dart', on(120, 200, 0), 6); more('strafer', on(-120, 220, 60), 6); more('gunboat', on(0, 240, 120), 2); more('frigate', on(60, 230, -140), 2);
+    ${FACE('at', '{ x: w.x, y: g + 90, z: w.z }')} sw.advance(3); const up = [...s.enemies, ...s.wing].filter((e) => e.alive && !e.grounded).length; if (up < 14) throw new Error(\`no fight: \${up}\`);
+    ${FACE('at', '{ x: w.x, y: g + 90, z: w.z }')} }`,
   ocean: SURFACE('ocean', 60),
   gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
   gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…
@@ -1096,7 +1112,6 @@ export const SCENES = {
   digger: LANDMARK('rocky', 'digger', 23757, 230, 100, 80),
   icebound: LANDMARK('ice', 'icebound', 31676, 190, 80, 35),
   drill: LANDMARK('ice', 'drill', 23757, 170, 100, 110),
-  foundry: LANDMARK('lava', 'foundry', 31676, 200, 110, 90),
   dam: LANDMARK('lava', 'dam', 23757, 230, 130, 80),
   bowl: LANDMARK('city', 'bowl', 31676, 230, 150, 50),
   split: LANDMARK('city', 'split', 23757, 200, 110, 140),

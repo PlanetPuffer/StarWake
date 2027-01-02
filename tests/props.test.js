@@ -2,11 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { BIOMES, WILDS as WILD, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls, run } from './simkit.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
+
+/** The worlds with loose rock on them, and the wild ones of these: a lava planet's land is a country of its own, with none. */
+const STREWN = BIOMES.filter((b) => b !== 'lava'), WILDS = WILD.filter((b) => b !== 'lava');
 
 const terrain = (biome, seed = 7) => createTerrain(planSurface(seed, biome));
 const all = (props, half = 2000) => fieldChunks(half).flatMap(([i, j]) => props.chunk(i, j));
@@ -26,7 +29,7 @@ test('the scatter is the same for the same seed, chunk and clearings', () => {
 });
 
 test("a chunk's big props alone are exactly the big ones of its full scatter, asked for first or after", () => {
-  for (const biome of BIOMES) {
+  for (const biome of STREWN) {
     const t = terrain(biome), clear = [{ x: 0, z: 0, r: 150 }];
     const first = createProps(t, 7, clear), after = createProps(t, 7, clear);
     for (const [i, j] of fieldChunks(2000).slice(0, 40)) {
@@ -38,7 +41,7 @@ test("a chunk's big props alone are exactly the big ones of its full scatter, as
 });
 
 test("a chunk's full scatter, rubble and all, is the same whether its big props were asked for first or not", () => {
-  for (const biome of BIOMES) {
+  for (const biome of STREWN) {
     const t = terrain(biome), clear = [{ x: 0, z: 0, r: 150 }];
     const bigFirst = createProps(t, 7, clear), alone = createProps(t, 7, clear);
     const chunks = fieldChunks(2000);
@@ -86,7 +89,7 @@ test('a big prop standing in water rises at least half out of it', () => {
 });
 
 test('no big prop floats: the base of every foot (both legs of an arch) is under the ground all across it', () => {
-  for (const biome of BIOMES) {
+  for (const biome of STREWN) {
     for (const seed of [7, 8, 9]) {
       const t = terrain(biome, seed);
       for (const p of all(createProps(t, seed, [])).filter((q) => q.big)) {
@@ -205,7 +208,7 @@ test('a flier steers round a big prop in its path', () => {
 
 // A mimic lurks 250–400 ahead of the player, within 40° of their heading, so each case points the player at a tall prop.
 test('no enemy spawns inside a big prop', () => {
-  for (const biome of ['rocky', 'ice', 'lava']) {
+  for (const biome of ['rocky', 'ice']) {
     const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
@@ -232,7 +235,7 @@ test('no enemy spawns inside a big prop', () => {
 });
 
 test('the ground spots and the start are clear of props', () => {
-  for (const biome of BIOMES) {
+  for (const biome of STREWN) {
     const sim = surfaceRun(biome, 6);
     assert.ok(sim.clearings.length > 1, `${biome}: no ground spots cleared`);
     const props = createProps(sim.terrain, sim.seed, sim.clearings);
@@ -242,4 +245,9 @@ test('the ground spots and the start are clear of props', () => {
       assert.ok(sim.clearings.some((c) => Math.hypot(e.flight.position.x - c.x, e.flight.position.z - c.z) + 16 <= c.r), `${biome}: a target with no clearing`);
     }
   }
+});
+
+// Nothing is strewn on a lava country's picture (render/places/lava.js), so a rock the sim held there could not be seen.
+test('a lava country holds no strewn rocks for a ship to fly into', () => {
+  for (const sim of [surface('lava'), surface('lava', 1)]) assert.equal(sim.props.length, 0);
 });

@@ -28,6 +28,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
+import { planLava } from '../src/gen/places/lava.js';
 import { GATES, OUTPOSTS, POST_FLOOR, gateAt, onPost } from '../src/gen/baseplan.js';
 import { BASE_VIEWS } from '../src/render/base/showing.js';
 
@@ -5253,6 +5254,42 @@ export const SCENARIOS = {
       ];
     },
   },
+  'lava-country': {
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3; CLOSE=life: a fountain, a beast of the lake and a herd of each; CLOSE=war: the war on its horizon; CLOSE=1: the foundry of those with one, near, from two sides, and of the others the first and the last of what is left about; CLOSE=plain: the nearest tilted slab, heap and open tube too): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    sheet: { columns: 2, kb: 900 },
+    steps({ side }) {
+      const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);
+      // What each region is looked at for, `to` and from how far `off`: the lake in its walls, where the rivers meet the sea, the stair, the thick of the cones.
+      const looks = `{ caldera: (c) => [c.views[0], 1000], rivers: (c) => [c.views[seen], 820], basalt: (c) => [c.views[0], 820], vents: (c) => [c.views[0], 760] }`;
+      return [
+        ...launchRun(side, 6), ...invincible,
+        ...seeds.flatMap((seed, i) => (process.env.CLOSE === 'war' ? ['war'] : process.env.CLOSE === 'life' ? ['fountain', 'beast', 'herd'] : process.env.CLOSE ? [[-120, 30, 330], [300, -45, 190], ...(process.env.CLOSE === 'plain' ? ['slab', 'heap', 'tube'] : [])] : [null]).flatMap((side, v) => {
+          const { kind } = planLava(seed).region, seen = seeds.slice(0, i).filter((s) => planLava(s).region.kind === kind).length; // (a second of the rivers: where they meet, not where they end)
+          return [
+            { call: `starwake.country(${seed})` }, { settle: 2 },
+            { call: `(() => { const sw = starwake, { sim } = sw, land = sim.terrain, country = land.plan.country, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden';
+              for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
+              const seen = ${seen}, [to, off] = (${looks})[country.region.kind](country), near = Math.hypot(to.x, to.z) || 1, at = new V(to.x - to.x / near * off, 0, to.z - to.z / near * off), eye = new V(to.x, land.surfaceAt(to.x, to.z) + 30, to.z); at.y = land.surfaceAt(at.x, at.z) + ${HIGH};
+              const w = country.works, side = ${JSON.stringify(side)}; if (w && side && typeof side !== 'string') { const s = Math.sin(w.yaw), k = Math.cos(w.yaw); at.set(w.x + w.size * (side[0] * k + side[2] * s), w.y + w.size * side[1], w.z + w.size * (side[2] * k - side[0] * s)); eye.set(w.x, w.y + 40 * w.size, w.z); }
+              const t = typeof side !== 'string' && !w && side && sim.countryWorks.at(${v ? -1 : 0})?.plan; if (t) { const way = t.yaw + 0.6, off = t.reach * 1.7 + 25; at.set(t.x + Math.sin(way) * off, t.y + t.reach * 0.75 + 12, t.z + Math.cos(way) * off); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 12); eye.set(t.x, t.y + (t.kind === 'lookout' ? 32 : 8), t.z); }
+              const life = (name) => sw.gfx.scene.getObjectByName(name)?.userData, held = (until, most) => { for (let t = 0; t < most && !until(); t += 0.05) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(0.05); } }; // what lives there (src/render/planetlife)
+              if (side === 'fountain' || side === 'beast') { // by the lake looked at; a little way off it, once it is up
+                const { shown } = life('fountains'), how = () => sw.gfx.scene.getObjectByName('fountains').children[0].material.uniforms.uHow.value; at.set(to.x - 60, 60, to.z); held(() => shown.some(Boolean), 20); let i = shown.findIndex(Boolean), b = shown[i];
+                if (side === 'beast') { at.set(b.x - 150, 70, b.z); held(() => life('lava beast').part.beast?.share > 0.95, 90); const o = life('lava beast').part.beast; b = o && { x: o.px, y: o.py, z: o.pz }; }
+                if (!b) return 'none came'; const d = Math.hypot(b.x, b.z), off = side === 'beast' ? 48 : 85; at.set(b.x - b.x / d * off, b.y + off * 0.34, b.z - b.z / d * off); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 12); eye.set(b.x, b.y + (side === 'beast' ? 2 : 10), b.z);
+                if (side === 'fountain') { held(() => false, 2); i = shown.findIndex((s) => s && Math.hypot(s.x - b.x, s.z - b.z) < 1); held(() => how()[i].x > 2.5 && how()[i].x < 4.5, 40); } }
+              else if (side === 'war') { const far = sw.gfx.scene.getObjectByName('far war')?.geometry.attributes.aAt; if (!far) return 'no far war'; eye.set(far.getX(0), 300, far.getZ(0)); at.set(eye.x * 0.3, 0, eye.z * 0.3); at.y = land.surfaceAt(at.x, at.z) + 170; held(() => false, 12); }
+              else if (side === 'herd') { at.set(0, land.surfaceAt(0, 0) + 200, 0); const g = sw.gfx.scene.getObjectByName('herds').children[0].geometry; const all = g.attributes.aAt.array, met = () => { for (let i = 0; i < g.instanceCount; i++) if (all[i * 4 + 3] > 0) return i * 4; return -1; }; held(() => met() >= 0, 20); if (met() < 0) return 'no herd'; const [x, y, z] = all.slice(met()), b = { x, y, z }; at.set(b.x - 60, b.y + 26, b.z + 30); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 12); eye.set(b.x, b.y + 3, b.z); held(() => false, 2); }
+              else if (typeof side === 'string') { let b = null; const go = (x, y, z) => { if (!b || Math.hypot(x, z) < Math.hypot(b.x, b.z)) b = { x, y, z }; }; // the nearest of what breaks the plain up (src/render/places/lavaplain.js)
+                sw.gfx.scene.traverse((o) => { const g = o.geometry?.attributes, own = o.material?.uniforms; if (side === 'slab' && o.isInstancedMesh && g.position.count === 72) for (let i = 0; i < o.count; i++) go(...o.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15)); else if (side !== 'slab' && own?.uGlass && g.aOn) for (let i = 0; i < g.aOn.count; i += 7) if (side === 'heap' ? g.aOn.getX(i) === 1 : Math.abs(g.aOn.getX(i) - 0.55) < 0.01 && g.aOn.getZ(i) > 0.2) go(g.position.getX(i), g.position.getY(i), g.position.getZ(i)); });
+                if (b) { at.set(b.x + 62, b.y + 34, b.z + 62); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 20); eye.set(b.x, b.y, b.z); } }
+              for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return '${kind}'; })()` },
+            { shot: `${seed}-${kind}${side ? `-close${v + 1}` : ''}`, say: `Seed ${seed}: ${{ caldera: 'the caldera', rivers: 'rivers', basalt: 'the basalt stairs', vents: 'cones and vents' }[kind]}` },
+          ];
+        })),
+      ];
+    },
+  },
   'rogue-boss': {
     describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat and turned to her; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
@@ -8625,7 +8662,7 @@ export const SCENARIOS = {
         warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]],
         dish: ['rocky', [25, 420, 190, 70, true], [-15, 230, 150, 50, true], [100, 230, 110, 60, true]], digger: ['rocky', [70, 420, 130, 80, true], [35, 270, 90, 70, true], [215, 270, 110, 80, true]],
         icebound: ['ice', [70, 420, 80, 40, true], [50, 230, 80, 35, true], [215, 200, 90, 40, true]], drill: ['ice', [60, 520, 100, 110], [330, 230, 100, 110], [180, 170, 130, 120]],
-        foundry: ['lava', [20, 520, 110, 90, true], [35, 250, 110, 90, true], [205, 200, 60, 90, true]], dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
+        dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
         bowl: ['city', [20, 520, 150, 60, true], [-35, 300, 170, 50, true], [150, 330, 110, 70, true]], split: ['city', [60, 520, 130, 140, true], [10, 230, 140, 150, true], [180, 170, 60, 130, true]],
         elder: ['forest', [70, 560, 120, 130, true], [30, 300, 130, 130, true], [200, 130, 80, 80, true]],
         shell: ['alien', [90, 520, 110, 100, true], [50, 260, 110, 90, true], [235, 260, 160, 100, true]], stalk: ['alien', [80, 520, 100, 130, true], [40, 260, 90, 140, true], [10, 120, 60, 170, true]],

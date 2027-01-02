@@ -4,6 +4,7 @@
 import { berthsOf } from './wreckcourse.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
+import { asNebula } from '../gen/places/nebula.js';
 import { planSector, shellOf, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSide, hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
@@ -39,7 +40,7 @@ import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
+import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_CLEAR, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
 import { CONVOYS, convoySiteSteps, planConvoyDistricts, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
@@ -61,6 +62,7 @@ import { inOneGo } from '../core/steps.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
+import { roomOf, worksOf } from '../gen/places/foundry.js';
 import { gravityAt } from './gravity.js';
 import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
 import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
@@ -167,7 +169,7 @@ import { BASE_SHIP, SHIPS, shipStats, startingProgress } from './progress.js';
 import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
-import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards, ventLevel } from './hazards.js';
 import { SKIMMER_SHOAL, DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, ROGUE_PAY, SHORE_CAP, WARDENS_FROM, WARDEN_ODDS, bossGrowth, difficulty, extraGroup, WAVE_WEIGHT, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { KITS, gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
@@ -747,8 +749,7 @@ const DIVER_HERE = 'Warship out there, one of the diving kind. Leave it or sink 
 const FORT_HERE = 'Sky fortress up there. Not our job today. Good pay if you want it.';
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
-const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
-const TARGET_CLEAR = 500;      // …at least this far from the start…
+const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre, TARGET_CLEAR from the start…
 const TARGET_SPREAD = 350;     // …and from each other…
 const SITE_SPREAD = 200;       // …and this past everything a site keeps clear (see gen/sites.js)…
 const TARGET_LEVEL = 0.85;     // …on dry ground whose normal is at least this near straight up, with a footprint this
@@ -921,17 +922,18 @@ export const createSim = (options) => inOneGo(simSteps(options));
 
 /** createSim in steps, for where frames are drawn meanwhile: a generator that returns the sim. */
 export function* simSteps({
-  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
+  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null, place = false,
   raiders: given = raiderSide(sector?.territory ?? null),
 }) {
   if (sector && bare) throw new Error('a bare sim has no sector');
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   // A jump trap (stage 'trap', see snare.js): the sector's own first wave, rushing you, round the Snare in a bare field.
   const trapped = sector?.stage === 'trap';
-  const planned0 = planSector(sector?.mix?.story ? STARWAKE_SEED : seed, environment, { // (the story's last sector has the one sky, and draws of its own)
+  const dealt = planSector(sector?.mix?.story ? STARWAKE_SEED : seed, environment, { // (the story's last sector has the one sky, and draws of its own)
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
+  const planned0 = place && !surface && !bare && dealt.environment === 'nebula' ? asNebula(dealt) : dealt; // `place`: the nebula laid out by its seed (gen/places/nebula.js); off in play
   const wounded = sector?.mix?.kind === 'wound' && !sector.stage; // the story's living hull drifts here (wound.js)
   const starDuel = sector?.mix?.kind === STARWAKE && !sector.stage; // the last duel, in open dark (starwakefight.js)
   const lay = sector?.mix?.kind === 'standoff' && !sector.stage ? layStandoff(planned0) : null; // how the story's two warships lie, nose to nose (standoff.js)
@@ -952,9 +954,9 @@ export function* simSteps({
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
   const overShore = surface?.biome === SHORE; // the Breaking Shore: its yards are its targets (see yards.js)
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? overShore ? { roles: [], mimics: 0 } : groundRoles(groundRng) : null;
-  const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null)) : planSurface(seed, surface.biome, surface.ground ?? null) : null;
+  const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null, surface.country)) : planSurface(seed, surface.biome, surface.ground ?? null, surface.country) : null;
   const shore = surfacePlan?.shore ?? null; // the Breaking Shore's hulls and all that stands about them (see gen/shore.js)
-  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan });
+  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan, keep: surfacePlan.country?.works ? [roomOf(surfacePlan.country.works)] : [] });
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
   // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
@@ -976,9 +978,12 @@ export function* simSteps({
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
   yield;
+  // What is built on a country of its own (gen/places/foundry.js): the foundry, and the few things left about it that are in no target's way.
+  const taken = surfacePlan?.country && !bare ? [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? []), ...(field ? fieldClearings(field, curve >= CRAWLER.from) : [])] : [];
+  const countryWorks = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, taken, levelled.heightAt) : [];
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
-    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
+    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? []), ...countryWorks.map((w) => w.clear)],
   }) : null;
   yield;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
@@ -1030,7 +1035,7 @@ export function* simSteps({
   /** What the Swarm's formation needs of the world (see droneswarm.js). */
   const swarmIo = {
     rocks: asteroids,
-    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (the rogues' space has no derelicts)
+    get hulks() { return greatPieces.length ? greatPieces : hulks; }, // (where there are great pieces there are no derelicts)
     get wrecks() { return wreckHulks; },
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
@@ -1074,7 +1079,7 @@ export function* simSteps({
   const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
     .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
   // The rogues' litter (see gen/roguespace.js), and the hulls aground on their shore: the great pieces' spheres stand as a prop's do, for good.
-  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : []).map((piece) => ({
+  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : countryWorks.length ? countryWorks : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : plan.place?.lighthouse?.parts ?? []).map((piece) => ({
     pos: new Vector3(...piece.pos), radius: piece.reach, reach: piece.reach,
     spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
   }));
@@ -1082,6 +1087,7 @@ export function* simSteps({
   if (greatPieces.length) round = createGreatGuide(obstacleGrid, terrain && ((x, z) => terrain.surfaceAt(x, z)));
   // …and the huts, cranes, boats and heaps about the shore's hulls, which nothing hurts.
   for (const whole of shore?.things ?? []) for (const { pos, radius } of whole.spheres) { const s = { pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole }; obstacleGrid.fix(s, s.pos, radius); }
+  for (const buoy of terrain || bare ? [] : plan.place?.buoys ?? []) { const s = { pos: new Vector3(...buoy.pos), radius: buoy.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: buoy }; obstacleGrid.fix(s, s.pos, s.radius); }
   const towed = plan.litter && !terrain && greatPieces.length ? createRing(plan.litter.work.tow) : null; // …and the ring two of their tugs haul, under way
   if (towed) greatPieces.push(towed);
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
@@ -1100,6 +1106,9 @@ export function* simSteps({
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
   const debrisRng = createRng(seed).fork('debris'); // its pieces' sizes and orbits, so they shift no other draw
+  const cranes = countryWorks.find((w) => w.moving)?.moving ?? null, craneSpheres = (cranes?.spheres ?? []).map(({ radius }) => ({ pos: new Vector3(), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: cranes })); // what moves about the foundry, solid too
+  const moveCranes = (time) => { cranes.move(time); for (let i = 0; i < craneSpheres.length; i++) craneSpheres[i].pos.fromArray(cranes.spheres[i].pos); };
+  if (cranes) { moveCranes(0); obstacleGrid.follow(craneSpheres); }
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
@@ -1117,8 +1126,8 @@ export function* simSteps({
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, clear: p.painted ? shellOf(p) : p.radius * STAR_HEAT_RANGE, draws: !p.painted, air: p.air ?? 0 })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE, clear: plan.star.radius * STAR_HEAT_RANGE, draws: true },
   ];
-  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, by the ball round it. */
-  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
+  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, and a nebula's lighthouse, by the ball round it. */
+  const bulks = terrain || !greatPieces.length ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**
@@ -1420,6 +1429,8 @@ export function* simSteps({
     bossDraws: createRng(seed).fork('boss quarry'), // whom a boss's attacks go for (see bossquarry.js): its own stream
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
+    countryWorks, // what is built on a country of its own (gen/places/foundry.js worksOf); read only
+    countryTaken: taken, // the ground its targets, pads and roads have to themselves ({ x, z, r }); read only
     greatPieces, // the rogues' space's (gen/roguespace.js) and their shore's hulls (gen/shore.js): each its middle, how far it reaches from there and its spheres; read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
@@ -1508,6 +1519,7 @@ export function* simSteps({
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
       ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
       ...(field ? fieldClearings(field, curve >= CRAWLER.from) : []),
+      ...countryWorks.map((w) => w.clear),
     ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
@@ -2446,7 +2458,7 @@ export function* simSteps({
   if (terrain && !bare && !attack && !front) placeHazards();
   if (holdsMini) placeWalker();
   yield;
-  if (terrain && !bare && !attack && !gasWorks && !shore) yield* placeProps();
+  if (terrain && !bare && !attack && !gasWorks && !shore && !terrain.plan.country) yield* placeProps(); // (a lava country is drawn with nothing strewn on it)
   if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = onBase ? placeBaseFight() : placeBaseSpace();
@@ -3363,7 +3375,7 @@ export function* simSteps({
   /** A sky fortress over a city, a lava world or a gas giant (see gen/fortloop.js), by the walkers' rules, or as `surface.walker` asks for one over any of them. Placed after all that stands there, for it hangs over it; its warden's turn is its own. */
   function placeFort() {
     if (surface.walker !== 'fort' && (surface.walker || !ground || home || convoyPlan || bloomHeld(territory) || !hasFort(seed, curve, surface.biome))) return;
-    const solid = [...propSpheres, ...siteSpheres].map((s) => ({ x: s.pos.x, z: s.pos.z, r: s.radius, top: s.pos.y + s.radius }));
+    const solid = [...propSpheres, ...siteSpheres, ...greatPieces.flatMap((piece) => piece.spheres)].map((s) => ({ x: s.pos.x, z: s.pos.z, r: s.radius, top: s.pos.y + s.radius }));
     for (const o of [...(sim.works ?? []), ...sim.afloat]) solid.push({ ...o.flight.position, r: o.radius, top: o.flight.position.y + o.hull.max.y });
     for (const d of sim.domes) solid.push({ x: d.center.x, z: d.center.z, r: d.radius, top: d.center.y + d.radius });
     const loop = planFortLoop(terrain, seed, { start: { x: 0, z: 0 }, targets: sim.enemies.filter((e) => e.required).map((e) => e.flight.position), solid });
@@ -3463,7 +3475,7 @@ export function* simSteps({
       if (Math.hypot(x, z) > TARGET_FIELD || Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
       if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
       if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
-      if (sites.some((s) => s.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SITE_SPREAD)) || !levelFootprint(x, z)) continue;
+      if (sites.some((s) => s.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SITE_SPREAD)) || !levelFootprint(x, z) || terrain.plan.country && !ventLevel(terrain, x, z)) continue; // (a country's cliffs stand in columns, which would hide it)
       if (sim.clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SPOT_CLEAR)) continue;
       spots.push([x, z]);
     }
@@ -14688,6 +14700,7 @@ const at = new Vector3(), turn = new Quaternion();
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     stepTethers(dt); // and a Tether's tractor reels in what it holds
+    if (cranes) moveCranes(sim.time);
     if (gridMoved) {
       rebuildObstacleGrid();
       gridMoved = false;

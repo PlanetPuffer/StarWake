@@ -4,8 +4,7 @@
 // render/base.js. Lengths are the game's units.
 import { HOME } from './homesystem.js';
 import { createRng } from '../core/rng.js';
-import { createNoise3D, fbm3 } from '../core/noise.js';
-import { smooth } from './terrain.js';
+import { createNoise3D, fbm3, smooth } from '../core/noise.js';
 import { hypot2 } from '../sim/hypot.js';
 
 const DEG = Math.PI / 180;

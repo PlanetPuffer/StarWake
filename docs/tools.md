@@ -27,6 +27,14 @@ whole. Each tool's own header says more.
   which begins a run at sector 4, is worth against an ordinary run: sectors won, credits and mastery a run and an hour. For a change to it or to what a sector pays.
 - `node tests/tools/amongwrecks.mjs [--skies rogue,wrecks,shore] [--seeds 6] [--sectors 4,9] [--seconds 60]`: how ships of both sides get about among the
   great pieces of the rogues' space, beside a wreck field: any that hangs or is inside one, crashes a minute, flights through a ring (see that file).
+- `node tests/tools/landmap.mjs <out.jpg> [--seeds 1,2,3] [--wide 300] [--half 2400]`: the new lava country's landings from above and aslant, by seed, with
+  no browser, for a change to the land's shape (`src/gen/places/lava.js`).
+- `node tests/tools/nebulamap.mjs <out.jpg> [--seeds 1,2,3] [--planet]`: the nebula's layouts by seed (`src/gen/places/nebula.js`) from above and from the start, flat and with no browser.
+- `node tests/tools/landfit.mjs [--to 300] [--kinds today,rivers,...] [--convoys]`: whether missions fit that land, region by region: its sites, its targets, and
+  the convoys that find a road, of the landings that draw one; about a minute; `--convoys`: only the seeds that draw one.
+- `node tests/tools/landflights.mjs [--kinds open,attack,foundry,...] [--lands new,today] [--seeds ..] [--rows]`: whole missions flown by scripted hands over a laid out land and over today's:
+  whether each ends, how often ships strike what stands, who stays stuck, whether dropships come down and walkers go on.
+- `SEEDS=1,2,3,4,5,9 HIGH=330 npm run shot -- lava-country --gpu --sheet`: the same landings in the game, from an arriving ship's seat.
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
   `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its
@@ -64,6 +72,8 @@ whole. Each tool's own header says more.
   (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
   ground, their shadow taken away with them, and to what is round them) for every convoy paint on every ground (`--grounds ice`), with a sheet of them, from real shots on the GPU (see that file).
+- `node tests/tools/rockfit.mjs [seeds] [points]`: how far the lava country's columns and ground, as drawn, lie from the land a ship
+  meets on its ledges and cliffs (land unseen, rock standing out), and its columns' triangles; `tests/rockfit.test.js` holds the aims.
 - `node tests/tools/placelight.mjs <out dir> --html main=a.html,new=b.html [--planets rocky,ice]`: how light each planet's pictures are, one build beside
   another, from the same five places low over its ground, the most shaded among them: for a change to the ground's light, its shade or the air (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).

@@ -1,7 +1,7 @@
 // The rocky, the ice and the lava planet's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's.
 // gen/relicsland.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
 import { onRing } from '../relickit.js';
-import { DAM, DIGGER, DISH, DRILL, HATCHES, HULL, POSTS, TORN_WALL, TOWERS, WALL_WIDE, bowlAt, mastOf, radiusOf, towerAt, webOf } from '../relicsland.js';
+import { DAM, DIGGER, DISH, DRILL, HATCHES, HULL, POSTS, WALL_WIDE, bowlAt, mastOf, towerAt, webOf } from '../relicsland.js';
 
 const TAU = Math.PI * 2;
 const SNOW = 'bar'; // the one paint that shows no panels: a relic has no kill bars, and render/relics.js gives it the snow's white
@@ -18,16 +18,8 @@ function beam(k, a, b, w, h = w, o = {}) {
 function web(k, a, b, n, r, o = {}) {
   for (const [p, q] of webOf(a, b, n)) k.rod(p, q, r, { seg: 4, paint: 'dark', ...o });
 }
-/** A gallery round a tower: a floor and a rail on posts. */
-function gallery(k, y, r) {
-  k.drum([0, 0], [[y - 0.16, r - 0.5, r - 0.5, 'dark'], [y - 0.16, r + 0.28, r + 0.28, 'dark'], [y, r + 0.28, r + 0.28, 'accent'], [y, r - 0.5, r - 0.5, 'dark']], { both: false, seg: 24, stand: [0, 0] });
-  k.drum([0, 0], [[y + 0.42, r + 0.18, r + 0.18, 'metal'], [y + 0.42, r + 0.26, r + 0.26, 'metal'], [y + 0.5, r + 0.26, r + 0.26, 'metal'], [y + 0.5, r + 0.18, r + 0.18, 'metal']], { both: false, seg: 24, stand: [0, 0] });
-  each(12, (i) => { const a = (i / 12) * TAU; k.rod(onRing(a, r + 0.22, y), onRing(a, r + 0.22, y + 0.5), 0.05, { seg: 4, paint: 'metal' }); });
-}
 /** An upright drum: `rows` [height, radius, the paint of the band over it]. */
 const upright = (k, rows, o = {}) => k.drum([0, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { both: false, seg: 24, stand: [0, 0], ...o });
-/** A round tower as wide as its `rows` are (see TOWERS): `bands` [height, the paint over it] up its face, then its mouth's own [height, radius, paint]. */
-const round = (k, rows, bands, mouth) => upright(k, [...bands.map(([y, paint]) => [y, radiusOf(rows, y), paint]), ...mouth]);
 /** Dark window slits, `n` along from `a` to `b`, facing out along `yaw`. */
 const slits = (k, a, b, n, w, h, yaw, both = false) => each(n, (i) => k.box([0.08, h, w], mix(a, b, n > 1 ? i / (n - 1) : 0.5), { paint: 'soot', cut: 0, both, rot: [0, yaw, 0] }));
 
@@ -228,40 +220,6 @@ export const LAND_SHAPES = {
     k.rod([0, 0.35, 0], [0, -0.3, 0], 0.62, { seg: 10, paint: 'dark' });
   },
 
-  /** The foundry's tallest tower: a furnace, a pipe down its side, two galleries, its mouth cold. */
-  furnace(k) {
-    round(k, TOWERS.furnace, [[-7, 'dark'], [0.6, 'dark'], [1.0, 'body'], [5, 'accent'], [5.6, 'body'], [9, 'patch'], [9.6, 'body'], [12, 'body'], [15.6, 'accent'], [16.2, 'body'], [18.5, 'dark'], [20.5, 'dark']], [[20.5, 1.95, 'soot'], [20.3, 1.9, 'soot'], [20.3, 0.01, 'soot']]);
-    each(12, (i) => { const a = (i / 12) * TAU; k.rod(onRing(a, 3.68, 0.8), onRing(a, 3.0, 5), 0.13, { seg: 4, paint: 'dark' }); }); // its staves
-    for (const a of [0.9, 2.2, 4.1, 5.3]) k.box([0.9, 1.1, 0.12], onRing(a, 3.46, 2.4), { paint: 'soot', both: false, cut: 0, rot: [0, Math.PI / 2 - a, 0] });
-    for (const y of [6.2, 13.2]) gallery(k, y, radiusOf(TOWERS.furnace, y) + 0.3);
-    k.rod([3.4, 1, 1.4], [2.6, 14.6, 1.1], 0.46, { seg: 10, paint: 'metal' });
-    k.rod([2.6, 14.4, 1.1], [1.6, 15.6, 0.7], 0.46, { seg: 10, paint: 'metal' });
-    for (const y of [3.6, 8.2, 11.4]) { const x = 3.4 - ((y - 1) / 13.6) * 0.8; k.rod([x, y, 1.33], [x, y + 0.3, 1.32], 0.58, { seg: 10, paint: 'dark' }); }
-    each(5, (i) => { const a = 0.3 + i * 1.26, y = 7.4 + (i % 3) * 3.3, r = y > 12 ? 2.2 : 2.75 - (y - 7.4) * 0.1; k.box([0.5, 0.8, 0.1], onRing(a, r, y), { paint: 'soot', both: false, cut: 0, rot: [0, Math.PI / 2 - a, 0] }); });
-  },
-  /** The kiln beside it, a wide head on a waist. */
-  kiln(k) {
-    round(k, TOWERS.kiln, [[-7, 'dark'], [0.8, 'body'], [3, 'accent'], [3.5, 'body'], [9.5, 'dark'], [12, 'body'], [13, 'accent'], [13.5, 'body'], [14.6, 'dark'], [16, 'dark']], [[16, 1.35, 'soot'], [15.2, 1.2, 'soot'], [15.2, 0.01, 'soot']]);
-    each(10, (i) => { const a = (i / 10) * TAU; k.rod(onRing(a, 2.24, 9.6), onRing(a, 3.02, 12), 0.12, { seg: 4, paint: 'metal' }); });
-    each(8, (i) => { const a = (i / 8) * TAU + 0.2; k.box([0.7, 0.55, 0.1], onRing(a, 3.0, 12.5), { paint: 'soot', both: false, cut: 0, rot: [0, Math.PI / 2 - a, 0] }); });
-    gallery(k, 6.4, radiusOf(TOWERS.kiln, 6.4) + 0.27);
-    k.rod([-2.1, 1, -2.1], [-1.7, 10.2, -1.7], 0.4, { seg: 10, paint: 'metal' });
-  },
-  /** What is left of a third: its wall torn off in steps. */
-  stump(k) {
-    round(k, TOWERS.stump, [[-7, 'dark'], [0.7, 'body'], [2, 'accent'], [2.5, 'body'], [4.6, 'body']], [[4.6, 1.5, 'soot'], [4.2, 1.5, 'soot'], [4.2, 0.01, 'soot']]);
-    TORN_WALL.forEach((h, i) => { const a = (i / 9) * TAU; k.box([1.45, h, 0.5], onRing(a, 1.76, 4.6 + h / 2), { paint: i % 4 ? 'body' : 'patch', both: false, rot: [0, Math.PI / 2 - a, 0] }); });
-  },
-  /** A length of the chain bridge along -Z, a unit long before it is stretched: a link flat and a link on edge either side, the deck hung under them. */
-  span(k) {
-    chains(k);
-    for (const s of [-1, 1]) k.rod([s * 1.25, 0, -0.5], [s * 1.15, -1.6, -0.5], 0.06, { seg: 5, paint: 'metal' });
-    k.box([2.3, 0.2, 0.96], [0, -1.7, -0.5], { paint: 'body', both: false, cut: 0.03 });
-    for (const s of [-1, 1]) k.box([0.22, 0.34, 0.98], [s * 1.1, -1.66, -0.5], { paint: 'accent', both: false, cut: 0.03 });
-  },
-  /** One whose deck has fallen. */
-  bare(k) { chains(k); },
-
   wall(k) {
     wall(k, DAM.H);
     for (const s of [-1, 1]) k.box([WALL_WIDE, 0.45, 0.16], [0, DAM.H + 0.2, s * 0.76], { paint: 'body', both: false, cut: 0.03 }); // the walk along its top
@@ -298,11 +256,3 @@ export const LAND_SHAPES = {
     k.rod([1.5, 14.6, -0.3], [1.5, 16.2, -0.1], 0.08, { seg: 5, paint: 'metal' });
   },
 };
-
-function chains(k) {
-  for (const s of [-1, 1]) for (const [z, flat] of [[-0.25, true], [-0.75, false]]) {
-    const w = 0.24, [dx, dy] = flat ? [w, 0] : [0, w], x = s * 1.25;
-    for (const q of [-1, 1]) k.box([0.16, 0.16, 0.5], [x + dx * q, dy * q, z], { paint: 'metal', both: false, ...PLAIN });
-    for (const q of [-0.26, 0.26]) k.box(flat ? [0.62, 0.16, 0.1] : [0.16, 0.62, 0.1], [x, 0, z + q], { paint: 'dark', both: false, ...PLAIN });
-  }
-}

@@ -14,6 +14,7 @@ export const PAD_RADIUS = 100; // a courtyard's pad (a base's, a network's, a ca
 export const PAD_RIM = 45;     // …and blends back to the ground over this past it
 const FIELD = 1450;            // everything of a site stands within this of the centre…
 const START_CLEAR = 440;       // …and each of its pads' edges this far from the start
+export const TARGET_CLEAR = 500; // …a target itself at least this far
 const SITE_GAP = 160;          // two sites' pads (and a dome) keep this far apart
 const GRID = 50;               // candidate spots are drawn from a grid this fine, each moved within its cell
 // A courtyard stands on dry ground whose height varies at most `relief` under its pad: the gentlest first, the next
@@ -263,6 +264,9 @@ function free(ctx, p, radius, rim = 0, gap = SITE_GAP) {
   return ctx.taken.every((c) => Math.hypot(p.x - c.x, p.z - c.z) >= c.r + radius + rim + (c.r >= PAD_RADIUS ? gap : Math.max(0, gap)));
 }
 
+/** Whether a target at `p` is far enough from the start: a small pad's edge, and a courtyard's, can be clear of it with a target nearer than that. */
+const offStart = (ctx, p) => flat(p, ctx.start) >= TARGET_CLEAR;
+
 /**
  * The raw ground under a pad of `radius` at (x, z), sampled at its centre and on `rings` rings out to its edge,
  * `around` points each: { lo, hi, mean, wet }, the mean weighted by the area each sample stands for.
@@ -378,7 +382,7 @@ function openWay(terrain, t, preferred, others) {
 function targetPads(ctx, spots, relief = SMALL_RELIEF, shallows = false) {
   const out = [];
   for (const s of spots) {
-    if (!free(ctx, s, PADS.target.radius, PADS.target.rim)) return null;
+    if (!offStart(ctx, s) || !free(ctx, s, PADS.target.radius, PADS.target.rim)) return null;
     const pad = smallPad(ctx, s, 'target', relief, shallows);
     if (!pad) return null;
     out.push({ ...pad, prefer: s.prefer });
@@ -425,7 +429,7 @@ function courtTargets(ctx, c, approach, off = 0) {
   for (let k = 0; k < PER_SITE; k++) {
     const p = at(c, across, off + (k - (PER_SITE - 1) / 2) * TARGET_GAP);
     const t = { x: p.x, z: p.z, radius: PADS.target.radius, rim: 0, level: c.level, approach };
-    if (!shotClear(ctx.terrain, { ...t, radius: c.radius, rim: c.rim }, approach)) return null;
+    if (!offStart(ctx, t) || !shotClear(ctx.terrain, { ...t, radius: c.radius, rim: c.rim }, approach)) return null;
     out.push(t);
   }
   return out;

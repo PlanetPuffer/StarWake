@@ -55,6 +55,8 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
 - **The two navies' destroyers:** in sectors from 5, fleet battles and attacks over Cairn, with guide pages, sounds and
   radio lines (#748, #760, #764, #767, #770, #772).
 
+- **Richer worlds, the first planet (lava-look):** every lava landing is a country of its seed (caldera and foundry, rivers, column stairs or cones). Next of the spec: the nebula. `starwake.country(seed)` picks a seed.
+
 ## Behind a debug key
 
 Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` has them all. There is no "assisted run"

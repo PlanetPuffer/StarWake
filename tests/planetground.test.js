@@ -11,6 +11,7 @@ import { createBakes } from '../src/render/cubebake.js';
 import { RELIEF, RELIEF_MAPS, reliefUniforms } from '../src/render/relief.js';
 import { createSites } from '../src/render/sites.js';
 import { createSurfaceWorld } from '../src/render/surface.js';
+import { buildLavaWorld } from '../src/render/places/lava.js';
 import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
 import { inRun } from './simkit.js';
 import { roadCutting } from '../src/render/convoy.js';
@@ -36,12 +37,21 @@ function lying(litter) {
   });
   return out;
 }
+/** The lava country of `sim`, which has its own look: `{ root, world }`. */
+function lavaCountry(sim) {
+  const root = new THREE.Group(), making = buildLavaWorld(sim, root, new THREE.Scene(), { quality: 'high', bake: () => () => {} });
+  let step;
+  do step = making.next(); while (!step.done);
+  return { root, world: step.value };
+}
+/** The vents and the buried creatures of `sim`: { x, z, r }, `r` how far round each is to be seen. */
+const keptBare = (sim, most = Infinity) => [...(sim.hazards?.vents ?? []).slice(0, most).map((v) => ({ x: v.x, y: v.y, z: v.z, r: 12 })), ...sim.enemies.filter((e) => e.role === 'mimic').slice(0, most).map((e) => ({ x: e.flight.position.x, z: e.flight.position.z, r: e.radius }))];
 const over = (terrain, x, z, up = 20) => new THREE.Vector3(x, terrain.surfaceAt(x, z) + up, z);
 
 test('every wild ground is rough and strewn, a city is worn, and your own base keeps the ground it has', () => {
-  for (const b of WILD) assert.ok(RELIEF[b] && LITTER[b].length > 0, b);
+  for (const b of WILD) assert.ok(RELIEF[b] && (b === 'lava' || LITTER[b].length > 0), b); // (nothing is strewn on a lava country)
   const defines = (biome) => groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, biome))).material.defines;
-  for (const b of WILD) assert.ok('WILD' in defines(b) && !('STREETS' in defines(b)), b);
+  for (const b of WILD.filter((b) => b !== 'lava')) assert.ok('WILD' in defines(b) && !('STREETS' in defines(b)), b);
   assert.ok('STREETS' in defines('city') && !('WILD' in defines('city')));
   assert.equal(RELIEF.base, null);
   const base = createTerrain(planSurface(5, 'rocky'));
@@ -65,7 +75,7 @@ test('no light is kept in the ground: what fills its shade and shines on it is t
 });
 
 test('loose things lie on the ground, low, dry, off the pads and the same every time', () => {
-  for (const biome of WILD) {
+  for (const biome of WILD.filter((b) => b !== 'lava')) { // (nothing is strewn on a lava country)
     const sim = landed(biome), { terrain } = sim, litter = createLitter(terrain, sim.seed), again = createLitter(terrain, sim.seed);
     const spots = [[0, 0], ...sim.sites.slice(0, 2).map((s) => [s.x, s.z])];
     let seen = 0;
@@ -116,10 +126,10 @@ test("a convoy's road is kept clear of it", () => {
 
 test("a vent's glow and a buried creature are never covered", () => {
   let places = 0;
-  for (const biome of ['lava', 'rocky', 'forest', 'desert']) for (const seed of [1, 2]) {
+  for (const biome of ['rocky', 'forest', 'desert']) for (const seed of [1, 2]) {
     const sim = landed(biome, seed), root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), group = root.children.find((o) => o.name === 'litter');
     const camera = new THREE.PerspectiveCamera();
-    const spots = [...(sim.hazards?.vents ?? []).slice(0, 3).map((v) => ({ x: v.x, z: v.z, r: 12 })), ...sim.enemies.filter((e) => e.role === 'mimic').slice(0, 3).map((e) => ({ x: e.flight.position.x, z: e.flight.position.z, r: e.radius }))];
+    const spots = keptBare(sim, 3);
     for (const s of spots) {
       camera.position.copy(over(sim.terrain, s.x, s.z));
       for (let k = 0; k < 6; k++) world.update(1, camera, 'high');
@@ -128,7 +138,30 @@ test("a vent's glow and a buried creature are never covered", () => {
     }
     world.dispose();
   }
-  assert.ok(places >= 6, `${places} vents and creatures`);
+  assert.ok(places >= 3, `${places} creatures`);
+});
+
+test("on the lava country a vent's glow lies flat in the open, and no stone, heap, slab, vault or column covers it or a buried creature", () => {
+  const m = new THREE.Matrix4(), e = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), seen = new Set();
+  for (const seed of [1, 2, 3, 4, 7, 10, 12, 21, 35, 41, 55]) { // (from 12 on: seeds where something lay over one)
+    const sim = landed('lava', seed), { root, world } = lavaCountry(sim), spots = keptBare(sim);
+    assert.equal(sim.hazards.vents.length, 6, `seed ${seed}`);
+    seen.add(sim.terrain.plan.country.region.kind);
+    for (const v of sim.hazards.vents) for (let a = 0; a < 16; a++) {
+      const rise = sim.terrain.heightAt(v.x + Math.cos(a * Math.PI / 8) * 12, v.z + Math.sin(a * Math.PI / 8) * 12) - v.y;
+      assert.ok(Math.abs(rise) < 3, `seed ${seed}: the ground ${rise.toFixed(1)} over a vent`);
+    }
+    const free = (x, z, size, what) => { for (const t of spots) assert.ok(Math.hypot(x - t.x, z - t.z) > t.r + size, `seed ${seed}: ${what} ${size.toFixed(1)} across over ${t.y === undefined ? 'a creature' : 'a vent'}`); };
+    let loose = 0;
+    root.traverse((o) => {
+      if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(p, q, s); free(p.x, p.z, Math.max(s.x, s.z), o.name || 'a column'); }
+      else if (o.name === 'loose') for (let i = 0, at = o.geometry.attributes.position; i < at.count; i++) { e.fromBufferAttribute(at, i); free(e.x, e.z, 0, 'a heap or a vault'); }
+      if (o.name === 'loose') loose++;
+    });
+    assert.ok(loose > 0, `seed ${seed}: nothing loose`);
+    world.dispose();
+  }
+  assert.equal(seen.size, 4, 'not every kind of region');
 });
 
 test('its pictures are drawn again after a lost context, on the second planet as on the first', () => {
@@ -143,8 +176,26 @@ test('its pictures are drawn again after a lost context, on the second planet as
   second.dispose();
 });
 
+test('all of the lava country is drawn from the first frame, however high you start, and nothing is added to it in flight', () => {
+  for (const seed of [1, 2, 3, 4]) for (const start of [900, 250, 20]) {
+    const sim = landed('lava', seed), { root, world } = lavaCountry(sim), camera = new THREE.PerspectiveCamera();
+    const all = () => { const out = []; root.traverse((o) => { if (o.isMesh || o.isPoints) out.push(o); }); return out; }, drawn = (o) => o.visible && o.count !== 0;
+    const fly = (up) => { camera.position.copy(over(sim.terrain, 0, 0, up)); world.update(1, camera, 'high'); };
+    fly(start); // as the warm-up has it: updated, then drawn
+    const first = all(), paints = new Set(first.map((o) => o.material)), land = first.filter((o) => o.parent === root && o.material.isShaderMaterial && !o.geometry.isInstancedBufferGeometry);
+    for (const o of first) assert.ok(drawn(o), `seed ${seed} from ${start} up: ${o.name || o.geometry.type} is not`);
+    assert.ok(land.some((o) => o.name === 'loose') && land.some((o) => o.isInstancedMesh && o.name !== 'loose'), 'no stones or no columns');
+    for (const up of [900, 250, 20]) {
+      fly(up);
+      for (const o of land) assert.ok(drawn(o), `seed ${seed}, ${up} up: ${o.name || o.geometry.type} is gone`);
+      for (const o of all()) assert.ok(paints.has(o.material), `seed ${seed}, ${up} up: ${o.name || o.geometry.type} came in flight`);
+    }
+    world.dispose();
+  }
+});
+
 test('every kind is drawn from the first frame, however high you start and over the sea: none is first drawn in flight', () => {
-  for (const biome of WILD) {
+  for (const biome of WILD.filter((b) => b !== 'lava')) {
     const sim = landed(biome), root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), camera = new THREE.PerspectiveCamera(), { children } = root.children.find((o) => o.name === 'litter');
     for (const up of [900, 250, 20]) { // as the warm-up has it: updated, then drawn
       camera.position.copy(over(sim.terrain, 0, 0, up));
@@ -181,4 +232,13 @@ test('the paving knows its pad and whose it is, and is drawn under the liquid, t
   }
   assert.equal(nests.size, 2, 'no nest among built sites here');
   sites.dispose();
+});
+
+// A site's paving, the trodden ground of a field and the dust a walker raises are tinted by the plan's ground.
+test("what is painted to lie on the lava country's ground takes its grey, not a black crust's", () => {
+  for (const seed of [1, 2, 10]) {
+    const [low] = planSurface(seed, 'lava').ground.map((hex) => new THREE.Color(hex));
+    const light = 0.2126 * low.r + 0.7152 * low.g + 0.0722 * low.b;
+    assert.ok(light > 0.15, `seed ${seed}: ${light.toFixed(3)} light`); // (its paving at 0x2e2420 lay as black holes on the basalt)
+  }
 });

@@ -1,8 +1,8 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
 // steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
-// glowing cracks near lava (and an alien world's faint veins, running in stretches through its ground), a city's
+// an alien world's faint glowing veins, running in stretches through its ground, a city's
 // streets, and an overgrowth region's green (moss on the level, vines up the faces).
-// One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
+// One shader for every biome drawn by surface.js (a lava country is drawn by places/lava.js): a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 import { MAX_CITY_RELAYS, MAX_DISTRICTS } from '../gen/districts.js';
@@ -41,11 +41,6 @@ export const GROUND_DETAIL = Object.freeze({
   forest: {
     patch: { shade: [0.8, 0.86, 0.7], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: null,
-    growth: null,
-  },
-  lava: {
-    patch: { shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
     growth: null,
   },
   ocean: {
@@ -315,11 +310,11 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     crack *= 1.0 - torn; // a crust shelled to ash has none, but where a pit goes through it
     if (crack > 0.0) {
       // Where the ground has gaps, the cracks thin out to nothing over the low stretches of a broad noise (five cracks'
-      // scales across), so they run as lines through the ground (only there is that noise worked out: lava's do not).
+      // scales across), so they run as lines through the ground (only there is that noise worked out).
       if (uCrustGaps > 0.0) crack *= smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3));
       col = mix(col, col * 0.4, crack);
       // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
-      // there is the breath's noise worked out: lava's cracks do not pulse).
+      // there is the breath's noise worked out).
 #ifdef WILD
       // Where the cracks net the ground a crust breaks up on them, close by.
       if (uCrustGaps == 0.0 && uFine > 0.5 && footprint < 1.5) crack *= mix(0.25 + 1.5 * smoothstep(0.35, 0.62, LOOK(uRockMap, p, xz, 7.0).b), 1.0, smoothstep(0.3, 1.5, footprint));

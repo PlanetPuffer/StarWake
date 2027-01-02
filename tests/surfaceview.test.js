@@ -86,22 +86,6 @@ test('each frame hands the ground and the sea the time and the quality', () => {
   world.dispose();
 });
 
-test('lava is fogged by distance and its glow pulses with the time', () => {
-  const sim = surfaceSim('lava');
-  const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const world = createSurfaceWorld(sim, root, scene, noBake);
-  camera.position.copy(sim.player.flight.position);
-  const lava = root.children.find((m) => m.isMesh && m.material.isMeshBasicMaterial && m.position.y === sim.terrain.plan.liquid.level);
-  assert.ok(lava, 'no lava plane at the liquid level');
-  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
-  lava.material.onBeforeCompile(shader);
-  assert.ok(shader.fragmentShader.includes('float vFogDepth = length( vFogPosition );'), 'not the radial fog');
-  const glow = new Set();
-  for (const t of [0, 0.6, 1.2, 1.8]) { world.update(t, camera, 'high'); glow.add(lava.material.color.getHexString()); }
-  assert.ok(glow.size >= 3, `the lava's colour took ${glow.size} values`);
-  world.dispose();
-});
-
 test('a still frame redrawn after a quality change shows that quality: the paused view takes it, as a frame would', () => {
   const sim = surfaceSim('ocean');
   let renders = 0;
@@ -153,7 +137,7 @@ test('a surface with ruins draws them once, in the ground material, every piece 
 
 test("an alien world's fog is thinner, so its stalk groves show at distance; it still closes where the chunks end, and no other ground's fog moves", async () => {
   const { BIOMES } = await import('../src/gen/terrain.js');
-  for (const biome of BIOMES) {
+  for (const biome of BIOMES.filter((b) => b !== 'lava')) {
     const sim = surfaceSim(biome), scene = new THREE.Scene();
     const world = createSurfaceWorld(sim, new THREE.Group(), scene, noBake);
     const { near, far } = scene.fog;

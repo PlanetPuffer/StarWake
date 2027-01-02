@@ -1,8 +1,9 @@
 // A planet's surface: a heightfield of layered noise shaped by the biome, the liquid over its lows (an ocean's
 // water, a lava plain's lava), and its sky. Heights are defined everywhere, not only inside the arena, so the
 // camera past the edge still has ground under it.
+import { LAVA_GROUND, planLava } from './places/lava.js';
 import { createRng } from '../core/rng.js';
-import { createNoise3D, fbm3 } from '../core/noise.js';
+import { createNoise3D, fbm3, smooth } from '../core/noise.js';
 import { SHAPING, overlaid, planOverlay } from './overlays.js';
 import { planShore } from './shore.js';
 
@@ -49,11 +50,9 @@ const BIOME = {
     skies: [[0x4f7fb8, 0xe6d2b0], [0x6a80a8, 0xf0dcc0], [0x5878a8, 0xe8c8a0]],
     liquid: null,
   },
-  lava: {
-    mean: 30, low: -45, high: 90,
-    ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
+  lava: { // its land, height and liquid are its country's (places/lava.js)
+    ground: [LAVA_GROUND],
     skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
-    liquid: { kind: 'lava', level: 12 },
   },
   ocean: {
     mean: 0,
@@ -104,11 +103,6 @@ export const SHORE_SUN = Object.freeze([0.8219, 0.2706, -0.5012]);
 
 const DEG = Math.PI / 180;
 const EPS = 2; // the normal's finite difference
-/** Smoothstep: 0 below `a`, 1 above `b`, easing between. */
-export const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 const LEDGE = 34; // how far apart a forest world's ledges are, up its hills
 
@@ -118,9 +112,10 @@ export const groundPalettes = (biome) => BIOME[biome].ground;
 /**
  * The surface for `seed` and `biome`: its sky, ground colours (palette `ground` of the biome's, matching the planet
  * seen from space, or the seed's pick), liquid, sun and overlay (see overlays.js; null for none). A river brings
- * its water to a biome with no liquid of its own.
+ * its water to a biome with no liquid of its own. A lava planet's land is a country of its own by the seed (`country`, places/lava.js
+ * planLava, planned here unless handed in filled), with its own liquid and no overlay; the sky, sun, wind and colours are the seed's all the same.
  */
-export function planSurface(seed, biome, ground = null) {
+export function planSurface(seed, biome, ground = null, country = null) {
   const kind = BIOME[biome];
   if (!kind) throw new Error(`unknown biome '${biome}'`);
   const r = createRng(seed).fork('surface');
@@ -137,17 +132,19 @@ export function planSurface(seed, biome, ground = null) {
     const shore = planShore(seed), [x, y, z] = SHORE_SUN;
     return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
   }
+  if (biome === 'lava') country ??= planLava(seed);
+  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid, mean: country.mean });
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
-  if (plan.overlay?.kind === 'river' && !kind.liquid) plan.liquid = { kind: 'water', level: plan.overlay.level };
+  if (plan.overlay?.kind === 'river') plan.liquid = { kind: 'water', level: plan.overlay.level };
   return plan;
 }
 
 /** `plan` (planSurface's) without an overlay that reshapes the ground, and what liquid that brought: a battlefield is laid on the land as it is. */
 export function withoutShaping(plan) {
   if (!SHAPING.includes(plan.overlay?.kind)) return plan;
-  return { ...plan, overlay: null, liquid: BIOME[plan.biome].liquid && { ...BIOME[plan.biome].liquid } };
+  return { ...plan, overlay: null, liquid: null }; // (only a dry biome's ground is reshaped)
 }
 
 const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
@@ -222,9 +219,6 @@ export function createTerrain(plan, pads = [], field = null) {
       const mesa = f(n2, x, z, 700, 4, 0.3); // (most of it is flat, and a fight asks for a height hundreds of times a step)
       h += 150 * smooth(0.3, 0.36, mesa) + 25 * smooth(0.5, 0.55, mesa); // a plateau with a step on top
       return h;
-    },
-    lava(x, z) {
-      return 22 + 55 * f(n1, x, z, 650, 5) + 25 * (1 - Math.abs(f(n2, x, z, 300, 3))) - 12;
     },
     ocean(x, z) {
       const island = f(n1, x, z, 800, 5);

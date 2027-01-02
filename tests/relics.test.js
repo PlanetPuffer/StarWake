@@ -12,7 +12,7 @@ import { LOOKS } from '../src/render/palettes.js';
 import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
 const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles'],
-  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam'], ['city', 'arcology'], ['city', 'bowl'], ['city', 'split'], ['alien', 'swallowed'], ['alien', 'shell'], ['alien', 'stalk'], ['forest', 'elder']];
+  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'dam'], ['city', 'arcology'], ['city', 'bowl'], ['city', 'split'], ['alien', 'swallowed'], ['alien', 'shell'], ['alien', 'stalk'], ['forest', 'elder']];
 const g2d = new Proxy({}, { get: (_, k) => (k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => g2d }) }; // the kit's material paints its wear on a canvas
 const place = (biome, kind, seed) => {

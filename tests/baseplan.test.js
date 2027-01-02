@@ -160,12 +160,12 @@ test('the fixed plan is a surface like any other, and is never drawn as one', ()
 
 test('every other surface is the same to the last bit', () => {
   const hash = createHash('sha256');
-  for (const biome of BIOMES.filter((b) => b !== 'forest')) for (const seed of [1, 7, 42]) { // (it came after)
+  for (const biome of BIOMES.filter((b) => b !== 'forest' && b !== 'lava')) for (const seed of [1, 7, 42]) { // (the forest came after; the lava's land is a country of its own now)
     const plan = planSurface(seed, biome), t = createTerrain(plan, seed === 7 ? [{ x: 90, z: 60, radius: 40, rim: 30, level: 70 }] : []);
     hash.update(JSON.stringify([biome, plan, t.mean, t.ceiling, groundPalettes(biome)]));
     for (let i = 0; i < 400; i++) hash.update(new Uint8Array(new Float64Array([t.surfaceAt((i % 20) * 97 - 900, Math.floor(i / 20) * 91 - 900)]).buffer));
   }
-  assert.equal(hash.digest('hex').slice(0, 24), 'c5772c018ceb35eb1ebb8040');
+  assert.equal(hash.digest('hex').slice(0, 24), '92a627b0a998d7d358c12f61');
 });
 
 test('the sides of the wall by a line are all that any point of it is near to', () => {

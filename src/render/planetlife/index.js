@@ -52,12 +52,14 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   const shared = { uLifeTime: { value: 0 }, uLifeOn: { value: 0 }, uLit: { value: clouds.lit }, uDim: { value: clouds.shade } };
   for (const material of ground) groundLife(material, shared, terrain.plan);
   const lo = new THREE.Vector3(), hi = new THREE.Vector3(), solidsNear = (x, z, far) => { found.length = 0; const y = terrain.mean; sim.obstacleGrid.queryBox(lo.set(x - far, y - LOW, z - far), hi.set(x + far, y + HIGH, z + far), found); return found; };
+  /** What is kept clear. What lives in the lava itself (`among`) may live among what is `built` there: that stands still, and its own balls say where. */
+  const kept = (among) => (among ? sim.clearings.filter((c) => !c.built) : sim.clearings);
   /** Whether (x, z) is within `off` of a target's ground, or half of that of anything kept clear: a lone target's spot, a vent, a great walker's beat. */
-  const fought = (x, z, off) => terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off) || sim.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + off / 2);
+  const fought = (x, z, off, among = false) => terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off) || kept(among).some((c) => Math.hypot(c.x - x, c.z - z) < c.r + off / 2);
   /** Where nothing may stand within `far` of (x, z), for what stands `tall`: the targets' ground, what is kept clear for something, and all that is solid down there. */
-  function barsNear(x, z, far, tall) {
-    const bars = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 20 })), ...sim.clearings];
-    for (const { pos, radius } of solidsNear(x, z, far)) bars.push({ x: pos.x, z: pos.z, r: radius * 1.15 + 2, from: pos.y - radius - tall, to: pos.y + radius }); // (drawn a little rougher than it is met)
+  function barsNear(x, z, far, tall, among = false) {
+    const bars = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 20 })), ...kept(among)];
+    for (const { pos, radius, whole } of solidsNear(x, z, far)) bars.push({ x: pos.x, z: pos.z, r: radius * 1.15 + 2, from: whole?.move ? -Infinity : pos.y - radius - tall, to: pos.y + radius }); // (drawn a little rougher than it is met; and a ladle that hangs there now comes down)
     return bars.filter((b) => Math.hypot(b.x - x, b.z - z) < far + b.r);
   }
   /** The tops of all that is solid there, [x, z, y] each, over all it covers. */

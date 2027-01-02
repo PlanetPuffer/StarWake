@@ -92,3 +92,15 @@ test('a grid emptied finds nothing, and what is put in after it is found', () =>
   assert.deepEqual(g.query(v(0, 0, 0), 5), [b]);
   assert.deepEqual(g.queryBox(v(-5, -5, -5), v(5, 5, 5), [a]), [a, b], 'onto what was found before');
 });
+
+test('what a grid follows is found where it is now, once, whatever is cleared, by every kind of query', () => {
+  const g = createSpatialGrid(10), a = { pos: v(0, 0, 0), radius: 12 }, b = { pos: v(200, 0, 0), radius: 1 };
+  g.follow([a, b]);
+  assert.deepEqual(g.query(v(0, 0, 0), 15), [a]);
+  a.pos.set(-300, 40, 7);
+  g.clear();
+  assert.deepEqual(g.query(v(0, 0, 0), 15), []);
+  assert.deepEqual(g.query(v(-290, 40, 7), 1), [a]);
+  assert.deepEqual(g.queryLine(v(-300, 0, 0), v(-300, 90, 9)), [a]);
+  assert.deepEqual(g.queryBox(v(-400, 0, -9), v(300, 60, 9)), [a, b]);
+});

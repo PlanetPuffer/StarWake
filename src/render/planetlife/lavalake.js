@@ -9,13 +9,13 @@ import { crowd, letGo, living, slowNoise } from './living.js';
 import { lavaBeast } from './worldbodies.js';
 
 /** One in a square of `apart` at most, `near` you; how high it throws and how far out; seconds from one time to the next, and how long it lasts; how far from a target's ground; how wide the lake must be round it, how deep, and how clear of all that stands in it. */
-export const FOUNTAINS = Object.freeze({ apart: 520, near: 2, high: [18, 26], wide: [15, 19], every: [15, 24], lasts: 8, off: 150, room: 30, deep: 2.5, clear: 10 });
+export const FOUNTAINS = Object.freeze({ apart: 520, near: 2, high: [27, 39], wide: [15, 19], every: [15, 24], lasts: 8, off: 150, room: 30, deep: 2.5, clear: 10 });
 /** The beast: how long; seconds from one to the next; how far off it comes; how far from a target's ground; how fast it goes, for how long, how much of that it takes to come up or go down; how far under it comes from, how low it lies there (less than nothing: over it); the lake it needs, to either side and in depth. */
 export const PLATED = Object.freeze({ long: [23, 29], every: [14, 24], far: [90, 330], off: 150, speed: 4.5, lasts: 13, rise: 3.2, under: 9, lie: -0.9, room: 13, deep: 1.5 });
 const SEEN = { reach: 900, fade: 160 }, EACH = 150, SWELLS = 8, FALL = 15; // clots a fountain, how many of them are the heap at its foot; how fast they fall
 const TRIES = 4, AGAIN = 0.5, HIGH = 450, FOES = 220, STEP = 9;
 const smooth = (t) => { const v = Math.min(1, Math.max(0, t)); return v * v * (3 - 2 * v); };
-const HOT = 'vec3 hot(float h) { return mix(vec3(0.42, 0.045, 0.008), mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.5, 0.1), smoothstep(0.6, 1.0, h)), smoothstep(0.05, 0.6, h)); }'; // (brightest under the bloom's threshold)
+const HOT = 'vec3 hot(float h) { return mix(vec3(0.42, 0.045, 0.008), mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.62, 0.2), smoothstep(0.55, 1.0, h)), smoothstep(0.05, 0.6, h)); }'; // (brightest under the bloom's threshold)
 
 /** Seconds since the fountain of `home` last began. */
 export const boiling = ({ every, luck }, time) => (((time + luck * every) % every) + every) % every;
@@ -34,9 +34,9 @@ void main() {
     float up = sqrt(2.0 * ${FALL.toFixed(1)} * how.y) * (0.5 + 0.5 * aGob.z), flight = 2.0 * up / ${FALL.toFixed(1)} + 0.35, turn = floor(t / flight - aGob.y), thrown = (turn + aGob.y) * flight, age = t - thrown, k = push(thrown);
     float a = own(aGob.w + turn * 0.37) * 6.2832, out1 = how.z / flight * sqrt(own(aGob.z * 3.0 + turn * 0.71)) * (1.25 - 0.45 * aGob.z), s = sqrt(k);
     vec3 dir = vec3(cos(a), 0.0, sin(a)); go = dir * out1 * s + vec3(0.0, up * s - ${FALL.toFixed(1)} * age, 0.0); p = dir * (2.5 + out1 * s * age) + vec3(0.0, up * s * age - 0.5 * ${FALL.toFixed(1)} * age * age - 0.6, 0.0);
-    size = k > 0.02 ? mix(0.26, 1.5, pow(max(aGob.w, 0.0), 5.0)) * (1.0 - 0.3 * age / flight) : 0.0; heat = 1.0 - 0.6 * age / flight;
+    size = k > 0.02 ? mix(0.36, 1.7, pow(max(aGob.w, 0.0), 4.0)) * (1.0 - 0.3 * age / flight) : 0.0; heat = 1.0 - (0.45 + 0.42 * own(aGob.w * 5.0 + turn * 0.23)) * smoothstep(0.04, 0.55, age / flight); // some are black before they turn over
   }
-  vec3 n = position * (1.0 + 0.3 * sin(position.zxy * 3.4 + aGob.w * 40.0).x) * vec3(0.8, 1.0, 1.1), f = normalize(go), side = normalize(cross(f, vec3(0.31, 0.12, 0.94))), top = cross(side, f); float quick = aGob.y < 0.0 ? 1.0 : 1.0 + 0.13 * length(go);
+  vec3 n = position * (1.0 + 0.3 * sin(position.zxy * 3.4 + aGob.w * 40.0).x) * vec3(0.8, 1.0, 1.1), f = normalize(go), side = normalize(cross(f, vec3(0.31, 0.12, 0.94))), top = cross(side, f); float quick = aGob.y < 0.0 ? 1.0 : 1.0 + 0.085 * length(go);
   vec3 local = side * n.x + top * n.z + f * n.y * quick * (n.y < 0.0 ? 1.35 : 0.9); vOn = position * (0.5 + size * 0.5) + aGob.w * 7.0; vHeat = vec2(heat, size);
   vec3 stands = at.xyz + (p + local * size) * at.w; vRim = dot(normalize(side * n.x + top * n.z + f * n.y / quick), normalize(cameraPosition - stands));
   vec4 mvPosition = viewMatrix * vec4(stands, 1.0); gl_Position = size > 0.0 && at.w > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
@@ -47,8 +47,8 @@ uniform sampler2D uSlow; varying vec3 vOn; varying vec2 vHeat; varying float vRi
 #include <fog_pars_fragment>
 ${HOT}
 void main() { // hottest where you look into it, cooler at its rim; its skin breaks into dark crust as it cools
-  float n = 0.6 * texture2D(uSlow, vOn.xy * 0.13 + vOn.z * 0.09).g + 0.4 * texture2D(uSlow, vOn.zy * 0.31 + 0.4).g, h = vHeat.x - 0.5 * pow(1.0 - clamp(vRim, 0.0, 1.0), 1.6) + 0.5 * (n - 0.5), crust = 1.0 - smoothstep(0.2, 0.34, h);
-  gl_FragColor = vec4(mix(hot(clamp(h, 0.0, 1.0)), vec3(0.05, 0.02, 0.015), crust * 0.85), 1.0);
+  float n = 0.6 * texture2D(uSlow, vOn.xy * 0.13 + vOn.z * 0.09).g + 0.4 * texture2D(uSlow, vOn.zy * 0.31 + 0.4).g, h = vHeat.x - 0.5 * pow(1.0 - clamp(vRim, 0.0, 1.0), 1.6) + 0.5 * (n - 0.5), crust = 1.0 - smoothstep(0.26, 0.42, h);
+  gl_FragColor = vec4(mix(hot(clamp(h, 0.0, 1.0)), vec3(0.05, 0.02, 0.015), crust * 0.92), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -66,7 +66,7 @@ uniform sampler2D uSlow; uniform float uLifeTime; varying vec2 vOn; varying vec3
 ${HOT}
 void main() {
   float r = length(vOn), a = texture2D(uSlow, vOn * 0.55 + vOwn.y - uLifeTime * 0.004).g, b = texture2D(uSlow, vOn * 1.3 - vOwn.y).g, d = r + 0.22 * (a - 0.5), ring = 0.5 + 0.5 * sin(d * vOwn.z - uLifeTime * 2.2), plate = smoothstep(0.46, 0.6, 0.6 * b + 0.4 * a) * smoothstep(0.2, 0.55, d);
-  float solid = vOwn.x * (1.0 - smoothstep(0.55, 0.98, d)); vec3 c = mix(hot(clamp(1.02 - 0.75 * d + 0.3 * (ring - 0.5), 0.0, 1.0)), vec3(0.09, 0.02, 0.01), plate * (0.35 + 0.4 * ring));
+  float solid = vOwn.x * (1.0 - smoothstep(0.55, 0.98, d)); vec3 c = mix(hot(clamp(1.02 - 0.75 * d + 0.3 * (ring - 0.5), 0.0, 1.0)), vec3(0.09, 0.02, 0.01), plate * (0.6 + 0.3 * ring));
   gl_FragColor = vec4(c, solid);
   if (gl_FragColor.a < 0.01) discard;
   #include <tonemapping_fragment>
@@ -96,12 +96,14 @@ export function createFountains({ terrain, seed, shared, fought, barsNear, takes
   clots.frustumCulled = false;
   group.name = 'fountains';
   group.add(clots, stirs.mesh);
+  /** Whether nothing solid stands in the lake, or hangs low over it, where a fountain at (x, z) would throw. */
+  const clearOf = (x, z) => barsNear(x, z, FOUNTAINS.room + FOUNTAINS.clear, FOUNTAINS.high[1] + 6, true).every((b) => !(b.to > level) || b.from > level || Math.hypot(b.x - x, b.z - z) > b.r + FOUNTAINS.wide[1] + FOUNTAINS.clear);
   const homes = createHomes(terrain, seed, 'fountains', {
-    cell: FOUNTAINS.apart, round: 24, tries: 14, fought: (x, z) => fought(x, z, FOUNTAINS.off), likely: (x, z, y, rough) => (y < level - FOUNTAINS.deep ? y + rough * 0.2 : null),
+    cell: FOUNTAINS.apart, round: 24, tries: 14, fought: (x, z) => fought(x, z, FOUNTAINS.off, true), likely: (x, z, y, rough) => (y < level - FOUNTAINS.deep && clearOf(x, z) ? y + rough * 0.2 : null),
     *settle({ x, z, rng }) {
-      const { room, deep, clear } = FOUNTAINS, bars = barsNear(x, z, room + clear, FOUNTAINS.high[1] + 6);
+      const { room, deep } = FOUNTAINS;
       yield 17;
-      if (!afloat(terrain, x, z, { wide: room / 2, deep, bars: [] }) || !afloat(terrain, x, z, { wide: room, deep: 0, bars: [] }) || bars.some((b) => b.to > level && Math.hypot(b.x - x, b.z - z) < b.r + FOUNTAINS.wide[1] + clear)) return null;
+      if (!afloat(terrain, x, z, { wide: room / 2, deep, bars: [] }) || !afloat(terrain, x, z, { wide: room, deep: 0, bars: [] })) return null;
       return { x, z, y: level, high: rng.range(...FOUNTAINS.high), wide: rng.range(...FOUNTAINS.wide), every: rng.range(...FOUNTAINS.every), luck: rng.next(), bars: [{ x, z, r: room }] }; // (a home is tried at 78 from its square's edge at the nearest: all of it is inside)
     },
   });
@@ -142,9 +144,9 @@ export function createLavaBeast({ terrain, seed, shared, fill, fought, barsNear,
   let now = null, next = 4, seeking = null;
   /** Whether all of its way through (x, z) along `dir` is open lake. A generator that yields as it reads the land. */
   function* clear(x, z, dir) {
-    const kept = () => fought(x, z, PLATED.off) || foesFly({ x, z }, FOES), reach = half + PLATED.room;
+    const kept = () => fought(x, z, PLATED.off, true) || foesFly({ x, z }, FOES), reach = half + PLATED.room;
     if (kept()) return false;
-    const bars = barsNear(x, z, reach, 12), c = Math.cos(dir), s = Math.sin(dir);
+    const bars = barsNear(x, z, reach, 12, true), c = Math.cos(dir), s = Math.sin(dir);
     for (const p of yield* takenNear(x, z, reach)) if (Math.hypot(p.x - x, p.z - z) < p.r + reach) return false;
     for (let d = 0; d <= half; d += STEP) for (const e of d ? [-d, d] : [0]) { // (from the middle out: most ways end at a near shore)
       yield 9;

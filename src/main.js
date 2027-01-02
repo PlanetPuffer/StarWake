@@ -39,6 +39,7 @@ import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
+import { planLava } from './gen/places/lava.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { unveiled } from './ui/mystery.js';
@@ -473,6 +474,12 @@ const sectorSim = (r, options) => inOneGo(sectorSteps(r, options));
 /** sectorSim in steps (see world.js simSteps). */
 function* sectorSteps(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
+  if (options.surface?.biome === 'lava') {
+    const country = planLava(options.seed);
+    yield* country.sheet.fill();
+    options.surface = { ...options.surface, country };
+  }
+  if (r.place && r.leg !== 'surface') options.place = true;
   const own = runShip(r), { front } = options.sector;
   const made = yield* simSteps({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
@@ -2068,11 +2075,25 @@ function debugRebuild(seed) {
   return true;
 }
 
+/** Debug: a nebula laid out by its seed (gen/places/nebula.js), its solids in and its picture still today's; `changes` to the run, as for debugRogueSpace. */
+function debugNebula(seed = randomSeed(), changes = {}) {
+  run = restartSector(run, { sectorSeed: seedFor('nebula', seed), battle: null, arena: ARENA_RADIUS, capital: null, twist: null, mix: SOLO, place: true, ...changes });
+  buildSector();
+  return sim.plan.place;
+}
+
 /** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
   run = restartSector(run, { sectorSeed: seed, battle: null, arena: ARENA_RADIUS, capital: null, twist: null, planet: true, territory: ROGUE_HELD, mix: SOLO, boss: ROGUE_BOSS, ...changes });
   buildSector();
+}
+
+/** Debug (`npm run shot -- lava-country`): down on the lava country `seed` lands on (gen/places/lava.js). */
+function debugCountry(seed) {
+  run = { ...foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null, front: null }, behind(), 'surface'), sectorSeed: seed };
+  buildSector({ biome: 'lava' });
+  return sim.terrain.plan.country.region.kind;
 }
 
 /**
@@ -2692,6 +2713,8 @@ function held(fn) {
 }
 
 window.starwake = {
+  country: debugCountry,
+  nebula: debugNebula,
   get sim() { return sim; },
   get view() { return view; },
   get run() { return run; },

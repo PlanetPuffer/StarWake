@@ -11,7 +11,8 @@ import { createRng } from '../core/rng.js';
  * How each biome's overlay is picked: its first draw `u` from the overlay stream takes the first band whose bound is
  * past it ([kind, bound], the last bound 1). The bands spread the kinds evenly, and each kind a biome had before the
  * standing kinds came keeps the start of its old band (craters under 1/2 of u, rivers over it), so a seed keeping its
- * kind keeps every parameter too. See the surface-detail design for why the city has none and the lava no standing kind.
+ * kind keeps every parameter too. See the surface-detail design for why the city has none; a lava planet's land is a country of its own
+ * by the seed instead (places/lava.js).
  */
 const bands = (...list) => Object.freeze(list.map((b) => Object.freeze(b)));
 const DRY = bands(['craters', 1 / 3], ['ruins', 1 / 2], ['river', 5 / 6], ['ruins', 1]);
@@ -19,9 +20,9 @@ export const OVERLAY_BANDS = Object.freeze({
   rocky: bands(['craters', 1 / 4], ['overgrowth', 1 / 2], ['river', 3 / 4], ['ruins', 1]),
   ice: DRY,
   desert: DRY,
-  lava: bands(['craters', 1 / 2], ['river', 1]),
   ocean: bands(['overgrowth', 1 / 2], ['ruins', 1]),
   city: bands(),
+  lava: bands(),
   forest: bands(['river', 3 / 4], ['ruins', 1]),
   alien: bands(['ruins', 1 / 2], ['craters', 1]), // an alien world's ruins stand overgrown, its craters are burst pits
 });
@@ -86,7 +87,7 @@ const smooth = (a, b, x) => {
  * - `{ kind: 'craters', field: { x, z, radius }, craters: [{ x, z, radius, depth, rim }] }`, the field's radius
  *   reaching past every crater's apron;
  * - `{ kind: 'river', angle, offset, waves: [[amplitude, length, phase]], half, bank, floor, level, reach }`, `level`
- *   its water's (or the lava's) and `reach` the furthest its walls reach from the centreline;
+ *   its water's and `reach` the furthest its walls reach from the centreline;
  * - `{ kind: 'overgrowth', x, z, radius, lobes: [[waves, amplitude, phase]] }` (see growthAt);
  * - `{ kind: 'ruins', radius, pieces, yaw, layout }`: the cluster's size and piece count, the grid its pieces are
  *   built on, and the seed ruins.js lays them out from on the ground.
@@ -98,7 +99,7 @@ export function planOverlay(seed, biome, { ground, liquid, heightAt }) {
   const u = r.next(), kind = list.find(([, bound]) => u < bound)[0];
   switch (kind) {
     case 'craters': return planCraters(r);
-    case 'river': return planRiver(r, ground, liquid);
+    case 'river': return planRiver(r, ground);
     case 'overgrowth': return planGrowth(r, liquid, heightAt);
     default: return { kind: 'ruins', radius: r.range(...RUINS.radius), pieces: r.int(...RUINS.pieces), yaw: r.range(0, Math.PI / 2), layout: r.int(0, 0x7fffffff) };
   }
@@ -160,12 +161,12 @@ function planCraters(r) {
   return { kind: 'craters', field, craters };
 }
 
-function planRiver(r, ground, liquid) {
+function planRiver(r, ground) {
   const angle = r.range(0, Math.PI), waves = RIVER.waves.map(([amp, len]) => [r.range(...amp), r.range(...len), r.range(0, Math.PI * 2)]);
   const half = r.range(...RIVER.half), bank = r.range(...RIVER.bank), water = r.range(...RIVER.water);
   let offset = r.range(-RIVER_OFFSET, RIVER_OFFSET);
-  // A dry biome's river brings water, under the lowest its noise reaches so only the canyon holds it; lava's runs with lava.
-  const level = liquid ? liquid.level : ground.low - WATER_UNDER, floor = level - water;
+  // A river brings water to a dry biome, under the lowest its noise reaches so only the canyon holds it.
+  const level = ground.low - WATER_UNDER, floor = level - water;
   const reach = half + bank + RIVER.spread * (ground.high - floor);
   const river = { kind: 'river', angle, offset, waves, half, bank, floor, level, reach };
   const side = offset < 0 ? -1 : 1;

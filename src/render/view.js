@@ -62,6 +62,7 @@ import { buildSurfaceWorld, sunDirection } from './surface.js';
 import { readyGasWorks } from './gasgiant/works.js';
 import { createGasWorld } from './gasgiant/world.js';
 import { buildShoreWorld } from './shore/world.js';
+import { buildLavaWorld } from './places/lava.js';
 import { GAS, SHORE } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { readyRelic } from './relics.js';
@@ -236,7 +237,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   scene.add(root);
 
   if (sim.terrain?.plan.biome === GAS) yield* readyGasWorks(sim.terrain.plan.seed, sim.afloat);
-  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? yield* buildSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain?.plan.country ? yield* buildLavaWorld(sim, root, scene, gfx) : sim.terrain ? yield* buildSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   if (sim.landmark?.relic) yield* readyRelic(sim.landmark.relic);
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
