@@ -3524,7 +3524,7 @@ const CRESCENT_EYE = (name, eye, at, fov = 50) => [{ call: `(() => {
 })()` }, { shot: name }];
 /** Into a fleet battle for `side` at sector `n`, both fleets out, the HUD off: its cruisers in `window.__of` by design. */
 /**
- * The destroyers, drawn only (none is in a run yet): an empty sector with the navy of `side`'s cruiser in it, off which DESTROYER_SHOT
+ * The destroyers, drawn only: an empty sector with the navy of `side`'s cruiser in it, off which DESTROYER_SHOT
  * stands them in its frame (bow -z).
  */
 const DESTROYER_SECTOR = (side) => CRUISER('', side === 'compact' ? 'VIGIL' : 'BOMBARD', [[0, 0, 400], [0, 0, 0]], { dress: 'sw.stood = turn.clone();' }).slice(0, -1);
@@ -5388,7 +5388,7 @@ export const SCENARIOS = {
     ],
   },
   destroyers: {
-    describe: "a navy's destroyer, drawn only (it is in no run yet): beside a gunboat and a cruiser, from every side, in every pose, its parts shot off, on Low, and either side of where its cheap drawing takes over; `--side` picks whose",
+    describe: "a navy's destroyer, drawn only: beside a gunboat and a cruiser, from every side, in every pose, its parts shot off, on Low, and either side of where its cheap drawing takes over; `--side` picks whose",
     steps: ({ side }) => {
       const whose = side === 'compact' ? 'compact' : 'hegemony', alone = (how = {}) => [[whose, [0, 0, 0], 0, how]];
       return [

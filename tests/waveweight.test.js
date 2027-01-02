@@ -7,7 +7,9 @@
 // fusion, or a navy's ship in Bloom space, which is its role at the same weight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WAVE_WEIGHT, bloomMix, roleMix } from '../src/sim/run.js';
+import { WAVE_WEIGHT, bloomMix, planWaves, roleMix } from '../src/sim/run.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
+import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { THREAT, soak } from './curvekit.js';
@@ -23,6 +25,10 @@ function inWaves() {
   for (let s = 1; s <= 20; s++) {
     for (const env of [null, 'belt', 'nebula', 'wrecks', 'ringed', 'corona', 'rogue']) for (const side of ['compact', 'hegemony']) note(roleMix(s, env, undefined, { [side]: 1 }), side);
     note(bloomMix(s), 'bloom');
+  }
+  for (const side of ['compact', 'hegemony']) { // no mix draws a destroyer: it takes a wave's place (destroyerwaves.js)
+    const of = (seed) => planWaves(createRng(seed), 12, null, { destroyers: { from: 0 }, territory: { kind: 'rival', sides: [side] }, sideRng: createRng(seed) });
+    for (const g of Array.from({ length: 20 }, (_, seed) => of(seed)).flat(2)) if (isDestroyer(g.role)) note([[g.role, 1]], side);
   }
   for (const role of Object.keys(WAVE_WEIGHT)) assert.ok(roles.has(role), `WAVE_WEIGHT names ${role}, which no wave draws`);
   return roles;

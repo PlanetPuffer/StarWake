@@ -7,7 +7,8 @@ import { BUSIEST_BOSS, benchHeld, held, yardstick } from './benchkit.js';
 import { DT, controls } from './simkit.js';
 import { fullAttack } from './baseattackkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
-import { RAIDERS_MOST } from '../src/sim/baseraiders.js';
+import { BIG, RAIDERS_MOST } from '../src/sim/baseraiders.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { OUTPOSTS, SPOTS } from '../src/gen/baseplan.js';
 import { GUNS } from '../src/sim/baseguns.js';
 
@@ -65,12 +66,14 @@ test(`and with four outposts at IV, all of their guns awake, within ${MARGIN * 1
   });
 });
 
-/** The siege of `seed` in space over a full base, a navy's or `by` the Bloom, its cruiser here with six raiders, two dropships on their way (of the Bloom's four pods, and two more in its Crescent's seats) and eight of the base's ships up, none of theirs to be worn down; null if it never fills. */
+/** The siege of `seed` in space over a full base, a navy's or `by` the Bloom, its cruiser here with the places of six raiders taken (a navy's destroyer, which has BIG.room of them, and three), two dropships on their way (of the Bloom's four pods, and two more in its Crescent's seats) and eight of the base's ships up, none of theirs to be worn down; null if it never fills. */
 function overhead(seed, by) {
   const sim = baseSim({ ...(by && { by }), kind: 'space', size: 'siege', sector: 12, seed, base: BASES.full }), fight = sim.baseFight, theirs = () => sim.enemies.filter((e) => e.alive && !e.friendly);
-  const full = () => fight.cruiser?.alive && fight.fliers.length === RAIDERS_MOST && fight.ships.ships.length >= 8 && fight.landings.filter((k) => k.ship.alive).length >= (by ? 6 : 2);
+  const big = () => fight.fliers.some((e) => isDestroyer(e.role)), places = () => fight.fliers.reduce((n, e) => n + (isDestroyer(e.role) ? BIG.room : 1), 0);
+  const full = () => fight.cruiser?.alive && (by || big()) && places() >= RAIDERS_MOST && fight.ships.ships.length >= 8 && fight.landings.filter((k) => k.ship.alive).length >= (by ? 6 : 2);
   for (let t = 0; t < 200 && !full(); t += DT) {
     for (const e of theirs()) e.dmg.hull = e.dmg.hullMax;
+    if (!by && t > BIG.after.siege && !big()) for (const e of fight.fliers.slice(RAIDERS_MOST - BIG.room)) e.alive = false; // nobody of theirs falls here: so there is room for it
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }

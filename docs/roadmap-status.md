@@ -77,6 +77,7 @@ Check `gh pr list` and the branches first: these move fast.
 | `crescent-pods` | the Crescent with eight pods in its seats, the Bloom's assault and siege in space, behind a debug key (`bloom-attack` PR 4); then the same on the ground alone, the ship in the sky | built in PR #731 |
 | `bloom-both` | the Bloom's assault and siege above and below at once, behind a debug key (`bloom-attack` PR 5) | built in PR #733 |
 | `rogue-card`, #728 | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; being tested on its way in |
+| `destroyers-sectors` | the two navies' destroyers in play: a navy's ordinary sectors from 5, fleet battles on both sides, a navy's attack over your base from 7 (`destroyers` design, builds 1 to 5). Left for build 6: their guide pages, sounds and comms | built, in review |
 | `settings-page`, #750 | the settings page: sound, graphics and controls in three tabs, and its corner button (`settings-page` design) | built in PR #750 |
 
 ## Next

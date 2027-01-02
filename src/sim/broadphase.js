@@ -71,10 +71,8 @@ export function eachMet(foes, p0, p1, pad, scale, met) {
     const ship = ships[i];
     if (!ship.alive) continue;
     work.ships++;
-    if (!ship.hull) {
-      const at = ship.flight.position, dx = at.x - mx, dy = at.y - my, dz = at.z - mz, near = ship.radius * scale + half;
-      if (dx * dx + dy * dy + dz * dz > near * near) continue;
-    }
+    const at = ship.flight.position, dx = at.x - mx, dy = at.y - my, dz = at.z - mz, near = (ship.hull ? ship.hull.reach + pad : ship.radius * scale) + half; // (a hull's reach is grown by less than twice the pad: see boss.js shipHit)
+    if (dx * dx + dy * dy + dz * dz > near * near) continue;
     const t = shipHit(ship, p0, p1, pad, scale);
     if (t !== null && met(ship, t)) return;
   }
