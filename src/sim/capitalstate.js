@@ -5,6 +5,7 @@
 // from the stream it is handed.
 import { CAPITAL_PARTS, SHIP_PARTS, partsIn, partsOf } from './capitalparts.js';
 import { BAY, ENGINE, works } from './capitalraid.js';
+import { toughenPart } from './parthold.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDE_IDS, standingRank } from './sides.js';
 
 /** What fixing one part costs, whichever it is. */
@@ -78,7 +79,7 @@ export const partOf = (p) => (p.role === BAY ? 'bays' : p.role === ENGINE ? 'eng
 export function readyShip(cap, { tough, hulls, improved }) {
   cap.improved = improved;
   for (const p of cap.parts) {
-    p.dmg.hullMax *= tough;
+    toughenPart(p.dmg, tough);
     p.dmg.hull = hulls[partOf(p)] * p.dmg.hullMax;
   }
 }
@@ -201,7 +202,7 @@ export function meetShip(cap, foes) {
   if (ship || dark.length > 0) cap.improved = { levels: ship?.levels ?? {}, own: ship?.own ?? [], dark, scars: dark };
   if (!ship) return WHOLE_PERKS;
   const has = capitalPerks({ broken: [], ...ship });
-  for (const p of cap.parts) p.dmg.hull = p.dmg.hullMax *= has.tough;
+  for (const p of cap.parts) toughenPart(p.dmg, has.tough);
   return has;
 }
 

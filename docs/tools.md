@@ -530,6 +530,9 @@ whole. Each tool's own header says more.
   [--whole] [--alone] [--at hull] [--hull 1] [--taken] [--rival bloom|compact|hegemony]`: a boss-less rival sector's last wave, which that
   side's cruiser leads (`--rival`: whose space, so the Crescent, the Vigil or the Bombard), by a scripted pilot: how often won, its time and
   pay, how long the cruiser stood, what broke it and how many the Crescent woke, for a change to one or its wave (see that file); in a checkout without it, the wave as it was.
+- `--unheld`, in `raid.mjs`, `fleetwar.mjs`, `crescentfight.mjs`, `diverfight.mjs`, `fortfight.mjs`, `basefight.mjs` and `destroyerduel.mjs` (there `--unheld 1`): every part as if none hardened
+  (`src/sim/parthold.js`), so the fight before, on the same seeds; all but `basefight.mjs` take `--gear half|full` too (a whole outfit of `tests/gearkit.js`). For a change to a size or to what has
+  one: fly both ships both ways, 48 seeds or more (the middle of 24 cruiser fights is out by a tenth either way), and count the seconds of whole fights, not of steady fire at one part.
 - `node tests/tools/cruiserclear.mjs [--designs vigil,bombard,crescent] [--ways through,hiding,round,over,planet] [--seeds 10] [--from 1] [--seconds 180] [--call wreck|away|nose] [--bare]`:
   how a cruiser that leads a wave gets round what is in its way, a dead ship you fly in or a planet you are behind: the least gap of its whole
   hull, how long it stood still, and whether its lanes stop on the wreck's walls. For a change to how one flies (`ring.js`).

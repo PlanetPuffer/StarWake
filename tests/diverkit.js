@@ -9,6 +9,7 @@ import { leadTarget } from '../src/sim/ai.js';
 import { hullGap } from '../src/sim/boss.js';
 import { ATTACKS } from '../src/sim/diverattacks.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { boltOf, geared } from './gearkit.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -22,11 +23,11 @@ const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 export const SEAS = Object.freeze([2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15]);
 
 /** An ocean in sector `sector` with the warship on it and nothing else that fights (all of it with `whole`); flown in `ship` with `primary` and `launchers`, its secondaries, at `level`. */
-export function sea({ seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, ...over } = {}) {
+export function sea({ seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, gear = null, ...over } = {}) {
   const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
     seed, environment: 'belt', surface: { biome: 'ocean', walker: 'diver' }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
-    loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }), ...over,
+    loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }), ...(gear && geared(gear, { seed, side: side ?? 'compact' })), ...over,
   });
   assert.ok(sim.diver, `no warship on ${seed}`);
   if (!whole) {
@@ -48,9 +49,9 @@ const PAST = 420, ABOUT = 105, AWAY = 900, ROUND_IT = 330;
 const IN = 1.6; // seconds before its lids open that they turn in for its vents
 
 /** One fight: as walkerkit.js fightWalker's: `{ won, died, time, low, by, sim }`. `plan`: 'guns', its gun houses while it is up and its lids shut, or 'vents', nothing else ever; `never` dodges and waits for nothing. */
-export function fightDiver({ who = 'average', seed = 2, sector = 8, turn: go = 0, seconds = 400, log = null, see = null, hits = null, wing = false, plan = 'guns', ...with_ }) {
-  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
-  const sim = emptySea({ seed, sector, level: levelIn(who, sector), ...with_ });
+export function fightDiver({ who = 'average', seed = 2, sector = 8, turn: go = 0, seconds = 400, log = null, see = null, hits = null, wing = false, plan = 'guns', gear = null, ...with_ }) {
+  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands], bolt = gear ? boltOf(gear) : TUNING_DEFAULTS.boltSpeed;
+  const sim = emptySea({ seed, sector, level: levelIn(who, sector), gear, ...with_ });
   if (hits) sim.diver.hits = hits;
   if (wing) sim.callWing();
   const w = sim.diver, p = sim.player, f = p.flight, rng = createRng(seed).fork(`diver ${who} ${go}`), phase = [0, 1, 2, 3].map(() => rng.range(0, 6.28));
@@ -101,7 +102,7 @@ export function fightDiver({ who = 'average', seed = 2, sector = 8, turn: go = 0
       side.crossVectors(UP, rel.normalize()).multiplyScalar(about);
       want.copy(side).addScaledVector(rel, Math.max(-0.9, Math.min(0.9, (ROUND_IT - far) / 160))).setY((100 - over(f.position)) / 260).normalize();
     } else {
-      if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+      if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), bolt, want)) want.copy(foe.flight.position);
       want.sub(f.position).normalize();
     }
     if (!away) {
@@ -129,7 +130,7 @@ export function fightDiver({ who = 'average', seed = 2, sector = 8, turn: go = 0
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(rel.copy(foe.flight.position).sub(f.position).normalize()), had = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit };
     const s = p.secondaries[p.selected], loaded = s && !s.charges ? p.secondaries.findIndex((o) => o.charges > 0) : -1, at_ = !away && !turn && !waits, fire = at_ && d < reach && off < cone * DEG;
-    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: at_ && d < reach && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded }));
+    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: at_ && d < reach && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded, ...(gear && { modules: [true, true, true] }) }));
     if (w.mode === 'fight') woke ??= sim.time;
     for (const name of names) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && (name !== 'steam' || dist(w.core) < 260) && rng.chance(notice)) warned.push({ name, at: sim.time + answered(name) + late });
     const events = sim.drainEvents();
@@ -190,8 +191,9 @@ export function beside(sim, out, round = Math.PI / 2, up = 200) {
   const at = new Vector3(), { position, velocity: v } = sim.diver.body.flight;
   return () => { const a = Math.atan2(-v.x, -v.z) + round; return at.set(position.x - Math.sin(a) * out, sim.diver.water + up, position.z - Math.cos(a) * out); };
 }
-/** One shot of `owner`'s, `damage`, down on `part` from just over it. */
+/** One shot of `owner`'s, `damage`, down on `part` from just over it: all of it goes in, as if the part did not harden (what a gun gets through is parthold.test.js's). */
 export function strike(sim, part, damage, owner = 'player') {
+  if (part.dmg.staying) part.dmg.staying.weight = 0;
   const at = part.flight.position, from = at.clone().add(new Vector3(0, part.radius + 6, 0));
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -300, 0), damage, owner, life: 0.3, radius: 0.6 });
 }

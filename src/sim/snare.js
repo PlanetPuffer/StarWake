@@ -41,7 +41,7 @@ export function createSnare(id, side) {
   return {
     id, design: 'snare', side, palette: snarePaint(side), fenced: true, alive: true, arrival: 0, hull, radius: hull.reach,
     flight: { position, quaternion, velocity: new Vector3() },
-    parts: [], broken: [false, false, false], whole: 3,
+    parts: [], broken: [false, false, false], whole: 3, hardens: false,
   };
 }
 

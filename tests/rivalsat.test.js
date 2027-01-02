@@ -10,6 +10,7 @@ import { DRAW_BLOOM_SAT } from '../src/gen/shipkit/bloomsatellites.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { BERTHS, CALL, lighter, satSize, satelliteOver } from '../src/sim/rivalsat.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { SIZES } from '../src/sim/parthold.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { walkerPay } from '../src/sim/walkerfight.js';
 import { huntable } from '../src/sim/wing.js';
@@ -313,4 +314,10 @@ test('each is drawn with every part its plan can lose, and its solids lie within
     assert.equal(plan.hull, SAT_SIZES[plan.size].hull);
     assert.equal(plan.parts.filter((p) => p.vital).length, plan.size === 'great' ? 3 : 1);
   }
+});
+
+test('none of its parts hardens under your fire, though its small guns are of a kind that does', () => {
+  const { parts } = above().rivalSat;
+  assert.ok(parts.some((p) => p.role in SIZES));
+  for (const p of parts) assert.equal(p.dmg.staying, null, p.role);
 });

@@ -167,6 +167,7 @@ test('what hurries its pods is your own harm and your wing\'s, on its hull, a po
   assert.ok(none === 0 && base > 0 && Math.abs(yours - 30) < 1e-6, `${none} ${base} ${yours}`);
   const [still, torn] = by('wing', f.ships.ships[0].id, c.vital[0], 1e6);
   assert.ok(still === yours && torn > 0.24 * c.dmg.hullMax && !c.laden.rushed, `${still} ${torn}`);
+  c.vital[1].dmg.staying = null; // one blow breaks it, as by hand (parthold.js)
   assert.ok(by('player', sim.player.id, c.vital[1], 1e6)[0] > yours + 0.24 * c.dmg.hullMax);
 });
 

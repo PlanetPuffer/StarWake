@@ -3,6 +3,7 @@
 //
 //   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n] [--taken]
 //                            [--fighters] [--missile id] [--foe none|half|all]
+//                            [--gear half,full] (whole outfits of tests/gearkit.js, all of each used, in place of `--loadout`) [--unheld] (the parts as if none hardened; not with `--src`)
 //
 // `--foe`: a navy's ship is one you improved and left, with that bought for it (tests/oldship.js).
 // `--missile` has every ship carry that one secondary, at its level, in place of its rack.
@@ -21,6 +22,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
 import { LIGHTER, LOADOUTS } from '../bosstimekit.js';
+import { geared, unheld } from '../gearkit.js';
 import { foesWith } from '../oldship.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
@@ -36,7 +38,8 @@ const LOST = 12, IN = 160;             // …and this long without a hit, still 
 const VIEW = (38 * Math.PI) / 180;     // a launch this near where you point is in view
 
 const args = process.argv.slice(2), opts = {};
-for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i] === '--taken' || args[i] === '--fighters' ? true : args[++i];
+for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = ['--taken', '--fighters', '--unheld'].includes(args[i]) ? true : args[++i];
+if (opts.unheld) unheld();
 const src = resolve(opts.src ?? join(import.meta.dirname, '../../src'));
 const load = (path) => import(pathToFileURL(join(src, path)));
 const { createSim } = await load('sim/world.js'), { TUNING_DEFAULTS } = await load('sim/tuning.js');
@@ -137,11 +140,11 @@ function scrambleTally(tally, sim, t) {
 }
 
 function fly(design, name, seed, sector) {
-  const { level, side, loadout: own, hold: close } = SHIPS[name];
+  const gear = opts.gear && geared(name, { seed }), { level, side, loadout: own, hold: close } = gear ? { loadout: gear.loadout } : SHIPS[name];
   const loadout = opts.missile ? { ...own, secondarySlots: 1, secondaries: [{ id: opts.missile, level }] } : own;
   const holder = HOLDER[design];
   const sim = createSim({
-    seed, environment: 'belt', ship: shipAt(level, side), loadout: mergeLoadout(loadout),
+    seed, environment: 'belt', ship: gear ? gear.ship : shipAt(level, side), loadout: mergeLoadout(loadout),
     sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, capital: design, mix: SOLO, territory: { kind: 'rival', sides: [holder] }, foes: foesWith(holder, opts.foe) },
   });
   sim.difficulty = run.difficulty(sector);
@@ -221,7 +224,7 @@ function fly(design, name, seed, sector) {
     const before = d.hull + d.shield;
     sim.hurtYou.by = -1;
     flight.upOf(f.quaternion, up);
-    sim.step(DT, { aimDir: goal, aimUp: up, throttle, boost, fire, modules: [started >= 0], ...second });
+    sim.step(DT, { aimDir: goal, aimUp: up, throttle, boost, fire, modules: gear ? [true, true, true] : [started >= 0], ...second });
     const hurt = before - d.hull - d.shield;
     if (hurt > 0) {
       const by = sim.hurtYou.by >= 0 ? roles.get(sim.hurtYou.by) ?? 'gone' : 'hull';
@@ -255,7 +258,7 @@ function secondary(sim, mind, onIt, range) {
 
 const middle = (list) => { const s = [...list].sort((a, b) => a - b); return s[s.length >> 1]; };
 const seeds = Number(opts.seeds ?? 3), sector = Number(opts.sector ?? 8);
-const names = opts.loadout?.split(',') ?? Object.keys(SHIPS);
+const names = (opts.gear ?? opts.loadout)?.split(',') ?? Object.keys(SHIPS);
 console.log(`seconds to cripple, sector ${sector}, middle of ${seeds}`);
 for (const design of opts.design?.split(',') ?? Object.keys(HOLDER)) {
   for (const name of names) {
@@ -269,6 +272,7 @@ for (const design of opts.design?.split(',') ?? Object.keys(HOLDER)) {
       console.log(`          fighters: ${launched} from its bays, ${launched ? Math.round((100 * seen) / launched) : 0}% in view; out mean ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(1)}, most ${Math.max(...all)}, after 90 s ${late.length ? `${Math.min(...late)} to ${Math.max(...late)}` : 'none'}`);
     }
     if (opts.taken) {
+      console.log(`          cripples ${runs.filter((r) => r.time < Infinity).length} of ${seeds}, harm taken ${Math.round(middle(runs.map((r) => Object.values(r.taken).reduce((a, b) => a + b, 0))))}`);
       const roles = [...new Set(runs.flatMap((r) => Object.keys(r.taken)))];
       console.log(`          taken: ${roles.map((role) => `${role} ${Math.round(middle(runs.map((r) => r.taken[role] ?? 0)))}`).join(', ')}`);
     }
