@@ -10,9 +10,20 @@ export const LANDS = 7, STALKERS = 2;
 /** One of several that stand for fewer fires this many times as seldom (of a burst, so many fewer in the same time), each shot the harder for it: fewer shells in the air at once. */
 export const SELDOM = 1.5;
 
+/**
+ * …and its hull this many times what its share of one of full size comes to: a smaller mark is missed the more, so that with the whole of it
+ * a tank lived 24.1 s where one of full size does 22.6, and a siege ran past its length (with this, 21.0 s, and it does not). Theirs as they
+ * land only: what you bought for your Garage has its own hull (garagefight.js), and a shield vehicle, which comes alone, all of it.
+ */
+export const THINNER = 0.75;
+
 const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0);
 /** Who lands for a squad of three, `few`: of two tanks and one other five and two, in rows of two; of a shield vehicle and who shelters by it that one, and four. */
 export const landingOf = (few) => (few[0] === 'shield' ? [few[0], few[1], few[1], few[1], few[1]] : [...few, few[0], few[0], few[0], few[2]]);
+/** What of a kill's pay and of its chances `ship` is: one of many's share (a raider's, baseraiders.js; a landed vehicle's, `landedShare`), else the whole. */
+export const partOf = (ship) => ship.raider?.paysShare ?? ship.landedShare ?? 1;
+/** `st` (one of VEHICLES) as it drives out of a dropship at Cairn, with `share` of its strength. */
+export const landedOf = (st, share) => (share === 1 ? st : { ...sharedOf(st, share), hull: st.hull * share * THINNER });
 /** What share of one of full size each `kind` of a landing has, that stands for `few`. */
 export const shareOf = (few, kind) => many(few, kind) / many(landingOf(few), kind);
 /** In a battle, whose armies fire at each other, such a one's shot at the ground is so much harder besides: as a smaller mark is missed the more, a squad would do that much less to another than one of three did. */

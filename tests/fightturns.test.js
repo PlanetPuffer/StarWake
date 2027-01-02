@@ -14,7 +14,7 @@ const BAR = packOf(new URL(FIGHTS[0].file, MUSIC)).bar, LATER = 100;
 /** The turns of a page that has flown into its first sector, its packs as `answer` gives them. `fight(apart)`: another begins, `apart` s after the last; its style, or null for the band. */
 async function page(seed, answer = there) {
   const asked = [], packs = createPacks((file) => { asked.push(file); return answer(file); }), turns = createFightTurns(packs, createRng(seed));
-  packs.turn(CALM[0], CALM[1]);
+  packs.calms(CALM[0], CALM[1]);
   packs.fetch();
   await settled();
   const fight = async (apart = LATER) => { turns.met(); turns.fly(apart); const style = turns.begin() ? turns.now() : null; await settled(); return style; };
@@ -50,7 +50,8 @@ test('the first fight\'s pack is sent for first, then the others, one after the 
     await settled();
   }
   for (let n = 1; n < 9; n++) {
-    packs.turn(CALM[n % 4], CALM[(n + 1) % 4]);
+    packs.turn();
+    packs.calms(CALM[n % 4], CALM[(n + 1) % 4]);
     packs.fetch();
     await settled();
     assert.ok(FIGHTS.every((style) => packs.of(style)), `sector ${n}`);

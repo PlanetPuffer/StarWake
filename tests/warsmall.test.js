@@ -1,10 +1,12 @@
 // The vehicles of a battle between two armies: smaller than their dropships, twice as many a squad, and each squad as strong as it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { DT, controls } from './simkit.js';
 import { placesIn } from '../src/gen/shipkit/dropships.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { LARGER, WAR_SIZE } from '../src/sim/groundwar.js';
-import { BURSTS, MISSED, SMALLER, sharedOf, warShareOf, warSquadOf } from '../src/sim/smallforce.js';
+import { BURSTS, MISSED, SMALLER, sharedOf, partOf, warShareOf, warSquadOf } from '../src/sim/smallforce.js';
 import { PLACES_OF, squadOf } from '../src/sim/vehicles.js';
 import { ARMS, YOUR_ARMS } from '../src/sim/warexchange.js';
 import { SQUAD } from '../src/sim/warforces.js';
@@ -44,6 +46,18 @@ test('each is drawn and solid at one size, and an army has no more places than i
       near(counts, PLACES_OF[kind] ?? 0.5, kind);
     }
   }
+});
+
+test('one of two that stand for one counts for half of a kill: of the combo, and of the chance of a pickup and what its parts pay', () => {
+  const sim = warSim(), theirs = sim.groundFight.armies[1].driven.list;
+  const two = theirs.filter((v) => warShareOf(v.kind) < 1).slice(0, 2);
+  sim.comboTimer = 0;
+  for (const v of two) {
+    sim.projectiles.spawn({ pos: v.ship.flight.position.clone().setY(v.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, owner: 'player', life: 1, radius: 2 });
+    for (let i = 0; i < 0.5 / DT && v.ship.alive; i++) sim.step(DT, controls(sim));
+  }
+  assert.deepEqual(two.map((v) => [v.ship.alive, partOf(v.ship)]), [[false, 0.5], [false, 0.5]]);
+  assert.equal(sim.combo, 1);
 });
 
 test('six ride down in one dropship, each at a place of its own', () => {

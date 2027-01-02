@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
-import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
+import { LANDS, SMALLER, THINNER, landedOf, landingOf, partOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
 import { LANDINGS } from '../src/gen/baseplan.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
+import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
-import { baseSim } from './basefightkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
 import { outlineOf, overlap } from './vehiclekit.js';
 
 const SQUADS = [['tank', 'tank', 'siegegun'], ['tank', 'tank', 'flaktank'], ['shield', 'siegegun'], ['shield', 'flaktank']];
@@ -19,6 +20,14 @@ test('a landing has the hull and does the harm a second of those it stands for, 
     assert.equal(kinds.length, few[0] === 'shield' ? 5 : LANDS);
     totals(now).forEach((n, i) => assert.ok(Math.abs(n - totals(few.map((k) => VEHICLES[k]))[i]) < 1e-9, `${few} ${i}: ${n}`));
     now.forEach((st, i) => assert.ok(!((st.every ?? 1) < (VEHICLES[kinds[i]].every ?? 1)) && !(st.damage > VEHICLES[kinds[i]].damage)));
+  }
+});
+
+test('what lands has less hull than its share, being missed the more, and all of its guns; a shield vehicle, which comes alone, is whole', () => {
+  for (const few of SQUADS) for (const kind of new Set(few)) {
+    const share = shareOf(few, kind), { hull, ...rest } = landedOf(VEHICLES[kind], share), { hull: whole, ...same } = sharedOf(VEHICLES[kind], share);
+    assert.equal(hull, kind === 'shield' ? VEHICLES.shield.hull : whole * THINNER);
+    assert.deepEqual(rest, same);
   }
 });
 
@@ -56,4 +65,30 @@ test('whatever a vehicle at Cairn fires, its flash and its sparks are drawn as m
     for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.id !== undefined) assert.equal(ev.drawn ?? 1, ofVehicle(ev.id) ? SMALLER : 1, `${ev.type} of ${ev.id}`);
   }
   assert.ok(kinds.has('bolt') && kinds.has('shell') && kinds.has('flak'), [...kinds].join());
+});
+
+test('a whole landing shot down gives the score, the combo and the chance of pickups of the three it stands for', () => {
+  const sim = baseSim({ base: baseWith({}, { free: false }) }), fight = sim.baseFight, events = [];
+  const step = () => { sim.player.flight.position.set(0, 840, 0); sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); };
+  const landed = () => fight.landings.find((k) => k.squad && !k.squad.some((v) => v.walker));
+  for (let i = 0; i < 300 / DT && !landed(); i++) step();
+  const k = landed(), squad = k.squad, clear = () => squad.every((v) => v.ship.flight.position.distanceTo(k.ship.flight.position) > 30);
+  for (let i = 0; i < 60 / DT && !clear(); i++) step(); // (a shot at one still aboard is its dropship's)
+  assert.ok(clear() && squad.every((v) => v.ship.alive), 'all seven are out');
+  const before = sim.kills, paid = [];
+  assert.equal(squad.length, LANDS);
+  sim.comboTimer = 0;
+  for (const v of squad) { // one at a time, each inside the window of the last
+    sim.projectiles.spawn({ pos: v.ship.flight.position.clone().setY(v.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, owner: 'player', life: 1, radius: 2 });
+    events.length = 0;
+    for (let i = 0; i < 0.5 / DT && v.ship.alive; i++) step();
+    paid.push(...events.filter((e) => e.type === 'kill' && e.by === 'player' && e.role === 'vehicle'));
+  }
+  // three of full size, shot in a row: 300 × (1 + 2 + 3), a combo of 3, and three kills' rolls for a pickup
+  const score = paid.reduce((n, e) => n + e.points, 0);
+  assert.equal(sim.kills - before, LANDS, 'the count shown is of whole vehicles');
+  assert.ok(Math.abs(score - 1800) <= 36, `score ${score}`);
+  assert.equal(sim.combo, 3);
+  const rolls = squad.reduce((n, v) => n + partOf(v.ship), 0);
+  assert.ok(Math.abs(rolls - 3) < 1e-9, `rolls for ${rolls}`);
 });

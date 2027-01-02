@@ -107,7 +107,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   // ---------- the two armies ----------
 
   for (const a of armies) {
-    const weapons = a.prey ? YOUR_ARMS : ARMS, sharing = (n, kind) => ({ st: sharedOf(weapons[kind], warShareOf(kind), { harder: MISSED, bursts: BURSTS }), counts: warShareOf(kind) * (PLACES_OF[kind] ?? 1) });
+    const weapons = a.prey ? YOUR_ARMS : ARMS, sharing = (n, kind) => ({ st: sharedOf(weapons[kind], warShareOf(kind), { harder: MISSED, bursts: BURSTS }), counts: warShareOf(kind) * (PLACES_OF[kind] ?? 1), share: warShareOf(kind) });
     a.driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (hull, ...of) => world.vehicle(a.side, hull * TOUGH[stage], ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,

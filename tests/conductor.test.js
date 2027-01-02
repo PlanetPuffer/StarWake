@@ -142,11 +142,11 @@ test('a capital that jumps away gives no chords: the band is let go for the gate
   assert.equal(sim.finisher.over, 'jumped');
 });
 
-test('you fall in a raid: her tune', () => {
+test('you fall in a raid: no ending of hers, for the run over has its own music', () => {
   const sim = raidSector(3, 8, 'bloom'), { look } = follow();
   until(sim, look, () => sim.phase === 'raid', 10);
   sim.player.alive = false;
-  assert.deepEqual(look(sim), [['endMusic', false, 'bloom'], ['setScene', null]]);
+  assert.deepEqual(look(sim), [['setScene', null]]);
 });
 
 const duel = (stage) => ({ scene: 'duel', stage, mine: 'compact', theirs: 'hegemony' });
@@ -220,26 +220,13 @@ test('a boss dead is a fight won, and the calm after it; the sector it clears ad
   assert.deepEqual(look(sim), [['setScene', { scene: 'sector', stage: SECTOR.gate }]]);
 });
 
-test('you fall: the tune of the boss, or of whoever hurt you last, and then nothing', () => {
+test('you fall: no fight has an ending, for the run over has its own music', () => {
   const { look } = follow(), fall = (sim) => { look(sim); sim.player.alive = false; return look(sim); };
-  assert.deepEqual(fall(sector({ boss: { id: 5, alive: true, side: 'bloom', phase: 1 } })), [['endMusic', false, 'bloom'], ['setScene', null]]);
-  assert.deepEqual(fall(sector({ enemies: [{ id: 9, side: 'rogue' }], hurtYou: { by: 9 } })), [['endMusic', false, 'rogue'], ['setScene', null]]);
-  assert.deepEqual(fall(sector()), [['endMusic', false, null], ['setScene', null]], 'into a rock');
-  assert.deepEqual(fall(sector({ phase: 'surface', enemies: [{ id: 9, side: 'bloom' }], hurtYou: { by: 9 } })), [['endMusic', false, 'bloom'], ['setScene', null]], "on a planet's ground, calm as its music is");
+  assert.deepEqual(fall(sector({ boss: { id: 5, alive: true, side: 'bloom', phase: 1 } })), [['setScene', null]]);
+  assert.deepEqual(fall(sector({ enemies: [{ id: 9, side: 'rogue' }], hurtYou: { by: 9 } })), [['setScene', null]]);
+  assert.deepEqual(fall(sector()), [['setScene', null]], 'into a rock');
+  assert.deepEqual(fall(sector({ phase: 'surface', enemies: [{ id: 9, side: 'bloom' }], hurtYou: { by: 9 } })), [['setScene', null]], "on a planet's ground, calm as its music is");
   assert.deepEqual(fall(sector({ phase: 'gate' })), [['setScene', null]], 'no fight, no ending');
-});
-
-test('a rammer that blows itself up on you is gone by then, and its side still wins', () => {
-  const sim = arena(), { look } = follow(), p = sim.player;
-  const rammer = sim.spawnEnemy('rammer', p.flight.position.clone());
-  sim.phase = 'wave';
-  rammer.arrival = 0;
-  look(sim);
-  sim.invincible = false;
-  Object.assign(p.dmg, { shield: 0, hull: 1 });
-  sim.step(DT, controls(sim));
-  assert.ok(!p.alive && !sim.enemies.includes(rammer));
-  assert.deepEqual(look(sim), [['endMusic', false, rammer.side], ['setScene', null]]);
 });
 
 test("the last wave cleared, or an objective, ends the band's fight", () => {

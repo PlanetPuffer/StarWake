@@ -306,9 +306,13 @@ and lifts off to fight over them. Shot down first, its three go with it. At most
 room waits.
 
 *(Built, 2 January 2027, for the three vehicles and the 12 above and the hulls and weapons below:)* vehicles are drawn and solid at
-0.6 of this size, and a dropship sets down **seven** (five when one carries a shield, two stalkers for one), together as strong as the
-three were: `smallforce.js` shares out their hull and harm. At most 28 drive at once, four landings as before. An attack saved with the
-old squads goes on as the landings they stand for.
+0.6 of this size, and a dropship sets down **seven** (five when one carries a shield, two stalkers for one). Together they do the harm a
+second the three did; `smallforce.js` shares out their hull too, and takes a quarter off each share (`THINNER`, 0.75; not a shield
+vehicle's): a smaller mark is harder to hit, so the battle comes out as hard, and a siege keeps within its length. Shot down, a landing pays
+what the three did: each vehicle its share of their points and of their chances of a pickup (`partOf`), and of a step of the combo; the
+count of kills is of whole vehicles. Your Garage's keep all of their hull. At most 28 drive at once, four landings as before. An attack
+saved with the old squads goes on as the landings they stand for. How vehicles wait, turn and back off by one another is one rule of
+driving for all, so it holds in the front lines' battles on other planets too, whose vehicles are otherwise as they were.
 
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
 |---|---|---|---|---|

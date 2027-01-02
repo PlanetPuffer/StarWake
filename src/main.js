@@ -51,7 +51,7 @@ import { buyOwn, fixCapital, foesOf, homeAfter, improveCapital, shipIn } from '.
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, crossLeg, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, lastOfStory, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -234,7 +234,22 @@ function setMode(m) {
   document.body.dataset.mode = m;
   document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
+  audio.setPlace(placeNow());
 }
+
+/** Where you are round the fights, for the music (audio.js setPlace): told by setMode, and by each frame, as you may fall or shut the story's last page between two modes. */
+function placeNow() {
+  if (takeoff?.space && (mode === 'takeoff' || mode === 'jump' || mode === 'paused')) return 'launch'; // off your base till the first sector; the way in has no space over it
+  if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
+  if (mode === 'jump' || (mode === 'docked' && defence)) return 'jump'; // and the build map before your base is defended
+  if (mode === 'title') return 'title';
+  if (mode === 'sides' || mode === 'hangar' || mode === 'cityview' || mode === 'docked') return 'hangar';
+  return mode === 'summary' || ((mode === 'playing' || mode === 'paused') && !sim.player.alive) ? 'over' : null;
+}
+
+const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
+
+audio.wakenBy(globalThis);
 
 const liveRun = () => run !== null && !run.over;
 
@@ -323,7 +338,7 @@ function show(next, made = null, place = null, other = null) {
   spare = other;
   if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
-  if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
+  if (mode !== 'takeoff' && !visit) setMusic(sim);
 }
 
 let spare = null; // in an attack on your base fought in two places, the sim and the view of the one you are not in, the view for the GPU to keep what that is drawn with
@@ -502,7 +517,7 @@ function announceSector() {
 function* makeSector(r, known = null, beside = null) {
   const next = known ?? sectorSim(r);
   audio.expect(sectorSounds(...[next, beside].filter(Boolean))); // the jump covers their making
-  if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
+  if (!known && !r.both) setMusic(next); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
@@ -1054,7 +1069,7 @@ function frame(dt, alpha, interval = null) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
-  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
+  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting, 1 - cover);
   audio.setChord(p.alive && sim.trail && cover < 0.5 ? speedShare(p.flight.velocity.length(), sim.playerParams) : null, boosting);
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   const line = lineNear(sim);
@@ -1078,6 +1093,7 @@ function frame(dt, alpha, interval = null) {
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   conduct(events, sim);
+  audio.setPlace(placeNow());
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
@@ -1386,6 +1402,7 @@ function openHangar(tab = 'shop') {
 /** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
 function leaveRunOver(tab) {
   storage.set('lastRun', null);
+  setMode('hangar');
   showBackdrop();
   openHangar(tab);
 }
@@ -1524,7 +1541,7 @@ function enterSpace() {
 function startRun() {
   if (takeoff.making !== 'sector') scrapAhead();
   const { next, first, steps } = takeoff;
-  audio.setMusic(first.seed, first.plan.environment);
+  setMusic(first);
   view.setWarp();
   jumpTo(next, 'through', steps ?? makeSector(next, first));
 }
@@ -1560,7 +1577,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  const flown = ['playing', 'paused', 'aboard', 'route', 'jump', 'takeoff', 'docked'].includes(mode);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
@@ -1571,6 +1588,7 @@ function finishRun() {
   dock.close();
   bay.close();
   setMode('summary');
+  if (flown) stopPlaying(audio.finish); // the mode has told the music that the run is over: it is heard out
   screens.showSummary(r.summary);
   soundGains(audio, r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1581,17 +1599,17 @@ function finishRun() {
  * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
 function enterRoute(more = []) {
+  const left = behind(), ends = endsStory(left);
+  if (ends) endingPage.show(endOf(run.side), showRoute); // before the mode, which tells the music where you are
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
   deal(left, more);
-  if (endsStory(left)) endingPage.show(endOf(run.side), showRoute);
-  else showRoute();
+  if (!ends) showRoute();
 }
 
 /** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */

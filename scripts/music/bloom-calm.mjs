@@ -1,6 +1,6 @@
 // The Bloom's calm piece: the flight the owner heard and loved (branch space-music, space.mjs), on that flight's own beats, cut where it
 // breathes into parts that the game lays out anew. Nothing in them is rewritten, only what a flight of any length needs:
-//   the bed is the flight's quiet start, and comes again after thirteen bars, where the flight's low F came again;
+//   the bed is the flight's quiet start; it comes again after ten bars, its first low F under the last Bb as that fades, where the flight left some four bars to the air and the tick;
 //   the ship's air and the tick are four bars each that run on, as the game and not the score says when the tick sinks and comes back;
 //   the tune's two quiet phrases, the swell and the horn after it are apart, so that they come when something happens;
 //   the near tick is left to the fights, which it leads into.
@@ -73,7 +73,7 @@ export const WAS = {
 };
 /** The layers: the flight's bar they are cut from, bars with what rings after, bars after which they come again, samples a second. */
 export const LAYERS = {
-  air: { from: 4, bars: 5, every: 4 }, bed: { from: 0, bars: 14, every: 13 }, tick: { from: 4, bars: 5, every: 4, rate: 48000 }, first: { from: 2, bars: 7 }, second: { from: 6, bars: 7 }, swell: { from: 11, bars: 22 }, horn: { from: 27, bars: 6 },
+  air: { from: 4, bars: 5, every: 4 }, bed: { from: 0, bars: 14, every: 10 }, tick: { from: 4, bars: 5, every: 4, rate: 48000 }, first: { from: 2, bars: 7 }, second: { from: 6, bars: 7 }, swell: { from: 11, bars: 22 }, horn: { from: 27, bars: 6 },
 };
 /** What the flight's last stage is set by, and how loud that was there (LUFS). */
 export const FULL = 'swell', LOUD = -17.8, ONCE = -16;

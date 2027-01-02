@@ -12,7 +12,7 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { LANDS, STALKERS, SMALLER, landingOf, shareOf, sharedOf } from './smallforce.js';
+import { LANDS, STALKERS, SMALLER, landedOf, landingOf, shareOf } from './smallforce.js';
 import { COUNTS, lies, stalkersAmong } from './stalkers.js';
 import { PLACES_OF, VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
@@ -48,7 +48,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   /** What a `kind` of landing `n` has and counts for: its share of those of full size it stands for. */
   function sharing(n, kind) {
     const walks = kind === 'stalker', share = walks ? 1 / STALKERS : shareOf(few(n), kind);
-    return { st: sharedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
+    return { share, st: landedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
   }
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing, walk: STALKERS }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
 

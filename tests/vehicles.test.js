@@ -92,8 +92,14 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
 function queues(v) {
   let first = v.by;
   for (let i = 0; i < 28 && first?.waits && first.by; i++) first = first.by;
-  return Boolean(first?.aim) && (!first.lane.points[first.next] || first.facing !== null);
+  return Boolean(first?.aim) && !(first.waits && first.by) && (!first.lane.points[first.next] || first.facing !== null); // (still waiting after them all: a ring, which is a jam)
 }
+test('two that wait for each other are a jam, not a queue', () => {
+  const head = { aim: {}, facing: 0, next: 1, lane: { points: [] } }, a = { ...head, waits: true }, b = { ...head, waits: true, by: a };
+  a.by = b;
+  assert.equal(queues(a), false);
+  assert.equal(queues({ waits: true, by: { waits: true, by: head } }), true);
+});
 /** How far the outline of `v` is from the wall's line. */
 const nearest = (v) => Math.min(...plotOf(v).map(([x, z]) => offWall(x, z)));
 /** The attackers' `loads`th squad set down for way `w` of a base whose guns are out and whose wall stands (`whole` once a step: nothing in it breaks till it is let). */
