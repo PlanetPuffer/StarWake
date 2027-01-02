@@ -16,7 +16,8 @@ const CALMLY = { scene: 'sector', stage: 0 }, WAVE = { scene: 'sector', stage: 1
 const PIECE = { duration: 4 * BAR + 0.2, piece: 'calm' }, LOUD = { ...PIECE, piece: 'fight' }, HOLD = { ...PIECE, piece: 'hold' }; // the last is one cello that dies away by itself, under what comes
 const LOUD_SIZES = new Map(FIGHTS.flatMap(({ file }) => Object.entries(readPack(bytesOf(file)).layers)).flatMap(([name, { pieces }]) => pieces.map((p) => [p.byteLength, name])));
 const isFight = (file) => FIGHTS.some((style) => style.file === file), isStyle = (name) => FIGHTS.some((style) => style.name === name);
-const FIRST = [...Array(99).keys()].find((seed) => createTurns(CALM, createRng(seed).fork('music'))() === CALM[0]); // the page whose first calm piece is that one
+const drawn = (seed) => createTurns(CALM, createRng(seed).fork('music'));
+const FIRST = [...Array(99).keys()].find((seed) => drawn(seed)() === CALM[0]), SECOND = [drawn(FIRST)].map((draw) => (draw(), draw()))[0]; // the page whose first calm piece is that one, and its second
 const BOSS = { scene: 'iron', stage: 0, theirs: 'hegemony' };
 
 /** What `param` is at `t`, a time gone by: worked out once, for the gains a whole music goes through are asked for by each of its sounds. */
@@ -152,7 +153,7 @@ test('what music is heard can be asked: a piece by its name, the band, and both 
   assert.equal(audio.music(), 'band');
   audio.setScene(GATE);
   await to(60);
-  assert.equal(audio.music(), CALM[0].name);
+  assert.equal(audio.music(), SECOND.name);
 });
 
 for (const [what, how] of [['missing', { answer: async () => ({ ok: false }) }], ['one that cannot be unpacked', { unpack: async () => { throw new Error('no'); } }]]) {
@@ -184,9 +185,9 @@ for (const [what, answer] of [['no page to fetch from', null], ['no music folder
   });
 }
 
-test('the first sector\'s piece never comes: what played over your base, or in the tunnel, is out 4 s after you are there, and the band plays', async (t) => {
+test('the first sector\'s piece never comes: what played over your base is out 4 s after you are there, and the band plays; the next one\'s never: after the jump the last piece comes back', async (t) => {
   for (const [place, come] of [['launch', 0], ['jump', 1]]) { // and how many calm pieces do come
-    const sent = [], { audio, to, band } = await flown(t, { answer: (file) => (CALM.some((piece) => piece.file === file) && sent.push(file) > come ? new Promise(() => {}) : there(file)) });
+    const sent = [], { audio, to, band, calm } = await flown(t, { answer: (file) => (CALM.some((piece) => piece.file === file) && sent.push(file) > come ? new Promise(() => {}) : there(file)) });
     if (!come) audio.setPlace('hangar');
     await to(10);
     audio.setPlace(place);
@@ -194,9 +195,10 @@ test('the first sector\'s piece never comes: what played over your base, or in t
     audio.setMusic(8, 'belt');
     audio.setPlace(null);
     await to(33);
-    assert.equal(audio.music(), place, 'it is waited for');
+    if (!come) assert.equal(audio.music(), place, 'it is waited for');
     await to(46);
-    assert.ok(audio.music() === 'band' && band(45) > 0, `after ${place}: ${audio.music()}, at ${band(45)}`);
+    if (come) assert.ok(audio.music() === CALM[0].name && calm(45) > 0.1 && [33, 37, 41, 45].every((at) => band(at) === 0), `after ${place}: ${audio.music()}, at ${calm(45)}`);
+    else assert.ok(audio.music() === 'band' && band(45) > 0, `after ${place}: ${audio.music()}, at ${band(45)}`);
   }
 });
 
@@ -206,15 +208,19 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   await to(20);
   assert.equal(new Set(asked).size, 7, 'two calm pieces, the three fights and the two places a run may come to at any moment');
   line = false; // from here on nothing more comes
+  audio.setPlace('jump');
+  await to(30);
   audio.setMusic(8, 'belt');
-  await to(40);
-  assert.equal(audio.music(), CALM.find(({ file }) => file === asked.filter((sent) => CALM.some((piece) => piece.file === sent))[1]).name);
-  for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1 && band(at) === 0, `a hole, or the band, at ${at}`);
+  audio.setPlace(null);
+  await to(50);
+  assert.equal(audio.music(), SECOND.name);
+  for (let at = 1; at < 49; at += 0.5) assert.equal(band(at), 0, `the band at ${at}`);
+  assert.ok(calm(38) > 0.1, 'it is not there by 8 s after the jump');
 });
 
 test('the run won is fetched in the story\'s last sector, and let go of in the next', async () => {
-  const packs = createPacks(there), fetched = async (...sector) => { packs.turn(...sector); for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise(setImmediate); } return packs.of(PLACES.won) !== null; };
-  assert.deepEqual([await fetched(CALM[0], CALM[1]), await fetched(CALM[1], CALM[2], true), await fetched(CALM[2], CALM[3])], [false, true, false]);
+  const packs = createPacks(there), fetched = async (sector) => { packs.turn(sector); for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise(setImmediate); } return packs.of(PLACES.won) !== null; };
+  assert.deepEqual([await fetched(false), await fetched(true), await fetched(false)], [false, true, false]);
 });
 
 test('a piece still on its way keeps the next one\'s from being asked for', async (t) => {
@@ -288,7 +294,7 @@ async function fighting(t, more) {
   return game;
 }
 
-test('an ordinary fight is the recorded one, its breathers too, and its chord leads back to the calm piece; the band is not heard', async (t) => {
+test('an ordinary fight is the recorded one, its breathers too, and its chord leads to the next calm piece; the band is not heard', async (t) => {
   const game = await fighting(t), { audio, to, calm, fight, band } = game;
   assert.ok(calm(44) === 0 && fight(44) > 0.2);
   audio.setScene(CALMLY);
@@ -305,7 +311,7 @@ test('an ordinary fight is the recorded one, its breathers too, and its chord le
   audio.setScene(GATE);
   await to(85);
   assert.equal(audio.fightLevel(), null);
-  assert.equal(audio.music(), CALM[0].name);
+  assert.equal(audio.music(), SECOND.name);
   for (let at = 1; at < 85; at += 0.1) assert.equal(band(at), 0, `the band at ${at}`);
   joined(game, 2, 85, { heap: 4 * BAR }); // the calm piece comes a bar after the chord, over the bed that falls for four (how loud that is: fightplayer.test.js)
 });

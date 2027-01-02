@@ -70,39 +70,31 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('bed'), [swell + 18]);
 });
 
-/** A player in bar `at` of a piece when something great is near: what is laid out then, the time each source started at, and the bar's seconds. */
+/** A player in bar `at` of its clock when something great is near: what is laid out then, the bar each source started in since, the bar's seconds, and how far into its bed the piece is there. */
 async function nearAt(at, pack) {
   const { calm, pack: bloom, starts, to } = await player(), { bar } = pack ?? bloom;
   calm.play(pack ?? bloom);
   await to((at - 1.5) * bar);
-  const before = starts.length;
+  const before = starts.length, age = at - Math.max(...calm.laid().filter(([n]) => n === 'bed').map(([, b]) => b));
   calm.near(true);
   await to((at - 0.5) * bar);
-  return { calm, to, bar, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
+  return { calm, to, bar, age, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
 }
 
-test('a swell opens over a bed\'s last bars, whenever it comes', async () => {
-  for (const [at, swell] of [[3, 5], [12, 12]]) {
-    const { laid, to, bar, late } = await nearAt(at), beds = laid.filter(([n]) => n === 'bed').map(([, b]) => b);
-    assert.deepEqual(laid.find(([n]) => n === 'swell'), ['swell', swell]);
-    assert.deepEqual(beds, [0, swell - 11], `near in bar ${at}`);
-    await to((swell + 1.5) * bar);
-    assert.ok(late().includes(at), `the bed's end is heard from bar ${at}: ${late()}`);
-  }
-  const { laid } = await nearAt(11);
-  assert.deepEqual(laid.filter(([n]) => n === 'bed'), [['bed', 0]], 'the bed under it is its own, where it should be');
-});
-
-test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening', async () => {
+test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening and are heard', async () => {
   for (const piece of CALM) {
     const pack = readPack(bytesOf(piece)), { bed, swell, horn } = pack.layers;
-    for (let at = 1; at <= bed.every; at++) {
-      const { laid } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
-      if (at >= 7 && at < 11) assert.equal(s, undefined, `${piece.name}: near in bar ${at}, it waits for the bed's end`);
+    for (let at = 2; at <= bed.every + 1; at++) { // the clock's bar: the first bed began before it, so that its bars and the second's are both gone through
+      const { laid, to, bar, age, late } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
+      const what = `${piece.name}: near in bar ${at}, bar ${age} of the bed`;
+      if (age >= 7 && age < 11) assert.equal(s, undefined, `${what}, it waits for the bed's end`);
       else {
-        assert.equal(s, at < 7 ? at + 2 : at, `${piece.name}: near in bar ${at}`);
-        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, `${piece.name}: near in bar ${at}`);
+        assert.equal(s, age < 7 ? at + 2 : at, what);
+        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, what);
         assert.deepEqual(had('horn'), [s + horn.from - swell.from]);
+        await to((s + 1.5) * bar);
+        if (age === 11) assert.equal(had('bed').filter((b) => b <= at).length, 1, `${what}: the bed under it is its own, where it should be`);
+        else assert.ok(late().includes(at), `${what}: the bed's end is heard from there: ${late()}`);
       }
     }
   }
@@ -111,10 +103,10 @@ test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie u
 test('a piece whose tick lies in its bed plays, its horn and its next bed where its own swell has them', async () => {
   const pack = readPack(bytesOf(CALM.find(({ name }) => name === 'synth-calm')));
   assert.ok(!pack.layers.tick);
-  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from;
-  assert.deepEqual(laid.filter(([n]) => n === 'swell' || n === 'horn'), [['swell', 11], ['horn', 11 + from('horn') - from('swell')]]);
-  await to(26.5 * bar);
-  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', 11 + pack.layers.swell.bed]]);
+  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from, [, s] = laid.find(([n]) => n === 'swell');
+  assert.deepEqual(laid.filter(([n]) => n === 'horn'), [['horn', s + from('horn') - from('swell')]]);
+  await to((s + 15.5) * bar);
+  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', s + pack.layers.swell.bed]]);
 });
 
 const PACKS = CALM.map((piece) => readPack(bytesOf(piece)));
@@ -308,7 +300,7 @@ test('taking off wants the launch and the first sector\'s piece; the next one\'s
   const asked = [], packs = createPacks(async (piece) => { asked.push(piece); return { ok: true, arrayBuffer: async () => bytesOf({ file: piece }) }; });
   packs.fights([FIGHT]);
   const fetched = async () => { for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise((r) => { setImmediate(r); }); } return CALM.filter((p) => packs.of(p)).map((p) => p.name); };
-  packs.calms(CALM[3], CALM[0]); // the run before
+  packs.calms(CALM[0], CALM[3]); // the run before's has gone, and the next card's turn is to come
   packs.between([PLACES.hangar, PLACES.launch]);
   await fetched();
   packs.takeOff();
