@@ -31,7 +31,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SHORE, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { SMALLER } from './smallforce.js';
-import { LARGER, createGroundWar } from './groundwar.js';
+import { LARGER, createGroundWar, sizeOf } from './groundwar.js';
 import { WAR_WALKER } from './warwalker.js';
 import { CRAWLER } from './warcrawler.js';
 import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS, WIDER } from './warair.js';
@@ -3041,11 +3041,11 @@ export function createSim({
     const looks = createRng(seed).fork('war looks'), arms = vehicleArms(createRng(seed).fork('war arms'), true);
     return createGroundWar({
       sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
-      drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) }),
+      drawn: (side, kind, size = sizeOf(kind)) => ({ plan: Object.assign(planVehicle(looks, side, onField(side, kind), size), { sized: size }), paint: fieldPaint(side, kind) }),
       vehicle(side, hull, x, z, yaw, body, paint) {
         const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, body, paint });
         e.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
-        return Object.assign(e, { ofLanding: !e.friendly, sized: LARGER });
+        return Object.assign(e, { ofLanding: !e.friendly, sized: body.sized });
       },
       gun(side, x, z, yaw) { // (its shield never mends, or one tank firing now and then could not break it, and a battle could wait on it for good)
         const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } });

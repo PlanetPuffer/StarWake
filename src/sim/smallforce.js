@@ -1,5 +1,7 @@
-// What drives at Cairn is drawn smaller than it is built, and more of it comes: how large, how many a dropship lands, and what each has
+// What drives at Cairn, and in a battle between two armies (`warSquadOf` on), is drawn smaller than it is built, and more of it comes: how large, how many a dropship lands, and what each has
 // of what one of full size has (vehicles.js VEHICLES), so that a whole landing has the hull and does the harm a second of the few it stands for.
+
+import { PLACES_OF } from './vehicles.js';
 
 /** How large every vehicle at Cairn is, theirs and your Garage's, in hull, room, lanes and muzzles: 1 is as built. */
 export const SMALLER = 0.6;
@@ -16,6 +18,12 @@ export const shareOf = (few, kind) => many(few, kind) / many(landingOf(few), kin
 /** `st` (one of VEHICLES) at `share` of its strength: that much of the hull, and of the harm a second of each of its guns. */
 export function sharedOf(st, share) {
   if (share === 1) return st;
+  const light = (g) => ({ ...gun(g), ...(g.rakes && { rakes: { ...g.rakes, damage: g.rakes.damage * share * SELDOM, gap: g.rakes.gap.map((s) => s * SELDOM) } }) }); // (a battle's rakes the ground too)
   const gun = (g) => (g.every || g.burst ? { ...g, damage: g.damage * share * SELDOM, ...(g.every ? { every: g.every * SELDOM } : { burst: g.burst / SELDOM, apart: g.apart * SELDOM }) } : { ...g, damage: g.damage * share });
-  return { ...gun(st), hull: st.hull * share, ...(st.light && { light: gun(st.light) }) };
+  return { ...gun(st), hull: st.hull * share, ...(st.light && { light: light(st.light) }) };
 }
+
+/** Who drives in a battle for a squad of `few` (vehicles.js squadOf): two for each, a heavy one as it is. */
+export const warSquadOf = (few) => (PLACES_OF[few[0]] ? [few[0], ...few.slice(1), ...few.slice(1)] : [...few, ...few]);
+/** What share of one of full size each `kind` of those has: so a squad is as strong, and takes as many places, as it was. */
+export const warShareOf = (kind) => (PLACES_OF[kind] ? 1 : 1 / 2);

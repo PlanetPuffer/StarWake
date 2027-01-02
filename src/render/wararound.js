@@ -8,7 +8,7 @@ import { createRng } from '../core/rng.js';
 import { STRIP } from '../gen/battlefield.js';
 import { ATTACKERS, MOUNT, onField } from '../gen/shipkit/vehicles.js';
 import { block, pipe, stand } from '../gen/shipkit/groundparts.js';
-import { LARGER } from '../sim/groundwar.js';
+import { WAR_SIZE } from '../sim/groundwar.js';
 import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
@@ -260,7 +260,7 @@ export function createWarAround(sim, root, { sheet, air }) {
   const wrecks = armies.flatMap(({ side }) => KINDS.map((kind) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} ${onField(side, kind)}`].draw, BURNT), solid, HULKS + (kind === 'tank' ? Math.ceil(field.hulks.length / 2) : 0)), 'hulks'))), laid = wrecks.map(() => 0);
   function hulk(k, x, z, yaw, tip, i) {
     _q.setFromEuler(_e.set(tip * 0.4, yaw, tip, 'YXZ'));
-    wrecks[k].setMatrixAt(i, _m.compose(_p.set(x, ground(x, z) - 0.8, z), _q, _s.setScalar(LARGER)));
+    wrecks[k].setMatrixAt(i, _m.compose(_p.set(x, ground(x, z) - 0.8, z), _q, _s.setScalar(WAR_SIZE)));
     wrecks[k].count = Math.max(wrecks[k].count, i + 1);
     wrecks[k].instanceMatrix.needsUpdate = true;
   }
@@ -356,7 +356,7 @@ export function createWarAround(sim, root, { sheet, air }) {
     const { position: p, quaternion: q } = ship.flight, n = lit++;
     markAt.setXYZW(n, p.x, ground(p.x, p.z), p.z, side === 'compact' ? 1 : -1);
     markLies.setXYZW(n, q.x, q.y, q.z, q.w);
-    markFoot.setXYZ(n, wide * LARGER, long * LARGER, back * LARGER);
+    markFoot.setXYZ(n, wide * ship.sized, long * ship.sized, back * ship.sized);
   }
 
   /** One comes down at (x, z), `size` large: the ground goes up, and is left black. */

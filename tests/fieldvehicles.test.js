@@ -9,7 +9,7 @@ import { ATTACKERS, onField } from '../src/gen/shipkit/vehicles.js';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { shipHit } from '../src/sim/boss.js';
-import { LARGER } from '../src/sim/groundwar.js';
+import { WAR_SIZE } from '../src/sim/groundwar.js';
 import { layGun } from '../src/sim/hullboxes.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
@@ -59,7 +59,7 @@ test('what is drawn of a long one is what a shot can hit, packed, half way and a
     draw(k);
     const parts = createMoves(k.parts), { position, part } = k.finish({ shade: false }).attributes;
     ship.flight.quaternion.identity();
-    ship.flight.position.set(0, foot * LARGER, 0);
+    ship.flight.position.set(0, foot * WAR_SIZE, 0);
     assert.ok(ship.hull, `${side} ${kind} is met by boxes`);
     for (const out of [0, 0.5, 1]) for (const yaw of moves?.turns ? [0, 1.2, -2.5] : [0]) {
       ship.ai.out = out;
@@ -69,7 +69,7 @@ test('what is drawn of a long one is what a shot can hit, packed, half way and a
       parts.set(state);
       let met = 0, n = 0;
       for (let i = 0; i < position.count; i += 7) {
-        parts.carry(p.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(LARGER);
+        parts.carry(p.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(WAR_SIZE);
         if (p.y < 1) continue; // (a track's foot, in the ground)
         n++;
         from.copy(p).multiplyScalar(5).setY(p.y + 90);
@@ -79,7 +79,7 @@ test('what is drawn of a long one is what a shot can hit, packed, half way and a
       assert.ok(met / n > least, `${side} ${kind} out ${out} turned ${yaw}: ${(100 * met / n).toFixed(1)}% of it`);
     }
     // (that ball of old was as high over its bow as it was long)
-    const long = (longOf(side, kind) / 2) * LARGER;
+    const long = (longOf(side, kind) / 2) * WAR_SIZE;
     ship.ai.out = 0; ship.pivots[0].yaw = 0;
     if (moves) layGun(ship, moves);
     for (const [x, y, z] of [[0, 24, -long * 0.8], [0, 20, long * 0.8], [18, 6, -long * 0.8], [-18, 6, long * 0.8]]) {
@@ -96,14 +96,14 @@ test('its muzzle is where its gun is drawn, as it fires', () => {
     draw(k);
     const parts = createMoves(k.parts), { position, part } = k.finish({ shade: false }).attributes;
     one.ship.flight.quaternion.identity();
-    one.ship.flight.position.set(0, foot * LARGER, 0);
+    one.ship.flight.position.set(0, foot * WAR_SIZE, 0);
     const pitch = kind === 'siegegun' ? 0 : laid[1] / 2;
     Object.assign(one.ship.pivots[0], { yaw: 0.6 * (kind !== 'siegegun'), pitch });
     parts.set({ ...restState(), ...DRIVEN(), act: 1, turrets: [{ yaw: one.ship.pivots[0].yaw, pitch, kick: 0 }, { yaw: 0, pitch: 0, kick: 0 }] });
     for (let g = 0; g < one.main; g++) {
       gunPoint(one.ship, g, muzzle);
       let least = Infinity;
-      for (let i = 0; i < position.count; i++) least = Math.min(least, parts.carry(p.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(LARGER).distanceTo(muzzle));
+      for (let i = 0; i < position.count; i++) least = Math.min(least, parts.carry(p.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(WAR_SIZE).distanceTo(muzzle));
       assert.ok(least < 2.2, `${side} ${kind} gun ${g}: ${least.toFixed(1)} off`);
     }
   }
@@ -119,7 +119,7 @@ test('nobody stands in another, however long the two are', () => {
       if (i % 20) continue;
       for (const { driven: { list } } of sim.groundFight.armies) for (const v of list) for (const o of list) if (o !== v && o.ship.id < v.ship.id && v.ship.alive && o.ship.alive) {
         if (hullGap(v, o) > 0) continue;
-        const deep = overlap(plotSized(v, LARGER), plotSized(o, LARGER)); // (as drawn, their corners cut)
+        const deep = overlap(plotSized(v, WAR_SIZE), plotSized(o, WAR_SIZE)); // (as drawn, their corners cut)
         assert.ok(deep < 1, `${v.kind} in ${o.kind} by ${deep.toFixed(1)} at ${sim.time.toFixed(0)}, seed ${seed}`);
       }
     }
@@ -131,7 +131,7 @@ test('a wall of light stands clear of its vehicle\'s plough, as large as ever: n
     const { sim, it, foes, before, run } = alone('shield', 1, { side }), { wall, ship } = it, { sheet } = wall, p = ship.flight.position, own = ship.plan.design.split(' ')[0];
     assert.equal(sheet.half, 37.5);
     assert.equal(sheet.high, 37.5);
-    const nose = -Math.min(...outlineOf(ship.plan.design).map(([, z]) => z)) * LARGER;
+    const nose = -Math.min(...outlineOf(ship.plan.design).map(([, z]) => z)) * WAR_SIZE;
     assert.ok(sheet.ahead < nose + 6, `${own}: ${sheet.ahead} before its middle, its nose ${nose.toFixed(1)}`);
     foes[0].flight.position.copy(before(250)); // (someone to have it up for)
     run(4);
@@ -154,10 +154,10 @@ test('great rockets on their longer rails are met where they lie and where they 
   for (const side of NAVIES) {
     const { it } = alone('greatrockets', 1, { side }), { ship } = it, { rails } = ATTACKERS[ship.plan.design], a = new Vector3(), b = new Vector3();
     assert.ok(rails > 1);
-    pairAt(ship, LARGER, 0, a, b);
-    assert.ok(Math.abs(a.distanceTo(b) - 18 * rails * LARGER) < 0.01, `${a.distanceTo(b)}`);
+    pairAt(ship, WAR_SIZE, 0, a, b);
+    assert.ok(Math.abs(a.distanceTo(b) - 18 * rails * WAR_SIZE) < 0.01, `${a.distanceTo(b)}`);
     const up = new Quaternion().copy(ship.flight.quaternion).invert(), nose = b.sub(ship.flight.position).applyQuaternion(up);
-    assert.ok(Math.abs(nose.z + (15.4 * rails - 2.6) * LARGER) < 0.01, `its nose ${nose.z}`);
+    assert.ok(Math.abs(nose.z + (15.4 * rails - 2.6) * WAR_SIZE) < 0.01, `its nose ${nose.z}`);
   }
 });
 
@@ -170,13 +170,13 @@ test('a great rocket flies as long as it lay on its rails', () => {
     assert.ok(drawn.count > 0, `${side}: one flies`);
     drawn.getMatrixAt(0, m);
     size.setFromMatrixScale(m);
-    assert.ok(Math.abs(size.x - LARGER) < 1e-6 && Math.abs(size.z - LARGER * rails) < 1e-6, `${side}: ${size.toArray()}`);
+    assert.ok(Math.abs(size.x - WAR_SIZE) < 1e-6 && Math.abs(size.z - WAR_SIZE * rails) < 1e-6, `${side}: ${size.toArray()}`);
   }
 });
 
 test('a wreck breaks by the hull it was: as long and as wide', () => {
   for (const side of NAVIES) for (const kind of ['flaktank', 'rack', 'siegegun', ...HEAVY]) {
-    const { parts } = planVehicle(createRng(1), side, onField(side, kind), LARGER), over = (k) => Math.max(...parts.map((p) => Math.abs(p.pos[k]) + p.size[k] / 2)), { long, wide } = ATTACKERS[design(side, kind)];
-    assert.ok(Math.abs(over(0) / wide - LARGER) < 0.05 && over(2) / long > LARGER * 0.95 && over(2) / long < LARGER * 1.15, `${side} ${kind}: ${over(0)} by ${over(2)}, its hull ${wide} by ${long}`);
+    const { parts } = planVehicle(createRng(1), side, onField(side, kind), WAR_SIZE), over = (k) => Math.max(...parts.map((p) => Math.abs(p.pos[k]) + p.size[k] / 2)), { long, wide } = ATTACKERS[design(side, kind)];
+    assert.ok(Math.abs(over(0) / wide - WAR_SIZE) < 0.05 && over(2) / long > WAR_SIZE * 0.95 && over(2) / long < WAR_SIZE * 1.15, `${side} ${kind}: ${over(0)} by ${over(2)}, its hull ${wide} by ${long}`);
   }
 });

@@ -4,8 +4,7 @@ import { DT, controls } from './simkit.js';
 import { shipStats, trackIds } from '../src/sim/progress.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 import { THEIRS, YOURS } from '../src/sim/warair.js';
-import { PLACES_OF } from '../src/sim/vehicles.js';
-import { LARGER } from '../src/sim/groundwar.js';
+import { WAR_SIZE } from '../src/sim/groundwar.js';
 import { outlineOf } from './vehiclekit.js';
 import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
 import { satSize } from '../src/sim/rivalsat.js';
@@ -24,7 +23,7 @@ export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', 
 });
 
 /** The places the vehicles of army `a` take of its twelve: a heavy one two. */
-export const placesOf = (a) => a.driven.list.reduce((n, v) => n + (PLACES_OF[v.kind] ?? 1), 0);
+export const placesOf = (a) => a.driven.list.reduce((n, v) => n + v.counts, 0);
 
 /** One with both armies whole and at it, and the air over them all but full: twelve places filled a side, each foremost tank with something to fire at. */
 export function fullWar(seed, { DT = 1 / 60, seconds = 40 } = {}) {
@@ -56,7 +55,7 @@ function hullBox(v) {
   const id = v.ship.plan.design;
   if (!hulls.has(id)) {
     const at = outlineOf(id), xs = at.map(([x]) => x), zs = at.map(([, z]) => z), [front, back] = [Math.min(...zs), Math.max(...zs)];
-    hulls.set(id, { long: ((back - front) / 2) * LARGER, wide: Math.max(...xs) * LARGER, on: (-(back + front) / 2) * LARGER });
+    hulls.set(id, { long: ((back - front) / 2) * WAR_SIZE, wide: Math.max(...xs) * WAR_SIZE, on: (-(back + front) / 2) * WAR_SIZE });
   }
   return hulls.get(id);
 }

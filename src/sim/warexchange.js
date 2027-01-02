@@ -29,7 +29,7 @@ const DOWN = Object.freeze({ siegegun: 1.6, rack: 2.4, greatrockets: 3 }); // s 
 
 /** The exchanges between `armies` (their `squads`: warsquads.js), `now()` the time. */
 export function createExchanges({ armies, rng, now }) {
-  const list = [], able = [], busy = new Map(armies.map((a) => [a, { siegegun: 0, rack: 0, greatrockets: 0 }]));
+  const list = [], able = [], busy = new Map(armies.map((a) => [a, {}]));
   let most = 2, till = 0, wait = 1.5;
 
   /** Whom `squad` would open an exchange with: whoever one of it aims at, or its great rockets, loaded, would come down on; null with none. */
@@ -68,11 +68,12 @@ export function createExchanges({ armies, rng, now }) {
     fires: (v) => v.war.squad.exchange !== null, // (nor does an army that is shaken: vehicles.js `mute`)
     /** Whether a bunker fires at `foe` on the ground: one that is in an exchange. */
     answers: (foe) => Boolean(foe.ai.war?.squad.exchange),
-    /** Whether `v`, a siege gun, a rack or great rockets, may start now on what will be over in `takes` seconds, its shell or its salvo down: none of its army's of its kind is at it. */
+    /** Whether `v`, a siege gun, a rack or great rockets, may start now on what will be over in `takes` seconds, its shell or its salvo down: none of its army's of its kind is at it but the other of its own squad, each once. */
     begins(v, takes) {
-      const { a } = v.war.squad, till = busy.get(a);
-      if (till[v.kind] > now()) return false;
-      till[v.kind] = now() + takes + DOWN[v.kind];
+      const { squad } = v.war, turns = busy.get(squad.a), turn = turns[v.kind], on = turn?.till > now();
+      if (on && (turn.squad !== squad || turn.went.includes(v))) return false;
+      const till = now() + takes + DOWN[v.kind];
+      turns[v.kind] = on ? { squad, till: Math.max(till, turn.till), went: [...turn.went, v] } : { squad, till, went: [v] };
       return true;
     },
     step(dt) {

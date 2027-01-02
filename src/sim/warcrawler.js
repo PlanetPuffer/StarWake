@@ -66,7 +66,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       return { way, points, breach: 1, hold: 1, left, rank: left };
     };
     const ways = [{ from: 'end', points: null, breach: 0 }], weapons = ground.weapons(a), c = { a, site, ship: null, v: null, parts: [], quick: [], flares: null, guard: null, foe: null, cloud: null, tears: 0, calls: 0, said: 0, down: false };
-    const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
+    const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind, ground.size), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
         prey: a.prey, also: ground.also(a), spares: a.prey ? null : ground.spares, mute: () => a.shaken > 0, pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, wide: ground.wide, foeBy,
