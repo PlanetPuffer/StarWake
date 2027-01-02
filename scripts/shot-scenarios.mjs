@@ -5296,7 +5296,7 @@ export const SCENARIOS = {
     },
   },
   'lava-country': {
-    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3; CLOSE=1: the foundry of those with one, near, from two sides): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
     sheet: { columns: 2, kb: 900 },
     steps({ side }) {
       const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);
@@ -5304,17 +5304,18 @@ export const SCENARIOS = {
       const looks = `{ caldera: (c) => [c.views[0], 1000], rivers: (c) => [c.views[seen], 820], basalt: (c) => [c.views[0], 820], vents: (c) => [c.views[0], 760] }`;
       return [
         ...launchRun(side, 6), ...invincible,
-        ...seeds.flatMap((seed, i) => {
+        ...seeds.flatMap((seed, i) => (process.env.CLOSE ? [[-120, 30, 330], [300, -45, 190]] : [null]).flatMap((side, v) => {
           const { kind } = planLava(seed).region, seen = seeds.slice(0, i).filter((s) => planLava(s).region.kind === kind).length; // (a second of the rivers: where they meet, not where they end)
           return [
             { call: `starwake.country(${seed})` }, { settle: 2 },
             { call: `(() => { const sw = starwake, { sim } = sw, land = sim.terrain, country = land.plan.country, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden';
               for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
               const seen = ${seen}, [to, off] = (${looks})[country.region.kind](country), near = Math.hypot(to.x, to.z) || 1, at = new V(to.x - to.x / near * off, 0, to.z - to.z / near * off), eye = new V(to.x, land.surfaceAt(to.x, to.z) + 30, to.z); at.y = land.surfaceAt(at.x, at.z) + ${HIGH};
+              const w = country.works, side = ${JSON.stringify(side)}; if (w && side) { const s = Math.sin(w.yaw), k = Math.cos(w.yaw); at.set(w.x + w.size * (side[0] * k + side[2] * s), w.y + w.size * side[1], w.z + w.size * (side[2] * k - side[0] * s)); eye.set(w.x, w.y + 40 * w.size, w.z); }
               for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return '${kind}'; })()` },
-            { shot: `${seed}-${kind}`, say: `Seed ${seed}: ${{ caldera: 'the caldera', rivers: 'rivers', basalt: 'the basalt stairs', vents: 'cones and vents' }[kind]}` },
+            { shot: `${seed}-${kind}${side ? `-close${v + 1}` : ''}`, say: `Seed ${seed}: ${{ caldera: 'the caldera', rivers: 'rivers', basalt: 'the basalt stairs', vents: 'cones and vents' }[kind]}` },
           ];
-        }),
+        })),
       ];
     },
   },
