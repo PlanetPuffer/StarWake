@@ -14,7 +14,7 @@ const TURNS = 0.8, ASIDE = 0.25; // what turning costs, and going aside at all
 const EASY = 0.21, STEEP = 900;  // ground that rises more than this in one costs so much a unit more
 const APART = 20, SHARED = 4;      // a way this near to one of its squad's costs up to so much the more: each has its own, or one that stops stands before the next
 const DRAWN_TO = 4, IN = 15;     // a scrape so near is worth this much of a way round
-const ROOM = Object.freeze({ gun: 13, bunker: 17, mast: 6, trench: 9, belt: 7, hulk: 10 }); // how far each reaches, from its middle or its line
+const ROOM = Object.freeze({ gun: 13, bunker: 17, mast: 6, trench: 12, belt: 7, hulk: 10 }); // how far each reaches, from its middle or its line (a trench: with its bank, as steep for a small one)
 const BENDS = 220;               // a wish wanders from one place to the next this far on
 
 /** `(u) => v` through `knots` `[[u, v]]`, eased at each. */

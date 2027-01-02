@@ -85,8 +85,8 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     if (!points) return null;
     war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
     points.unshift(...came); // (behind it: what scrapes lie there it has left)
-    const left = leftOf(points), n = points.length - 1, last = points[n].u;
-    return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - last)) };
+    const left = leftOf(points), n = points.length - 1, end = a.way > 0 ? STRIP.to : STRIP.from; // (not its own last point: that is a place short for every other way, and of two abreast the one behind would count as ahead)
+    return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - end)) };
   }
 
   const matesOf = (v) => v.war.squad.all.filter((o) => o !== v && o.ship.alive).map((o) => o.lane);
@@ -132,11 +132,20 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
   const inward = (v) => Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, v));
   /** Whether one of `a` that comes to (`u` along, `v`) from off the strip has a way on from there. */
   const finds = (a, { u, v }) => ways.path(a.way, uAt(a, u), v, () => inward(v)) !== null;
+  /** The `spots` of a squad of `kinds`, those of one kind dealt to who starts on that side (`starts`), or their ways cross where they come out. */
+  function sided(kinds, spots, starts) {
+    const dealt = spots.slice();
+    for (const kind of new Set(kinds)) {
+      const its = kinds.flatMap((k, i) => (k === kind ? [i] : [])), by = its.slice().sort((i, k) => starts[i][1] - starts[k][1]);
+      its.sort((i, k) => spots[i].side - spots[k].side).forEach((i, n) => { dealt[by[n]] = spots[i]; });
+    }
+    return dealt;
+  }
   /** A squad of `kinds` of `a` to be let out where `ends` has it, `[{ u, v }]`, each where it `finds` a way: `formed`'s. */
   function letOut(a, ends, kinds) {
     const lead = Math.max(...ends.map(({ u }) => u)), starts = ends.map(({ u, v }) => [u, v]), [{ v: v0 }] = ends;
     for (let tries = 0; tries < TRIES; tries++) {
-      const its = formed(a, { lead, v0, across: apart(a), spots: shaped(kinds), starts });
+      const its = formed(a, { lead, v0, across: apart(a), spots: sided(kinds, shaped(kinds), starts), starts });
       if (its) return its;
     }
     return formed(a, { lead, v0, across: inward(v0), spots: ends.map(({ v }) => ({ back: 0, side: inward(v) - inward(v0) })), starts, goes: { flank: null, wish: () => inward(v0) } }, null); // (what fell about it shuts it in: over that, each the way it `finds`)

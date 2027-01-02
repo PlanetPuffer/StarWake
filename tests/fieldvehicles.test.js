@@ -7,11 +7,13 @@ import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { ATTACKERS, onField } from '../src/gen/shipkit/vehicles.js';
 import { createRng } from '../src/core/rng.js';
+import { STRIP } from '../src/gen/battlefield.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { shipHit } from '../src/sim/boss.js';
 import { WAR_SIZE } from '../src/sim/groundwar.js';
 import { layGun } from '../src/sim/hullboxes.js';
 import { gunPoint } from '../src/sim/pivots.js';
+import { warShareOf } from '../src/sim/smallforce.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { createHeavyFire } from '../src/render/heavyfire.js';
 import { alone, hullGap, warSim } from './groundwarkit.js';
@@ -46,7 +48,7 @@ test('a battle\'s are its own, by Cairn\'s numbers (how much thicker their hulls
   each([1, 2, 3, 4, 5, 6, 7, 8], (v, a) => {
     seen.add(`${a.side} ${v.kind}`);
     assert.equal(v.ship.plan.design, design(a.side, v.kind));
-    assert.equal(v.st.hull, VEHICLES[v.kind].hull);
+    assert.equal(v.st.hull, VEHICLES[v.kind].hull * warShareOf(v.kind)); // (half of one, where two come for it)
   });
   for (const side of NAVIES) for (const kind of KINDS) assert.ok(seen.has(`${side} ${kind}`), `${side} ${kind} came`);
 });
@@ -82,7 +84,7 @@ test('what is drawn of a long one is what a shot can hit, packed, half way and a
     const long = (longOf(side, kind) / 2) * WAR_SIZE;
     ship.ai.out = 0; ship.pivots[0].yaw = 0;
     if (moves) layGun(ship, moves);
-    for (const [x, y, z] of [[0, 24, -long * 0.8], [0, 20, long * 0.8], [18, 6, -long * 0.8], [-18, 6, long * 0.8]]) {
+    for (const [x, y, z] of [[0, 24, -long * 0.8], [0, 20, long * 0.8], [14.4 * WAR_SIZE, 4.8 * WAR_SIZE, -long * 0.8], [-14.4 * WAR_SIZE, 4.8 * WAR_SIZE, long * 0.8]]) {
       assert.equal(shipHit(ship, from.set(x - 60 * Math.sign(z), y, z), at.set(x + 60 * Math.sign(z), y, z), 0.6, 0.9) === null, y > 10, `${side} ${kind}: across it at ${x}, ${y}, ${z}`);
     }
   }
@@ -126,11 +128,18 @@ test('nobody stands in another, however long the two are', () => {
   }
 });
 
+test('of any two of an army the one further up the strip is ahead, wherever each set out: nobody waits for who is behind it', () => {
+  each([1, 2], (v, a) => {
+    const { points, rank } = v.lane, end = a.way > 0 ? STRIP.to : -STRIP.from;
+    for (let i = 1; i < points.length; i++) assert.ok(Math.abs(rank[i] + a.way * points[i].u - end) < 1e-6, `${a.side} ${v.kind}: ${rank[i]} to go from ${points[i].u}`);
+  });
+});
+
 test('a wall of light stands clear of its vehicle\'s plough, as large as ever: no shell from before it, however thick, meets the hull first', () => {
   for (const side of NAVIES) {
     const { sim, it, foes, before, run } = alone('shield', 1, { side }), { wall, ship } = it, { sheet } = wall, p = ship.flight.position, own = ship.plan.design.split(' ')[0];
-    assert.equal(sheet.half, 37.5);
-    assert.equal(sheet.high, 37.5);
+    assert.equal(sheet.half, 30 * WAR_SIZE);
+    assert.equal(sheet.high, 30 * WAR_SIZE);
     const nose = -Math.min(...outlineOf(ship.plan.design).map(([, z]) => z)) * WAR_SIZE;
     assert.ok(sheet.ahead < nose + 6, `${own}: ${sheet.ahead} before its middle, its nose ${nose.toFixed(1)}`);
     foes[0].flight.position.copy(before(250)); // (someone to have it up for)
