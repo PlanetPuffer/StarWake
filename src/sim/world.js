@@ -61,6 +61,7 @@ import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
+import { worksOf } from '../gen/places/foundry.js';
 import { gravityAt } from './gravity.js';
 import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
 import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
@@ -970,9 +971,11 @@ export function createSim({
   ];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
+  // What is built on a country of its own (gen/places/foundry.js): the foundry, and the few things left about it that are in no target's way.
+  const works = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? [])]) : [];
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
-    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
+    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? []), ...works.map((w) => w.clear)],
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
@@ -1067,7 +1070,7 @@ export function createSim({
   const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
     .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
   // The rogues' litter (see gen/roguespace.js), and the hulls aground on their shore: the great pieces' spheres stand as a prop's do, for good.
-  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : plan.place?.lighthouse?.parts ?? []).map((piece) => ({
+  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : works.length ? works : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : plan.place?.lighthouse?.parts ?? []).map((piece) => ({
     pos: new Vector3(...piece.pos), radius: piece.reach, reach: piece.reach,
     spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
   }));
@@ -1094,8 +1097,10 @@ export function createSim({
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
   const debrisRng = createRng(seed).fork('debris'); // its pieces' sizes and orbits, so they shift no other draw
-  const rebuildObstacleGrid = () => {
+  const cranes = works.find((w) => w.moving)?.moving ?? null, craneSpheres = (cranes?.spheres ?? []).map(({ radius }) => ({ pos: new Vector3(), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: cranes })); // what moves about the foundry, solid too
+  const rebuildObstacleGrid = (time = 0) => {
     obstacleGrid.clear();
+    if (cranes) { cranes.move(time); craneSpheres.forEach((s, i) => { s.pos.fromArray(cranes.spheres[i].pos); obstacleGrid.insert(s, s.pos, s.radius); }); }
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
     for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay, ...fittings, ...(towed?.spheres ?? [])]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
     for (const p of debris.pieces) if (p.alive && p.mode !== 'flung' && !inBall(p)) obstacleGrid.insert(p, p.pos, p.radius);
@@ -1414,6 +1419,7 @@ export function createSim({
     bossDraws: createRng(seed).fork('boss quarry'), // whom a boss's attacks go for (see bossquarry.js): its own stream
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
+    countryWorks: works,// what is built on a country of its own (gen/places/foundry.js worksOf); read only
     greatPieces, // the rogues' space's (gen/roguespace.js) and their shore's hulls (gen/shore.js): each its middle, how far it reaches from there and its spheres; read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
@@ -14657,8 +14663,8 @@ const at = new Vector3(), turn = new Quaternion();
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     stepTethers(dt); // and a Tether's tractor reels in what it holds
-    if (gridMoved) {
-      rebuildObstacleGrid();
+    if (gridMoved || cranes) {
+      rebuildObstacleGrid(sim.time);
       gridMoved = false;
     }
     stepFalling(dt);

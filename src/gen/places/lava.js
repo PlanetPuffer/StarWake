@@ -4,6 +4,7 @@
 // plain, its lava and its columns, and a few of each other's things, so each reads as the same planet. What is under LEVEL is under lava. The start, the arena's middle, stands on open plain in all.
 import { createNoise3D, fbm3 } from '../../core/noise.js';
 import { smooth } from '../terrain.js';
+import { planFoundry, planLeft, standsClear } from './foundry.js';
 import { createHeights } from './heights.js';
 import { planRegion } from './regions.js';
 
@@ -261,13 +262,14 @@ function createPlates(n, wide) {
 
 /**
  * The lava country `seed` lands on: `{ place, region (regions.js planRegion's), great (the caldera's own layout, or null), views (the spots it is worth looking at for, the best first), cones, stacks,
- * liquid, land(x, z) (the height, off the sheet), sheet (heights.js) }`; `truth(x, z)`: the function the sheet is worked out from.
+ * works (the foundry, or null) and left (what else is built: foundry.js), liquid, land(x, z) (the height, off the sheet), sheet (heights.js) }`; `truth(x, z)`: the function the sheet is worked out from.
  */
 export function planLava(seed) {
   const region = planRegion(seed, 'lava'), { r } = region, noise = createNoise3D(r.fork('noise'));
   const n = (x, y, z, scale, octaves) => fbm3(noise, x / scale, y * 7.31, z / scale, { octaves });
   const { height, views, great = null, cones = [], stacks = [] } = LAND[region.kind](r.fork(region.kind), n);
   const truth = (x, z) => height(x, z, 1 - smooth(...CALM, Math.hypot(x, z)));
-  const sheet = createHeights(truth);
-  return { place: 'lava', region, great, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
+  const sheet = createHeights(truth), works = great && planFoundry(r.fork('foundry'), great.lake, LEVEL, truth), left = planLeft(r.fork('left'), region.kind, LEVEL, truth);
+  if (works) great.isles.splice(0, Infinity, ...great.isles.filter((i) => standsClear(works, i))); // (the ground reads them: before any of it is worked out)
+  return { place: 'lava', region, great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { planRegion } from '../src/gen/places/regions.js';
 import { planLava } from '../src/gen/places/lava.js';
+import { worksOf } from '../src/gen/places/foundry.js';
 import { planSurface, createTerrain } from '../src/gen/terrain.js';
 import { planSites } from '../src/gen/sites.js';
 import { createHeights } from '../src/gen/places/heights.js';
@@ -69,4 +70,25 @@ test('a sim made on a land filled beforehand works none of it out: that is done 
 test('the land is numbers only: none of its files asks for three.js', () => {
   const dir = new URL('../src/gen/places/', import.meta.url);
   for (const file of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /from 'three/, file);
+});
+
+test('the foundry and what is left about the land are solid, clear of the start and of every target, and its ladles move', () => {
+  let great = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const country = planLava(seed), built = worksOf(country);
+    for (const { spheres } of built) for (const { pos: [x, , z], radius } of spheres) assert.ok(Math.hypot(x, z) - radius > 220, `seed ${seed}`);
+    if (country.works) { great++; assert.ok(built.length === 1 && built[0].spheres.length < 450); } else assert.ok(built.length >= 1, `seed ${seed} has nothing built`);
+  }
+  assert.ok(great > 50);
+  for (const seed of [1, 3, 5]) {
+    const sim = createSim({ seed, sector: { number: 6, planet: true, stage: 'surface' }, surface: { biome: 'lava', country: planLava(seed) } });
+    for (const w of sim.countryWorks) {
+      for (const { spheres } of [w]) for (const { pos, radius } of spheres) assert.ok(sim.obstacleGrid.query(sim.zero.clone().fromArray(pos), 1, []).some((o) => o.radius === radius), 'solid');
+      for (const site of sim.sites ?? []) for (const c of site.clear ?? []) assert.ok(w.spheres.every(({ pos, radius }) => Math.hypot(pos[0] - c.x, pos[2] - c.z) + radius > c.r * 0.5), `seed ${seed}: a target stands in it`);
+      if (!w.moving) continue;
+      const was = w.moving.spheres.map((s) => [...s.pos]);
+      w.moving.move(12);
+      assert.ok(w.moving.spheres.some((s, i) => Math.hypot(...s.pos.map((v, k) => v - was[i][k])) > 20));
+    }
+  }
 });
