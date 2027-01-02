@@ -23,13 +23,16 @@ test('a landing has the hull and does the harm a second of those it stands for, 
 });
 
 for (const side of ['hegemony', 'compact']) test(`they stand in the ${side}'s hold clear of each other and of its walls`, () => {
-  const { wide } = DROPSHIPS[side].hold;
+  const { wide, way } = DROPSHIPS[side].hold, back = { hegemony: 25, compact: 11 }[side]; // (where its floor ends, aft: the jaws' hull, the raft's edge)
   for (const few of SQUADS) {
     const kinds = landingOf(few), spots = placesIn(side, kinds.length), plots = kinds.map((k, i) => outlineOf(`${side} ${k}`, 1).map(([x, z]) => [spots[i][0] + x * SMALLER, spots[i][2] + z * SMALLER]));
     plots.forEach((a, i) => {
       for (const [x] of a) assert.ok(Math.abs(x) < wide / 2 - 0.3, `${few} ${i} at ${x} of ${wide / 2}`);
       for (let j = 0; j < i; j++) assert.equal(overlap(a, plots[j]), 0, `${few}: ${j} and ${i}`);
+      assert.ok(Math.min(...a.map(([, z]) => z)) > way[0][2] && Math.max(...a.map(([, z]) => z)) <= back, `${few}: ${i} over an end of the floor`);
     });
+    const fore = plots.map((a) => Math.min(...a.map(([, z]) => z)));
+    if (few[0] === 'shield') assert.ok(fore.slice(1).every((z) => z > fore[0] + 3), `the shield vehicle, first out, stands nearest the ramp: ${fore}`);
   }
 });
 

@@ -527,7 +527,7 @@ export const DROPSHIPS = freeze({
     hold: {
       floor: RAFT.deck - FOOT, lift: RAFT.lift, wide: 38.2, high: 14.8,
       places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), heavy: [[-8.8, 0], [9.6, 1.6]].map(([x, z]) => over([x, RAFT.deck, z])),
-        seven: [...[-4.5, 4.5, -13.4, 13.4].map((x) => [x, -7.6]), ...[-4.5, 4.5, 13.4].map((x) => [x, 4.8])].map(([x, z]) => over([x, RAFT.deck, z])), five: [[0, -1.5], ...[-7.6, 4.8].flatMap((z) => [[-9.6, z], [9.6, z]])].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])], stalkers: [-6, 6].map((x) => over([x, RAFT.deck, 0.2])) },
+        seven: [...[-4.5, 4.5, -13.4, 13.4].map((x) => [x, -7.6]), ...[-4.5, 4.5, 13.4].map((x) => [x, 4.8])].map(([x, z]) => over([x, RAFT.deck, z])), five: [[0, -5.6], ...[-5.1, 5.6].flatMap((z) => [[-9.6, z], [9.6, z]])].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])], stalkers: [-6, 6].map((x) => over([x, RAFT.deck, 0.2])) },
       way: [[0, RAFT.deck, RAFT.front], [0, RAFT.lip, RAFT.tip], [0, 0, RAFT.tip - 2], [0, 0, RAFT.tip - 38]].map(over),
     },
     solids: {

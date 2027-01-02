@@ -157,11 +157,12 @@ test('whoever attacks goes round it: the same ways by number, each clear of it, 
   WAYS_BY_GARAGE.forEach((way, w) => {
     assert.equal(wayNumber(way), w);
     assert.equal(wayNumber(WAYS[w]), w);
-    for (const [kind, i] of [['tank', 0], ['tank', 1], ['siegegun', 2], ['flaktank', 2], ['shield', 0], ['stalker', 0]]) {
-      const { points, breach } = laneFor(w, kind, i, false, WAYS_BY_GARAGE);
+    for (const [kind, i] of [...[0, 1, 3, 4, 5].map((k) => ['tank', k]), ['siegegun', 2], ['siegegun', 6], ['flaktank', 2], ['flaktank', 6], ['shield', 0], ['stalker', 0]]) { // (a landing of seven: sim/smallforce.js)
+      const { points, breach, hold } = laneFor(w, kind, i, false, WAYS_BY_GARAGE);
       points.forEach((p, k) => { if (Math.abs(k - breach) > 6) assert.ok(offGarage(p.x, p.z) > 6, `${way.from} ${way.section}, ${kind}: ${p.x.toFixed(0)}, ${p.z.toFixed(0)}, ${offGarage(p.x, p.z).toFixed(1)} off`); });
       const last = points.at(-1);
-      assert.ok(Math.hypot(last.x, last.z) < TOWN_FOOT + 16, 'it comes to the tower');
+      if (kind === 'tank' || kind === 'stalker') assert.ok(Math.hypot(last.x, last.z) < TOWN_FOOT + 16, `${way.from} ${way.section}, ${kind} ${i}: it comes to the tower`);
+      else assert.ok(hold < breach, `${way.from} ${way.section}, ${kind} ${i}: it stays outside the wall`);
     }
   });
   const [x, z] = garageAt([5, 0]);

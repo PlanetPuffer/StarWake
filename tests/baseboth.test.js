@@ -486,7 +486,7 @@ test('raiders who fought you above come down with the hull they had there and pa
 
 test('a stalker with two legs shot off lies there still when you come back, and what its other legs took is kept', () => {
   const o = { base: BASES.usual, seed: 1, size: 'siege', sector: 14 }, stalker = () => sim.baseFight.vehicles.find((v) => v.walker && v.ship.alive);
-  const rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 0, shield: 0, pace: 1, on: null, squad: null, stands: null }; // (the fourth load of this attack is one)
+  const rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 0, shield: 0, pace: 1, on: null, squad: null, stands: null }; // (the fourth load of this attack is two of them: `stalker`, the first)
   let sim = begun(o);
   sim = crossed(crossed(sim, o), o, (both) => both.drops.push(rode));
   fly(sim, DT);
@@ -500,17 +500,17 @@ test('a stalker with two legs shot off lies there still when you come back, and 
   assert.ok(lies(stalker().ship));
   assert.deepEqual([[...stalker().walker.off], stalker().walker.took, stalker().walker.by], [[0, 2], [0, 7, 0, 0], 'player']);
   const place = () => stalker().ship.flight.position.clone(), share = () => stalker().ship.dmg.hull / stalker().ship.dmg.hullMax, at = place(), had = share();
-  stalker().counts = 1.5; // (as one that bailed out)
+  stalker().counts = 0.75; // (as one that bailed out)
   sim = crossed(sim, o);
   fly(sim, 10);
   sim = crossed(sim, o);
   fly(sim, DT);
   assert.ok(place().distanceTo(at) < 7, `${place().distanceTo(at)} units on`); // (its lane goes by steps)
   assert.ok(Math.abs(had - share() - 1 / 3) < 0.03, `it burns on: ${had} to ${share()}`);
-  assert.equal(stalker().counts, 1.5);
+  assert.equal(stalker().counts, 0.75);
   sim = crossed(sim, o);
   fly(sim, 25);
-  assert.deepEqual(record(sim).drops.find((d) => d.n === 3).squad ?? [], [], 'burnt out');
+  assert.deepEqual(record(sim).drops.find((d) => d.n === 3).squad.map(({ i, legs }) => [i, legs.off]), [[1, []]], 'burnt out, and the other walks on');
 });
 
 test('one of theirs that came up after you from the ground goes down again as it was there', () => {
@@ -622,7 +622,7 @@ test('the goal line counts what is left in both places', () => {
   assert.match(phaseLabel(sim), /^DEFEND CAIRN · ABOVE: 3 DROPSHIPS, 1 CRUISER · GROUND: 1 DROPSHIP(, \d VEHICLES?)?$/);
   sim = crossed(sim, o);
   fly(sim, 1);
-  assert.match(phaseLabel(sim), /^DEFEND CAIRN · ABOVE: 3 DROPSHIPS, 1 CRUISER · GROUND: (1 DROPSHIP|3 VEHICLES)$/);
+  assert.match(phaseLabel(sim), /^DEFEND CAIRN · ABOVE: 3 DROPSHIPS, 1 CRUISER · GROUND: (1 DROPSHIP|7 VEHICLES)$/);
 });
 
 test('you go down by flying low over the planet and at it, not by passing it low, nor from high up; up by the ceiling; and an attack in space alone lets nobody down', () => {

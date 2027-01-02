@@ -88,7 +88,7 @@ test('what it covers keeps behind it all the way up, on every way in, and fires 
       for (const o of seen) {
         if (o.v.stands && !o.was) o.stands++;
         o.was = o.v.stands;
-        if (t > 60) { o.near = Math.min(o.near, o.p.distanceTo(q)); o.far = Math.max(o.far, o.p.distanceTo(q)); }
+        if (t > 30) { o.near = Math.min(o.near, o.p.distanceTo(q)); o.far = Math.max(o.far, o.p.distanceTo(q)); }
         if (t > 25 && o.v.stands && shield.wall.up) { // a shot from far ahead of the wall, as it faces
           o.stood++;
           ahead.set(sheet.x + 200 * sheet.nx, sheet.y + 8, sheet.z + 200 * sheet.nz);
@@ -102,7 +102,7 @@ test('what it covers keeps behind it all the way up, on every way in, and fires 
       assert.ok(near > 24 * SMALLER && far < 60 * SMALLER, `${name}: ${near.toFixed(0)} to ${far.toFixed(0)} behind it`);
       assert.ok(placed(v), `${name}: at its place`);
       assert.ok(shield.lane.left[shield.lane.hold] - shield.lane.left[shield.lane.breach] + p.distanceTo(q) < VEHICLES[kind].reach);
-      if (kind === 'siegegun') assert.ok(stood > 0 && shots > 8 && stands <= shots + 1 && moved < 0.2, `${name}: ${shots} shots, it stood to fire ${stands} times, and ${moved.toFixed(1)} on meanwhile`);
+      if (kind === 'siegegun') assert.ok(stood > 0 && shots > 12 && stands <= shots + 1 && moved < 0.2, `${name}: ${shots} shots, it stood to fire ${stands} times, and ${moved.toFixed(1)} on meanwhile`);
     }
     sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
     const were = [shield, gun, mate].map((v) => v.ship.flight.position.clone());
@@ -179,7 +179,7 @@ test('it drives out of a dropship of either navy with what it covers after it, n
     assert.ok(k?.squad, `${by}: it came`);
     assert.ok(up < 2, `${by}: its wall up ${up} s after its ramp`);
     assert.notEqual(k.phase, 'unload', `${by}: shut again`);
-    assert.ok(k.squad.every((v) => v.next > v.exits), `${by}: all out`);
+    assert.ok(k.squad.every((v) => v.next >= v.exits), `${by}: all out`); // (the last may queue where it came off the ramp, behind those who have their places)
   }
 });
 
