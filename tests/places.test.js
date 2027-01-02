@@ -38,10 +38,9 @@ test('every join of the places, at any moment of a bar: it ends in the right pla
     assert.deepEqual(ctx.starts.filter(({ name: of, t, offset }) => t + slept > go && offset > packs.jump.spare + 0.001 && !CUTS.test(of)), [], `${at}: begun in its middle`);
     if (/boss/.test(name)) return; // the band is silent here
     // in the piano's own phrases a half second falls by more; and a run that is left sinks by 6 dB each, whatever it plays
-    const loud = all.slice(from), left = /^the (title|dock) to/.test(name) && is !== 'the dock', own = Math.max(6, ...[was, is].filter((place) => PIANO.includes(place)).map((place) => OWN[place].fall + 0.5)), most = left ? 6 + own : own; // the launch has no music yet: there is silence between
+    const loud = all.slice(from), own = Math.max(6, ...[was, is].filter((place) => PIANO.includes(place)).map((place) => OWN[place].fall + 0.5));
     const { dB, at: when } = largestFall(loud.map((x) => Math.max(x, SILENCE)));
-    assert.ok(dB <= most, `${at}: falls by ${dB.toFixed(1)} dB, ${(when - 0.5).toFixed(1)} s after`);
-    if (left) return;
+    assert.ok(dB <= own, `${at}: falls by ${dB.toFixed(1)} dB, ${(when - 0.5).toFixed(1)} s after`);
     const short = /boosted|two seconds/.test(name) ? OWN.calm.low : /straight off/.test(name) ? OWN['the dock'].low : name === 'calm to the dock' ? OWN['a pause'].low : 0; // what was flown before the jump is still going, and the dock's music as you take off; and a run is left from its pause, dark and quiet
     const low = Math.min(OWN[was].low, OWN[is].low, short) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
     for (const [i, dB] of loud.entries()) assert.ok(dB >= low && dB <= high, `${at}: ${dB.toFixed(1)} dB ${(i / 10 - 0.5).toFixed(1)} s after, of ${low.toFixed(1)} to ${high.toFixed(1)}`);

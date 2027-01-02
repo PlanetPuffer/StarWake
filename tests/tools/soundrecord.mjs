@@ -222,7 +222,7 @@ const FIGHTS = {
         if (stage === 0 && lasted >= 2) { press('#screen'); on(); }
         else if (stage === 1 && lasted >= 1.5) { press('#sides button[data-side="compact"]'); on(); }
         else if (stage === 2 && lasted >= HANGAR[next][0]) { press(HANGAR[next][1]); if (++next === HANGAR.length) on(); }
-        else if (stage === 3 && lasted >= 3) { sw.settleJump(); on(); } // the take-off cut short: it has no music yet
+        else if (stage === 3 && lasted >= 3) { sw.settleJump(); on(); } // the take-off cut short: scene `launch` has its music
         else if (stage === 4 && sw.mode === 'playing') {
           if (sim.phase !== 'wave') sim.phaseTimer = 3;
           if (lasted >= FLOWN) { // shot down

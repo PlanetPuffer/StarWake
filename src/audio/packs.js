@@ -28,9 +28,7 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
       came ||= answer.ok;
     } catch { /* broken */ }
     own.coming = false;
-    if (kept.get(file) !== own) return;
-    if (own.pack && !wanted().includes(file)) kept.delete(file); // wanted no more since it was sent for
-    fetch(); // it had the line to itself
+    if (kept.get(file) === own) fetch(); // it had the line to itself
   };
   /** The files wanted, the first to be fetched first. */
   const wanted = () => (screens ? [...screens, here, ...ALWAYS, next] : leaving ? [...LAUNCH, first, ...ALWAYS, ...fights, last] : [here, ...ALWAYS, ...fights, last, next]).filter(Boolean);

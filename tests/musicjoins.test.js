@@ -47,7 +47,7 @@ async function flown(t, { fights = false, early = false, answer = (file) => (fig
   globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return unpack(bytes); } };
   t.after(() => { globalThis.OfflineAudioContext = was; });
   const fake = fakeContext(), timer = fakeTimer(), asked = [];
-  const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks((file) => { asked.push(file); return answer(file); }) });
+  const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks(answer && ((file) => { asked.push(file); return answer(file); })) });
   if (early) audio.resume(); // the sound is there before any music is
   audio.setMusic(7, 'belt');
   audio.setScene(CALMLY);
@@ -167,6 +167,36 @@ test('a pack that does not come is waited for 4 s, and then left for this stretc
   await to(7);
   assert.equal(band(3.8), 0);
   assert.ok(band(6.9) > 0);
+});
+
+for (const [what, answer] of [['no page to fetch from', null], ['no music folder', async () => ({ ok: false, status: 404 })], ['no line', async () => { throw new TypeError('no line'); }], ['no answer, after 4 s', () => new Promise(() => {})]]) {
+  test(`off your base with no pack at all, ${what}: the band plays there`, async (t) => {
+    const { audio, to, band } = await flown(t, { answer });
+    await to(1);
+    audio.setPlace('hangar');
+    audio.suspend();
+    await to(6);
+    audio.setPlace('launch');
+    audio.resume();
+    await to(20);
+    assert.ok(audio.music() === 'band' && band(19) > 0, `${audio.music()}, at ${band(19)}`);
+  });
+}
+
+test('the first sector\'s piece never comes: what played over your base, or in the tunnel, is out 4 s after you are there, and the band plays', async (t) => {
+  for (const [place, come] of [['launch', 0], ['jump', 1]]) { // and how many calm pieces do come
+    const sent = [], { audio, to, band } = await flown(t, { answer: (file) => (CALM.some((piece) => piece.file === file) && sent.push(file) > come ? new Promise(() => {}) : there(file)) });
+    if (!come) audio.setPlace('hangar');
+    await to(10);
+    audio.setPlace(place);
+    await to(30);
+    audio.setMusic(8, 'belt');
+    audio.setPlace(null);
+    await to(33);
+    assert.equal(audio.music(), place, 'it is waited for');
+    await to(46);
+    assert.ok(audio.music() === 'band' && band(45) > 0, `after ${place}: ${audio.music()}, at ${band(45)}`);
+  }
 });
 
 test('the next sector\'s piece is fetched while this one is flown, after this one\'s own: at the jump it is there, and nothing is waited for', async (t) => {

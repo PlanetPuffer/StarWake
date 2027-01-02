@@ -38,7 +38,7 @@ import { createRng } from '../core/rng.js';
 
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
-const PACK_WAIT = 4;            // s a sector's recorded music is waited for before the band plays instead
+const PACK_WAIT = 4;            // s a sector's recorded music, or the launch's, is waited for before the band plays instead
 const UNDER = 1.3;              // s of a band's ending left, its last chord ringing out, when a recorded fight may come in under it
 const LINGER = 2;               // s awake after a menu's last sound
 const CLOSE_AFTER = 100;        // ms from the fade of an example to its context's end
@@ -52,9 +52,9 @@ const NOOP = () => {};
 /** The buses a baked sound plays on: its own, and everyone else's where it is a gun another may fire. */
 const BAKED_BUSES = [...new Set(Object.keys(USERS).flatMap((user) => (SOUNDS[soundOf(user)].bus === 'yours' ? ['yours', 'guns'] : SOUNDS[soundOf(user)].bus)))];
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
-/** What is told to the held sounds and the music, rather than made once. */
 /** The places out of flight: of a run that is over, and of the screens between runs. */
 const RESTING = new Set(['over', 'title', 'hangar']);
+/** What is told to the held sounds and the music, rather than made once. */
 const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic', 'sayWaiting'];
 
 /**
@@ -358,7 +358,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
   let music = null, asked = null; // whose music it is, and where it stands
   let stretch = null;             // what plays this stretch of calm flight, 'pack' or 'band'; null, not settled yet
   let battle = null, won = false; // and this ordinary fight, with its breathers, until it is over; and whether it is won
-  let since = null, rested = Infinity; // from when its pack has been waited for; the seconds flown since the last fight was heard
+  let since = null, rested = Infinity; // from when a pack has been waited for, where you are; the seconds flown since the last fight was heard
   let paused = false, taken = 0;       // whether the game stands still; when this was last settled
   let heat = 0, hurt = false;          // how hot the fight is (heat.js), and whether your hull is nearly gone
   const isQuiet = () => calmly(asked);
@@ -394,6 +394,11 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     if (places.now() === 'title' ? !places.done(clock) || (packs.coming(PLACES.hangar) && !packOf('hangar')) : opening.due && places.now() === null && (packOf('title') || packs?.coming(PLACES.title))) return 'title';
     return 'hangar';
   }
+  /** Whether `piece`, whose pack is not there, is still waited for: it may come, and nothing has been waited for too long since you came here. */
+  function waits(piece, clock) {
+    since ??= clock;
+    return packs.coming(piece) && clock - since < PACK_WAIT;
+  }
   /** Whether a place round the fights is all that is heard. Hyperspace plays on till what it leads to can start. */
   function placeHasIt(clock) {
     places.ready(packOf('over'));
@@ -405,7 +410,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       }
       places.tell(at, pack, clock, null, at === 'launch' ? packOf('hangar') : null);
       if (at === 'title') [opening.due, opening.on] = [false, true];
-    } else if (place === 'launch') return true; // late, or lost: what plays, plays on till you are there, and no calm music begins
+    } else if (place === 'launch') return places.now() !== null || waits(PLACES.launch, clock); // late, or lost: what plays, plays on till you are there, and no calm music begins; with nothing playing it is calm flight
     else if (RESTING.has(place)) {
       if (places.now() !== 'over' || !packs.coming(PLACES[at])) places.tell(null, null, clock); // what sounds there goes on till it is there
       return true;
@@ -416,7 +421,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     } else if (!isQuiet()) places.tell(null, null, clock, packOf('jump') && 'up', packOf('jump'));
     else {
       const piece = packs.of(music.piece);
-      if (piece ? calm.ready(piece) : !packs.coming(music.piece)) places.tell(null, null, clock, places.now() === 'launch' ? 'out' : 'go');
+      if (piece ? calm.ready(piece) : !waits(music.piece, clock)) places.tell(null, null, clock, places.now() === 'launch' ? 'out' : 'go');
     }
     if (places.strikes(clock + MUSIC_LOOKAHEAD)) return true;
     return places.now() !== null;
@@ -435,7 +440,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     }
     if (placeHasIt(clock)) {
       settleBattle(null);
-      stretch = since = null;
+      stretch = null;
       rested = Infinity;
       const now = places.now() === null || (RESTING.has(place) && places.now() !== 'hangar'); // the blow, or nothing to come: what played goes at once; else not before what comes
       fight.tell(null, 0, false, paused, !now, now ? 0 : bars.timeOf(places.begins())); // under what comes it goes more slowly than under the blow
@@ -450,9 +455,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     if (quiet && stretch === null) {
       const piece = packs && music?.piece, pack = piece && packs.of(piece);
       if (pack && asked.stage === SECTOR.calm && rested < REST) return band.set(asked); // only a breath between two waves
-      since ??= clock;
       if (pack) stretch = 'pack';
-      else if (!piece || !packs.coming(piece) || clock - since >= PACK_WAIT) stretch = 'band';
+      else if (!piece || !waits(piece, clock)) stretch = 'band';
       else return band.set(band.resting(clock) ? null : asked); // what plays, plays on
     }
     if (stretch === 'pack' && calm.broken()) {
@@ -868,7 +872,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     sayWaiting: () => waiting.run(ctx.currentTime),
     forgetWaiting: waiting.forget,
     setScene(state) { asked = state; },
-    setPlace(next) { place = next; },
+    setPlace(next) { [place, since] = [next, null]; },
     setHurt(on) {
       hurt = on;
       band.hurt(on);
