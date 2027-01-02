@@ -1,7 +1,7 @@
 # The new music in the game
 
-**A design of 1 January 2027. Built so far: the music of ordinary fights (branch `music-fight`), and on branch `music-calm` the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
-between a calm piece and the band). Everything else is still to build, and the band plays it. Where a part says **(Built)**, it says what the game does. The samples are on branches `space-music`, `theme-styles`, `music-run` and
+**A design of 1 January 2027. Built so far: the music of ordinary fights (branch `music-fight`), on branch `music-calm` the music of calm flight, all four pieces** (the pack maker, the packs and their player, the bag, the swell near great things; joins 3 to 6 only as fades
+between a calm piece and the band), **and on branch `music-frame` the places round the fights: title, hangar, launch, star map, hyperspace, run over and run won.** Everything else is still to build, and the band plays it. Where a part says **(Built)**, it says what the game does. The samples are on branches `space-music`, `theme-styles`, `music-run` and
 `communion-music`, under `docs/mockups/`. Each other line or table row is marked: **(Owner)** their words, **(Plan told)** told to the owner,
 **(Proposed)** new here and free to change. A mark on a heading holds for all under it.
 
@@ -163,15 +163,24 @@ Without the folder, or opened straight from disk, the game plays on and the band
 
 | Pack | Goes round | Played once | Mark |
 |---|---|---|---|
-| `title` | `loop` 16: harp nearly alone, then far violins and cellos, then the horn | `intro` before 4; `out` before 2, into the hangar | pack made, not yet played |
-| `hangar` | `music` 40: piano, cellos, rest, piano, rest; `machine` 8, the slow pulse | `lead` before 2, into the launch; `out` before 2, into the title | pack made, not yet played |
-| `launch` | `go` 8, the chase with its tune, as long as the flying off lasts, or not at all | `start` before 4, out of the pulse; `out` before 4, into calm flight | pack made, not yet played |
+| `title` | `loop` 16: harp nearly alone, then far violins and cellos, then the horn | `intro` before 4; `out` before 2, into the hangar | played |
+| `hangar` | `music` 40: piano, cellos, rest, piano, rest; `machine` 8, the slow pulse | `lead` before 2, into the launch; `out` before 2, into the title | played; its `out` is not: see below |
+| `launch` | `go` 8, the chase with its tune, as long as the flying off lasts, or not at all | `start` before 4, out of the pulse; `out` before 4, into calm flight | played |
 | `jump` | `run` 8, the tune, and `map` 8, its bed of D and A alone, by turns | `gather` before 2, from the next beat; `go` before 2, into calm flight, from the next beat after you arrive; `up` before 1, for a fight or a boss, from the next bar | played: the star map and the jump are one place |
 | `over` | `note` 1, the high D, at most 0.4 MB unpacked; `alone` 32, the piano | `out` before 2, into the hangar | played |
 | `won` | | `whole` before 12: the theme played through once, the horns first and everyone's answer, its last A is the title's first | played |
 
-Left to the player's step: a flying off can be over in some 2 s (Boost held on the strip) and a jump lasts 0.8 s, both shorter than their leads. So `out` of `launch` may take the place of `start` on any bar,
-and calm flight's air comes in under it at once.
+**The title, the hangar and the launch (Built).** Where the built thing differs from the above:
+
+- The launch plays at 0.82, which is 4.4 to 4.9 dB over calm flight.
+- Boost held on the strip: the flying off is over before the chase, so its lead goes straight to `out`.
+- Turned back from a launch, the hangar's music returns.
+- The title's piece plays once a page, and in the hangar too till it is over.
+- Row 25 is not built: the game never goes from the hangar back to the title, so the hangar's `out` is packed and not played.
+- A launch pack that is lost leaves the hangar's music going till you arrive. With no packs at all the band plays.
+- A pack that never answers is waited for 4 s, counted once from your arrival.
+- Landing at your base on a visit is joined by row 27.
+- The three packs are 7.78 MB. Unpacked they come to 37.8 MB in the usual course, 46.5 at the hottest.
 
 **The star map and the jump (Built).** You read the map inside the tunnel, so they are one place. `gather` begins on the next beat after the map opens and leads into the tune, 8 bars; its bed has the next 8, then the tune again, by turns.
 As you arrive, what played holds till its lead is there: `go` from the next beat into calm flight, or `up` from the next bar into a fight or a boss that waits. A fight that comes just after an arrival does not wait for `go` to end: it comes in at once.
@@ -231,9 +240,9 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 
 | # | From, to | Carried over | Lands on | Length | Ahead |
 |---|---|---|---|---|---|
-| 1 | Title, hangar | the horn's held C; the harp's eighths become the piano's | next bar | 6 beats, 4.5 s | nothing |
-| 2 | Hangar, launch | the pulse runs up, one beat, half, quarter, into the riff | next bar | 6 beats, 4.6 s | the button; the picture does not wait for the music |
-| 3 | Launch, calm | the horn's F; the riff's first beat of seven becomes the tick | next bar | 8 beats, 4.6 s | nobody near |
+| 1 | Title, hangar **(Built)** | the horn's held C; the harp's eighths become the piano's | next bar | 6 beats, 4.5 s | nothing |
+| 2 | Hangar, launch **(Built)** | the pulse runs up, one beat, half, quarter, into the riff | next bar | 6 beats, 4.6 s | the button; the picture does not wait for the music |
+| 3 | Launch, calm **(Built)** | the horn's F; the riff's first beat of seven becomes the tick | next bar | 8 beats, 4.6 s | nobody near |
 | 4 | Calm, fight | the tick comes nearer and is the fight's pulse; the riff creeps in shut | the bar; drums and brass 8 beats later | 4 beats, 2.3 s | enemies 2 to 5 s before they fire |
 | 5 | Calm, fight, no warning | the tick; bed falls under the first hit | next beat with a drum, layers on the next bar | up to one bar | nothing |
 | 6 | Fight, calm | the pulse thins to the tick, a cello holds D or F; drums go first, then brass, then run | next bar | 4 bars, 9.2 s | last enemy gone |
@@ -249,7 +258,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 16 | Boss, its next phase or last stand | everything; one layer more, its own sound closer | next bar; last stand next beat | a fill of a bar, or none | nothing |
 | 17 | Boss, fleet or siege won, calm | the last chord, its top note held; cellos under it become the bed | the chord on the next beat, calm after 2 bars | 4 bars | nothing |
 | 18 | Any fight, run over (you die) | **a high D kept over the blow is the piano's first note**; the last chord sinks under it in 0.8 to 1.5 s | the blow itself, no bar | 4 slow beats, 3.6 s | nothing: a violin D lies unpacked at all times |
-| 19 | Run over, hangar | the piano's tune goes on, 66 to 78; pulse and cellos come back | next bar of the tune | 6 beats, 4.9 s | nothing |
+| 19 | Run over, hangar **(Built)** | the piano's tune goes on, 66 to 78; pulse and cellos come back | next bar of the tune | 6 beats, 4.9 s | nothing |
 | 20 | Calm or hyperspace, Communion | the Bloom's tune, already in the calm piece's organ, or low D | next bar | 2 bars | the scene's start |
 | 21 | Fleet battle, Communion | the battle comes apart a player at a time; held notes bend | next bar | 3.5 s | the scene's start |
 | 22 | Communion, last fight | the theme's last D | the theme's last bar | 2 bars | nothing |
@@ -257,7 +266,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 24 | Run won or run over, title | the last held note becomes the far violins' | end of phrase, or the click's next bar | 6 beats | nothing |
 | 25 | Hangar, title | the piano's held note; cellos sink | next bar | 2 bars | nothing |
 | 26 | Hangar, base attacked; base held, hangar | the hangar's pulse is the defence's; on the way back it slows again | next bar | 1 bar; 4 bars back | the alarm |
-| 27 | Landing, hangar | the calm piece's bed under the piano's first notes | touching down | 2 bars | touch-down |
+| 27 | Landing, hangar **(Built)** | the calm piece's bed under the piano's first notes | touching down | 2 bars | touch-down |
 
 **Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. Under a recorded fight, what is called away is 12 dB down after half a bar (after 0.4 of one the title's own fall and the cut came together: 8.0 dB in half a second). The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
 
@@ -369,8 +378,8 @@ It is told the pack, the level, hurt, paused and over, and lays rows 4 to 6 of t
 - Unpacked are the pieces the next two bars can ask for, no more: the tune and the great run only as their bar nears, and nothing of the calm piece once it is out under a fight. A sound still heard is not unpacked a second time, and a piece that would begin after its layer is out is let go at once. The most is 39.4 MB in any usual course of a fight; two fights that overlap in a made-up course of wild orders held 44 for under a second (30 such courses, off line). Asked for again it starts on the next bar.
 - The breathers between waves are the fight's, at the level it falls to. It ends on its chord when it is won, at the open gate, or 6 s after its last enemy.
 - A boss, a fleet battle or any other scene of the band's: its drums come in at once, the recorded fight is out under them in 1.5 s. A fight that goes on afterwards comes in once the band's ending has 1.3 s left.
-- You fall: the recorded fight is out in 1.5 s under the band's lost ending (row 18, with the piano's note, is still to build).
-- A run left from its pause: all music sinks in 1.5 s and the sound sleeps then. The hangar's music under it is still to build.
+- You fall: the recorded fight is out in 1.5 s, under the high D and the piano (row 18).
+- A run left from its pause: the fight's music sinks in 1.5 s, and the hangar's comes in under it.
 
 ## 8. Bosses
 
