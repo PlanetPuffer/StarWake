@@ -29,6 +29,7 @@ whole. Each tool's own header says more.
   great pieces of the rogues' space, beside a wreck field: any that hangs or is inside one, crashes a minute, flights through a ring (see that file).
 - `node tests/tools/landmap.mjs <out.jpg> [--seeds 1,2,3] [--wide 300] [--half 2400]`: the new lava country's landings from above and aslant, by seed, with
   no browser, for a change to the land's shape (`src/gen/places/lava.js`).
+- `node tests/tools/nebulamap.mjs <out.jpg> [--seeds 1,2,3] [--planet]`: the nebula's layouts by seed (`src/gen/places/nebula.js`) from above and from the start, flat and with no browser.
 - `node tests/tools/landfit.mjs [--to 300] [--kinds today,rivers,...] [--convoys]`: whether missions fit that land, region by region: its sites, its targets, and
   the convoys that find a road, of the landings that draw one; about a minute; `--convoys`: only the seeds that draw one.
 - `SEEDS=1,2,3,4,5,9 HIGH=330 npm run shot -- lava-country --gpu --sheet`: the same landings in the game, from an arriving ship's seat.
