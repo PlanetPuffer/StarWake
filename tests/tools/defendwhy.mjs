@@ -2,7 +2,7 @@
 // attackers go for, what the station and the wing take of their fire, and who shoots them down.
 //   node tests/tools/defendwhy.mjs [--shares 0,0.25,0.5] [--wings 0,2] [--from 1] [--to 24] [--set '{"defend.js":{"TURRET_DAMAGE":4}}']
 import { spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pilot } from '../curvekit.js';
 import { flyDefend } from '../escortkit.js';
@@ -15,8 +15,9 @@ import { tuned } from './tuned.mjs';
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 if (args.includes('--set')) {
-  const at = tuned(JSON.parse(opt('set'))), i = args.indexOf('--set');
-  console.log(opt('set'));
+  const at = tuned(JSON.parse(opt('set'))), i = args.indexOf('--set'), file = join(at, 'src/sim/objectives.js');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('weight: 0.93', `weight: ${opt('weight', 0.93)}`));
+  console.log(opt('set'), 'weight', opt('weight', 0.93));
   const { status } = spawnSync(process.execPath, [join(at, 'tests/tools/defendwhy.mjs'), ...args.toSpliced(i, 2)], { stdio: 'inherit' });
   rmSync(at, { recursive: true, force: true });
   process.exit(status ?? 1);
