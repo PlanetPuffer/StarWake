@@ -40,7 +40,7 @@ void main() {
   vec3 movedAt = position, movedNormal = normal; vec4 lies = laid; vec2 run = flow; float shade = lit;
 #ifdef BUD
   // Part of the way from how it is grown to how it is next, its tips splayed; its grain is laid on it as it is shut.
-  movedAt = mix(position, nextPosition, uBud.x); movedNormal = normalize(mix(normal, nextNormal, uBud.x)); vAt = shut;
+  movedAt = mix(position, nextPosition, uBud.x); movedNormal = normalize(mix(normal, nextNormal, uBud.x) + 1e-6); vAt = shut;
   lies = mix(laid, nextLaid, uBud.x); run = mix(flow, nextFlow, uBud.x); shade = mix(lit, nextLit, uBud.x);
   movedAt.xy *= 1.0 + uBud.y * run.x;
   if (k == ${SLOTS.indexOf(BONE)}) vPaint = mix(uPaint[${SLOTS.indexOf(PLUM)}], vPaint, smoothstep(0.9, 1.1, run.x / ${BUD_FOOT}));
