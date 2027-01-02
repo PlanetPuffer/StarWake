@@ -52,6 +52,8 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
   both push; walkers lead armies from sector 5; a pilot of no side is hired for it (`ground-war` rows 1 to 10 and 22;
   #690, #697, #700, #717).
 - **Also since 29 December:** the Swarm's smaller cannon and a longer Storm Fort (#706).
+- **The two navies' destroyers:** in sectors from 5, fleet battles and attacks over Cairn, with guide pages, sounds and
+  radio lines (#748, #760, #764, #767, #770, #772).
 
 ## Behind a debug key
 
@@ -60,7 +62,7 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 
 | What | Key | Spec, state |
 |---|---|---|
-| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; the boss of rogue space, always (`barge-boss`, built in PR #730, in review; before it #707, #711 to #713, #715) |
+| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; the boss of rogue space, always (`barge-boss`, built in PR #730; before it #707, #711 to #713, #715) |
 | The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); its route card is `rogue-card`, below |
 | The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
 | Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
@@ -68,26 +70,16 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 | The last boss, the Gate, and the duel (both met in chapter 5's last sector) | Tab+Right; Tab+PgDn | `starwake-boss` |
 | The Starwake to fly | Tab+W; Shift+W in the dock | `starwake-story` |
 
-## Building now (30 Dec)
+## Building now
 
-Check `gh pr list` and the branches first: these move fast.
-
-| Branch / PR | What | State |
-|---|---|---|
-| `crescent-pods` | the Crescent with eight pods in its seats, the Bloom's assault and siege in space, behind a debug key (`bloom-attack` PR 4); then the same on the ground alone, the ship in the sky | built in PR #731 |
-| `bloom-both` | the Bloom's assault and siege above and below at once, behind a debug key (`bloom-attack` PR 5) | built in PR #733 |
-| `rogue-card`, #728 | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; being tested on its way in |
-| `destroyers-sectors` | the two navies' destroyers in play: a navy's ordinary sectors from 5, fleet battles on both sides, a navy's attack over your base from 7 (`destroyers` design, builds 1 to 5). Build 6, their guide pages, sounds and comms, is on `destroyer-pages` | built, in review |
-| `settings-page`, #750 | the settings page: sound, graphics and controls in three tabs, and its corner button (`settings-page` design) | built in PR #750 |
+Check `gh pr list` and the branches: these move too fast to list here.
 
 ## Next
 
 The owner's approved queue; specs are in `docs/superpowers/specs/`.
 
-1. **The Bloom's attack on Cairn**, `2026-12-29-bloom-attack-design.md` §12 (not on main yet: branches `bloom-army`,
-   `bloom-pods`; drawings in `docs/mockups/bloom-army/` there): raids (`bloom-raids`), the Crescent with pods, above and
-   below, then the Bloom comes (film to the owner first); then the bulwark, the digger and the sky guard, one PR each; then
-   its army on a front line.
+1. **The Bloom's attack on Cairn** (`bloom-attack` design): built, its flyers, raids, the Crescent's pods, above and below,
+   coming in a run (#722 to #743), the bulwark, digger and sky guard (#737, #745, #753). Left: its army on a front line.
 2. **The rogues**, `2026-12-29-rogue-sector-design.md` §8: the route card (PR 4, `rogue-card`, built), the barge as that sector's boss (PR 5, `barge-boss`, built in PR #730,
    `2026-12-29-prison-barge-design.md`).
 3. **The Garage's vehicles fight**, on sale (`ground-war` row 19, built: `garage-fights`); left: its film.
