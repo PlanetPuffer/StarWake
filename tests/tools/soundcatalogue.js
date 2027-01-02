@@ -26,7 +26,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'wakenBy', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music', 'fightLevel'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'wakenBy', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'also', 'sounding', 'music', 'fightLevel'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -398,7 +398,6 @@ export function catalogue() {
     twice('Warnings', 'An Arsenal’s doors jamming', 'Nearly broken, its doors jam open', 'doorsJam'),
     twice('Blasts and kills', 'A full frame blowing', 'You blow a frame with missiles still in it', 'frameBlows', true),
     twice('Blasts and kills', 'An empty frame blowing', 'You blow a frame that has fired', 'frameBlows', false),
-    twice('Blasts and kills', 'An Arsenal’s back breaking', 'An Arsenal is destroyed', 'arsenalEnds'),
     twice('Warnings', 'A Storm Fort laying gas', 'Its gas follows you, and lightning follows the gas', 'gasLaid', 1.5),
     twice('Enemy fire', 'A Storm Fort’s bolt striking', 'Lightning runs down the gas', 'boltStrikes', false),
     entry('Warnings', 'A Storm Fort’s chain lightning', 'Its gas feels its way from you to whoever is near, then lightning runs all of it', 3.7, [[0, 'gasFeels', 2.55], [2.55, 'chainRuns']]),
@@ -547,7 +546,7 @@ export function catalogue() {
     twice('Capital ships', 'A broadside', 'A capital ship fires its broadside', 'broadside'),
     twice('Capital ships', 'Broadside shells landing', 'Its shells strike a hull', 'broadsideHit'),
     twice('Capital ships', 'A section breaking off', 'A capital ship loses a section or its core is exposed', 'section'),
-    twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
+    twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'shipDies', 5, 'steel'),
     entry('Capital ships', 'Your base’s tower falling', 'Cairn is lost: it cracks, then comes down burst by burst', 4, [[0, 'section'], [0, 'lost'], ...Array.from({ length: 14 }, (_, i) => [0.2 + i * 0.22, 'explosion', 2 + (i % 3)])]),
     twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'groan', CAPITAL_ARRIVAL),

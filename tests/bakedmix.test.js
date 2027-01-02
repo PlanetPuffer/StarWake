@@ -5,11 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIGHT } from '../docs/mockups/soundweight/items.js';
 import { differ, frames, measure, over, thirds } from '../docs/mockups/soundweight/measure.js';
-import { blank, loudest, RATE } from '../src/audio/baked/dsp.js';
+import { blank, filter, loudest, RATE } from '../src/audio/baked/dsp.js';
+import { bake } from '../src/audio/baked/bake.js';
+import { ratchet } from '../src/audio/baked/rates.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
-import { baked, clearOf, DRAWS, fight, overDraws, plain, reaches, THICK, WARNINGS } from './warnfight.js';
+import { GREAT } from '../src/sim/roguecruiserguns.js';
+import { DEATHS, baked, beside, clearOf, DRAWS, fight, overDraws, plain, played, reaches, THICK, WARNINGS } from './warnfight.js';
 
 const { max, min } = Math;
 const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
@@ -36,6 +39,23 @@ test('the fight of these measures holds no more at once than the game does', () 
   assert.notEqual(burst(cap, 0.5), burst(cap - 1, 0.5));
 });
 for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => clears(clearOf(WARNINGS[name], where), least[i]));
+
+/** How far what may cost you your ship stands over a great ship's death, dB, [as she splits, as she strains]: with none the missile is at 22 there and a lock's start at 15.7. */
+const OVER_DEATH = { 'a missile': [18, 20.2], "an enemy's lock begun": [11, 11] };
+for (const [name, least] of Object.entries(OVER_DEATH)) for (const [i, where] of Object.keys(DEATHS).entries()) test(`${name}: clear of a great ship of ${where}`, () => clears(clearOf(WARNINGS[name], where), least[i % 2]));
+
+const CLICK = 12, CLICK_LONG = 0.05; // dB, and s of each
+test("every click that tells a rogue cruiser's shot stands clear of the strain under it, the last three the clearest", () => {
+  const long = GREAT.follow + GREAT.hold, level = bakedLevel('rogueGreat', long), { takes, tail: [tail] } = bake('greatCharge');
+  const own = (x) => filter(filter(x, 'high', 380, 0.7), 'low', 800, 0.7), power = (x, at) => x.slice(at * RATE, (at + CLICK_LONG) * RATE).reduce((n, v) => n + v * v, 0), mean = (x) => x.reduce((n, v) => n + v, 0) / x.length;
+  const clicks = own(beside('rogueGreat', [long]));
+  for (const take of takes) {
+    const strain = own(take.map((v, i) => level * (v + 0.5 * tail[i >> 1]))), over = ratchet(GREAT.follow).map((at) => 10 * Math.log10(power(clicks, at) / power(strain, at))); // the tail as a warning hushes it
+    const said = over.map((v) => v.toFixed(1)).join(' ');
+    assert.ok(min(...over) >= CLICK, said);
+    assert.ok(mean(over.slice(-3)) > mean(over.slice(0, -3)) + 3 && min(...over.slice(-3)) >= CLICK + 6, said);
+  }
+});
 
 const REACH = 0.2; // of the whole power: the bands of bake.js lean into each other, and the warnings' dip takes some of the high
 const padded = (x) => { const y = blank(x.length / RATE + 0.1); y.set(x); return [y, y]; };
@@ -67,6 +87,17 @@ const HITS_APART = 6.5; // dB: the approved samples' nearest two, a heavy hit an
 test('a hit on a shield, a light and a heavy hull, on your own hull, and a near miss are told apart', () => {
   const [[nearest, a, b]] = apart(['shield', 'hullLight', 'hullHeavy', 'youHull', 'passing']);
   assert.ok(nearest >= HITS_APART, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
+});
+
+/** The great guns, each as it is asked for, and what a death may be over the loudest of them, dB: over that it hides the fight it is in. */
+const GREAT_GUNS = { greatGun: [], destroyerCrack: [], destroyerThump: [], rogueGreatFires: [], 'broadside.navy': ['compact'], 'broadside.bloom': ['bloom'], 'gateFire.deep': [1.2, 0] }, OVER_GUNS = 2;
+test("a cruiser's or a destroyer's death is never much louder than the loudest great gun, and quieter than a great ship's", () => {
+  const guns = max(...Object.entries(GREAT_GUNS).map(([user, args]) => played(user, ...args)));
+  for (const kind of ['steel', 'living', 'scrap']) {
+    const [great, lesser] = [kind, `${kind}.lesser`].map((of) => played(`shipDies.${of}`, 5, of) - guns), said = `${kind}: ${lesser.toFixed(1)} dB over, a great ship's ${great.toFixed(1)}`;
+    assert.ok(lesser <= OVER_GUNS, said);
+    assert.ok(lesser < great - 2 && lesser > great - 4, said);
+  }
 });
 
 const AS_LOUD = 1.2; // dB, from the one furthest over to the one furthest under

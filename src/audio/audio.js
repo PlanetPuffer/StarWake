@@ -55,6 +55,7 @@ const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the mus
 /** The places out of flight: of a run that is over, and of the screens between runs. */
 const RESTING = new Set(['over', 'title', 'hangar']);
 /** What is told to the held sounds and the music, rather than made once. */
+const IN_STEP = new Set(['shipDies', 'rogueGreat']); // long ones played in step with what is seen: as the game goes on after a pause, so do they, baked
 const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic', 'sayWaiting'];
 
 /**
@@ -107,7 +108,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   /** Built if it should be, and awake or asleep as things now stand. */
   function settle() {
     if (inPlay || menu) start();
-    const gains = gainsOf(audio.volume);
+    const gains = gainsOf(audio.volume), plays = inPlay && !paged && !hidden;
+    if (!plays) sound?.hold();
     const heard = paged ? null : inPlay ? 'play' : paused && gains.music > 0 && music ? 'pause' : menu;
     const wakes = Boolean(sound && heard && !hidden), leaves = awake !== null && !wakes;
     if (!leaves) sound?.hear(gains, heard, wakes && awake === null); // what was heard falls asleep as it was
@@ -117,6 +119,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       sound.wake(gains.music > 0 && heard !== 'dock');
     } else sound?.sleep(leaves, awake === 'pause' && !hidden && !paged && gains.music > 0);
     awake = wakes ? heard : null;
+    if (plays) sound?.goOn();
   }
   /** The examples' sound, awake while one is heard. */
   function settleExample(atOnce = false) {
@@ -179,6 +182,13 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       near = recipesOf(names);
       sound?.expect(near);
     },
+    /** What has come into it that it was not made with, kept beside that. */
+    also(names) {
+      const more = recipesOf(names).filter((recipe) => !near.includes(recipe));
+      if (more.length === 0) return;
+      near = [...near, ...more];
+      sound?.expect(near);
+    },
     /** From the first click or key in `page` that a browser lets sound start from, which not every key is (Escape): what the screen that is up plays is heard. */
     wakenBy(page) {
       const kinds = ['pointerdown', 'keydown'];
@@ -196,6 +206,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     /** The run is over, its summary up: what the music ends on is heard out, under the sounds of what the run gained. */
     finish() {
       sound?.forgetWaiting();
+      sound?.forgetHeld();
       if (endingLeft() === 0) return setPlaying(false);
       inPlay = paused = false;
       menu = 'ending';
@@ -306,6 +317,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
   audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
+  /** Whether anything `of` that id (`cut`) is still heard. */
+  audio.sounding = (of) => sound?.sounding(of) ?? false;
   /** What music plays now, in words (`heard` below): for the tests and the tools. */
   audio.music = () => (paged ? example : sound)?.heard() ?? '';
   /** The level the recorded fight music plays at, 0 to 4; -1 as it leads in, null with no fight: for the tests and the tools. */
@@ -719,6 +732,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
   const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
+  let going = [], held = []; // of `IN_STEP`: what plays now, `{ asked, since, ends }`, and what waits for the game to go on, `{ asked, begun }`
   const last = {}, own = {}; // when each sound last began, and when yours did
   const waiting = createWaiting(play);
   /** Sound `name`, `recipe` its entry in sounds.js, with its own arguments and then its place; `gap` seconds at least after the last. */
@@ -730,14 +744,30 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
     const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
     const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
-    const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
-    if (!out) return;
+    const kept = IN_STEP.has(name) && Boolean(place?.of); // kept past this call, so copied: a hearing fills its one place anew each time
+    if (!begin({ name, recipe, a, b, place: kept ? { ...place } : place ?? {}, bus, user, voice: voice && kept ? voices.one(voice) : voice, rate, level, long, duck, kept }, t)) return;
     last[name] = t;
     if (!place?.theirs) own[user ?? name] = t;
     if (name === 'missileWarn') waiting.warned(t + long);
-    if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null, duck.at);
-    if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
-    else recipe.play(kit, t, out, a, b);
+  }
+  /** What `play` made of a sound heard from `t`, or, `begun` seconds of it heard before the game stood still, the rest of it: whether there was room for it. */
+  function begin(asked, t, begun = 0) {
+    const { name, recipe, a, b, place, bus, user, voice, rate, level, long, duck } = asked, rings = (voice ? Math.max(voices.long(voice, rate, a), recipe.over ? long : 0) : long) - begun;
+    const out = mix.open(bus, t, Math.max(0, long - begun), { rings, near: place.near, side: place.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place.of ?? null });
+    if (!out) return false;
+    if (asked.kept) going = [...going.filter((g) => g.ends > t), { asked, since: t - begun, ends: t + rings }];
+    if (duck) {
+      const gone = Math.max(0, begun - duck.wait); // of its hold
+      if (gone < duck.hold) mix.duck(duck.kind, t + duck.wait - begun + gone, duck.hold - gone, place.of ?? null, duck.at);
+    }
+    if (!voice) { recipe.play(kit, t, out, a, b); return true; }
+    voices.play(voice, t, rate, a, out, bus, level, place, begun);
+    if (!recipe.over) return true;
+    const beside = ctx.createGain(); // as loud as in the plain one
+    beside.gain.value = levelOf(name, a, b) / bakedLevel(user, a, b);
+    beside.connect(out);
+    recipe.over(kit, t - begun, beside, a, b, begun);
+    return true;
   }
   return {
     /** What is heard (mix.js `hear`): `atOnce`, waking, if it slept and was not still on its way there. */
@@ -757,6 +787,24 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
+    sounding: (of) => mix.sounding(of, ctx.currentTime) || held.some(({ asked }) => asked.place.of === of),
+    /** The game stands still: what plays in step with it ends here, and a baked one waits. */
+    hold() {
+      const t = ctx.currentTime, were = going.filter((g) => g.ends > t);
+      going = [];
+      for (const { asked, since } of were) {
+        mix.cut(asked.place.of, t);
+        if (asked.voice) held.push({ asked, begun: t - since });
+      }
+    },
+    /** And goes on: so does what waited, from where it was. */
+    goOn() {
+      const were = held;
+      held = [];
+      for (const { asked, begun } of were) begin(asked, ctx.currentTime, begun);
+    },
+    /** The run is over: none of it goes on. */
+    forgetHeld() { going = []; held = []; },
     /** All of it down to nothing, the room's echo too, without a click. */
     fade(over) {
       this.still();
@@ -806,7 +854,11 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       if (!recipe.message || !waiting.keep(ctx.currentTime, name, recipe, a, b, c, gap)) play(name, recipe, a, b, c, gap);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */
-    cut: (id) => mix.cut(id, ctx.currentTime),
+    cut(id, fade) {
+      going = going.filter(({ asked }) => asked.place.of !== id);
+      held = held.filter(({ asked }) => asked.place.of !== id);
+      mix.cut(id, ctx.currentTime, fade);
+    },
     /** Your engine, `speed` 0 (it idles) to 1; `open`, how much of it reaches you, 0 in the tunnel of your jump. */
     setEngine(speed, boosting, open = 1) {
       const b = boosting ? 1 : 0;

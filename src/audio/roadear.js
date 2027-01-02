@@ -18,7 +18,7 @@ export function createRoadEar(audio, heard) {
   }, FIRES = {
     organ: (_, at) => audio.soundLeaves(true, at),
     maelstrom: (_, at) => audio.beamsHum(at),
-    dreadnought: (ev, at) => { if (ev.k === 0) audio.broadside(at); }, // (all its guns in one)
+    dreadnought: (ev, at) => { if (ev.k === 0) audio.broadside('hegemony', at); }, // (all its guns in one)
   };
   function chased({ time, starwake: { road: { again } } }) {
     if (again.mode !== 'hunts' && !(again.mode === 'commits' && again.t < AGAIN.commits)) { beat = 0; return; }

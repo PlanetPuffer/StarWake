@@ -226,10 +226,10 @@ export function createMix(ctx, destination) {
     return true;
   };
   /** `sound`, one of `sounds` (a bus's `playing` or `ringing`), faded out from `t`. */
-  const end = (sounds, sound, t) => {
+  const end = (sounds, sound, t, fade = TURN * 5) => { // over `fade` seconds
     sounds.splice(sounds.indexOf(sound), 1);
-    sound.out.gain.setTargetAtTime(0, t, TURN);
-    over.push({ end: t, out: sound.out });
+    sound.out.gain.setTargetAtTime(0, t, fade / 5);
+    over.push({ end: t + Math.max(0, fade - TURN * 5), out: sound.out });
   };
   /** What the `downs` of a bus bring it to between them: to the lowest share there is, as fast as the quickest that asks for it (`down`), and `by` the one whose cut it has: whose `asked` is the widest, then the deepest, then the last begun, so that every bus makes room for the same warning. */
   const deepest = (downs) => {
@@ -299,17 +299,17 @@ export function createMix(ctx, destination) {
     /** And up again. */
     rise(t) { trim.gain.setTargetAtTime(TRIM, t, TURN); },
     /** Where the tail of a sound on bus `name` plays, or null out of hearing. It takes no place on its bus. A `gun`'s has one for its whole burst. */
-    tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null }) {
+    tail(name, t, dur, { near = 1, side = 0, level = 1, gun = null, of = null }) {
       if (!hears(name, near)) return null;
       for (const tail of tails.filter((other) => other.end <= t)) over.push(tail);
       tails = tails.filter((other) => other.end > t);
       const before = gun && tails.find((other) => other.gun === gun);
       if (before) drawBack(before, t);
-      if (tails.length >= TAILS.most) drawBack(tails[0], t);
+      if (tails.length >= TAILS.most) drawBack(tails.find((other) => !other.of) ?? tails[0], t); // what is somebody's own goes last
       const g = ctx.createGain(), here = near >= 0.98 && Math.abs(side) < 0.05, full = level * (here ? 1 : EVEN), hushed = t < quietTill;
       g.gain.value = full * (hushed ? TAILS.hushed : 1);
       g.connect(here ? buses[name].input : placeOf(buses[name], near, side));
-      tails.push({ end: t + dur, out: g, gun, level: full, hushed });
+      tails.push({ end: t + dur, out: g, gun, of, level: full, hushed });
       return g;
     },
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), heard for `rings` in all, or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
@@ -329,10 +329,13 @@ export function createMix(ctx, destination) {
     muffle(name, on, t) { behind(buses[name], on, t, { shut: BEHIND, level: 1, down: 0.8, up: 0.05 }); },
     /** All the music goes on dark and quiet, the game paused, or, not `on`, as it was. */
     dim(on, t) { for (const name of KINDS.music.buses) behind(buses[name], on, t, DIM); },
-    /** What plays `of` one that is gone, by its id, ends at `t`. */
-    cut(of, t) {
+    /** Whether anything `of` that id still plays at `t`. */
+    sounding: (of, t) => Object.values(buses).some(({ playing, ringing }) => [...playing, ...ringing].some((s) => s.of === of && s.rings > t)),
+    /** What plays `of` one that is gone, by its id, ends at `t`, its tail too; over `fade` seconds, or at once. */
+    cut(of, t, fade) {
+      for (const tail of tails.filter((other) => other.of !== null && other.of === of)) end(tails, tail, t, fade);
       for (const bus of Object.values(buses)) {
-        for (const sounds of [bus.playing, bus.ringing]) for (const sound of sounds.filter((s) => s.of === of)) end(sounds, sound, t);
+        for (const sounds of [bus.playing, bus.ringing]) for (const sound of sounds.filter((s) => s.of === of)) end(sounds, sound, t, fade);
         if (!bus.downs.some((d) => d.of === of)) continue; // and what gave way to it comes back
         const at = deepest(bus.downs.filter((d) => d.from < t && t <= d.until));
         bus.downs = bus.downs.filter((d) => d.of !== of);

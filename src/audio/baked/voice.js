@@ -6,6 +6,7 @@ const PAUSE = 0.3;      // s without it before a sound changes from the plain on
 const SPREAD = 0.025;   // how far one shot's pitch strays from the next's
 const TAIL_FAR = 0.6, TAIL_SIDE = 0.5; // the power of its nearness a tail is as loud as, and how far to the side it sits beside its blow
 
+const RISE = 0.004;     // s one begun partway takes to be there, at the least
 const LET_GO = 0.03;    // s a take that is not played out takes to fade
 const DRIFT = 0.15;     // how far a run's shots stray from even time, a share of its gap
 
@@ -14,20 +15,23 @@ const many = (run, x = 0) => (!run ? 1 : Array.isArray(run.n) ? Math.round(run.n
 
 export function createVoices(ctx, mix, shelf, rnd = Math.random) {
   const turn = {}, over = new Set();
-  /** `b` through a gain of `level` into `out` from `t`, let go after `hold`. */
-  const start = (b, t, rate, level, out, hold) => {
+  /** `b` through a gain of `level` into `out` from `t`, let go after `hold`; from `skip` seconds into it, risen to over `rise`. */
+  const start = (b, t, rate, level, out, { hold, skip = 0, rise = 0 } = {}) => {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = b;
     s.playbackRate.value = rate;
     g.gain.value = level;
+    if (skip > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + rise); }
     s.connect(g).connect(out);
-    s.start(t);
+    if (skip > 0) s.start(t, skip);
+    else s.start(t);
     if (!hold) return;
     g.gain.setTargetAtTime(0, t + hold, LET_GO);
     s.stop(t + hold + LET_GO * 6);
   };
   /** One of `takes`, never the one before it. */
   const pick = (recipe, takes) => {
+    if (takes.length === 1) return takes[0];
     let k = Math.floor(rnd() * takes.length);
     if (k === turn[recipe]) k = (k + 1) % takes.length;
     turn[recipe] = k;
@@ -44,16 +48,21 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
       return { ...user, ...baked };
     },
     /** How fast `voice` runs for a weapon of level `x`, 0 (1) to 1 (5). */
-    rate: ({ rate, sink }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (1 + (rnd() * 2 - 1) * SPREAD),
+    rate: ({ rate, sink, exact }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (exact ? 1 : 1 + (rnd() * 2 - 1) * SPREAD),
     /** Seconds of its blow, without the tail. */
-    long: ({ run, takes }, rate, x) => (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
-    play({ recipe, run, takes, tail, rapid }, t, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {
+    long: ({ run, takes, after }, rate, x) => (after === undefined ? 0 : x - after / rate) + (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
+    /** `voice` with one of its takes alone: to be taken up again (`begun` of `play`) as the same. */
+    one: (voice) => ({ ...voice, takes: [pick(voice.recipe, voice.takes)] }),
+    /** `begun`: how many seconds of it have been heard already. */
+    play({ recipe, run, takes, tail, rapid, after }, now, rate, x, out, bus, level, { near = 1, side = 0, of = null } = {}, begun = 0) {
+      const early = (after === undefined ? 0 : x - after / rate) - begun, t = now + Math.max(0, early); // where its blow falls `x` from now…
+      const from = { skip: Math.max(0, -early) * rate, rise: begun > 0 ? RISE : Math.min(0.2, Math.max(RISE, x * 0.1)) }; // …and, of one with more before it than there is time for, the last of that
       for (let i = 0; i < many(run, x); i++) {
         const stray = i === 0 ? 0 : (rnd() - 0.5) * 2 * DRIFT * run.gap;
-        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, run?.hold);
+        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, { hold: run?.hold, ...from });
       }
-      const end = mix.tail(bus, t, tail.duration / rate, { near, side: side * TAIL_SIDE, level: level * near ** TAIL_FAR, gun: rapid ? `${recipe} ${Math.sign(side)}` : null });
-      if (end) start(tail, t, rate, 1, end);
+      const end = mix.tail(bus, t, tail.duration / rate, { near, side: side * TAIL_SIDE, level: level * near ** TAIL_FAR, gun: rapid ? `${recipe} ${Math.sign(side)}` : null, of });
+      if (end) start(tail, t, rate, 1, end, from);
     },
   };
 }

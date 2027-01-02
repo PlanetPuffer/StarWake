@@ -10,7 +10,7 @@ import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak
 import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
-import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { CRUISER_OF, CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { capture, growthPlan, overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
 import { HUSK_OVER, HUSK_SHARE, HUSK_SIZE, WAKE_CAP, WAKE_HULL, WAKE_SCORE, WAKE_TIME, wakeAs, wakesIn } from './wake.js';
@@ -1249,6 +1249,7 @@ export function* simSteps({
   const winged = wingOf(mix) > 0;
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
+  const raidSide = raidDesign && (territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side);
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see addRival), kept after they fall
   const mateShips = new Map(); // a squadron mate's ship's id: their wingman (see seatMate), kept after they fall
   const squads = []; // the rival flights of two or more, each with its one mind (see rivalsquad.js)
@@ -1551,6 +1552,15 @@ export function* simSteps({
     destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [...new Set(planned.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side))], // whose destroyers its fleet battle, its waves or the attack over your base bring, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
+    /** The sides of the great ships that can be lost here, each `{ side, lesser }`: its raid's capital ship, a battle's two, else its boss, and any of them here; and, `lesser`, its cruisers and destroyers, due or here (a satellite is neither); read only. */
+    get lossesDue() {
+      const great = raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : [];
+      great.push(...[...this.capitals.filter((c) => c.parts), this.boss].filter((s) => s?.alive).map(({ side }) => side)); // (a capital with no parts has no finisher: she is never lost)
+      const led = [cruiserDue, this.baseFight?.cruiserDue].filter(Boolean).map((design) => CRUISER_PLANS[design]?.side ?? 'bloom'); // (the Crescent has a plan of its own)
+      const fleets = battleRival ? [ship.side, battleRival].filter((side) => CRUISER_OF[side]) : [];
+      const here = [...[...this.cruisers, this.crescent].filter((c) => c && !c.sat && !c.apart), ...this.enemies.filter((e) => isDestroyer(e.role))].map(({ side }) => side);
+      return [...great.map((side) => ({ side, lesser: false })), ...[...this.destroyersDue, ...led, ...fleets, ...(this.rogueCruiserDue ? ['rogue'] : []), ...here].map((side) => ({ side, lesser: true }))];
+    },
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too
@@ -6370,7 +6380,8 @@ export function* simSteps({
     const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
     const wreck = !hauls && bodily(ship) && !ship.stand && ship.role !== 'airfield' ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
+    const ends = ship === sim.boss && !wreck?.fall && ship.role !== 'greatgate'; // a boss gone at once, never falling apart after (a Swarm's last body, an Ironmaw)
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...((wreck?.fall || ends) && { side: ship.side }), ...(ends && { ends }), ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
     if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
@@ -6748,7 +6759,7 @@ export function* simSteps({
   function stepWrecks(dt) {
     for (let i = falling.length - 1; i >= 0; i--) {
       const { ship, fall } = falling[i];
-      const blast = (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role });
+      const blast = (pos, size, splits) => emit({ type: 'explode', pos, size, id: -1, role: ship.role, ...(splits && { splits }) }); // splits: it breaks up in this one
       if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
       if (stepFall(ship, fall, sim.time, blast)) continue;
       falling.splice(i, 1);
@@ -6903,7 +6914,7 @@ const at = new Vector3(), turn = new Quaternion();
     });
     if (!boss.plan.breaks && boss.role !== 'greatgate') for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern; a warship's go off as it falls, and the Gate's as it opens
       const at = new Vector3(0, 0, z * boss.radius);
-      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
+      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role, splits: true });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
     if (boss.role === 'greatgate') sim.gateWreck = breakOpen(boss, gateIo);
@@ -6933,7 +6944,7 @@ const at = new Vector3(), turn = new Quaternion();
   function ironmawEnds(boss) {
     const from = gunPoint(boss, 0, new Vector3()), way = from.clone().sub(player.flight.position).normalize().addScaledVector(upOf(boss.flight.quaternion, _up), 0.8).normalize();
     emit({ type: 'beam', from, to: from.clone().addScaledVector(way, RAIL.reach), owner: 'enemy', heavy: true });
-    emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role });
+    emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role, splits: true });
   }
 
   /** What burns `ship` or presses on it this step, from the way `from`: it lands nowhere, a little at a time. */
@@ -12609,7 +12620,7 @@ const at = new Vector3(), turn = new Quaternion();
       return;
     }
     if (raidDesign && sim.phase === 'arrive') { // a capital raid jumps in as the sector opens, flown by the side holding it
-      if (openRaid(raidDesign, territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side)) sim.phase = 'raid';
+      if (openRaid(raidDesign, raidSide)) sim.phase = 'raid';
       return;
     }
     if (battleRival && sim.phase === 'arrive') { // a fleet battle opens as the sector does

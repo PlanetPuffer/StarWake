@@ -1,6 +1,7 @@
 // The voices of the guns on the rogues' cruiser: entries of sounds.js. They are stolen, so each is kin to its first
 // owner's, lower and rougher, as bolted on by rogues. When each is heard is sheathear.js's.
 import { GREAT, SHOCK } from '../sim/roguecruiserguns.js';
+import { ratchet } from './baked/rates.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { growl, swallow } from './fight.js';
 import { STORM_SOUNDS } from './storm.js';
@@ -30,6 +31,22 @@ function stolen(k) {
 /** A warning, `seconds` of it, ending as the attack strikes. */
 const warning = (play) => ({ bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: (k, t, out, seconds) => play(stolen(k), t, out, seconds) });
 
+/** What tells a great gun's time, over its charge, plain or baked: a ratchet that quickens as it lays itself, the lock home, and a ring till it fires. `begun`: how much of it has been heard already. */
+const counts = (k, t, out, seconds, begun = 0) => {
+  const laid = seconds - GREAT.hold;
+  ratchet(laid).forEach((at, i) => { // each harder than the last: the weight on it grows
+    if (at < begun) return;
+    k.burst(t + at, 0.07, 0.2 * 1.08 ** i, 'bandpass', 900, 500, out, { q: 5 });
+    k.tone('square', 74, 66, t + at, 0.09, 0.09, out);
+  });
+  if (laid >= begun) {
+    k.tone('thump', 130, 52, t + laid, 0.2, 0.4, out);
+    k.clang(330, t + laid, 0.4, 0.09, out);
+  }
+  const rings = Math.max(laid, begun), long = seconds - rings - 0.05;
+  if (long > 0) for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + rings, long, v, out, { a: Math.min(0.12, long / 2), rel: 0.05 });
+};
+
 export const ROGUE_GUN_SOUNDS = Object.freeze({
   /** The lamps' light following you: the Vigil's climbing growl and its quickening pips. */
   rogueLamps: warning((k, t, out, seconds) => growl(k, t, out, seconds)),
@@ -42,18 +59,11 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     [0, 0.34, 0.6, 0.79].forEach((at, i) => swallow(k, t + seconds * at, out, 170 * 1.3 ** i, seconds * (1 - at) * 0.6));
   }),
   /** The great gun laying itself: a heavy ratchet slowing as the barrel comes on, its lock dropping home, and then, laid, a hard high ring that holds till it fires. */
-  rogueGreat: warning((k, t, out, seconds) => {
+  rogueGreat: { ...warning((k, t, out, seconds) => {
     const laid = seconds - GREAT.hold;
-    for (let i = 0; i < 10; i++) {
-      const at = t + laid * (i / 10) ** 1.5;
-      k.burst(at, 0.07, 0.2, 'bandpass', 900, 500, out, { q: 5 });
-      k.tone('square', 74, 66, at, 0.09, 0.09, out);
-    }
     k.buzz('sawtooth', 49, 82, 2.01, 1.4, t, laid, 0.09, out, { a: 0.2, slide: laid });
-    k.tone('thump', 130, 52, t + laid, 0.2, 0.4, out);
-    k.clang(330, t + laid, 0.4, 0.09, out);
-    for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + laid, seconds - laid - 0.05, v, out, { a: 0.12, rel: 0.05 });
-  }),
+    counts(k, t, out, seconds);
+  }), over: (k, t, out, seconds, _, begun) => counts(stolen(k), t, out, seconds, begun) },
   /** Four lanes laid: four iron bolts thrown, in two quick pairs, and then both breeches groaning low till the first shell. */
   rogueVolley: warning((k, t, out, seconds) => {
     [0, 0.07, 0.3, 0.37].forEach((share, i) => {

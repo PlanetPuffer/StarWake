@@ -5,6 +5,7 @@
 import { blank, boil, cable, dies, drive, even, falls, filter, flyby, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times, tube } from './dsp.js';
 import { bolt, crack, debris, dense, fire, groan, motor, puff } from './layers.js';
 import { MESSAGES } from './messages.js';
+import { ratchet } from './rates.js';
 
 const { exp, max, min, PI, sin } = Math;
 
@@ -39,6 +40,55 @@ const blades = (r, at = 88) => {
   const ground = groan(r, 0.4, (t) => 70 - 90 * t, plate(r, f * 2.1, { top: 1600, t60: 0.12, most: 30 }), dies(0.3, 0.02));
   return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
 };
+
+/** s: how long a rogue cruiser's great gun takes to lay itself (sim: `GREAT`), and how long your satellite's gun does. */
+export const LAID = 2.8, SAT = 0.62;
+const LOCK = 1.9; // s into it: its aim is laid (sim: `GREAT.follow`)
+const CLICKS = ratchet(LOCK).map((at, i) => ({ at, to: 0.34 * (1 - i / 9.2) ** 1.4 })), CATCH = { before: 0.03, for: 0.075, back: 0.04 };
+/** The strain lets go as each click takes the weight, further each time, down `to` a share of itself, and comes on again behind it: what is heard there is the click. */
+const catches = (t) => CLICKS.reduce((least, { at, to }) => min(least, 1 - (1 - to) * (t < at ? max(0, 1 - (at - t) / CATCH.before) : exp(-max(0, t - at - CATCH.for) / CATCH.back))), 1);
+/** A great gun's coils rising for `s` seconds, and its breath held for the last tenth. */
+const charged = (r, s, loud = () => 1) => {
+  const to = s - 0.1, up = (t) => min(1, t / to), hull = plate(r, 58, { top: 2200, t60: 0.5, most: 50 }), x = blank(s);
+  for (let i = 0, a = 0, b = 0, c = 0; i < x.length; i++) { const u = up(i / RATE), f = 41 * 2 ** (1.25 * u ** 1.6); a += f / RATE; b += (f * 1.506) / RATE; c += (f * 2.013) / RATE; x[i] = (a % 1) + 0.7 * (b % 1) + 0.6 * (c % 1) - 1.15; } // three great coils, beating
+  const coils = even(drive(shape(filter(x, 'low', (t) => 130 + 2600 * up(t) ** 2.6, 1.6), (t) => 0.12 + 0.88 * up(t) ** 1.7), 3, 0.2));
+  const air = shape(filter(noise(s, r), 'band', (t) => 260 + 3000 * up(t) ** 2.4, 1.3), (t) => up(t) ** 2.6);
+  const body = mix(s, [coils, 0.75], [times(even(air), boil(s, r, 45, 0.6)), 0.5], [groan(r, s, (t) => 7 + 46 * up(t) ** 2, hull, (t) => 0.35 + 0.65 * up(t)), 0.55], [even(ring(s, strike(0.004, r), hull)), 0.5]);
+  return shape(dense(shape(body, (t) => min(1, t / 0.05) * (t < to ? 1 : dies(0.06)(t - to))), 0.3, 3, 1.4, 0.15), loud); // and holds its breath
+};
+/** A cruiser's breath from its lock on: it steps back, so that the lock is heard as the moment to move, and is gone before the shot: the ring stands alone. */
+const stepsBack = (t) => catches(t) * (t < LOCK ? 1 : (0.14 + 0.86 * exp(-(t - LOCK) / 0.09)) * min(1, max(0, (LAID - 0.25 - t) / 0.3)));
+/** A great gun let go. */
+const great = (r) => {
+  const s = 2.2, barrel = even(drive(even(ring(s, strike(0.006, r, 0.8), [...tube(47, 0.9), ...plate(r, 88, { top: 2400, t60: 0.7, most: 50 })])), 4));
+  const wire = even(drive(even(cable(s, strike(0.002, r, 0.9), { trip: 0.16, stiff: 130, back: 0.55, trips: 4, air: 4200, low: 50 })), 5, 0.2));
+  return dense(mix(s, [crack(r, { t: 0.013, bright: 3200, n: 10, spread: 0.02 }), 1.1], [wire, 0.6], [barrel, 0.6], [fire(r, s, { from: 7500, to: 140, close: 0.28, t60: 1.5, hard: 5, boils: 17 }), 1], [sub(s, 82, 29, 0.25, 1.6), 1.2]), 0.17, 4.5, 2, 0.2);
+};
+
+/** s into a ship's death (`wreckSteel`, `wreckLiving`, `wreckScrap`): it splits. One that splits sooner is heard from as much nearer to it (voice.js `after`). */
+export const SPLIT = 5; // its level (sheet.js) is up to 2 dB over the loudest great gun, not the plain one's: what is more of it is under 150 Hz, and its length
+const ENDS = 9, BREATH = 0.4; // s: all of it, and the breath drawn before the split
+/** A great ship's death: `strain` till it splits, louder as it goes, and a drawn breath; `blast`; then `falling`, all over by its end. Each is as long as it likes, from where it begins. */
+const death = (r, strain, blast, falling) => {
+  const air = even(shape(filter(noise(BREATH, r), 'band', (t) => 180 + 900 * (t / BREATH) ** 2, 0.9), swell(BREATH - 0.03)));
+  const gives = shape(even(strain), (t) => (0.45 + 0.55 * (t / SPLIT) ** 2) * min(1, t / 0.3) * min(1, max(0, (SPLIT - BREATH * 0.6 - t) / 0.25)));
+  const x = mix(ENDS, [gives, 0.2], [air, 0.2, SPLIT - BREATH], [blast, 1, SPLIT], [even(falling), 0.46, SPLIT + 0.35]);
+  return shape(x, (t) => min(1, max(0, (ENDS - t) / 1.2)) ** 2);
+};
+/** `n` pieces of `f` hertz and up struck in `s` seconds, the most at first where `early` is over 1, each of a plate its own, none louder than the ones before for long. */
+const pieces = (r, s, n, f, { top = 2600, t60 = 0.6, early = 1, hard = 0.003 } = {}) => {
+  const x = blank(s);
+  for (let i = 0; i < n; i++) { const at = (s - 1.1) * r() ** early; put(x, even(ring(1.1, strike(hard * r.about(0.4), r, 0.7), plate(r, f * 2 ** r.in(0, 1.8), { top, t60: t60 * r.about(0.3), most: 26 }))), r.in(0.35, 1) * (1 - 0.7 * (at / s)), at); }
+  return x;
+};
+const BURST = 3.6; // s a great blast lasts
+/** …and rolls on at its loudest for half a second and more, where a gun's is over. */
+const rolls = (x, by) => shape(x, (t) => 1 + by * min(1, t / 0.45) * min(1, max(0, (1.9 - t) / 0.9)));
+const torn = (r, { top, f, close = 0.5, cracks = 9, deep = 64, roll = 2.4 }) => rolls(dense(mix(BURST, [crack(r, { t: 0.016, bright: top, n: cracks, spread: 0.035 }), 1], [fire(r, BURST, { from: top * 1.8, to: 80, close, t60: 2.6, hard: 5, boils: 13 }), 0.95], [even(drive(even(ring(2.4, strike(0.007, r, 0.8), plate(r, f, { top: 1800, t60: 1.1, most: 40 }))), 3)), 0.4], [sub(BURST, deep, 25, 0.5, 2.8), 1.35]), 0.17, 4.5, 2, 0.25), roll);
+/** A hull's note, `f` hertz and its fifth, sagging as it gives. */
+const sags = (r, s, f, to) => mix(s, ...[[1, 1], [1.49, 0.6], [2.02, 0.45]].map(([k, g]) => [glide(s, (t) => f * k * to ** ((t / s) ** 1.6), () => 1, { fm: (t) => 0.9 * sin(2 * PI * 0.7 * t), phase: r() * 6 }), g]));
+/** What a great beast calls as it goes: a deep throat, falling. */
+const calls = (r, s, f, to, loud) => even(shape(filter(drive(mix(s, ...[1, 2, 3, 4, 5].map((k) => [glide(s, (t) => f * k * to ** (t / s) * (1 + 0.012 * sin(2 * PI * 4.3 * t)), () => 1, { fm: () => 0.5, phase: r() * 6 }), 1 / k])), 1.6), 'low', (t) => 620 - 400 * (t / s), 0.9), loud));
 
 /**
  * Each: `takes`; `room` and how loud it answers (`wet`, dB beside the dry sound); `low` the share of its power under 110 Hz, `air` that over 1 kHz; `tail` seconds of that kept;
@@ -172,6 +222,47 @@ export const RECIPES = {
   quake: { takes: 3, room: 'open', wet: -8, low: 0.5, air: 0.02, tail: 1.8, make(r) { // the blow, the ground under it rolling away, and nothing small in it
     const s = 1.5, earth = times(even(filter(noise(s, r), 'low', falls(620, 90, 0.5), 0.8)), boil(s, r, 14, 0.7));
     return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
+  } },
+  // The great ones: a gun's charge and its shot as the owner approved them, and a wall of air.
+  greatCharge: { takes: 3, room: 'hall', wet: -17, low: 0.35, air: 0.08, tail: 0.9, marks: [430, 520, 640, 780], make: (r) => charged(r, LAID, stepsBack) }, // (its ticks, lock and ring are played over it: rogueguns.js),
+  greatShot: { takes: 3, room: 'open', wet: -7, low: 0.45, air: 0.14, tail: 2.6, make: (r) => great(r) },
+  satGun: { takes: 2, room: 'open', wet: -7, low: 0.45, air: 0.1, tail: 2.6, make: (r) => mix(SAT + 2.2, [charged(r, SAT), 0.4], [great(r), 1, SAT]) },
+  // A navy's great gun: shut iron, its crack short and its breech running home behind it. The Bloom's: no iron in it, a skin that gives and what it held thrown out.
+  shipGun: { takes: 3, room: 'open', wet: -9, low: 0.42, air: 0.07, tail: 1.9, make(r) {
+    const s = 1.25, home = r.in(0.15, 0.18), barrel = even(drive(even(ring(s, strike(0.004, r, 0.8), [...tube(66 * r.about(0.04), 0.5), ...plate(r, 124, { top: 1900, t60: 0.4, most: 36 })])), 3));
+    return dense(filter(mix(s, [crack(r, { t: 0.008, bright: 2300, n: 6, spread: 0.01 }), 1.1], [barrel, 0.6], [fire(r, s, { from: 3600, to: 130, close: 0.15, t60: 0.9, hard: 4, boils: 15 }), 0.9], [even(ring(0.5, strike(0.005, r, 0.6), plate(r, 92, { top: 1300, t60: 0.25, most: 24 }))), 0.28, home], [sub(s, 88, 30, 0.18, 1, 2), 1.15]), 'low', 2600), 0.18, 4, 2, 0.18);
+  } },
+  bloomGun: { lift: 3.2, takes: 3, room: 'hall', wet: -8, low: 0.42, air: 0.05, tail: 1.5, make(r) {
+    const s = 0.95, skin = even(drive(mix(s, [glide(s, falls(210 * r.about(0.06), 52, 0.16), soft(0.008, 0.5), { k: 0.5, fm: (t) => 1.6 * exp(-t / 0.08) }), 1]), 2.5)), gush = times(even(shape(filter(noise(s, r), 'low', falls(1700, 190, 0.3), 1.6), soft(0.03, 0.8))), boil(s, r, 24, 0.75));
+    return dense(filter(mix(s, [skin, 0.9], [even(gush), 0.8], [groan(r, s, falls(38, 15, 0.4), plate(r, 130, { top: 900, t60: 0.12, most: 14 }), soft(0.02, 0.7)), 0.3], [sub(s, 84, 30, 0.2, 0.8, 2), 1]), 'low', 1800), 0.2, 3.5, 1.8, 0.16);
+  } },
+  gateBlow: { takes: 2, room: 'open', wet: -6, low: 0.42, air: 0.08, tail: 2.6, make(r) { // a ring of old iron as wide as a city, struck, and the breath behind it
+    const s = 2.3, iron = even(drive(even(ring(s, strike(0.009, r, 0.7), [...tube(36.7, 1.6), ...plate(r, 73.4, { top: 1500, t60: 1.5, most: 40 })])), 2.5));
+    return dense(filter(mix(s, [crack(r, { t: 0.014, bright: 1900, n: 7, spread: 0.03 }), 0.8], [iron, 0.95], [fire(r, s, { from: 3000, to: 120, close: 0.4, t60: 1.5, hard: 4, boils: 11 }), 0.8], [sub(s, 74, 26, 0.3, 1.6), 1.1]), 'low', 2400), 0.18, 4, 2, 0.2);
+  } },
+  wave: { takes: 2, room: 'open', wet: -6, low: 0.48, air: 0.04, tail: 2.4, make(r) { // the air drawn in, the front of it through you, and what it drags behind
+    const s = 1.7, hit = 0.07, drawn = even(shape(filter(noise(s, r), 'low', (t) => 200 + 9000 * t, 0.7), swell(hit, 2)));
+    const front = even(drive(even(times(shape(filter(filter(noise(s, r), 'low', falls(1700, 110, 0.5), 0.8), 'high', 34), soft(0.012, 1.3)), boil(s, r, 9, 0.5))), 3));
+    return dense(filter(mix(s, [drawn, 0.3], [filter(put(blank(0.2), shock(0.018), 1), 'low', 1400), 1, hit], [front, 0.95, hit], [sub(s, 66, 23, 0.45, 1.5, 2), 1.15, hit]), 'low', 2100), 0.25, 3, 1.5, 0.2);
+  } },
+  // The deaths of great ships, told from the steel, the flesh or the scrap they are of. Warnings are played right over them: `marks`.
+  wreckSteel: { takes: 1, marks: [1950], room: 'open', wet: -9, low: 0.66, air: 0.08, tail: 3, make(r) {
+    const hull = plate(r, 46, { top: 1500, t60: 0.7, most: 44 });
+    const strain = mix(SPLIT, [even(groan(r, SPLIT, (t) => 34 - 4.6 * t, hull, (t) => 0.5 + 0.1 * t)), 1], [even(sags(r, SPLIT, 92, 0.55)), 0.5], [pieces(r, SPLIT, 7, 70, { top: 1900 }), 0.6]);
+    const falling = mix(3.6, [pieces(r, 3.6, 13, 62, { t60: 0.9, early: 1.5 }), 1], [even(groan(r, 3, (t) => 24 - 5 * t, hull, dies(3, 0.2))), 0.6]);
+    return death(r, strain, torn(r, { top: 3400, f: 41 }), falling);
+  } },
+  wreckLiving: { takes: 1, marks: [1950], room: 'open', wet: -8, low: 0.62, air: 0.03, tail: 3, make(r) {
+    const flesh = even(times(filter(noise(SPLIT, r), 'low', 240, 0.8), boil(SPLIT, r, 5, 0.8)));
+    const strain = mix(SPLIT, [calls(r, SPLIT, 84, 0.62, (t) => 0.55 + 0.45 * sin(1.9 * t) ** 2), 1], [flesh, 0.5]);
+    const falling = mix(3.6, [calls(r, 3.6, 128, 0.3, dies(3.4, 0.35)), 1], [even(shape(filter(noise(3.6, r), 'low', falls(420, 90, 1.6), 0.8), dies(3, 0.2))), 0.4]);
+    return death(r, strain, torn(r, { top: 1500, f: 36, close: 0.7, cracks: 5, deep: 58, roll: 0.4 }), falling);
+  } },
+  wreckScrap: { takes: 1, marks: [1950], room: 'hall', wet: -8, low: 0.62, air: 0.07, tail: 3, make(r) {
+    const hull = plate(r, 71, { top: 2400, t60: 0.5, most: 44 }), chain = (s, n, early) => pieces(r, s, n, 340, { top: 5200, t60: 0.14, hard: 0.0012, early });
+    const strain = mix(SPLIT, [even(groan(r, SPLIT, (t) => 46 - 5 * t, hull, (t) => 0.5 + 0.1 * t)), 1], [chain(SPLIT, 46, 0.7), 0.35], [pieces(r, SPLIT, 9, 110), 0.6]);
+    const falling = mix(3.6, [pieces(r, 3.6, 26, 84, { t60: 0.6, early: 1.3 }), 1], [chain(3.6, 40, 1.4), 0.35], [even(shape(filter(noise(3.6, r), 'low', falls(900, 110, 1.4), 0.8), dies(3, 0.15))), 0.5]);
+    return death(r, strain, torn(r, { top: 4200, f: 58, cracks: 13, roll: 2 }), falling);
   } },
   ...MESSAGES,
 };

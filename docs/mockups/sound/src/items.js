@@ -115,7 +115,7 @@ const killRow = (id, name, size, { last = false, capital = false } = {}) => ({
   id, name, group: 'hits',
   build(h, which) {
     if (which === 'now') {
-      return { length: size > 20 ? 5 : 2.4, cues: [[0, (t) => { if (capital) return h.now.call(t, 'capitalBreaks'); h.now.call(t, 'explosion', size); if (size < 20) h.now.call(t, 'killed', last); }]] };
+      return { length: size > 20 ? 5 : 2.4, cues: [[0, (t) => { if (capital) return h.now.call(t, 'shipDies', 0, 'steel'); h.now.call(t, 'explosion', size); if (size < 20) h.now.call(t, 'killed', last); }]] };
     }
     const cues = [[0, (t) => {
       if (size > 20) h.fresh.mix.duck('big', t, 1.2);
@@ -214,7 +214,7 @@ export function battleCues(h, which) {
     return put(h, 'warn', 'warn-tell', at, 1.6, (k, q, out) => WARNINGS.tell.play(k, q, out, 1.6));
   });
   add(21, (at) => { // and one capital goes
-    if (!fresh) return h.now.call(at, 'capitalBreaks');
+    if (!fresh) return h.now.call(at, 'shipDies', 5, 'steel');
     h.fresh.mix.duck('big', at, 1.6);
     return put(h, 'blasts', 'blast', at, 3, (k, q, out) => blast(k, q, out, 60));
   });
