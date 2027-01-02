@@ -1,7 +1,7 @@
 // A planet's surface: a heightfield of layered noise shaped by the biome, the liquid over its lows (an ocean's
 // water, a lava plain's lava), and its sky. Heights are defined everywhere, not only inside the arena, so the
 // camera past the edge still has ground under it.
-import { planLava } from './places/lava.js';
+import { LAVA_GROUND, planLava } from './places/lava.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3, smooth } from '../core/noise.js';
 import { SHAPING, overlaid, planOverlay } from './overlays.js';
@@ -51,7 +51,7 @@ const BIOME = {
     liquid: null,
   },
   lava: { // its land, height and liquid are its country's (places/lava.js)
-    ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
+    ground: [LAVA_GROUND],
     skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
   },
   ocean: {
@@ -133,7 +133,7 @@ export function planSurface(seed, biome, ground = null, country = null) {
     return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
   }
   if (biome === 'lava') country ??= planLava(seed);
-  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid, mean: country.mean, ground: country.ground });
+  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid, mean: country.mean });
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });

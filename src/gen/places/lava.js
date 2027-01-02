@@ -266,8 +266,8 @@ function createPlates(n, wide) {
   };
 }
 
-/** Its ground's colours (low, high, steep), for what is painted to lie on it or rise from it: ash-grey basalt, as render/places/lavapaint.js draws it. */
-const GROUND = Object.freeze([0x8a848c, 0xb0a8ac, 0x4a4650]);
+/** Its ground's colours (low, high, steep), for the planet seen from space and for what is painted to lie on the ground or rise from it: ash-grey basalt, as render/places/lavapaint.js draws it. */
+export const LAVA_GROUND = Object.freeze([0x8a848c, 0xb0a8ac, 0x4a4650]);
 /** The mean height of each region's ground, its stairs and crests with it: what its ceiling and its clouds are measured from. */
 const MEAN = Object.freeze({ caldera: 55, basalt: 122, rivers: 32, vents: 55 });
 
@@ -282,5 +282,5 @@ export function planLava(seed) {
   const truth = (x, z) => height(x, z, 1 - smooth(...CALM, Math.hypot(x, z)));
   const sheet = createHeights(truth), works = great && planFoundry(r.fork('foundry'), great.lake, LEVEL, truth), left = planLeft(r.fork('left'), region.kind, LEVEL, truth);
   if (works) great.isles.push(...planIsles(r.fork('isles'), works, great.lake)); // (the ground reads them: before any of it is worked out)
-  return { place: 'lava', region, mean: MEAN[region.kind], ground: GROUND, great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
+  return { place: 'lava', region, mean: MEAN[region.kind], great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
 }

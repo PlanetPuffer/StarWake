@@ -13,10 +13,10 @@ import { hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 
-/** A digest of the seven kinds of ground of 12 seeds: what each is planned as, and its height. */
+/** A digest of six kinds of ground of 12 seeds: what each is planned as, and its height. */
 function grounds() {
   const h = createHash('sha1');
-  for (const biome of BIOMES.filter((b) => b !== 'forest')) for (let s = 1; s <= 12; s++) { // (the forest came after)
+  for (const biome of BIOMES.filter((b) => b !== 'forest' && b !== 'lava')) for (let s = 1; s <= 12; s++) { // (the forest came after; lava's land is a country of its own since)
     const plan = planSurface(s * 7919, biome), t = createTerrain(plan);
     h.update(JSON.stringify(plan));
     for (let i = 0; i < 40; i++) h.update(t.surfaceAt(Math.sin(i * 2.4) * i * 45, Math.cos(i * 2.4) * i * 45).toFixed(6));
@@ -24,23 +24,24 @@ function grounds() {
   return h.digest('hex');
 }
 
-/** The planets of 1200 planet sectors number `sector`: how many are of each kind to land on, and a digest of all of them, less the kind of those turned to gas giants or forests. */
+const ASH = { colors: null, ground: null };
+/** The planets of 1200 planet sectors number `sector`: how many are of each kind to land on, and a digest of all of them, less the kind of those turned to gas giants or forests, and less lava's colours, which follow its country's. */
 function planets(sector, alien = false) {
   const h = createHash('sha1'), kinds = {};
   for (let s = 1; s <= 1200; s++) {
     const { planets: all, descent, ...rest } = planSector(s * 104729, null, { descent: true, sector, alien });
     const { type, colors, ground, ...place } = all[descent];
     kinds[type] = (kinds[type] ?? 0) + 1;
-    if (type !== GAS && type !== 'forest') Object.assign(place, { type, colors, ground });
-    h.update(JSON.stringify([all.map((p, i) => (i === descent ? Object.entries(place).sort(([a], [b]) => (a < b ? -1 : 1)) : p)), descent, rest.star, rest.asteroids.length]));
+    if (type !== GAS && type !== 'forest') Object.assign(place, { type, colors, ground }, type === 'lava' && ASH);
+    h.update(JSON.stringify([all.map((p, i) => (i === descent ? Object.entries(place).sort(([a], [b]) => (a < b ? -1 : 1)) : p.type === 'lava' ? { ...p, ...ASH } : p)), descent, rest.star, rest.asteroids.length]));
   }
   return { kinds, digest: h.digest('hex') };
 }
 
 test('one in eight of the wild planets is a gas giant from sector 5, and one in eight of the rest a forest from sector 3, never a city or an alien world, and nothing else of any sector moves', () => {
   assert.ok(!BIOMES.includes(GAS) && !WILDS.includes(GAS), 'a gas giant is no ground to build on');
-  assert.equal(grounds(), 'ac60d130c7415dbb994f57fcd26c43d0eaa21707');
-  for (const [sector, digest] of [[2, '6ddf7dd3fba71160e4237af4e7a4a0af92f6d67a'], [3, 'fe2c46e8f1d2e0dd3de5d20dc45b8bac45cff17e'], [4, 'fe2c46e8f1d2e0dd3de5d20dc45b8bac45cff17e'], [9, '1fb313cafd1f73fa00d1d789d4ebdd17235ee3ba']]) {
+  assert.equal(grounds(), '8297de2253b116ce7f00643b81dd680a369f3944');
+  for (const [sector, digest] of [[2, '2c3194f61f27832bd8a3eb0228d9499cee4e2c08'], [3, 'e8e628370453676296c0a593b62747892327a89f'], [4, 'e8e628370453676296c0a593b62747892327a89f'], [9, '8fdc80f3add90a2cd9593d5c73d1fdf30081d5d6']]) {
     const now = planets(sector), wild = WILDS.reduce((n, k) => n + now.kinds[k], 0), gas = now.kinds[GAS] ?? 0, forest = now.kinds.forest ?? 0;
     assert.equal(now.digest, digest, `the planets of sector ${sector} that are neither moved`);
     if (sector < 5) assert.equal(gas, 0);
