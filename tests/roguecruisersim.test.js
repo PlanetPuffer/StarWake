@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, PARTS, UNIT, muzzleAt, standing } from '../src/gen/roguecruiserplan.js';
 import { awayFrom, hullGap, hullOf, hullPoint, isShut, shipHit } from '../src/sim/boss.js';
 import { noteHarm } from '../src/sim/bossquarry.js';
-import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
+import { ARMED, COMES, GONE, HULL, LEAVES, PLATES, SHEATH, SPARES, TAKES, UNDER_FIRE, createRogueCruisers, standHull, takesAt } from '../src/sim/roguecruiser.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { FLIGHT, tire } from '../src/sim/roguecruiserflight.js';
 import { stepLines } from '../src/sim/lineshot.js';
@@ -108,11 +108,11 @@ test('the skin takes 0.6 of a hit, the bare neck one and a half times as much, t
   near(shoot(sim, c, hullPoint(c, V(0, 0, -25 * UNIT), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 10, 90), 1.5, 'its neck');
 });
 
-test('each part shot off takes its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
+test('each part shot off takes half its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
   const sim = sector(), c = called(sim), off = (name) => { const p = c.parts.find((q) => q.of === name); shoot(sim, p, p.flight.position, p.plate.kind === 'engine' ? nose(c).negate() : outOf(c, p), 1e6, ['fin', 'engine'].includes(p.plate.kind) ? 60 : 16); assert.equal(p.alive, false, name); };
   const was = c.dmg.hull;
   off('fin 2');
-  assert.ok(Math.abs(was - c.dmg.hull - 0.07 * c.dmg.hullMax) < 1e-6);
+  assert.ok(Math.abs(was - c.dmg.hull - TAKES * 0.07 * c.dmg.hullMax) < 1e-6);
   assert.deepEqual(c.fly.fins.map((f) => f.on), [true, false, true]);
   off('engine 1'); off('engine 3');
   assert.equal(c.fly.engines, 1);
@@ -127,7 +127,7 @@ test('each part shot off takes its share of the hull and what it was for: a fin 
   assert.equal(c.gone.size, 15);
   run(sim, 20);
   assert.ok(c.alive);
-  shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 1e6, 90);
+  for (let i = 0; c.alive && i < 400; i++) { shoot(sim, c, hullPoint(c, V(0, 0, 0), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 500, 90); run(sim, 0.25); } // (it hardens: no one shot ends it)
   assert.equal(c.alive, false);
   run(sim, DYING + 0.5);
   assert.ok(c.apart);
@@ -331,8 +331,9 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
       host.parts.push(part);
       return part;
     },
+    partHull(part, hull) { part.dmg.hull = part.dmg.hullMax = hull; },
   });
-  const c = its.stand({ palette: {} }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
+  const c = its.stand({ palette: {}, sector: 8 }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
   const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); stepLines(sim.lines, DT, io); states.add(c.fly.state); });
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)

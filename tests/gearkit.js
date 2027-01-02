@@ -6,7 +6,6 @@ import { leadTarget } from '../src/sim/ai.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
-import { createStaying, stepStaying } from '../src/sim/staying.js';
 import { DT, controls } from './simkit.js';
 import { HANDS, handAim } from './handskit.js';
 
@@ -99,26 +98,4 @@ export function harmBy(sim) {
     k.harm += harm; k.most = Math.max(k.most, k.now);
   }
   return by;
-}
-
-/** A trial of parts that harden as a boss's hull does (staying.js): `[knee, free]` by a part's size. */
-const PART_HOLDS = { small: [0.1, 0.14], big: [0.07, 0.1], core: [0.055, 0.055] };
-const sizeOf = (role) => (/core$|breech|reactor/.test(role) ? 'core' : /gun$|turret|peak$|drum|speargun|launcher|emitter|gland/.test(role) ? 'small' : 'big');
-
-/**
- * To call before each step of `sim`: gives every part as it comes its hold, by its size (`holds` over PART_HOLDS, null
- * for none), and a rogues' cruiser's hull `holds.hull`, and steps them. It tries the rule before the game has it.
- */
-export function tryHolds(sim, holds = {}) {
-  const sizes = { ...PART_HOLDS, ...holds }, held = new Set();
-  const hold = (dmg, by) => {
-    if (!by || dmg.staying) return;
-    dmg.staying = createStaying(dmg.hullMax, by[0], [], by[1]);
-    held.add(dmg);
-  };
-  return () => {
-    for (const e of sim.enemies) if (e.mount) hold(e.dmg, sizes[sizeOf(e.role)]);
-    if (sim.waveCruiser) hold(sim.waveCruiser.dmg, sizes.hull);
-    for (const dmg of held) stepStaying(dmg.staying, DT);
-  };
 }

@@ -18,14 +18,13 @@ import { STAGES, stageOf } from '../../src/sim/roguecruiserguns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
 import { DT, controls, openSpace } from '../simkit.js';
-import { boltOf, geared, tryHolds, usesAll } from '../gearkit.js';
+import { boltOf, geared, usesAll } from '../gearkit.js';
 import { HANDS, matesAt, shooter, squadronSim } from '../handskit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(','), flag = (name) => args.includes(`--${name}`);
-const HOLDS = opt('holds', null);
 const SEEDS = +opt('seeds', flag('held') ? 8 : 48), FROM = +opt('from', 1), WING = +opt('wing', 0), AIM = opt('aim', 'all'), DODGE = flag('dodge'), RIVAL = opt('rival', null), SECOND = opt('second', 'seeker'), GEAR = opt('gear', null);
 // It comes to no sector below SHEATH_FROM, and the search for a seed it comes to would never end.
 const early = flag('held') || RIVAL ? [] : list('sectors', '7,9,12').filter((n) => +n < SHEATH_FROM);
@@ -170,12 +169,10 @@ function sectorOf(number, hands, seed, way, spared, back, gun) {
 function flown(sim, hands, seed, gun, spared = false) {
   const who = PILOTS[hands], fly = handOf(who, gun, seed), p = sim.player, w = watch(), r = { came: null, down: null, gone: null, left: null, its: 0, others: 0, kinds: {}, hull: null, off: [], bare: null, met: null }; // `off`: when each engine went, after it came, and its hull then
   let from = flag('whole') ? 0 : null;
-  const holds = HOLDS ? tryHolds(sim, JSON.parse(HOLDS)) : () => {};
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     if (from === null) { if (sim.phase === 'wave' && sim.waveIndex >= Math.floor(sim.waveTotal / 2)) from = sim.time; else sim.skipWave(); }
     const before = p.dmg.hull + p.dmg.shield;
     sim.hurtYou.by = -1;
-    holds();
     sim.step(DT, fly(sim));
     w.each(sim, before);
     const c = sim.waveCruiser;
