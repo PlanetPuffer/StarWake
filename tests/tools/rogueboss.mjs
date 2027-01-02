@@ -32,7 +32,7 @@ const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? Na
 function fight(boss, hands, sector, seed) {
   const hers = boss === ROGUE_BOSS;
   const sim = rogueEnd({ seed, sector, boss, usual: !hers, alone: hers && Boolean(opts.alone), ...(opts.gear ? geared(opts.gear, { seed, gun: opts.gun }) : { loadout: armedAs(level) }) });
-  const bolt = opts.gear && boltOf(opts.gear, opts.gun), hang = PLACES[hands] && hangs(hands, seed, { bolt }), by = opts.by ? harmBy(sim) : {}, hand = hang || shooter(HANDS[hands], seed, { hunts: true, tires: true, ...(bolt && { bolt }) });
+  const bolt = opts.gear && boltOf(opts.gear, opts.gun), hang = PLACES[hands] && hangs(hands, seed, { bolt, ...(opts.off && { near: +opts.off.split(',')[0], far: +opts.off.split(',')[1] }) }), by = opts.by ? harmBy(sim) : {}, hand = hang || shooter(HANDS[hands], seed, { hunts: true, tires: true, ...(bolt && { bolt }) });
   const shoot = opts.gear ? usesAll(hand) : hand, fly = sim.greatPieces.length ? amongPieces(shoot) : shoot, did = {}, { dmg } = sim.player;
   let came = null, lost = 0, was = dmg.hull + dmg.shield, gap = Infinity, n = 0, there = 0;
   const holds = opts.holds ? tryHolds(sim, JSON.parse(opts.holds)) : () => {};
