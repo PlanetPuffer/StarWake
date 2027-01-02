@@ -81,10 +81,19 @@ test('only with `place` has the sim one: its lighthouse and buoys stop a ship, a
   for (const at of [lighthouse.at, lighthouse.lamp, buoys[0].pos]) assert.ok(sim.obstacleGrid.query({ x: at[0], y: at[1], z: at[2] }, 5, []).some((s) => s.hp === Infinity));
 });
 
-// Every sector with something of its own in it, in 60 nebulas each: what stands, and what comes by on a line of its own, is clear of what is solid.
 const nebulas = []; for (let at = -1; nebulas.length < 60; nebulas.push(at)) at = seedFor('nebula', at + 1);
 const rivals = { kind: 'rival', sides: ['hegemony'] }, yours = { kind: 'yours', sides: ['hegemony'] };
 const { ship } = squadronSim({ side: 'compact', number: 9, wing: 0, seed: 1 });
+
+test('the prison barge, which steers among great pieces, comes to a nebula with a lighthouse', () => {
+  const seed = nebulas.find((s) => planNebula(planSector(s)).lighthouse), sim = createSim({ ...sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sectorSeed: seed, sector: 9, boss: 'barge', planet: false, twist: null, capital: null, battle: null, territory: rivals, mix: { kind: 'solo' } }), ship, place: true });
+  sim.invincible = true;
+  sim.spawnBoss(undefined, 'barge');
+  for (let i = 0; i < 600; i++) sim.step(1 / 60, controls(sim));
+  assert.ok(sim.boss?.alive);
+});
+
+// Every sector with something of its own in it, in 60 nebulas each: what stands, and what comes by on a line of its own, is clear of what is solid.
 /** The least gap by `off` (a point's) from a solid of the sim's nebula, over its radius. */
 const clearOf = (sim, off) => Math.min(...sim.plan.place.solids.map((s) => off(new Vector3(...s.pos)) - s.radius));
 /** …and of the line of `route` that starts at `start`. */
