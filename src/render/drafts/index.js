@@ -2,6 +2,7 @@
 // `npm run shot -- richer` asks for one, through `starwake.draft(name)`; it covers the sector on screen with the draft.
 import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
+import { createBlackhole } from './blackhole.js';
 import { createForest } from './forest.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
@@ -9,7 +10,7 @@ import { createOcean } from './ocean.js';
 import { createRocky } from './rocky.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky };
+const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky, blackhole: createBlackhole };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {

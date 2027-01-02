@@ -6,8 +6,8 @@ import { DROPSHIP_PAINTS } from '../../gen/palettes.js';
 import { planLander } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundOf, groundPicture, hash, noise, pool, reliefOf } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, STAND, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
+import { V, boulder, ease, folds, groundOf, groundPicture, hash, noise, pool, reliefOf } from './shapes.js';
 
 const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`;
 const SUN = V(0.82, 0.44, 0.1).normalize(), WIDE = 1900, WHITE = 0xe4e2da, PALE = 0xbfc0bc, STEEL = 0x7d848d, DARK = 0x343a43, RED = 0xb8432a, WARM = 0xffb45a, COOL = 0xa8dcff;
@@ -128,7 +128,6 @@ void main() {
   gl_FragColor = vec4(held(hazed(lightOn(c, sun, f) + c * lampOn(vAt, f), vAt)), 1.0);
   ${OUT}
 }`;
-const STAND = 'varying vec3 vAt, vFace; void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\nm = m * instanceMatrix;\n#endif\nvAt = (m * vec4(position, 1.0)).xyz; vFace = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 // A dish's skin, both sides of it: panels in rings, white within, ribbed grey behind. `aOn`: how far out (0 to 1), round (0 to 1), metres across.
 const SKIN = (rings, round, soiled) => /* glsl */ `
 varying vec3 vAt, vFace, vOn;
@@ -231,12 +230,6 @@ function spire(seed, slim, fine) {
     const edge = Math.min(bed - cut[k], cut[k + 1] - bed), w = (slim * (1 - 0.5 * y ** 1.4) + 0.3 * Math.max(0, 1 - y / 0.3) ** 2) * out * (0.84 + 0.16 * ease(0, 0.012, edge)) * (0.9 + 0.3 * (folds(c * 3 + 7 + seed, s * 3 + y * 9) - 0.5)) * (y > 0.99 ? 0.3 : 1), lean = 0.12 * (noise(y * 1.7 + seed, 3) - 0.5) * y;
     p.setXYZ(i, c * w + lean, y * 1.02 - 0.02, s * w - lean);
   }
-  g.computeVertexNormals();
-  return g;
-}
-function boulder(seed, detail) {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = V();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let k = 0.62 + 0.62 * folds(v.x * 1.1 + 5 + seed, v.z * 1.1 + v.y * 0.9 + 5); for (let j = 0; j < 7; j++) { const n = V(hash(j, seed) - 0.5, hash(seed, j) - 0.5, hash(j + 9, seed) - 0.5).normalize(), q = v.dot(n); if (q > 0.55) k = Math.min(k, 0.66 / q); } p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
   g.computeVertexNormals();
   return g;
 }

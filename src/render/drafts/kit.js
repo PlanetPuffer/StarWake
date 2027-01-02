@@ -8,6 +8,8 @@ import { HELD_GLSL, VOLUME_GLSL, uNoise } from '../roguenoise.js';
 
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 export const PARS = `${VOLUME_GLSL}\n${HELD_GLSL}\nuniform samplerCube uSky; uniform vec3 uSunWay; uniform float uTime;`;
+/** A mesh in the world's own places, one or many of it. */
+export const STAND = 'varying vec3 vAt, vFace; void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\nm = m * instanceMatrix;\n#endif\nvAt = (m * vec4(position, 1.0)).xyz; vFace = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 export const SHADOW = /* glsl */ `
 uniform sampler2D uSunDepth; uniform mat4 uSunMatrix;
 float sunOne(vec3 p, vec2 o) { return step(p.z - 0.0009, texture2D(uSunDepth, p.xy + o / 4096.0).r); }
@@ -77,6 +79,8 @@ export function builder() {
     }
   };
   const self = {
+    /** How many corners it holds so far. */
+    get count() { return position.length / 3; },
     at(x, y, z, yaw = 0, pitch = 0, roll = 0) { frame.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), new THREE.Vector3(1, 1, 1)); return self; },
     part(shape, matrix, color, glow = 0) { put(shape, matrix, color, glow); return self; },
     box([x, y, z], [w, h, d], color, glow = 0) { put(BOX, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(w, h, d)), color, glow); return self; },

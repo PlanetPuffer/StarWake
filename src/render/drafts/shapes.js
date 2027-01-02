@@ -67,3 +67,10 @@ export function pool(ctx, x, z, r, [a, b, c], by = 1) {
   for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(${a},${b},${c},${by * (1 - i / 8) ** 2.2})`);
   ctx.fillStyle = g; ctx.fillRect(x - r, z - r, r * 2, r * 2);
 }
+/** A broken stone of about one across its half, by `seed`. */
+export function boulder(seed, detail) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = V();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let k = 0.62 + 0.62 * folds(v.x * 1.1 + 5 + seed, v.z * 1.1 + v.y * 0.9 + 5); for (let j = 0; j < 7; j++) { const n = V(hash(j, seed) - 0.5, hash(seed, j) - 0.5, hash(j + 9, seed) - 0.5).normalize(), q = v.dot(n); if (q > 0.55) k = Math.min(k, 0.66 / q); } p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
+  g.computeVertexNormals();
+  return g;
+}
