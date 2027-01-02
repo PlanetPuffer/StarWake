@@ -12,7 +12,7 @@
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
-// --samples: what was recorded beside it, uncompressed (`.raw`, 16 bits, two channels, 44100 a second). `places`: the star map, hyperspace, run over and every join between them and the fights, from the real game. `home`: the title's music from the page's first click, the hangar's, a run lost at once, and the hangar again.
+// --samples: what was recorded beside it, uncompressed (`.raw`, 16 bits, two channels, 44100 a second). `places`: the star map, hyperspace, run over and every join between them and the fights, from the real game. `home`: the title's music from the page's first click, the hangar's, a run lost at once, and the hangar again. `launch`: the start of a run, from the title through the hangar, the take-off and the tunnel to calm flight, each part told as it begins.
 // --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --fight: this style in every ordinary fight. --page: the page's own chance from this number, so another bag of the fights' styles. --balance: no file, but the same flight recorded five times over,
 // whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightturns` (two fights, calm between) and `fightboss` (a fight, and its boss arriving) too; `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
@@ -36,6 +36,19 @@ for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--fil
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
 const silenced = (kinds) => Object.fromEntries((kinds ?? []).map((kind) => [kind, 0])); // `kinds` of the player's volume at nothing
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
+/** Page code, where what happens is told by `say`: `press(on)`, a button pressed; and the recorded pieces told as they are laid. */
+const PRESS = `const press = (on) => { // as a mouse does
+  const el = document.querySelector(on);
+  if (!el || !el.getClientRects().length) throw new Error('nothing to press: ' + on);
+  for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0 }));
+  el.click();
+  say('pressed ' + on + ', "' + el.textContent.trim().slice(0, 24) + '"');
+};`;
+const LAID = `const { start } = AudioBufferSourceNode.prototype;
+AudioBufferSourceNode.prototype.start = function (when = 0, from = 0, ...a) { // the recorded pieces as they are laid
+  if (this.buffer?.duration > 3 && !this.loop) say('laid: ' + (this.buffer.duration - from).toFixed(2) + ' s of sound from ' + when.toFixed(2) + ' s');
+  return start.call(this, when, from, ...a);
+};`;
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
 /** Page code: the first of a Swarm's command drones left, shot down to `share` of its hull. */
@@ -201,18 +214,7 @@ const FIGHTS = {
     seconds: 158, waits: 2.5, real: true, fresh: true, // `waits`: its first seconds, silent till the click
     set: `globalThis.told = [];
       const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), IN = 90, FLOWN = 8, OVER = 12; // s: in the hangar, of the run, and of its summary
-      const press = (on) => { // as a mouse does
-        const el = document.querySelector(on);
-        if (!el || !el.getClientRects().length) throw new Error('nothing to press: ' + on);
-        for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0 }));
-        el.click();
-        say('pressed ' + on + ', "' + el.textContent.trim().slice(0, 24) + '"');
-      };
-      const { start } = AudioBufferSourceNode.prototype;
-      AudioBufferSourceNode.prototype.start = function (when = 0, from = 0, ...a) { // the recorded pieces as they are laid
-        if (this.buffer?.duration > 3 && !this.loop) say('laid: ' + (this.buffer.duration - from).toFixed(2) + ' s of sound from ' + when.toFixed(2) + ' s');
-        return start.call(this, when, from, ...a);
-      };
+      ${PRESS} ${LAID}
       const HANGAR = [[20, '.dock-tab[data-tab="loadout"]'], [26, '.dock-tab[data-tab="encounters"]'], [62, '.dock-tab[data-tab="shop"]'], [66, '.dock-tab[data-tab="loadout"]'], [IN, '.dock-launch']];
       let mode = null, stage = 0, since = 0, next = 0;
       const on = () => { stage++; since = sw.heardAt; };
@@ -222,7 +224,7 @@ const FIGHTS = {
         if (stage === 0 && lasted >= 2) { press('#screen'); on(); }
         else if (stage === 1 && lasted >= 1.5) { press('#sides button[data-side="compact"]'); on(); }
         else if (stage === 2 && lasted >= HANGAR[next][0]) { press(HANGAR[next][1]); if (++next === HANGAR.length) on(); }
-        else if (stage === 3 && lasted >= 3) { sw.settleJump(); on(); } // the take-off cut short: scene `launch` has its music
+        else if (stage === 3 && lasted >= 3) { sw.settleJump(); on(); } // the take-off cut short: scene launch has its music
         else if (stage === 4 && sw.mode === 'playing') {
           if (sim.phase !== 'wave') sim.phaseTimer = 3;
           if (lasted >= FLOWN) { // shot down
@@ -237,6 +239,37 @@ const FIGHTS = {
         else if (stage === 6 && lasted >= OVER) { press('#btn-continue'); on(); }
       };`,
     cues: Array.from({ length: 158 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]),
+  },
+  launch: { // the start of a run, from the real game: the title (a key wakes the sound and leaves you on it), the hangar, a take-off flown by itself over your base and into space, the tunnel, and the first sector's calm flight, its waves held off
+    seconds: 120, waits: 2.5, real: true, fresh: true,
+    set: `globalThis.told = [];
+      const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), TITLE = 15, HANGAR = 20, CALM = 40; // s
+      ${PRESS} ${LAID}
+      let stage = 0, since = 0, part = null;
+      const on = () => { stage++; since = sw.heardAt; };
+      const began = (now) => { if (now !== part) say('BEGAN: ' + (part = now)); };
+      sw.lead = () => {
+        const { sim, mode } = sw, lasted = sw.heardAt - since;
+        if (stage === 0 && lasted >= 2) {
+          for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftLeft', key: 'Shift' }));
+          began('the title');
+          on();
+        } else if (stage === 1 && lasted >= TITLE) { press('#screen'); began('the hangar'); on(); }
+        else if (stage === 2 && lasted >= 1.5) { press('#sides button[data-side="compact"]'); on(); }
+        else if (stage === 3 && lasted >= HANGAR - 1.5) { press('.dock-launch'); on(); }
+        else if (stage === 4) {
+          if (mode === 'takeoff') began({ strip: 'the take-off', air: 'over the base', cloud: 'the cloud', space: 'space over the planet' }[sw.takeoff.phase] ?? part);
+          else if (mode === 'jump') began('the tunnel');
+          else if (mode === 'playing') { began('calm flight'); on(); }
+        }
+        if (stage === 5) { // no wave here, and no harm
+          sim.invincible = true;
+          if (sim.phase === 'wave') throw new Error('a wave where it is to be calm');
+          sim.phaseTimer = 3;
+        }
+      };
+      sw.whole = () => { if (stage !== 5 || sw.heardAt - since < CALM) throw new Error('not ' + CALM + ' s of calm flight by the end: at ' + part); };`,
+    cues: [...Array.from({ length: 120 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]), [119.99, 'sw.whole();']],
   },
   battlemusic: {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],
