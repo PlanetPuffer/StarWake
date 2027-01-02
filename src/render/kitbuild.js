@@ -2,6 +2,7 @@
 // (arsenal.js), its shield and modules (gen/hardware.js), the Bloom's growth and its kill bars; or a raider's, as its
 // builder makes its role (gen/shipkit/raiders.js). Kept by all that shapes it, so ships alike share one; built at once, or a slice at a time (`want`, `buildSlices`) so that a ship arriving
 // mid-fight does not hitch the frame.
+import { cradleUnit, drawCradle } from '../gen/shipkit/wingman.js';
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
@@ -15,6 +16,7 @@ import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
+import { burnerOf } from '../gen/shipkit/burners.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
 import { drawBolted } from '../gen/shipkit/boltplates.js';
@@ -106,8 +108,7 @@ export function bandsOf(plan, band) {
   return [...(at[0] ?? [0, 0]), ...(at[1] ?? [0, 0])];
 }
 
-const PAINT_OF = { glow: 'lamp', droneHull: 'body', droneGlow: 'lamp' };
-const DRONE = new Set(['droneHull', 'droneGlow']);
+const PAINT_OF = { glow: 'lamp' };
 
 /** `spec`'s shield and modules drawn on the hardpoints of `made`, each slot's triangles told to `run`. A docked drone can leave its cradle. */
 export function hardware(k, made, spec, run) {
@@ -115,9 +116,11 @@ export function hardware(k, made, spec, run) {
   const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: spec.shield && { id: spec.shield }, modules: spec.modules.map((id) => id && { id }), moduleSlots: spec.modules.length });
   const draw = (p) => { for (const g of partGeometries(p)) { k.other(g, PAINT_OF[p.material] ?? p.material); g.dispose(); } };
   for (const slot of new Set(parts.map((p) => p.slot))) run(slot, () => {
-    const mine = parts.filter((p) => p.slot === slot), drone = mine.filter((p) => DRONE.has(p.material));
-    mine.filter((p) => !DRONE.has(p.material)).forEach(draw);
-    if (drone.length > 0) k.move(made.hardpoints.module[0].at, () => ({}), () => drone.forEach(draw), { name: 'drone' });
+    const mine = parts.filter((p) => p.slot === slot), plate = mine.find((p) => p.item === 'drone');
+    mine.forEach(draw);
+    if (!plate) return;
+    const { at, dir = 1 } = made.hardpoints.module[Number(slot.split('-')[1]) - 1], [x, y, z] = plate.pos;
+    k.place([x, y + (dir * plate.size[1]) / 2, z], cradleUnit(plate.size[2]), () => drawCradle(k, (craft) => k.move(at, () => ({}), craft, { name: 'drone' })), dir);
   });
 }
 
@@ -370,7 +373,10 @@ export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true
 /** Ask for the raiders that `groups` (`{ role, side, host }`, or `{ vehicle, side }`, a kind that drives on your base, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
   for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
-  for (const { role } of groups) if (GROUND[role]?.afloat) for (const fine of [false, true]) want({ ground: role }, fine);
+  for (const { role, side } of groups) {
+    const ground = role === 'burner' ? burnerOf(side) : role === 'relay' || role === 'station' ? `${side} ${role}` : role;
+    if (role === 'burner' || GROUND[ground]?.afloat) for (const fine of [false, true]) want({ ground }, fine);
+  }
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;
     const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, taken = Boolean(host) && role === named; // (a part is its builder's still)

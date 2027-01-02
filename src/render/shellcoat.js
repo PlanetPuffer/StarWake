@@ -3,9 +3,10 @@
 // cut glass. It cracks where it is wounded, and light runs out from where it is struck. One material a creature, on the
 // kit's own dials (kitship.js) and moved as the kit moves its parts, so all that handles a kit ship handles it.
 import * as THREE from 'three';
+import { BUD_FOOT } from '../gen/shipkit/bud.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
 import { WOUNDS } from '../gen/shipkit/spots.js';
-import { DARK, GLASS, LIGHT, PLUM, STONE } from '../gen/shipkit/shellparts.js';
+import { BONE, DARK, GLASS, LIGHT, PLUM, STONE } from '../gen/shipkit/shellparts.js';
 import { SKIN_NORMAL, SKIN_PARS } from './flesh.js';
 import { MOVES } from './kitmoves.js';
 
@@ -29,11 +30,23 @@ varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; va
 #ifdef HERD
 attribute vec3 own; varying vec3 vOwn;
 #endif
+#ifdef BUD
+attribute vec3 nextPosition, nextNormal, shut; attribute vec4 nextLaid; attribute vec2 nextFlow; attribute float nextLit;
+uniform vec2 uBud;
+#endif
 void main() {
   int k = int(slot + 0.5);
-  vPaint = uPaint[k]; vShare = uShare[k]; vLaid = laid; vFlow = vec3(flow, clamp((lit - 0.25) / 0.75, 0.0, 1.0)); vAt = position;
+  vPaint = uPaint[k]; vShare = uShare[k]; vAt = position;
+  vec3 movedAt = position, movedNormal = normal; vec4 lies = laid; vec2 run = flow; float shade = lit;
+#ifdef BUD
+  // Part of the way from how it is grown to how it is next, its tips splayed; its grain is laid on it as it is shut.
+  movedAt = mix(position, nextPosition, uBud.x); movedNormal = normalize(mix(normal, nextNormal, uBud.x) + 1e-6); vAt = shut;
+  lies = mix(laid, nextLaid, uBud.x); run = mix(flow, nextFlow, uBud.x); shade = mix(lit, nextLit, uBud.x);
+  movedAt.xy *= 1.0 + uBud.y * run.x;
+  if (k == ${SLOTS.indexOf(BONE)}) vPaint = mix(uPaint[${SLOTS.indexOf(PLUM)}], vPaint, smoothstep(0.9, 1.1, run.x / ${BUD_FOOT}));
+#endif
+  vLaid = lies; vFlow = vec3(run, clamp((shade - 0.25) / 0.75, 0.0, 1.0));
   vKind = ${is(LIGHT)} ? 3.0 : ${is(GLASS)} ? 4.0 : ${is(STONE)} ? 2.0 : ${is(PLUM, DARK)} ? 0.0 : 1.0;
-  vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
   vNow = movedAt;
   vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
@@ -132,11 +145,15 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', LIT);
 }
 
-/** `dials` (kitship.js shipMaterial's) as the dials of a creature in shell whose light is `inner`, its middling plate `size` wide: they and its own. `herd`: for an InstancedMesh, each of whose instances has its own light, the attribute `own` (how far the light has run up it, how dead it is, how bright: uShell.x, uShell.y, uVein). */
-export function shellMaterial(dials, { inner, size, herd = false }) {
+/** `dials` (kitship.js shipMaterial's) as the dials of a creature in shell whose light is `inner`, its middling plate `size` wide: they and its own. `herd`: for an InstancedMesh, each of whose instances has its own light, the attribute `own` (how far the light has run up it, how dead it is, how bright: uShell.x, uShell.y, uVein). `bud`: for the bud (bud.js). */
+export function shellMaterial(dials, { inner, size, herd = false, bud = false }) {
   const m = new THREE.MeshStandardMaterial({ metalness: 0, side: THREE.DoubleSide });
   m.userData.u = { ...dials, uInner: { value: new THREE.Color(inner) }, uShell: { value: new THREE.Vector4(0, 0, size, 0) }, uStruck: { value: new THREE.Vector4(0, 0, 0, 1) } };
   if (herd) m.defines = { ...m.defines, HERD: '' };
+  if (bud) { // grown by a blend of two shapes: how far from the one to the other, and how far splayed
+    m.defines = { ...m.defines, BUD: '' };
+    m.userData.u.uBud = { value: new THREE.Vector2() };
+  }
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'bloom-shell';
   return m;

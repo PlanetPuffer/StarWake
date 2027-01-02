@@ -6,21 +6,20 @@ import assert from 'node:assert/strict';
 import { Group, Matrix4, Vector3, Quaternion } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { planDrone } from '../src/gen/droneplan.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { flameBase, flameLength, flameStretch, FLAME_WIDTH, GLOW_FLOOR } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { buildShipMesh, partGeometries, shipGeometries } = await import('../src/render/ships.js');
+const { buildShipMesh } = await import('../src/render/ships.js');
 const { buildCapitalMesh, createCapitals } = await import('../src/render/capital.js');
 const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
-const PARTS_SHIPS = [planDrone()]; // drawn from its parts (the rest are the kit's: kitgame.test.js, raiderlooks.test.js)
+const PARTS_SHIPS = [plan('carrier')]; // drawn from its parts (the rest are the kit's: kitgame.test.js, raiderlooks.test.js)
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {
@@ -36,7 +35,6 @@ test('every engine’s point carries its nozzle’s width, scaled with the ship'
     assert.ok(p.engines.length > 0, role);
     for (const e of p.engines) assert.ok(e[3] > 0 && e[3] < p.radius, `${role} ${e}`);
   }
-  for (const e of planDrone().engines) assert.ok(e[3] > 0);
   const small = planShip(createRng(3).fork('gunship'), 'gunship', 2), big = planShip(createRng(3).fork('gunship'), 'gunship', 4);
   assert.ok(Math.abs(big.engines[0][3] - 2 * small.engines[0][3]) < 1e-9);
 });
@@ -144,33 +142,4 @@ test('its flames shorten as it slows, go dark once crippled, and a broken engine
   capitals.sync(1, 'low', 6);
   assert.equal(flames.visible, false);
   capitals.dispose();
-});
-
-test('the lit nozzle faces dim with the glow, and nothing else that glows does: no new material or mesh', () => {
-  let others = 0;
-  for (const p of PARTS_SHIPS) { // the drone's eye and lines are other lights
-    const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
-    const lit = [];
-    mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });
-    assert.ok(lit.length > 0 && lit.every((o) => o.material.name === 'glow'), role);
-    const marks = lit.flatMap((o) => [...o.geometry.attributes.nozzle.array]);
-    assert.ok(marks.includes(1), `${role} has nozzle faces`);
-    // Each mark is its part's: every other light stays 0 and is left alone.
-    const count = (parts) => parts.reduce((n, x) => n + partGeometries(x).reduce((m, g) => m + g.attributes.position.count, 0), 0);
-    const lights = p.parts.filter((x) => x.material === 'glow');
-    assert.equal(marks.filter((v) => v === 1).length, count(lights.filter((x) => x.kind === 'nozzle')), `${role} marks its nozzles`);
-    assert.equal(marks.filter((v) => v === 0).length, count(lights.filter((x) => x.kind !== 'nozzle')), `${role} leaves the rest`);
-    others += marks.filter((v) => v === 0).length;
-    const at = (length) => {
-      mesh.userData.setEngines(length, length);
-      return lit.map((o) => o.material.userData.nozzle.value);
-    };
-    for (const v of at(0.3)) assert.equal(v, GLOW_FLOOR.nozzle);
-    for (const v of [...at(2.1), ...at(5.6)]) assert.equal(v, 1, 'today’s at the top and boost');
-    let meshes = 0;
-    mesh.traverse((o) => { if (o.isMesh && o.name !== 'flame') meshes++; });
-    assert.equal(meshes, Object.keys(shipGeometries(p)).length, 'a mesh a material, as before');
-    mesh.userData.dispose();
-  }
-  assert.ok(others > 0, 'the drone’s other lights are checked');
 });

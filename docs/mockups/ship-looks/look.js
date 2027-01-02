@@ -21,7 +21,7 @@ const GUNS = { primary: { id: 'pulse', level: 1 } };
 const mid = (id) => (ROLE_RADIUS[id][0] + ROLE_RADIUS[id][1]) / 2;
 /** What a ship carries unless told otherwise. */
 const STOCK = { primary: 'pulse', secondaries: [{ id: 'seeker', charges: 2 }] };
-const SLOT_OF = { glow: 'lamp', heat: 'dark', droneHull: 'body', droneGlow: 'lamp' };
+const SLOT_OF = { glow: 'lamp', heat: 'dark' };
 
 /** Ship `id` as the game would put it together: its hull, its fires and what is fitted; `pose(state, flame length)` stands it as it flies. */
 function redrawn(id, { side = 'compact', shade = 3, loadout = STOCK, fine = true, turrets = 2, ally = false, hurt = 0, spent = [], hidden = [] } = {}) {
