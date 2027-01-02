@@ -92,7 +92,8 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
         return;
       }
     }
-    if (piece.swell === null && b >= piece.bedNext) {
+    const waits = near && piece.bed !== null && b - piece.bed < WAITS; // for the swell, which comes over the end of this bed
+    if (piece.swell === null && b >= piece.bedNext && !waits) {
       if (piece.bed !== null) piece.after = false; // a whole bed since the last swell
       const { enters, pack } = piece, opening = enters > 0;
       piece.bed = b - enters;

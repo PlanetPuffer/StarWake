@@ -205,7 +205,7 @@ its own end and may ring over the next; a part that comes again starts beside it
 | Part | In the flight | In the game |
 |---|---|---|
 | Ship's air, tick | run on; the tick sinks in the swell and comes back after it | four bars that run on; the player sinks the tick as the flight did |
-| Bed: low F, then Bb, a cello, a viola | once, and its F again 13 bars after the first | the same, again every 13 bars while no swell sounds |
+| Bed: low F, then Bb, a cello, a viola | once, and its F again 13 bars after the first | the same, again every 10 bars while no swell sounds, its low F under the last Bb as that fades |
 | The tune's two quiet phrases | bars 2 and 6 | the same bars of a bed; which of them, or neither, changes from bed to bed, never the same twice running |
 | Swell: strings that creep in 4 bars ahead, church, the whole tune, its dying away | once | once when something great comes near, whole, growing as far; again only after at least one bed |
 | Far horn | as the swell sinks, 16 bars after it began | the same, or on the next bar when you leave early |

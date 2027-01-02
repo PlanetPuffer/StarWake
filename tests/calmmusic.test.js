@@ -85,10 +85,13 @@ test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie u
   for (const piece of CALM) {
     const pack = readPack(bytesOf(piece)), { bed, swell, horn } = pack.layers;
     for (let at = 2; at <= bed.every + 1; at++) { // the clock's bar: the first bed began before it, so that its bars and the second's are both gone through
-      const { laid, to, bar, age, late } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
+      const { calm, laid, to, bar, age, late } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
       const what = `${piece.name}: near in bar ${at}, bar ${age} of the bed`;
-      if (age >= 7 && age < 11) assert.equal(s, undefined, `${what}, it waits for the bed's end`);
-      else {
+      if (age >= 7 && age < 11) {
+        assert.equal(s, undefined, `${what}, it waits for the bed's end`);
+        await to((at - age + 11.5) * bar);
+        assert.deepEqual(calm.laid().filter(([n]) => n === 'swell' || n === 'bed').map(([n, b]) => [n, b]), [['bed', at - age], ['swell', at - age + 11]], `${what}: it comes there, before any other bed`);
+      } else {
         assert.equal(s, age < 7 ? at + 2 : at, what);
         assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, what);
         assert.deepEqual(had('horn'), [s + horn.from - swell.from]);
