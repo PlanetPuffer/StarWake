@@ -11,7 +11,8 @@ const LEVEL = 12;              // the lava's, over all the country
 const BED = -22;               // the ground under it
 const TAU = Math.PI * 2;
 const CALM = [230, 520];       // the plain is open and dry this near the start, and as its region has it past the second
-const HEX = 26;                // a basalt column's side (a bundle's, truly: the ground's points stand 10 apart)
+const HEX = 19;                // a basalt column's side (a bundle's, truly: the ground's points stand 10 apart)
+const BANK = 150;              // what of the ground beside a river is of its making, at most
 const mix = (a, b, t) => a + (b - a) * t;
 
 /** An angle brought within half a turn of 0. */
@@ -32,10 +33,10 @@ function columnAt(x, z) {
   return column;
 }
 
-/** The plain every region stands on: low swells of old crust in broad overlapping flows, and a few lakes where it has sunk (`lakes`: how deep a hollow must be to hold one). `calm`: 1 by the start, 0 away from it. */
+/** The plain every region stands on: low swells of old crust in broad overlapping flows, its lowest still above the lava, and a few lakes where it has sunk (`lakes`: how deep a hollow must be to hold one). `calm`: 1 by the start, 0 away from it. */
 const plainOf = (n, lakes) => (x, z, calm) => {
   const swell = n(x, 1, z, 1100, 2), flows = 5 + 3 * swell, flow = Math.floor(flows);
-  const h = 48 + 14 * swell + 9 * (flow - 5 + smooth(0.86, 1, flows - flow)), sunk = n(x, 21, z, 1200, 1) + 0.1 * n(x, 23, z, 190, 1);
+  const h = 56 + 12 * swell + 7 * (flow - 5 + smooth(0.86, 1, flows - flow)), sunk = n(x, 21, z, 1200, 1) + 0.1 * n(x, 23, z, 190, 1);
   return mix(h, BED, smooth(-lakes, -lakes - 0.07, sunk) * (1 - calm));
 };
 
@@ -80,7 +81,7 @@ function withStacks(stacks, h, x, z) {
   for (const s of stacks) {
     if (Math.abs(x - s.x) > s.size + HEX || Math.abs(z - s.z) > s.size + HEX) continue;
     const c = columnAt(x, z), t = Math.hypot(c.x - s.x - Math.cos(s.lean) * s.size * 0.25, c.z - s.z - Math.sin(s.lean) * s.size * 0.25) / s.size;
-    if (Math.hypot(c.x - s.x, c.z - s.z) < s.size) h += s.high * Math.max(0.1, 1 - 0.75 * t) * (1 + 0.16 * c.by);
+    if (Math.hypot(c.x - s.x, c.z - s.z) < s.size) h += s.high * Math.max(0.2, 1 - 0.55 * t * t) * (1 + 0.2 * c.by);
   }
   return h;
 }
@@ -91,11 +92,12 @@ function withStacks(stacks, h, x, z) {
  * for a road. `joins`: `{ at, lean }` for one that runs into the river of this same `turn`, `off` and `sway` at `at` along it, coming in from `lean` to its side for each 1 along.
  */
 function streamOf(n, { turn, off, sway, half, slot, roofed = 900, joins = null }) {
-  const c = Math.cos(turn), s = Math.sin(turn), slant = joins ? Math.hypot(1, joins.lean) : 1;
+  const c = Math.cos(turn), s = Math.sin(turn), none = { off: Infinity, half, roof: 0 }, slant = joins ? Math.hypot(1, joins.lean) : 1;
   return (x, z) => {
-    const u = x * c + z * s, from = z * c - x * s - off - sway * n(u, 50, 0, 1000, 2), back = joins ? joins.at - u : 0;
-    if (back < 0) return { off: Infinity, half, roof: 0 };
-    const v = joins ? (from - joins.lean * back - 90 * n(u, 50 + slot, 0, 420, 1) * smooth(0, 300, back)) / slant : from;
+    const u = x * c + z * s, back = joins ? joins.at - u : 0, side = z * c - x * s - off - (joins ? joins.lean * back : 0);
+    if (back < 0 || Math.abs(side) > sway + 90 + (half * 1.4 + BANK) * slant) return none; // (most of the country is nowhere near it)
+    const from = side - sway * n(u, 50, 0, 1000, 2);
+    const v = joins ? (from - 90 * n(u, 50 + slot, 0, 420, 1) * smooth(0, 300, back)) / slant : from;
     return { off: Math.abs(v), half: half * (1 + 0.35 * n(u, 60 + slot, 0, 300, 1)), roof: smooth(76, 54, Math.abs(u - (Math.round(u / roofed - 0.37) + 0.37) * roofed)) };
   };
 }
@@ -126,7 +128,7 @@ const LAND = {
       return top;
     };
     return {
-      great: { lake, shelf, wall, breach, falls, isles }, cones,
+      great: { lake, shelf, wall, breach, falls, isles }, cones, views: [lake],
       height(x, z, calm) {
         const dx = x - lake.x, dz = z - lake.z, d = Math.hypot(dx, dz);
         let h = withCones(cones, n, plain(x, z, calm), x, z);
@@ -161,12 +163,15 @@ const LAND = {
     const turn = r.range(0, TAU), c = Math.cos(turn), s = Math.sin(turn), side = r.next() < 0.5 ? 1 : -1, coast = r.range(1050, 1500);
     const trunk = { turn, off: side * r.range(430, 560), sway: r.range(150, 230) }, half = r.range(72, 104);
     const streams = [streamOf(n, { ...trunk, half, slot: 0, roofed: r.range(950, 1200) })];
-    for (let i = r.int(2, 3), at = coast - r.range(450, 650), to = side; i > 0; i--, at -= r.range(500, 750), to = side * (i % 2 ? 1 : -0.55)) {
-      streams.push(streamOf(n, { ...trunk, half: r.range(34, 54), slot: i, roofed: r.range(700, 850), joins: { at, lean: to * r.range(0.6, 1.1) } }));
+    const at = (u) => { const v = trunk.off + trunk.sway * n(u, 50, 0, 1000, 2); return { x: u * c - v * s, z: u * s + v * c }; }; // on the great river, u along it
+    const views = [at(coast)];
+    for (let i = r.int(2, 3), u = coast - r.range(450, 650), to = side; i > 0; i--, u -= r.range(500, 750), to = side * (i % 2 ? 1 : -0.55)) {
+      streams.push(streamOf(n, { ...trunk, half: r.range(34, 54), slot: i, roofed: r.range(700, 850), joins: { at: u, lean: to * r.range(0.6, 1.1) } }));
+      views.push(at(u - 150)); // where it runs in
     }
     const plate = r.range(230, 340), cones = scatter(r, r.int(1, 3), [110, 210], 300).map(coneOf(r)), plain = plainOf(n, 0.72), put = createPlates(n, plate);
     return {
-      cones,
+      cones, views,
       height(x, z, calm) {
         const { high, crack } = put(x, z), u = x * c + z * s;
         let h = withCones(cones, n, plain(x, z, calm) + high * 9 - crack * 9 * (1 - calm), x, z);
@@ -188,7 +193,7 @@ const LAND = {
     /** How many treads up (x, z) is, and how far on to the next: the fronts bow in and out like a coast's. */
     const on = (x, z) => (x * c + z * s - first) / wide + 1 + bow * n(x, 17, z, 1100, 1) + 0.05 * n(x, 19, z, 200, 1);
     return {
-      stacks, cones,
+      stacks, cones, views: [{ x: c * (first + wide), z: s * (first + wide) }],
       height(x, z, calm) {
         const k = columnAt(x, z), at = Math.max(0, Math.min(steps + 0.5, on(k.x, k.z))), tread = Math.floor(at), part = at - tread;
         // A front is two stairs; the columns by it stand uneven, those further on are worn level.
@@ -212,9 +217,9 @@ const LAND = {
       const v = p.z * c - p.x * s, near = lines.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)), to = (near - v) * 0.85, x = p.x - s * to, z = p.z + c * to;
       if (Math.hypot(x, z) > p.size + 200 && cones.every((o) => Math.hypot(x - o.x, z - o.z) > (p.size + o.size) * 0.8)) cones.push(coneOf(r)({ x, z, size: p.size }));
     }
-    const cracks = lines.map((off, i) => streamOf(n, { turn, off, sway: 60, half: 17, slot: 7 + i })), plain = plainOf(n, 0.66);
+    const cracks = lines.map((off, i) => streamOf(n, { turn, off, sway: 60, half: 17, slot: 7 + i })), plain = plainOf(n, 0.66), tallest = cones.reduce((a, b) => (b.high > a.high ? b : a));
     return {
-      cones,
+      cones, views: [tallest],
       height(x, z, calm) {
         let h = plain(x, z, calm);
         for (const crack of cracks) { const { off, half, roof } = crack(x, z); if (off < 75) h = mix(BED, h + 15 * smooth(75, 32, off), Math.max(calm, roof, smooth(half * 0.6, half + 14, off), smooth(0.1, 0.3, n(x, 27, z, 700, 1)))); }
@@ -226,30 +231,37 @@ const LAND = {
 
 /** The crust's plates, some `wide` across: `(x, z) => { high (each its own, -1 to 1), crack (1 in the joint between two) }`. */
 function createPlates(n, wide) {
-  const out = { high: 0, crack: 0 }, spot = (i, j) => [(i + 0.5 + 0.9 * n(i, 81, j, 1.7, 1)) * wide, (j + 0.5 + 0.9 * n(i, 83, j, 1.7, 1)) * wide];
-  const kept = new Map(), at = (i, j) => { const k = i * 4096 + j; let p = kept.get(k); if (!p) kept.set(k, p = [...spot(i, j), n(i, 85, j, 1.3, 1)]); return p; };
+  const out = { high: 0, crack: 0 }, spots = new Map();
+  const spot = (i, j) => { const k = i * 4096 + j; let p = spots.get(k); if (!p) spots.set(k, p = [(i + 0.5 + 0.9 * n(i, 81, j, 1.7, 1)) * wide, (j + 0.5 + 0.9 * n(i, 83, j, 1.7, 1)) * wide, n(i, 85, j, 1.3, 1)]); return p; };
+  const near = new Float64Array(27); // the plates whose middles may be nearest in the square last asked of: points come row by row
+  let atI = NaN, atJ = NaN;
   return (x, z) => {
     const i = Math.floor(x / wide), j = Math.floor(z / wide);
-    let near = Infinity, next = Infinity, high = 0;
-    for (let q = j - 1; q <= j + 1; q++) for (let p = i - 1; p <= i + 1; p++) {
-      const s = at(p, q), d = Math.hypot(x - s[0], z - s[1]);
-      if (d < near) { next = near; near = d; high = s[2]; } else if (d < next) next = d;
+    if (i !== atI || j !== atJ) {
+      for (let k = 0; k < 9; k++) near.set(spot(i - 1 + k % 3, j - 1 + Math.floor(k / 3)), k * 3);
+      atI = i; atJ = j;
     }
-    out.high = high; out.crack = smooth(40, 8, next - near);
-    if (next - near < 40) out.high = high * smooth(0, 40, next - near); // (level where two meet, so neither's edge is a break)
+    let first = Infinity, next = Infinity, high = 0;
+    for (let k = 0; k < 27; k += 3) {
+      const dx = x - near[k], dz = z - near[k + 1], d = dx * dx + dz * dz;
+      if (d < first) { next = first; first = d; high = near[k + 2]; } else if (d < next) next = d;
+    }
+    const apart = Math.sqrt(next) - Math.sqrt(first);
+    out.high = high * smooth(0, 40, apart); // (level where two meet, so neither's edge is a break)
+    out.crack = smooth(40, 8, apart);
     return out;
   };
 }
 
 /**
- * The lava country `seed` lands on: `{ place, region (regions.js planRegion's), great (the caldera's own layout, or null), cones, stacks,
+ * The lava country `seed` lands on: `{ place, region (regions.js planRegion's), great (the caldera's own layout, or null), views (the spots it is worth looking at for, the best first), cones, stacks,
  * liquid, land(x, z) (the height, off the sheet), sheet (heights.js) }`; `truth(x, z)`: the function the sheet is worked out from.
  */
 export function planLava(seed) {
   const region = planRegion(seed, 'lava'), { r } = region, noise = createNoise3D(r.fork('noise'));
   const n = (x, y, z, scale, octaves) => fbm3(noise, x / scale, y * 7.31, z / scale, { octaves });
-  const { height, great = null, cones = [], stacks = [] } = LAND[region.kind](r.fork(region.kind), n);
+  const { height, views, great = null, cones = [], stacks = [] } = LAND[region.kind](r.fork(region.kind), n);
   const truth = (x, z) => height(x, z, 1 - smooth(...CALM, Math.hypot(x, z)));
   const sheet = createHeights(truth);
-  return { place: 'lava', region, great, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
+  return { place: 'lava', region, great, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
 }

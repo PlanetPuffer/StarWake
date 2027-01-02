@@ -5,20 +5,24 @@
 /** How far apart the corners are: the spacing of the drawn ground's own points (render/surface.js), so what is drawn is the sheet itself. */
 export const STEP = 10;
 const CELLS = 32;  // a square's cells a side
-const SPAN = 13;   // the squares kept lie within this many of the middle each way: past all that is drawn from inside the arena
+const NEAR = 7;    // within this many squares of the middle, each way, its corners are so far apart: all a ship flies over…
+const FAR = 2;     // …and past them this many times as far
+const SPAN = 13;   // the squares kept lie within this many of the middle: past all that is drawn, or has scenery stood on it, from inside the arena
 
 /**
- * The sheet over `heightOf(x, z)`: `{ step, at(x, z) (the height there), fill(half) (a generator that works out every square within `half`
- * of the middle, yielding after each), filled() (how many squares are worked out) }`.
+ * The sheet over `heightOf(x, z)`: `{ step, at(x, z) (the height there), fill() (a generator that works out every square, yielding after
+ * each: all a landing asks for), filled() (how many squares are worked out) }`.
  */
 export function createHeights(heightOf, step = STEP) {
-  const n = CELLS + 1, row = SPAN * 2, squares = new Array(row * row).fill(null);
+  const row = SPAN * 2, squares = new Array(row * row).fill(null);
   let count = 0;
+  /** How many steps apart a square's corners are. */
+  const coarse = (si, sj) => (si >= -NEAR && si < NEAR && sj >= -NEAR && sj < NEAR ? 1 : FAR);
   function square(si, sj) {
     const k = (sj + SPAN) * row + si + SPAN;
     if (squares[k]) return squares[k];
-    const high = new Float32Array(n * n); // (its last row and column are the next squares' first, so a cell never reads two)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) high[j * n + i] = heightOf((si * CELLS + i) * step, (sj * CELLS + j) * step);
+    const by = coarse(si, sj), n = CELLS / by + 1, high = new Float32Array(n * n); // (its last row and column are the next squares' first, so a cell never reads two)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) high[j * n + i] = heightOf((si * CELLS + i * by) * step, (sj * CELLS + j * by) * step);
     count++;
     return (squares[k] = high);
   }
@@ -27,18 +31,16 @@ export function createHeights(heightOf, step = STEP) {
   return {
     step,
     at(x, z) {
-      const gx = x / step, gz = z / step, i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j;
-      const si = Math.floor(i / CELLS), sj = Math.floor(j / CELLS);
+      const gx = x / step, gz = z / step, si = Math.floor(gx / CELLS), sj = Math.floor(gz / CELLS);
       if (!(si >= -SPAN && si < SPAN && sj >= -SPAN && sj < SPAN)) { // past the squares kept
-        const H = (p, q) => Math.fround(heightOf(p * step, q * step));
-        return between(H(i, j), H(i + 1, j), H(i, j + 1), H(i + 1, j + 1), u, v);
+        const i = Math.floor(gx), j = Math.floor(gz), H = (p, q) => Math.fround(heightOf(p * step, q * step));
+        return between(H(i, j), H(i + 1, j), H(i, j + 1), H(i + 1, j + 1), gx - i, gz - j);
       }
-      const high = square(si, sj), k = (j - sj * CELLS) * n + i - si * CELLS;
-      return between(high[k], high[k + 1], high[k + n], high[k + n + 1], u, v);
+      const high = square(si, sj), by = coarse(si, sj), n = CELLS / by + 1, u = (gx - si * CELLS) / by, v = (gz - sj * CELLS) / by, i = Math.floor(u), j = Math.floor(v), k = j * n + i;
+      return between(high[k], high[k + 1], high[k + n], high[k + n + 1], u - i, v - j);
     },
-    * fill(half) {
-      const to = Math.min(SPAN, Math.ceil(half / (CELLS * step)));
-      for (let sj = -to; sj < to; sj++) for (let si = -to; si < to; si++) { square(si, sj); yield; }
+    * fill() {
+      for (let sj = -SPAN; sj < SPAN; sj++) for (let si = -SPAN; si < SPAN; si++) { square(si, sj); yield; }
     },
     filled: () => count,
   };

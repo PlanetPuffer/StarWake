@@ -39,6 +39,7 @@ import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
+import { planLava } from './gen/places/lava.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { unveiled } from './ui/mystery.js';
@@ -452,13 +453,25 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * `walker` puts that great walker on it, and `airfield` an airfield (debug).
+ * `walker` puts that great walker on it, and `airfield` an airfield (debug). `country`: its ground (see countryOf).
  */
-function sectorSim(r, { biome, walker, airfield } = {}) {
+function sectorSim(r, { biome, walker, airfield, country } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
+  if (country) options.surface = { biome: country.place, ground: null, country };
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
+}
+
+/**
+ * The ground of `r`'s sector as a country laid out by its seed (gen/places/), its heights worked out a square at a time, for the sim to be
+ * made on; null for the biome's own. Off in play: only a debug landing (`r.country`) has one.
+ */
+function* countryOf(r) {
+  if (!r.country || r.leg !== 'surface') return null;
+  const country = planLava(r.sectorSeed);
+  for (const _ of country.sheet.fill()) yield;
+  return country;
 }
 
 /** Build the run's current sector and show it at once. */
@@ -501,7 +514,7 @@ function announceSector() {
  * sim, made already, its music to come later. `beside`: the sim of an attack's other place, while this one is made. An attack on your base fought in two places has a view of the `other` with it, to be kept as `spare`: the first way over is then as smooth as the next.
  */
 function* makeSector(r, known = null, beside = null) {
-  const next = known ?? sectorSim(r);
+  const next = known ?? sectorSim(r, { country: yield* countryOf(r) });
   audio.expect(sectorSounds(...[next, beside].filter(Boolean))); // the jump covers their making
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
@@ -2054,6 +2067,13 @@ function debugRogueSpace(seed = randomSeed(), changes = {}) {
   buildSector();
 }
 
+/** Debug (`npm run shot -- lava-country`): down on the lava country `seed` lands on (gen/places/lava.js). */
+function debugCountry(seed) {
+  run = { ...foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null, front: null }, behind(), 'surface'), sectorSeed: seed, country: true };
+  buildSector({ country: inOneGo(countryOf(run)) });
+  return sim.terrain.plan.country.region.kind;
+}
+
 /**
  * Debug: this sector again from its space leg, as the run entered it, with the next twist in TWIST_IDS order, then
  * none, then the first; says which. Once the ship is destroyed it does nothing (see
@@ -2673,6 +2693,7 @@ function held(fn) {
 window.starwake = {
   /** Debug (`npm run shot -- richer`): a rough picture of a richer place over this sector (render/drafts/). */
   draft: (name) => showDraft(gfx, name, sim.player.flight.position),
+  country: debugCountry,
   get sim() { return sim; },
   get view() { return view; },
   get run() { return run; },

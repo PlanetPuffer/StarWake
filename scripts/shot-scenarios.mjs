@@ -28,6 +28,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
+import { planLava } from '../src/gen/places/lava.js';
 import { GATES, OUTPOSTS, POST_FLOOR, gateAt, onPost } from '../src/gen/baseplan.js';
 import { BASE_VIEWS } from '../src/render/base/showing.js';
 
@@ -5272,6 +5273,29 @@ export const SCENARIOS = {
         ...(only.includes('today') && !['moon', 'twilight', 'cloudsea', 'mirror'].includes(place) ? [{ shot: 'today', say: 'Today' }] : []),
         { call: `(window.__draft = starwake.draft('${place}'), 'ok')` },
         ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${!bare.split(' ').includes(name)}); console.log(said); return said; })()` }, { shot: name, say }, ...(process.env.COST ? [{ call: `window.__draft.cost(${process.env.COST})` }] : [])]),
+      ];
+    },
+  },
+  'lava-country': {
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, drawn by the lava ground of today (--gpu; SEEDS=1,2,3): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    sheet: { columns: 2, kb: 900 },
+    steps({ side }) {
+      const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);
+      // What each region is looked at for, `to` and from how far `off`: the lake in its walls, where the rivers meet the sea, the stair, the thick of the cones.
+      const looks = `{ caldera: (c) => [c.views[0], 1000], rivers: (c) => [c.views[seen], 820], basalt: (c) => [c.views[0], 820], vents: (c) => [c.views[0], 760] }`;
+      return [
+        ...launchRun(side, 6), ...invincible,
+        ...seeds.flatMap((seed, i) => {
+          const { kind } = planLava(seed).region, seen = seeds.slice(0, i).filter((s) => planLava(s).region.kind === kind).length; // (a second of the rivers: where they meet, not where they end)
+          return [
+            { call: `starwake.country(${seed})` }, { settle: 2 },
+            { call: `(() => { const sw = starwake, { sim } = sw, land = sim.terrain, country = land.plan.country, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden';
+              for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
+              const seen = ${seen}, [to, off] = (${looks})[country.region.kind](country), near = Math.hypot(to.x, to.z) || 1, at = new V(to.x - to.x / near * off, 0, to.z - to.z / near * off), eye = new V(to.x, land.surfaceAt(to.x, to.z) + 30, to.z); at.y = land.surfaceAt(at.x, at.z) + ${HIGH};
+              for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return '${kind}'; })()` },
+            { shot: `${seed}-${kind}`, say: `Seed ${seed}: ${{ caldera: 'the caldera', rivers: 'rivers', basalt: 'the basalt stairs', vents: 'cones and vents' }[kind]}` },
+          ];
+        }),
       ];
     },
   },

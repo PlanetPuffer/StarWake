@@ -5,6 +5,8 @@ import { planRegion } from '../src/gen/places/regions.js';
 import { planLava } from '../src/gen/places/lava.js';
 import { planSurface, createTerrain } from '../src/gen/terrain.js';
 import { planSites } from '../src/gen/sites.js';
+import { createHeights } from '../src/gen/places/heights.js';
+import { createSim } from '../src/sim/world.js';
 
 const START = { x: 0, z: 0 }, SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const ROLES = ['hive', 'generator', 'hive', 'generator', 'hive', 'hive'];
@@ -44,6 +46,23 @@ test('over 200 landings the start is open and dry, and every target has its plac
     const sites = planSites(terrain, seed, { roles: ROLES, sector: 6, start: START });
     assert.equal(sites.reduce((sum, s) => sum + s.targets.length, 0), ROLES.length, where);
     for (const { targets } of sites) for (const t of targets) assert.ok(t.level > terrain.plan.liquid.level, `${where}: a target under the lava`);
+  }
+});
+
+test('a sheet is its function at the corners and straight between them, whether its squares were filled beforehand or as they were asked for', () => {
+  const made = (x, z) => 30 * Math.sin(x / 170) + 20 * Math.cos(z / 130), a = createHeights(made), b = createHeights(made);
+  for (const _ of a.fill()) { /* to the end */ }
+  for (const [x, z] of [[0, 0], [-310, 640], [2230, -2240], [2260, -2300], [-4160, 4140], [4180, 4200]]) assert.equal(a.at(x, z), Math.fround(made(x, z)), `at ${x}, ${z}`);
+  for (let i = 0; i < 400; i++) { const x = (i * 377.3) % 8800 - 4400, z = (i * 911.7) % 8800 - 4400; assert.equal(a.at(x, z), b.at(x, z)); assert.ok(Math.abs(a.at(x, z) - made(x, z)) < 0.5, `${x}, ${z}`); }
+});
+
+test('a sim made on a land filled beforehand works none of it out: that is done in steps, behind the jump', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const country = planLava(seed);
+    for (const _ of country.sheet.fill()) { /* to the end */ }
+    const filled = country.sheet.filled();
+    createSim({ seed, surface: { biome: 'lava', country }, sector: { number: 6, curve: 6 } });
+    assert.equal(country.sheet.filled(), filled, `seed ${seed} (${country.region.kind})`);
   }
 });
 
