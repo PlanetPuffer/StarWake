@@ -17,15 +17,15 @@ const OUT = { ship: 0.435, capital: 0.727 };
 export const JUMP = 0.619; // your own jump's sounds, and its tunnel's
 const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
-  destroyerWhine: 1,
+  destroyerWhine: 0.32,
   destroyerCrack: 1,
-  destroyerDrop: 1,
+  destroyerDrop: 0.43,
   destroyerThump: 1,
   destroyerPops: 1,
-  destroyerKnocks: 1,
+  destroyerKnocks: 0.447,
   destroyerTick: 1,
   destroyerNote: 1,
-  destroyerHum: 1,
+  destroyerHum: 0.75,
   destroyerStatic: 1,
   blaster: [0.656, 0.634],
   turretShot: 0.721,
