@@ -13,8 +13,8 @@ const glows = (t, port = YARD) => cellLight({ mode: 'glows', t, ports: [port] })
 test('her cells go dark as the ports in her yard or over her roof heat, and come back after the throw', () => {
   for (const port of [YARD, ROOF]) {
     assert.equal(glows(0, port), 1);
-    for (let t = 0.5; t <= FLAK.tell; t += 0.05) assert.equal(glows(t, port), glows(FLAK.tell, port), 'held');
-    assert.ok(glows(FLAK.tell, port) <= 0.1);
+    for (let t = 1; t <= FLAK.tell; t += 0.05) assert.equal(glows(t, port), glows(FLAK.tell, port), 'held');
+    assert.ok(glows(FLAK.tell, port) <= 0.2);
     assert.equal(rests(0, port), glows(FLAK.tell, port), 'it comes back from where it was');
     assert.equal(rests(0.6, port), 1);
   }
@@ -22,10 +22,16 @@ test('her cells go dark as the ports in her yard or over her roof heat, and come
   assert.equal(cellLight(createFlak()), 1);
 });
 
-test('they flicker once or twice on the way down', () => {
-  let rises = 0, up = false;
-  for (let t = 0.01; t < 0.6; t += 0.005) { const now = glows(t) > glows(t - 0.005) + 1e-9; if (now && !up) rises++; up = now; }
-  assert.ok(rises >= 1 && rises <= 2, `${rises}`);
+test('they blink twice within 0.6 s, long enough to be seen, and most of the way back between', () => {
+  const blinks = [];
+  let dark = 0, best = 1;
+  for (let t = 0; t <= 0.6; t += 0.005) {
+    const now = glows(t);
+    if (now <= 0.5) { if (dark === 0) blinks.push({ from: best, long: 0 }); dark += 0.005; blinks.at(-1).long = dark; best = 0; } else { dark = 0; best = Math.max(best, now); }
+  }
+  assert.equal(blinks.length, 2);
+  for (const { from, long } of blinks) assert.ok(from >= 0.8 && long >= 0.07, `${from} ${long}`);
+  assert.ok(best >= 0.8, 'and back after the second');
 });
 
 test('in a fight the light never jumps, whether she throws or you have left her yard', () => {
@@ -35,7 +41,7 @@ test('in a fight the light never jumps, whether she throws or you have left her 
     if (leaves) m.sim.player.flight.position.set(0, 900, 30);
     let last = cellLight(flak), least = last, most = 0, full = 0;
     on(m, 3, () => false, { each: () => { const now = cellLight(flak); most = Math.max(most, Math.abs(now - last)); least = Math.min(least, last = now); if (flak.mode === 'rest' && now === 1) full++; } });
-    assert.ok(least <= 0.1 && full > 0, `${least} ${full}`);
+    assert.ok(least <= 0.2 && full > 0, `${least} ${full}`);
     assert.ok(most < 0.35, `a step of ${most}`);
   }
 });

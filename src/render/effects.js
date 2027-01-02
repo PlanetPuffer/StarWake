@@ -832,7 +832,15 @@ export function createEffects(scene) {
     },
     /** A thin dark puff at `p` going `v` along `way`, `sz` big as it leaves and spreading, for `l` seconds: off hot dirty steel. */
     fume(p, way, v, sz, l) {
-      smoke.spawn(p, way.x * v + off(1.5), way.y * v + off(1.5), way.z * v + off(1.5), DAMAGE_SMOKE.black, sz * (0.8 + Math.random() * 0.4), l * (0.8 + Math.random() * 0.4), 1.1, 0, 1.5, 0.45);
+      smoke.spawn(p, way.x * v + off(1.5), way.y * v + off(1.5), way.z * v + off(1.5), SOOT, sz * (0.8 + Math.random() * 0.4), l * (0.8 + Math.random() * 0.4), 1.1, 0, 1.5, 0.75);
+    },
+    /** A hot chute at `p` throws along `way`: a short root of fire, and a dark puff rolling out over it. */
+    belch(p, way) {
+      for (let i = 0; i < 3; i++) light.spawn(p, way.x * 45 * i, way.y * 45 * i, way.z * 45 * i, FIRE[1], 15 - 3 * i, 0.24 + 0.06 * i, 3, 1);
+      for (let i = 0; i < 8; i++) {
+        const v = 16 + 18 * i;
+        smoke.spawn(p, way.x * v + off(4), way.y * v + off(4), way.z * v + off(4), SOOT, 20 + Math.random() * 9, 0.75 + 0.08 * i, 2, 0, 1.2, 1);
+      }
     },
     /** A puff of a smoke gun's soot, `sz` big, that spreads as it lingers `l` seconds: its bomb's thread. */
     soot(p, sz, l) {

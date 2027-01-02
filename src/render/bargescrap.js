@@ -10,7 +10,7 @@ import { FLAK, portAt } from '../sim/bargeflak.js';
 const COOLS = 1.1; // a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 const MOST = SCRAP.each * 3 * 2 + 2 * FLAK.ports * FLAK.plates; // two blasts of each in the air
-const DIES = 0.6, SMOKES = 0.22; // how long a throat cools, and the seconds between its puffs as it heats
+const DIES = 0.6, SMOKES = 0.22, TRAIL = { big: 3.7, lasts: 0.5, every: 0.035, clear: 40 }; // the plates so big trail smoke for so long, a puff so often, none so near you; how long a throat cools, and the seconds between its puffs as it heats
 const SPARK = { wide: 0.5, tip: 0.1, hair: 0.0011, near: 12, tail: 5 }, SPARKS = 6, FLY = 0.32, FIRE = new Color(2, 0.9, 0.28);
 /** How many lines its sparks take. */
 export const SPARK_LINES = FLAK.ports * SPARKS;
@@ -46,10 +46,10 @@ function bar(a, b, [y0, y1], [z0, z1], torn = 0) {
 const TEETH = [0.5, 0.36, 0.47, 0.3, 0.44, 0.5, 0.33, 0.46, 0.38]; // how far out a torn plate's edge is, round it
 /** Each one across: a bent plate torn all round; a girder's end, a web between two flanges torn off at odd lengths; a panel of hull, cut straight on three sides and ripped on the fourth, two ribs on its back. */
 const SHAPES = [
-  () => torn(geometry(sheet(TEETH.map((r, i) => { const a = (i / TEETH.length) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r * 0.8]; }), (x, y) => 0.45 * x * x + 0.22 * x * y - 0.05, 0.05)), (x, y) => Math.hypot(x, 1.25 * y) / 0.48),
+  () => torn(geometry(sheet(TEETH.map((r, i) => { const a = (i / TEETH.length) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r * 0.8]; }), (x, y) => 0.45 * x * x + 0.22 * x * y - 0.05, 0.08)), (x, y) => Math.hypot(x, 1.25 * y) / 0.48),
   () => torn(geometry([...bar(-0.5, 0.3, [-0.14, 0.14], [-0.025, 0.025], 0.5), ...bar(-0.5, 0.42, [0.14, 0.19], [-0.14, 0.14], 0.3), ...bar(-0.47, 0.2, [-0.19, -0.14], [-0.14, 0.14], -0.5)]), endwise),
   () => {
-    const skin = sheet([[-0.48, -0.33], [0.3, -0.33], [0.5, -0.2], [0.34, -0.06], [0.46, 0.1], [0.28, 0.2], [0.36, 0.33], [-0.48, 0.33]], (x) => 0.3 * x * x - 0.03, 0.04), ribs = [-0.17, 0.17].flatMap((y) => bar(-0.46, 0.28, [y - 0.03, y + 0.03], [-0.1, 0]));
+    const skin = sheet([[-0.48, -0.33], [0.3, -0.33], [0.5, -0.2], [0.34, -0.06], [0.46, 0.1], [0.28, 0.2], [0.36, 0.33], [-0.48, 0.33]], (x) => 0.3 * x * x - 0.03, 0.075), ribs = [-0.17, 0.17].flatMap((y) => bar(-0.46, 0.28, [y - 0.03, y + 0.03], [-0.1, 0]));
     return torn(geometry([...skin, ...ribs], [...skin.map(() => 1), ...ribs.map(() => 0.55)]), endwise);
   },
 ];
@@ -87,6 +87,41 @@ const HOT = `
   else lit = vec3(0.42, 0.11, 0.022) * heat * pow(clamp(1.0 - vAt.z / ${SHINES.toFixed(2)}, 0.0, 1.0), 2.0);
   diffuseColor.rgb = lit;
 `;
+/** A plate is drawn smaller the nearer it is to the eye, so that none fills more than about a tenth of the screen: what it does to you is as the sim has it. */
+const NEAR = `#include <begin_vertex>
+  float away = distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz, cameraPosition), across = length(instanceMatrix[0].xyz);
+  transformed *= away / length(vec2(away, 1.8 * across));`;
+/** What a plate was before it was torn off: `worn` paints its steel (seams, two rows of rivets along one, rust, scratches to the metal; on some a hazard band, on some a stencilled mark) and says how bare it is. Its edge shows the metal it is made of. */
+const WORN = `
+float bit(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + vMark * 7.3) * 43758.5453); }
+float blotch(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(bit(i), bit(i + vec2(1, 0)), f.x), mix(bit(i + vec2(0, 1)), bit(i + 1.0), f.x), f.y); }
+float worn(inout vec3 steel) {
+  vec2 p = vOn.xy, soft = fwidth(p) + 0.0015;
+  float side = max(soft.x, soft.y), rusts = blotch(p * 7.0) * 0.65 + blotch(p * 23.0) * 0.35, kind = mod(vMark, 3.0);
+  if (vFlat < 0.5) { steel = mix(vec3(0.42, 0.4, 0.38), vec3(0.2, 0.11, 0.07), rusts) * (0.8 + 0.4 * blotch(vec2(p.x + p.y, vOn.z) * 60.0)); return 0.8; }
+  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p;
+  float line = bit(vec2(floor(q.y * 70.0), 3.0)), runs = blotch(vec2(q.x * 5.0 + line * 40.0, floor(q.y * 70.0)));
+  float bare = step(0.72, line) * smoothstep(0.62, 0.7, runs) * smoothstep(0.5, 0.2, abs(fract(q.y * 70.0) - 0.5)) * smoothstep(0.03, 0.008, side);
+  if (kind < 0.5) { // a hazard band
+    float band = smoothstep(side, 0.0, abs(p.x + 0.2) - 0.1), dark = smoothstep(-1.0, 1.0, (abs(fract((p.x + p.y) * 6.0) - 0.5) - 0.25) / (6.0 * side));
+    steel = mix(steel, mix(vec3(0.75, 0.4, 0.03), vec3(0.025), dark), band * smoothstep(0.72, 0.58, rusts));
+  } else if (kind < 1.5) { // a stencilled number, and the corner it stands in
+    vec2 s = (p - vec2(-0.32, 0.07)) / vec2(0.075, 0.14), cell = floor(s), in1 = abs(fract(s) - 0.5);
+    float figure = step(0.0, s.x) * step(s.x, 4.0) * step(0.0, s.y) * step(s.y, 1.0) * step(in1.x, 0.36) * step(in1.y, 0.44);
+    figure *= 1.0 - step(in1.x, 0.14) * step(0.1, abs(fract(s.y + 0.25 * step(0.5, bit(cell))) - 0.5)) * step(abs(in1.y - 0.2), 0.16);
+    figure = max(figure, step(abs(p.y - 0.04), 0.008) * step(-0.36, p.x) * step(p.x, 0.0));
+    steel = mix(steel, vec3(0.8, 0.78, 0.7), figure * smoothstep(0.68, 0.55, rusts));
+  }
+  steel = mix(steel, vec3(0.16, 0.065, 0.03), 0.75 * smoothstep(0.5, 0.75, rusts));
+  float seam = min(abs(p.y + 0.06), min(abs(p.x - 0.06), abs(p.x + 0.36))); // plates welded edge to edge
+  steel *= (1.0 - 0.8 * smoothstep(0.008 + side, 0.004, seam)) * (1.0 + 0.5 * smoothstep(0.008 + side, 0.0, abs(seam - 0.017)));
+  vec2 r = vec2(fract(p.x / 0.07) - 0.5, (abs(p.y + 0.06) - 0.045) / 0.07); // a row on each side of the long seam
+  float head = length(r), fine = smoothstep(0.03, 0.01, side);
+  steel *= 1.0 - fine * 0.65 * smoothstep(0.42, 0.25, head);
+  bare = max(bare, fine * smoothstep(0.24, 0.16, head) * (0.55 + 0.45 * sign(p.y + 0.06) * r.y * 4.0));
+  steel = mix(steel, vec3(0.62, 0.6, 0.56), clamp(bare, 0.0, 1.0) * 0.85);
+  return clamp(bare, 0.0, 1.0);
+}`;
 const TURNS = PORTS.map(({ way }) => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...way)));
 const _m = new Matrix4(), _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _a = new Vector3(), _b = new Vector3(), _way = new Vector3();
 const ONE = new Vector3(1, 1, 1), hash = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -95,8 +130,11 @@ export function createBargeScrap(group, effects) {
   const steel = new MeshStandardMaterial({ color: 0x9a968f, roughness: 0.65, metalness: 0.25, vertexColors: true }), glow = new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   // A plate is hot along its torn edges, which shine in shade too; its faces keep a little of their own colour there, or it is a black hole in her yard.
   steel.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float torn, heat;\nvarying vec2 vHeat;\nvoid main() {\n  vHeat = vec2(heat, torn);');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vHeat;\nvoid main() {')
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float torn, heat;\nvarying vec2 vHeat;\nvarying vec3 vOn;\nvarying float vMark, vFlat;\nvoid main() {\n  vHeat = vec2(fract(heat), torn);\n  vMark = floor(heat);\n  vOn = position;\n  vFlat = abs(normal.z);')
+      .replace('#include <begin_vertex>', NEAR);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vHeat;\nvarying vec3 vOn;\nvarying float vMark, vFlat;\n${WORN}\nvoid main() {`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  float bare = worn(diffuseColor.rgb);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor -= 0.3 * bare;')
       .replace('#include <emissivemap_fragment>', 'float burns = vHeat.x * smoothstep(1.0 - 0.7 * vHeat.x, 1.1, vHeat.y);\n  totalEmissiveRadiance += diffuseColor.rgb * 0.2 + burns * mix(vec3(0.5, 0.03, 0.005), vec3(1.7, 0.3, 0.03), burns);');
   };
   steel.customProgramCacheKey = () => 'barge scrap';
@@ -117,10 +155,11 @@ export function createBargeScrap(group, effects) {
   const kinds = SHAPES.map((shape, i) => pool(shape(), steel, MOST, `barge scrap ${i}`)), throats = pool(hotChute(PORTS[0].wide), glow, PORTS.length, 'barge ports'), all = [...kinds, throats];
   throats.geometry.setAttribute('deep', new InstancedBufferAttribute(new Float32Array(PORTS.length), 1));
   const heat = PORTS.map(() => 0);
-  let then = 0, of = null, thrown = 0, puffed = 0;
-  const put = (mesh, hot) => { mesh.setMatrixAt(mesh.count, _m); mesh.geometry.attributes.heat.setX(mesh.count++, hot); };
-  /** The pieces of a blast, `after` seconds on from where the sim left them, `left` of them burnt down. */
-  function flies({ t: flown, pieces, serial }, after, left) {
+  let then = 0, of = null, thrown = 0, puffed = 0, trailed = 0;
+  /** Another of `mesh` at `_m`, so `hot`, 0 to 1; a plate's whole part, its `mark`, is what is painted on it. */
+  const put = (mesh, hot, mark = 0) => { mesh.setMatrixAt(mesh.count, _m); mesh.geometry.attributes.heat.setX(mesh.count++, mark + hot); };
+  /** The pieces of a blast, `after` seconds on from where the sim left them, `left` of them burnt down; smoke behind the larger as it `trails`, clear of `you`. */
+  function flies({ t: flown, pieces, serial }, after, left, trails, you) {
     for (const p of pieces) {
       const mesh = kinds[p.salt % SHAPES.length];
       if (p.gone || mesh.count >= MOST) continue;
@@ -128,7 +167,8 @@ export function createBargeScrap(group, effects) {
       _spin.set(Math.sin(p.salt * 7.1), Math.sin(p.salt * 3.7 + serial), Math.cos(p.salt * 5.3)).normalize();
       _m.compose(_a.copy(p.at).addScaledVector(p.vel, after), _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.setScalar(2 * p.r * left));
       mesh.setColorAt(mesh.count, STEELS[p.salt % STEELS.length]);
-      put(mesh, Math.max(0, 1 - t / COOLS));
+      put(mesh, 0.99 * Math.max(0, 1 - t / COOLS), p.salt % 97);
+      if (trails && p.r > TRAIL.big && t < TRAIL.lasts && _a.distanceTo(you) > TRAIL.clear) effects.fume(_a, _way.set(0, 0, 0), 0, 1.3 * p.r, 0.5);
     }
   }
   /** Her ports: what glows, and what flies at a mouth as it throws. */
@@ -142,7 +182,7 @@ export function createBargeScrap(group, effects) {
       heat[p] = stands ? Math.max(heats, heat[p] - dt / DIES) : 0;
       if (heat[p] <= 0) return;
       _m.compose(portAt({ flight: { position, quaternion } }, p, _a), _q.copy(quaternion).multiply(TURNS[p]), ONE);
-      if (wisps && heats > 0.25) effects.fume(_a, _way.set(...way).applyQuaternion(quaternion), 6, 2.6, 0.9);
+      if (wisps && heats > 0.25) effects.fume(_a, _way.set(...way).applyQuaternion(quaternion), 9, 7, 1);
       throats.geometry.attributes.deep.setX(throats.count, deep);
       put(throats, heat[p]);
     });
@@ -152,7 +192,7 @@ export function createBargeScrap(group, effects) {
     for (const p of new Set(blast.pieces.map(({ salt }) => Math.floor(salt / FLAK.plates)))) {
       portAt({ flight: { position, quaternion } }, p, _a);
       _way.set(...PORTS[p].way).applyQuaternion(quaternion);
-      if (puffs) for (let i = 0; i < 3; i++) effects.fume(_b.copy(_a).addScaledVector(_way, 2 + 2 * i), _way, 12 + 12 * i, 5 + i, 0.8 + 0.25 * i);
+      if (puffs) effects.belch(_b.copy(_a).addScaledVector(_way, 2), _way);
       for (let i = 0; i < SPARKS; i++) {
         const k = i + p * SPARKS, far = (28 + 34 * hash(k, blast.serial)) * u;
         _s.set(hash(k, 1) - 0.5, hash(k, 2) - 0.5, hash(k, 3) - 0.5).multiplyScalar(1.1).add(_way).normalize();
@@ -162,12 +202,15 @@ export function createBargeScrap(group, effects) {
   }
   return {
     /** What `barge`, the one drawn last, has in the air, and her ports while she `stands`; she gone, `after` seconds on, `left` of it still to burn. */
-    sync(barge, stands, after, left, time, poseOf, light) {
+    sync(barge, stands, after, left, time, poseOf, light, you) {
       const dt = Math.max(0, Math.min(0.1, time - then));
       then = time;
       if (barge !== of) { [of, thrown] = [barge, 0]; heat.fill(0); }
+      trailed += dt;
+      const trails = trailed >= TRAIL.every;
+      if (trails) trailed = 0;
       for (const mesh of all) mesh.count = 0;
-      if (barge && left > 0) for (const { blasts } of [barge.ai.scrap, barge.ai.flak]) for (const blast of blasts) flies(blast, after, left);
+      if (barge && left > 0) for (const { blasts } of [barge.ai.scrap, barge.ai.flak]) for (const blast of blasts) flies(blast, after, left, trails, you);
       if (barge && stands) ports(barge, dt, poseOf(barge), light);
       for (const mesh of all) if (mesh.visible = mesh.count > 0) {
         mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.heat.needsUpdate = (mesh === throats ? mesh.geometry.attributes.deep : mesh.instanceColor).needsUpdate = true;

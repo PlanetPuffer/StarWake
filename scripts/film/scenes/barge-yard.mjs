@@ -53,7 +53,7 @@ export const SCENES = {
     set: () => { meet(); till(YARD, AHEAD, () => ai.flak.serial === 1 && ai.flak.wait < 0.8); put(YARD, AHEAD); whole(); },
     fly() { // her cells go dark, you see it, and you are up between her gantries on the boost; then round to look back at her
       t += 1 / 60; alone();
-      out ||= ai.flak.mode === 'glows' && ai.flak.t > 0.3;
+      out ||= ai.flak.mode === 'glows' && ai.flak.t > 0.6;
       if (!out) { put(YARD, AHEAD); return; }
       const up = high() < 34 && !gone;
       gone ||= !up;

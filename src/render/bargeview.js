@@ -28,20 +28,22 @@ const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever i
 const DARK = 0.12, GLOWS = 0.3; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after
 
 const { lerp, smoothstep } = MathUtils;
-const CELLS = { low: 0.1, sinks: 0.5, back: 0.6, dips: [[0.16, 0.05, 0.4], [0.36, 0.035, 0.3]] }; // her cells' light: how low it sinks, in how long, how long till it is back; its flickers: when, half how long, how deep
+const CELLS = { way: [[0, 1], [0.05, 0.33], [0.14, 0.33], [0.19, 0.88], [0.29, 0.88], [0.34, 0.48], [0.43, 0.48], [0.48, 0.88], [0.55, 0.88], [0.95, 0.2]], back: 0.6 }; // her cells' light as an old ship's power fails, [seconds from when the ports heat, how bright it looks]: two blinks, then it sinks; and how long till it is back
+const SEEN = 3; // her panes burn far over what the screen shows, and its curve flattens that: what looks a third as bright is a third to this power of their light
 const INWARD = PORTS.map(({ at, way }) => way[1] > 0 || at[0] * way[0] < 0); // the ports over her roof and in her yard, by whose throats her cells stand
-/** How bright her cells' windows are, 0 to 1: as the ports by them heat, they sink with an uneven flicker, for the throats to be what burns there, and come back once those have thrown or died down. */
+/** How bright her cells' windows look, 0 to 1: as the ports by them heat they blink twice and sink, for the throats to be what burns there, and come back once those have thrown or died down. */
 export function cellLight({ mode, t, ports }) {
   if (!ports.some((p) => INWARD[p])) return 1;
-  if (mode !== 'glows') return lerp(CELLS.low, 1, smoothstep(t, 0, CELLS.back));
-  const dip = CELLS.dips.reduce((least, [at, half, deep]) => Math.min(least, 1 - deep * Math.max(0, 1 - Math.abs(t - at) / half)), 1);
-  return Math.max(CELLS.low, lerp(1, CELLS.low, smoothstep(t, 0, CELLS.sinks)) * dip);
+  const { way, back } = CELLS, low = way.at(-1)[1];
+  if (mode !== 'glows') return lerp(low, 1, smoothstep(t, 0, back));
+  const k = way.findIndex(([at]) => at > t);
+  return k < 0 ? low : lerp(way[k - 1][1], way[k][1], (t - way[k - 1][0]) / (way[k][0] - way[k - 1][0]));
 }
 
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty; how far her hatch is open, its lamps lit. */
 export function poseBarge(fittings, rows, { ai }) {
   const { grip: beam, scrap, rockets, hatch } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
-  fittings['cell-lights'].heat = cellLight(ai.flak) / SWIFT; // (whole at 1 / SWIFT of its heating)
+  fittings['cell-lights'].heat = cellLight(ai.flak) ** SEEN / SWIFT; // (whole at 1 / SWIFT of its heating)
   Object.assign(fittings.hatch, { open: hatch.open, heat: hatch.open > 0 ? 1 : 0 });
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
@@ -82,7 +84,7 @@ export function createBargeFire(group, effects) {
         unwinds(barge.ai.rockets.screw, light);
         windows(barge.ai.broadside, poseOf(barge), light);
       }
-      scrap.sync(last, barge !== null, after, left, time, poseOf, light);
+      scrap.sync(last, barge !== null, after, left, time, poseOf, light, sim.player.flight.position);
       wave.sync(last, barge !== null, Math.max(0, left), barge ? 0 : after, time, poseOf, light);
       storm.sync(last, barge ? 0 : after, time, poseOf, sim.player.flight.position);
       light.end(time);
