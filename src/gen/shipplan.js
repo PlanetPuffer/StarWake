@@ -1362,10 +1362,10 @@ function radarDesign(r) {
 }
 
 /**
- * A relay: a dish on a yoke at the head of a long mast, a ring of emitters round the mast's middle and an equipment
- * block at its foot. No guns. The yoke and the dish turn.
+ * A relay of `side`'s as the sim has it and as it breaks: a dish on a yoke at the head of a long mast, a ring of emitters
+ * round the mast's middle and an equipment block at its foot. No guns. It is drawn by shipkit/relays.js.
  */
-function relayDesign(r) {
+function relayDesign(r, _, side = 'hegemony') {
   const dish = r.range(3.2, 3.8);
   const parts = [
     part('mast', 'cylinder', [0.5, 0.5, 5.6], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }),
@@ -1380,7 +1380,7 @@ function relayDesign(r) {
     const a = (k / 6) * Math.PI * 2;
     parts.push(spot(0.42, [Math.cos(a) * 1.3, -0.4, Math.sin(a) * 1.3]));
   }
-  return { design: 'relay', parts, engines: [], guns: [] };
+  return { design: `${side} relay`, parts, engines: [], guns: [] };
 }
 
 /** The old guard's ship, as the sim has it and as it breaks; it is drawn by shipkit/oldguard.js. `form` 2: the living hull has let go of it. */
@@ -2068,7 +2068,7 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js).
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js), a relay's whose it is.
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {

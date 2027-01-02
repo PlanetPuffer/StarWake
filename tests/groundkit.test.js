@@ -23,6 +23,7 @@ const PLANS = (() => {
     }
   }
   for (const side of DESIGNS_OF_AIRFIELD) for (const falls of [false, true]) { const plan = planAirfieldFor(side, falls); found[plan.design] = plan; }
+  for (const side of ['hegemony', 'compact', 'rogue']) { const plan = planShip(createRng(1), 'relay', null, null, 1, side); found[groundOf(plan)] = plan; }
   for (const id of Object.keys(ATTACKERS)) { const [side, kind] = id.split(' '); found[id] = planVehicle(createRng(1), side, kind); }
   return found;
 })();
@@ -127,6 +128,22 @@ test('however it turns, lifts and opens, it is inside the sphere it is culled by
       const far = Math.max(...stood(mesh).map((p) => p.distanceTo(middle))) / object.getWorldScale(new THREE.Vector3()).x;
       assert.ok(far <= radius, `${id}: reaches ${(far / radius).toFixed(3)} of its sphere`);
     }
+  }
+});
+
+test("each navy's relay is its own, on the same parts, inside its reach; its head turns and its lamps flash", () => {
+  const relays = ['hegemony relay', 'compact relay'], [one, other] = relays.map((id) => PLANS[id]);
+  const box = (plan) => new THREE.Box3().setFromPoints(stood(build(groundOf(plan))));
+  assert.deepEqual(one.parts, other.parts, 'what you hit is the same');
+  assert.notEqual(stood(build(relays[0])).length, stood(build(relays[1])).length, 'two drawings');
+  for (const id of relays) {
+    const plan = PLANS[id], mesh = build(id), at = stood(mesh), { min, max } = box(plan);
+    for (const v of [...min.toArray(), ...max.toArray()]) assert.ok(Math.abs(v) <= plan.radius * 1.001, `${id}: reaches ${v} of ${plan.radius}`);
+    assert.ok(Math.max(...max.toArray(), ...min.toArray().map(Math.abs)) > plan.radius * 0.8, `${id}: as big as its sphere`);
+    mesh.userData.setTurn(1);
+    assert.ok(moved(at, stood(mesh)) > 0 && moved(at, stood(mesh)) < at.length, `${id}: its head turns, its mast does not`);
+    const { uLamp } = hull(mesh).material.userData.u, lit = (level) => { mesh.userData.setGlow(level); mesh.userData.setEngines(0); return uLamp.value; };
+    assert.ok(lit(1) > lit(0.25) * 2, `${id}: it does not flash as it calls`);
   }
 });
 

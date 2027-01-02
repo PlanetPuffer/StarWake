@@ -5800,8 +5800,8 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, form?.fit));
-    const paints = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, role === 'relay' ? side : form?.fit));
+    const paints = paint ?? (built || role === 'relay' ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
     const { plan: shipPlan, palette } = host ? capture(sidePlan, paints, look) : { plan: sidePlan, palette: paints };
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({

@@ -362,7 +362,7 @@ const LOOKS = {
     mesh.userData.setGlow(0.2 + 0.1 * Math.sin(t * 3));
   },
   relay(ship, mesh, t) {
-    mesh.userData.setTurn(t * DISH_TURN); // the dish turns; its emitters flash each time it calls
+    mesh.userData.setTurn(t * DISH_TURN); // its head turns; its lamps flash each time it calls
     mesh.userData.setGlow(0.25 + 0.75 * Math.min(1, ship.ai.flash / RELAY_FLASH));
   },
   tender(ship, mesh) {

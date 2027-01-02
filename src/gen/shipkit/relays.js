@@ -1,7 +1,8 @@
-// The two navies' relays: the Compact's great dish and the Hegemony's signal tower, each on a power pack. 10 units are its radius.
-import { TAU, beam, block, loft, ngon, pipe, plate, rect, stack } from './groundparts.js';
+// The two navies' relays: the Compact's great dish and the Hegemony's signal tower, each on a power pack, its head going round. 10 units are its radius.
+import { TAU, beam, block, loft, ngon, part, pipe, plate, rect, stack } from './groundparts.js';
 import { createRig, pane, tiles } from './satparts.js';
 
+const turning = (s) => ({ turn: [0, s.turn ?? 0, 0] });
 const around = (r, n, off, draw) => { for (let i = 0; i < n; i++) r.stand([0, 0, 0], [0, (-(i + off) / n) * TAU, 0], () => draw(i)); };
 /** A dish about its own middle, open toward -z: `R` across its rim's half, `deep`, of `n` panels round; its feed on four struts, ribs behind. */
 function dish(k, R, deep, n, struts = 4) {
@@ -47,26 +48,30 @@ export function greatDish(k) {
   pack(r, false);
   stack(k, [[-3.8, line(0.95)], [-2.9, line(0.8)], [-2.6, line(1.5)], [-2.2, line(1.9)], [-0.9, line(1.9)], [-0.5, line(1.5)], [-0.2, line(0.95)], [1.2, line(0.85)], [1.3, line(1.25)], [1.8, line(1.25)]], { paint: (b) => (b === 3 ? 'patch' : b === 8 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
   around(r, 6, 0.5, () => { r.stand([0, -1.55, 0], [0.12, 0, 0], () => horn(k, 1.7, 1.75, 0.78)); });
-  for (const s of [-1, 1]) { // the fork
-    beam(k, [[s * 0.8, 1.55, 0.35], [s * 1.75, 2.3, 0.5], [s * 1.75, 4.3, 0.6]], [[0.6, 0.9], [0.55, 0.9], [0.42, 0.8]], { paint: 'patch', side: [0, 0, 1] });
-    pipe(k, [s * 0.9, 4.1, 0.6], [s * 2.1, 4.1, 0.6], 0.42, { n: 12, paint: 'dark', ends: [true, true] });
-    pipe(k, [s * 2.08, 4.1, 0.6], [s * 2.2, 4.1, 0.6], 0.26, { n: 12, paint: 'accent', ends: [true, true] });
-  }
-  block(k, [2.1, 1.3, 1.1], [0, 3.45, 0.75], { paint: 'dark' });
-  r.stand([0, 4.1, 0.1], [0.42, 0, 0], () => dish(k, 4.9, 1.55, 12));
+  part(k, turning, () => {
+    for (const s of [-1, 1]) { // the fork
+      beam(k, [[s * 0.8, 1.55, 0.35], [s * 1.75, 2.3, 0.5], [s * 1.75, 4.3, 0.6]], [[0.6, 0.9], [0.55, 0.9], [0.42, 0.8]], { paint: 'patch', side: [0, 0, 1] });
+      pipe(k, [s * 0.9, 4.1, 0.6], [s * 2.1, 4.1, 0.6], 0.42, { n: 12, paint: 'dark', ends: [true, true] });
+      pipe(k, [s * 2.08, 4.1, 0.6], [s * 2.2, 4.1, 0.6], 0.26, { n: 12, paint: 'accent', ends: [true, true] });
+    }
+    block(k, [2.1, 1.3, 1.1], [0, 3.45, 0.75], { paint: 'dark' });
+    r.stand([0, 4.1, 0.1], [0.42, 0, 0], () => dish(k, 4.9, 1.55, 12));
+  });
 }
 /** The Hegemony's relay: a signal tower: a lantern of sending panels at its head, two lesser dishes on its flanks. */
 export function signalTower(k) {
   const r = createRig(k), line = (q) => rect(q * 2, q * 2, q * 0.55);
   pack(r, true);
   stack(k, [[-3.8, line(0.95)], [-2.6, line(0.8)], [-2.5, line(1.1)], [-2.1, line(1.1)], [-2.0, line(0.8)], [1.0, line(0.75)], [1.1, line(1.1)], [1.5, line(1.1)], [1.6, line(0.8)], [3.0, line(1.0)], [3.6, line(2.1)], [3.9, line(2.1)]], { paint: (b) => (b === 2 || b === 6 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
-  const head = stack(k, [[3.85, ngon(8, 2.3)], [4.2, ngon(8, 2.6)], [7.0, ngon(8, 1.95)], [7.3, ngon(8, 2.0)], [7.6, ngon(8, 1.6)], [8.2, ngon(8, 0.9)]], { paint: (b) => (b === 2 ? 'accent' : b === 1 ? 'dark' : 'body'), ends: ['dark', 'patch'] });
-  for (let i = 0; i < 8; i++) { // its panels: each a frame of sending cells, one row of them lit
-    const q = head.face(1, i); plate(k, q, [0.08, 0.92], [0.05, 0.95], { rise: 0.1, paint: 'patch' });
-    for (let u = 0; u < 3; u++) for (let v = 0; v < 5; v++) plate(k, q, [0.16 + u * 0.235, 0.35 + u * 0.235], [0.1 + v * 0.165, 0.23 + v * 0.165], { rise: 0.17, paint: 'dark' });
-    for (let u = 0; u < 3; u++) pane(k, q, [0.2 + u * 0.235, 0.31 + u * 0.235], [0.47, 0.52], 'lamp', 0.2);
-  }
-  stack(k, [[8.1, ngon(8, 0.5)], [9.2, ngon(8, 0.34)]], { paint: 'dark' }); stack(k, [[9.2, ngon(8, 0.38)], [9.5, ngon(8, 0.28)]], { paint: 'lamp' });
+  part(k, turning, () => {
+    const head = stack(k, [[3.85, ngon(8, 2.3)], [4.2, ngon(8, 2.6)], [7.0, ngon(8, 1.95)], [7.3, ngon(8, 2.0)], [7.6, ngon(8, 1.6)], [8.2, ngon(8, 0.9)]], { paint: (b) => (b === 2 ? 'accent' : b === 1 ? 'dark' : 'body'), ends: ['dark', 'patch'] });
+    for (let i = 0; i < 8; i++) { // its panels: each a frame of sending cells, one row of them lit
+      const q = head.face(1, i); plate(k, q, [0.08, 0.92], [0.05, 0.95], { rise: 0.1, paint: 'patch' });
+      for (let u = 0; u < 3; u++) for (let v = 0; v < 5; v++) plate(k, q, [0.16 + u * 0.235, 0.35 + u * 0.235], [0.1 + v * 0.165, 0.23 + v * 0.165], { rise: 0.17, paint: 'dark' });
+      for (let u = 0; u < 3; u++) pane(k, q, [0.2 + u * 0.235, 0.31 + u * 0.235], [0.47, 0.52], 'lamp', 0.2);
+    }
+    stack(k, [[8.1, ngon(8, 0.5)], [9.2, ngon(8, 0.34)]], { paint: 'dark' }); stack(k, [[9.2, ngon(8, 0.38)], [9.5, ngon(8, 0.28)]], { paint: 'lamp' });
+  });
   for (const [y, yaw, pitch] of [[0.0, 0.5, 0.15], [-0.9, 2.75, 0.1]]) r.stand([0, y, 0], [0, yaw, 0], () => {
     block(k, [0.7, 0.7, 1.9], [0, -0.35, -1.5], { paint: 'dark' });
     r.stand([0, 0, -2.5], [pitch, 0, 0], () => dish(k, 2.35, 0.75, 8));

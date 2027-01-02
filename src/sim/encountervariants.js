@@ -150,6 +150,7 @@ function buildVariants(id, side, met) {
   if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
   if (id === 'sheath') return [{ key: id, look: null, elite: false, design: id, label: 'Rogue cruiser' }];
   if (id === 'airfield') return DESIGNS_OF_AIRFIELD.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder })); // by whose it is
+  if (id === 'relay') return ['hegemony', 'compact', 'rogue'].map((holder) => ({ key: holder, look: 1, elite: false, design: `${holder} relay`, label: sideCopy(holder).short, holder }));
   if (Object.hasOwn(WAR_UNITS, id)) return SIDE_IDS.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder }));
   if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {

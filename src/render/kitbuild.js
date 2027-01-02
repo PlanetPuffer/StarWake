@@ -370,7 +370,10 @@ export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true
 /** Ask for the raiders that `groups` (`{ role, side, host }`, or `{ vehicle, side }`, a kind that drives on your base, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
   for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
-  for (const { role } of groups) if (GROUND[role]?.afloat) for (const fine of [false, true]) want({ ground: role }, fine);
+  for (const { role, side } of groups) {
+    const ground = role === 'relay' ? `${side} relay` : role;
+    if (GROUND[ground]?.afloat) for (const fine of [false, true]) want({ ground }, fine);
+  }
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;
     const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, taken = Boolean(host) && role === named; // (a part is its builder's still)

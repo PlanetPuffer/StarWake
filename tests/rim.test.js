@@ -53,7 +53,7 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
 
 test('one shader program serves every rim, whatever its colour', () => {
   const a = painted(buildShipMesh(planBuilt(createRng(3), 'carrier'), pickPalette(createRng(3), 'raider', 'carrier')))[0];
-  const b = painted(buildShipMesh(planBuilt(createRng(4), 'relay'), pickPalette(createRng(4), 'raider', 'relay')))[0];
+  const b = painted(buildShipMesh(planBuilt(createRng(4), 'station'), wornPalette(createRng(4), null, true)))[0];
   assert.equal(a.customProgramCacheKey(), b.customProgramCacheKey());
   assert.notDeepEqual(compiled(a).uniforms.uRim.value.toArray(), compiled(b).uniforms.uRim.value.toArray());
 });

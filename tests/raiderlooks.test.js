@@ -326,7 +326,7 @@ test('a jump out of time builds what is there, and leaves the raiders on their w
 });
 
 test('a battle’s fleets, a raided capital’s scramble and a boss’s fighters are known from the first step', () => {
-  const sim = { waves: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
+  const sim = { waves: [], enemies: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
   assert.deepEqual(of(), ['rogue dart']);
   assert.ok(raidersAhead({ ...sim, home: {} }, []).some((g) => g.role === 'courier' && g.side === 'compact'), 'your capital’s rescue shuttle');
   const battle = of({ type: 'battleOpen' });
@@ -476,7 +476,7 @@ test('a captured elite keeps its wingtip strobes, in the Bloom’s own light', (
 
 test('only what draws it is new: every raider’s plan is a kit ship’s, and a creature, a carrier or a ground target is not', () => {
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) assert.ok(isKitPlan(planOf(role, side)), role);
-  for (const role of ['leech', 'jelly', 'carrier', 'relay', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
+  for (const role of ['leech', 'jelly', 'carrier', 'burner', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
   const plan = planOf('gunboat', 'compact', 2);
   const { plan: taken, palette } = capture(plan, paletteOf(1, 'compact', 'gunboat'), 1);
   assert.equal(specOf(taken).captured, 'back');
