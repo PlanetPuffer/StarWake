@@ -453,7 +453,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; a
   const GROUND_HARDENS = /^From sector 4 it gives way more slowly the harder you hit it at once/;
   for (const id of ENCOUNTER_IDS) {
     const { staying, section, class: cls } = encounterFacts(id);
-    const partly = id === 'sheath' ? /From sector 4 its hull and its parts give way more slowly/ : /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore'].includes(id);
+    const partly = id === 'sheath' || id.startsWith('destroyer') ? /From sector 4 its hull and its parts give way more slowly/ : /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore', 'divercore', 'fortcore', 'meridian', 'bastion', 'hiveark', 'crescent', 'vigil', 'bombard', 'destroyerhegemony', 'destroyercompact'].includes(id);
     if (hard) assert.match(staying, partly, id);
     else assert.doesNotMatch(staying ?? '', partly, id);
     if (section === 'Ground' && !hard) { assert.equal(GROUND_HARDENS.test(staying ?? ''), id in SIZES, id); continue; }

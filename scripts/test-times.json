@@ -293,7 +293,7 @@
 "tests/defenses.test.js":21.9,
 "tests/destroyer.test.js":7.4,
 "tests/destroyerbase.test.js":16.4,
-"tests/destroyerborders.test.js":[[0,171],[2,113.9]],
+"tests/destroyerborders.test.js":{"flown":370},
 "tests/destroyercharge.test.js":3.6,
 "tests/destroyercomms.test.js":21.6,
 "tests/destroyercompact.test.js":5.4,

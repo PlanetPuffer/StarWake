@@ -39,12 +39,12 @@ import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
-import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
+import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
+import { CONVOYS, convoySiteSteps, planConvoyDistricts, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
 import { GRAZER, pairUp } from './grazer.js';
-import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
+import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, fieldSiteSteps, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { plateShare } from './bulwark.js';
@@ -57,6 +57,7 @@ import { hasDiver, planLoop } from '../gen/diverloop.js';
 import { createFortFight } from './fortfight.js';
 import { builderOf, hasFort, planFortLoop } from '../gen/fortloop.js';
 import { spheresOf } from '../gen/formations.js';
+import { inOneGo } from '../core/steps.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
@@ -916,7 +917,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * parts and adds, an objective, a surface's fliers, a relay's call; the creatures are always the Bloom's): the holder,
  * the territory's first side, or the rogues' in no one's space and in the Bloom's (see territory.js raiderSide).
  */
-export function createSim({
+export const createSim = (options) => inOneGo(simSteps(options));
+
+/** createSim in steps, for where frames are drawn meanwhile: a generator that returns the sim. */
+export function* simSteps({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
   raiders: given = raiderSide(sector?.territory ?? null),
 }) {
@@ -956,11 +960,13 @@ export function createSim({
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
   const districts = city?.districts ?? [];
   const siting = ground ? { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } } : null;
+  yield;
   // An airfield in place of one of its generators (see gen/airfieldplan.js); `surface.airfield`: one wherever it fits (true) or none (false), for the tests and tools.
   const fielded = !ground || home || surface.airfield === false || !AIRFIELD_BIOMES.includes(surface.biome) || bloomHeld(sector.territory ?? null) ? null
-    : planFieldSites(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
+    : yield* fieldSiteSteps(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
+  yield;
   const open = fielded ?? (!ground || districts.length || overCloud || overShore ? null
-    : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting));
+    : home ? { sites: yield* siteSteps(createTerrain(surfacePlan), seed, siting), convoy: null } : yield* convoySiteSteps(createTerrain(surfacePlan), seed, siting));
   const shown = surface && bare && surface.airfield ? planAirfield(createTerrain(surfacePlan), seed, { sites: [], start: { x: 0, z: 0 } }) : null; // (the encounters show asks for one on a bare ground)
   const sites = open?.sites ?? (shown ? [shown] : []);
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
@@ -969,10 +975,12 @@ export function createSim({
   ];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
+  yield;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
   }) : null;
+  yield;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
   const ruins = levelled && !bare && !front && surfacePlan.overlay?.kind === 'ruins'
@@ -2438,7 +2446,8 @@ export function createSim({
   if (holdsMini) placeDiver();
   if (terrain && !bare && !attack && !front) placeHazards();
   if (holdsMini) placeWalker();
-  if (terrain && !bare && !attack && !gasWorks && !shore) placeProps();
+  yield;
+  if (terrain && !bare && !attack && !gasWorks && !shore) yield* placeProps();
   if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = onBase ? placeBaseFight() : placeBaseSpace();
@@ -3427,9 +3436,12 @@ export function createSim({
    * A surface's big props, from the seed and kept out of its clearings (so placed after the ground spots), each
    * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
    */
-  function placeProps() {
+  function* placeProps() {
     const scatter = createProps(terrain, seed, sim.clearings, city?.rails);
-    for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
+    for (const [i, j] of fieldChunks(SURFACE.half)) {
+      sim.props.push(...scatter.big(i, j));
+      yield;
+    }
     for (const p of sim.props) {
       for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: p });
     }
@@ -5723,10 +5735,10 @@ export function createSim({
     deliver(f.supply, 'freighter');
   }
 
-  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js). Every part's hull is set here, and a ground defence's. */
+  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js), on a satellite not at all. Every part's hull is set here, and a ground defence's. */
   function partHull(part, hull) {
     part.dmg.hull = part.dmg.hullMax = hull;
-    part.dmg.staying = partHold(part.role, hull, sim.sector ?? 1);
+    part.dmg.staying = part.mount?.host.sat ? null : partHold(part.role, hull, sim.sector ?? 1);
   }
 
   /**
@@ -5835,6 +5847,7 @@ export function createSim({
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
+    if (isDestroyer(role)) partHull(enemy, enemy.dmg.hullMax);
     if (role === 'destroyerhegemony') Object.assign(enemy, { plates: createPlates(tough), small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()), attacks: createAttacks(enemy) }) && sim.slugLanes.push(enemy.attacks.lane);
     if (role === 'destroyercompact') Object.assign(enemy, { small: createSmallGuns(), turns: (destroyerTurns[side] ??= createTurns()), attacks: createSalvos() });
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
@@ -7081,7 +7094,7 @@ const at = new Vector3(), turn = new Quaternion();
     const whole = dealt > 0 && kind && ROLE_STATS[ship.role]?.whole === kind ? ship.dmg.hullMax * 10 : dealt; // (one of this kind is enough for it)
     const passed = pastShield ? whole : soakBubble(ship, whole, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null, by !== 'player' && ship.grounded && ship.dmg.staying?.part);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null, by !== 'player' && ship.dmg.staying?.part);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;

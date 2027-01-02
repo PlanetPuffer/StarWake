@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { leadTarget } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { PART_HOLDS } from '../src/sim/parthold.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { DT, controls } from './simkit.js';
@@ -23,6 +24,8 @@ export function geared(gear, { seed = 1, side = 'compact', gun = GEARS[gear].gun
     loadout: mergeLoadout({ primary: item(gun), secondarySlots: seconds.length, secondaries: seconds.map(item), shield: item(shield), moduleSlots: own.moduleSlots, modules: modules.map(item) }),
   };
 }
+/** Every part as it was before any hardened (a tool's `--unheld`), for a fight before beside one after: call it before the first ship is made. */
+export const unheld = () => { for (const [size, [, free, keeps]] of Object.entries(PART_HOLDS)) PART_HOLDS[size] = [1e8, free, keeps]; };
 /** How fast what `gear` fires flies, for a hand's lead. */
 export const boltOf = (gear, gun = GEARS[gear].gun) => ITEMS[gun].speed;
 

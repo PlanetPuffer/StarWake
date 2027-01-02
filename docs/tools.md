@@ -279,8 +279,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
   warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
-  down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
+  [--ground] [--cairn] [--descent gas,ice [--up]] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
+  down to a planet's ground (`--descent`), and up to orbit again (`--up`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the
@@ -530,6 +530,9 @@ whole. Each tool's own header says more.
   [--whole] [--alone] [--at hull] [--hull 1] [--taken] [--rival bloom|compact|hegemony]`: a boss-less rival sector's last wave, which that
   side's cruiser leads (`--rival`: whose space, so the Crescent, the Vigil or the Bombard), by a scripted pilot: how often won, its time and
   pay, how long the cruiser stood, what broke it and how many the Crescent woke, for a change to one or its wave (see that file); in a checkout without it, the wave as it was.
+- `--unheld`, in `raid.mjs`, `fleetwar.mjs`, `crescentfight.mjs`, `diverfight.mjs`, `fortfight.mjs`, `basefight.mjs` and `destroyerduel.mjs` (there `--unheld 1`): every part as if none hardened
+  (`src/sim/parthold.js`), so the fight before, on the same seeds; all but `basefight.mjs` take `--gear half|full` too (a whole outfit of `tests/gearkit.js`). For a change to a size or to what has
+  one: fly both ships both ways, 48 seeds or more (the middle of 24 cruiser fights is out by a tenth either way), and count the seconds of whole fights, not of steady fire at one part.
 - `node tests/tools/cruiserclear.mjs [--designs vigil,bombard,crescent] [--ways through,hiding,round,over,planet] [--seeds 10] [--from 1] [--seconds 180] [--call wreck|away|nose] [--bare]`:
   how a cruiser that leads a wave gets round what is in its way, a dead ship you fly in or a planet you are behind: the least gap of its whole
   hull, how long it stood still, and whether its lanes stop on the wreck's walls. For a change to how one flies (`ring.js`).

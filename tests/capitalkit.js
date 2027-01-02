@@ -23,9 +23,11 @@ export function withParts(seed = 5, design = 'meridian') {
 
 /**
  * Break `part` (a part, or any ship) with one overwhelming player bolt from just off it, along its mount's normal (a
- * free ship's from above); returns the step's events.
+ * free ship's from above); returns the step's events. A part's hardening under fire (src/sim/parthold.js) is taken off it
+ * first: a test that breaks one by hand asks what follows, not how long it stood.
  */
 export function breakPart(sim, part, damage = 1e6) {
+  if (part.mount) part.dmg.staying = null;
   const up = part.mount?.up ?? new Vector3(0, 1, 0), from = part.flight.position.clone().addScaledVector(up, part.radius + 4);
   sim.projectiles.spawn({ pos: from, vel: up.clone().multiplyScalar(-400), damage, owner: 'player', life: 1, radius: 0.6 });
   sim.step(DT, controls(sim));

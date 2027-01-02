@@ -840,7 +840,7 @@ function partsOf(id) {
 const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
 
 /** What `id`'s page says of parts that harden (parthold.js), and of its own hull where that hardens as they do. */
-const partsHarden = (id) => `From sector ${FADES.none + 1} its ${SIZES[id] === 'hull' ? 'hull and its ' : ''}parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
+const partsHarden = (id) => `From sector ${FADES.none + 1} its ${['hull', 'ship'].includes(SIZES[id]) ? 'hull and its ' : ''}parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
 
 /** What the page of a ground defence says of its hull (see parthold.js). */
 const HARDENS = `From sector ${FADES.none + 1} it gives way more slowly the harder you hit it at once, and glows orange where you hit it.`;
@@ -871,13 +871,13 @@ export function encounterFacts(id) {
   const section = ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title;
   const stats = statsOf(id), found = foundOf(id, section);
   const parts = section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [];
-  const partly = parts.some((p) => p.role in SIZES);
+  const partly = (parts.length > 0 || id in SIZES) && parts.every((p) => p.role in SIZES); // (a satellite's point defence hardens, but not its dishes or its heart)
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id, partly) : partly ? partsHarden(id) : id in SIZES ? HARDENS : null, found, parts,
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id, partly) : section === 'Ground' && id in SIZES && !parts.length ? HARDENS : partly ? partsHarden(id) : null, found, parts,
     elite: eliteOf(id),
   };
 }

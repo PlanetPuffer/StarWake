@@ -15,6 +15,7 @@
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each (`sat:4+garage:light`: both in one row): what one more is worth; `port:5` the
 // trade port at that level, `sat:4` the satellite, `garage:light`, `mixed`, `heavy`, `empty` (basefightkit.js GARAGE_LOADS; `:2` its level, else III) the Garage with its vehicles, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
+// `--unheld`: every part as if none hardened (src/sim/parthold.js), for the fight before.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
 // skipping it breaks on average; the dropships that landed and opened, and of those shot down before it how far down they were and by whom; the fliers that came and who shot them down; how many of them are up through the fight, for how much of it none and a heavy one, how many go for you, the base's ships near you; in space how often few of those are up, and more raiders with no choice but you than may go for you (baseraiders.js ON_YOU); hull and shield lost a minute. Then who shot the pilots down, and
@@ -28,6 +29,7 @@ import { SHIPS } from '../../src/sim/progress.js';
 import { BARE, BASES, allOf, usualAt, withLoad, withMore, withPosts } from '../basefightkit.js';
 import { skippedAt } from '../basepacekit.js';
 import { flyBaseFight } from '../basepilots.js';
+import { unheld } from '../gearkit.js';
 import { tuned } from './tuned.mjs';
 import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 
@@ -39,7 +41,7 @@ const KNOWN = {
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (['--each', '--wing', '--stays', '--raided', '--guards', '--takes'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
+  if (['--each', '--wing', '--stays', '--raided', '--guards', '--takes', '--unheld'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
   if (args[i] === '--without-destroyers') { opts.destroyers = false; continue; }
   const name = args[i].slice(2), value = args[++i];
   if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
@@ -101,7 +103,8 @@ const one = async (at, spec) => {
 if (process.env.BASEFIGHT_ONE && !opts.one) throw new Error('a fight\'s own process starts no others');
 if (opts.one) await holdSlot();
 if (opts.one) {
-  const spec = JSON.parse(opts.one), { plus: _plus, all: _all, ...fight } = spec;
+  const spec = JSON.parse(opts.one), { plus: _plus, all: _all, unheld: bare, ...fight } = spec;
+  if (bare) unheld();
   console.log(JSON.stringify(flyBaseFight({ ...fight, base: baseOf(spec), level: spec.level ?? undefined })));
 } else {
   const list = (name, or) => (opts[name] ?? or).split(',').filter(Boolean), [from, to] = (opts.seeds ?? '1-16').split('-').map(Number);
@@ -110,7 +113,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) => list('sizes', 'assault').flatMap((size) =>
-    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('way', 'ground').flatMap((way) => list('guns', GUNS[0]).map((gun) => ({ way, hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), comes: opts.by ?? null, kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), guards: Boolean(opts.guards), takes: Boolean(opts.takes), destroyers: opts.destroyers !== false }))))))))));
+    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('way', 'ground').flatMap((way) => list('guns', GUNS[0]).map((gun) => ({ way, hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), comes: opts.by ?? null, kind: opts.kind ?? 'ground', stays: Boolean(opts.stays), raided: Boolean(opts.raided), unheld: Boolean(opts.unheld), guards: Boolean(opts.guards), takes: Boolean(opts.takes), destroyers: opts.destroyers !== false }))))))))));
   for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
   let next = 0;

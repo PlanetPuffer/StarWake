@@ -4,6 +4,7 @@
 import { createRng } from '../core/rng.js';
 import { planHivePart } from '../gen/hiveparts.js';
 import { mountOn } from './bossparts.js';
+import { toughenPart } from './parthold.js';
 
 export const ROOT = 'root';
 /** A root stays bare this long after its sac bursts (seconds)… */
@@ -39,8 +40,7 @@ export function createHive(cap, world) {
       const { kind, offset, normal, section, bay } = old.mount;
       const mount = mountOn({ kind, pos: offset.toArray(), normal: normal.toArray(), section, bay, twin }, []);
       const part = world.addPart(cap, old.plan, mount, place);
-      part.dmg.hullMax *= REGROW_TOUGH;
-      part.dmg.hull = part.dmg.hullMax;
+      toughenPart(part.dmg, REGROW_TOUGH);
       part.dmg.shieldMax *= REGROW_TOUGH;
       part.dmg.shield = part.dmg.shieldMax;
       cap.parts.splice(cap.parts.indexOf(old), 1); // the new one is on them already
