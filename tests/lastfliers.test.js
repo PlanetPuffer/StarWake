@@ -97,6 +97,21 @@ test('a raid left below while the force fights on stays there', () => {
   assert.ok(before.raid.length > 0 && before.raiders.length === 0 && before.owed);
 });
 
+test('a raid you left below and came back to is one of the last, if it has not come again before the force is gone', () => {
+  const sim = baseSim(BOTH);
+  runs(sim, 30, () => inRaid(sim).length > 0);
+  const n = inRaid(sim).length, up = crossed(sim, BOTH), down = crossed(up, BOTH), owed = (at) => at.baseFight.handBack().raid.length;
+  assert.deepEqual([n > 0, owed(up), owed(down)], [true, n, n], 'it is lost on the way');
+  const last = crossed(up, BOTH, spent);
+  runs(last, 1);
+  assert.equal(last.baseFight.over, null);
+  assert.equal(last.baseFight.flying, n);
+  runs(last, 7);
+  assert.equal(theirs(last).length, n, 'they did not come after you');
+  runs(down, 60, () => inRaid(down).length > 0);
+  assert.equal(owed(down), inRaid(down).length, 'come again, it is counted twice');
+});
+
 test('their destroyer left above is one of the last below, and gone with their time', () => {
   const o = { ...BOTH, destroyers: true, above: true }, sim = baseSim(o);
   runs(sim, 200, () => theirs(sim).some((e) => isDestroyer(e.role)));

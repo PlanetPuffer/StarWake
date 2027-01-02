@@ -157,7 +157,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const roster = createRoster({ rng: rng.fork('roster'), mix, raids: raidAs.roles, few: raids < 2, lots: together, from: both?.roster });
   const lots = createFlierLots({
     roster, from: both?.owed, sim, rng, mix, most: FLIERS_MOST, first: both?.legs ? as.fliers[0] : FLIERS_FIRST, every: every ?? as.fliers, ...(pods && { room: roomTaken }), fly: world.fly, lob: world.arms.lob,
-    came: (ships, _raid, far) => { if (far) posts.came(ships); },
+    came(ships, raid, far) {
+      if (far) posts.came(ships);
+      if (raid && both?.raid.length) both.raid = both.raid.filter((r) => r.job !== both.raid[0].job); // (the one you left here, again)
+    },
     far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) && !(pods && roster.allUp(fliers)) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship; of the Bloom's, once one of those that go is not here already
     tell: SOONER.raid,
     soon: (job, port) => { if (posts.looksOut) emit({ type: 'raidSoon', at: nextRaidAt(job, port) }); },
@@ -220,7 +223,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       ...both, ...landed.kept(), legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state }, sat: sat?.kept ?? both.sat,
-      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !e.leaves && !lots.raiding(e)).map(raiderKept)], raid: fliers.filter((e) => lots.raiding(e) && !e.leaves).map(raiderKept), owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, last: last.state, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
+      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !e.leaves && !lots.raiding(e)).map(raiderKept)], raid: [...fliers.filter((e) => lots.raiding(e) && !e.leaves).map((e) => ({ ...raiderKept(e), job: e.raid.job })), ...both.raid], owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, last: last.state, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
     });
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
@@ -370,6 +373,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
       const done = (both && pods ? toCome() === 0 : waves.spent) && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
       if (done) { // (nobody new comes: who is left is the last, their destroyer too if you left it over the planet: it goes unseen when they turn away)
+        if (both?.raid.length) { // (a raid you left here, not come again yet, is no raid any more: they come after you)
+          both.raiders.push(...both.raid.splice(0));
+          follow = FOLLOWS;
+        }
         if (both?.destroyer?.at === 'here' && last.state.t >= LAST.leaves) both.destroyer.at = 'gone';
         if (!last.step(dt)) return;
         over = 'won';
