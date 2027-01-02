@@ -4,6 +4,7 @@
 import { berthsOf } from './wreckcourse.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
+import { asNebula } from '../gen/places/nebula.js';
 import { planSector, shellOf, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSide, hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
@@ -916,17 +917,18 @@ export function spreadDirection(dir, degrees, rng, out) {
  * the territory's first side, or the rogues' in no one's space and in the Bloom's (see territory.js raiderSide).
  */
 export function createSim({
-  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
+  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null, place = false,
   raiders: given = raiderSide(sector?.territory ?? null),
 }) {
   if (sector && bare) throw new Error('a bare sim has no sector');
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   // A jump trap (stage 'trap', see snare.js): the sector's own first wave, rushing you, round the Snare in a bare field.
   const trapped = sector?.stage === 'trap';
-  const planned0 = planSector(sector?.mix?.story ? STARWAKE_SEED : seed, environment, { // (the story's last sector has the one sky, and draws of its own)
+  const dealt = planSector(sector?.mix?.story ? STARWAKE_SEED : seed, environment, { // (the story's last sector has the one sky, and draws of its own)
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
+  const planned0 = place && !surface && !bare && dealt.environment === 'nebula' ? asNebula(dealt) : dealt; // `place`: the nebula laid out by its seed (gen/places/nebula.js); off in play
   const wounded = sector?.mix?.kind === 'wound' && !sector.stage; // the story's living hull drifts here (wound.js)
   const starDuel = sector?.mix?.kind === STARWAKE && !sector.stage; // the last duel, in open dark (starwakefight.js)
   const lay = sector?.mix?.kind === 'standoff' && !sector.stage ? layStandoff(planned0) : null; // how the story's two warships lie, nose to nose (standoff.js)
@@ -1065,7 +1067,7 @@ export function createSim({
   const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
     .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
   // The rogues' litter (see gen/roguespace.js), and the hulls aground on their shore: the great pieces' spheres stand as a prop's do, for good.
-  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : []).map((piece) => ({
+  const greatPieces = (shore ? shore.hulls.filter((h) => h.spheres.length) : terrain || bare ? [] : plan.litter ? [...plan.litter.ships.flatMap((s) => s.pieces), plan.litter.work.crane] : plan.place?.lighthouse?.parts ?? []).map((piece) => ({
     pos: new Vector3(...piece.pos), radius: piece.reach, reach: piece.reach,
     spheres: piece.spheres.map(({ pos, radius }) => ({ pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole: piece })),
   }));
@@ -1073,6 +1075,7 @@ export function createSim({
   if (greatPieces.length) round = createGreatGuide(obstacleGrid, terrain && ((x, z) => terrain.surfaceAt(x, z)));
   // …and the huts, cranes, boats and heaps about the shore's hulls, which nothing hurts.
   for (const whole of shore?.things ?? []) for (const { pos, radius } of whole.spheres) { const s = { pos: new Vector3(...pos), radius, hp: Infinity, hpMax: Infinity, alive: true, whole }; obstacleGrid.fix(s, s.pos, radius); }
+  for (const buoy of terrain || bare ? [] : plan.place?.buoys ?? []) { const s = { pos: new Vector3(...buoy.pos), radius: buoy.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: buoy }; obstacleGrid.fix(s, s.pos, s.radius); }
   const towed = plan.litter && !terrain && greatPieces.length ? createRing(plan.litter.work.tow) : null; // …and the ring two of their tugs haul, under way
   if (towed) greatPieces.push(towed);
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
@@ -1108,8 +1111,8 @@ export function createSim({
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, clear: p.painted ? shellOf(p) : p.radius * STAR_HEAT_RANGE, draws: !p.painted, air: p.air ?? 0 })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE, clear: plan.star.radius * STAR_HEAT_RANGE, draws: true },
   ];
-  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, by the ball round it. */
-  const bulks = terrain || bare || !plan.litter ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
+  /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, and a nebula's lighthouse, by the ball round it. */
+  const bulks = terrain || !greatPieces.length ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**

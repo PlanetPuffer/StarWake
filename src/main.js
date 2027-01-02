@@ -458,6 +458,7 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 function sectorSim(r, { biome, walker, airfield, country } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
   if (country) options.surface = { biome: country.place, ground: null, country };
+  if (r.place && r.leg !== 'surface') options.place = true;
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
@@ -2060,6 +2061,13 @@ function debugRebuild(seed) {
   return true;
 }
 
+/** Debug: a nebula laid out by its seed (gen/places/nebula.js), its solids in and its picture still today's; `changes` to the run, as for debugRogueSpace. */
+function debugNebula(seed = randomSeed(), changes = {}) {
+  run = restartSector(run, { sectorSeed: seedFor('nebula', seed), battle: null, arena: ARENA_RADIUS, capital: null, twist: null, mix: SOLO, place: true, ...changes });
+  buildSector();
+  return sim.plan.place;
+}
+
 /** Debug: this sector again as the rogues' space (gen/roguespace.js) over their shore, from `seed`, else a new one, with `changes` over that (as jumpToSector's). */
 function debugRogueSpace(seed = randomSeed(), changes = {}) {
   if (!sim.player.alive) return;
@@ -2694,6 +2702,7 @@ window.starwake = {
   /** Debug (`npm run shot -- richer`): a rough picture of a richer place over this sector (render/drafts/). */
   draft: (name) => showDraft(gfx, name, sim.player.flight.position),
   country: debugCountry,
+  nebula: debugNebula,
   get sim() { return sim; },
   get view() { return view; },
   get run() { return run; },
