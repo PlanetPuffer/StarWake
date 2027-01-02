@@ -546,6 +546,21 @@ test('what wakes it in the middle of its fade goes on, and nothing puts it to sl
   assert.deepEqual(trim.gain.events.map((e) => e.v), [0, trim.gain.value]);
 });
 
+test('what wakes it once it has slept is as loud as before: a hidden tab, or a game paused with no music', async () => {
+  for (const sleeps of [(audio, on) => audio.setHidden(on), (audio, on) => (on ? audio.suspend() : audio.resume())]) {
+    const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+    audio.resume();
+    sleeps(audio, true);
+    timer.pass(); // its fade
+    await heardFrom();
+    assert.equal(fake.clock().state, 'suspended');
+    sleeps(audio, false);
+    await heardFrom();
+    const trim = fake.nodes.find((n) => n.kind === 'comp').to[0];
+    assert.equal(trim.gain.events.at(-1).v, trim.gain.value);
+  }
+});
+
 /** The triangle notes a sound is built with, before it has played anything. */
 function heldTriangles() {
   const fake = fakeContext();
