@@ -30,7 +30,7 @@ import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capital
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
 import { GAS, SHORE, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
-import { SMALLER } from './smallforce.js';
+import { SMALLER, partOf } from './smallforce.js';
 import { LARGER, createGroundWar } from './groundwar.js';
 import { WAR_WALKER } from './warwalker.js';
 import { CRAWLER } from './warcrawler.js';
@@ -1223,7 +1223,7 @@ export function createSim({
     made.ofLanding = undefined; made.landing = undefined; made.lander = undefined; made.toldLeft = undefined; made.bound = undefined; made.nears = undefined;
     made.presses = undefined; made.spire = undefined; made.atTower = undefined; made.owed = undefined; made.raids = undefined; made.fromBelow = undefined; made.escorting = undefined; made.escortMade = undefined;
     // Whoever fights a battle on the ground (groundwar.js, warair.js, warsquads.js):
-    made.byShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined; made.ofGarage = undefined;
+    made.byShare = undefined; made.landedShare = undefined; made.struckHull = undefined; made.gunBox = undefined; made.crew = undefined; made.lasting = undefined; made.mouth = undefined; made.ofGarage = undefined;
     made.flank = undefined; made.lot = undefined; made.loose = undefined; made.stungBy = undefined; made.stungAt = undefined;
     made.gang = undefined; // the gang it was at work with (roguegangs.js), once you have stirred it
     made.plates = undefined; made.small = undefined; made.turns = undefined; made.attacks = undefined; made.helm = undefined; made.returns = undefined; made.about = undefined; made.way = undefined; made.bulk = undefined; // a navy's destroyer's (destroyer.js, destroyerflight.js)
@@ -1560,6 +1560,7 @@ export function createSim({
     difficulty: sector ? difficulty(curve) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
+    comboPart: 1,       // how much of its step the combo's last kill filled (see scoreKill)
     comboTimer: 0,      // seconds left for the next kill to raise the combo
     cleared: false,     // every wave of this sector was cleared (a fleet battle: won)
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
@@ -6421,7 +6422,7 @@ export function createSim({
       defeat((ship.role === 'vehicle' && unitPage(ship.plan.design)) || ship.role, ship.side);
       if (!fall) {
         const f = player.flight;
-        if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
+        if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * (ship.landedShare ?? 1) * playerParams.boostMax); // Slipstream
         sim.kills++;
         if (ship.kit && !ship.pilot?.back) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
         scoreKill(ship);
@@ -7321,14 +7322,20 @@ const at = new Vector3(), turn = new Quaternion();
   /**
    * A player kill scores its points (pointsOf) times the combo, but for a boss or its part, which the combo never
    * multiplies. A kill inside the window first raises the combo, and every kill restarts its window, except a kill of
-   * a part whose place is already paid (see pointsOf), which leaves the combo as it was.
+   * a part whose place is already paid (see pointsOf), which leaves the combo as it was. The combo's steps are of kills
+   * of full size: a vehicle that lands for a share of one (`landedShare`, smallforce.js) fills that much of the next
+   * (`sim.comboPart`), and one that fills a step's end and the next's beginning is paid each part at its own.
    */
   function scoreKill(ship) {
+    let short = 0; // how much under the combo this kill is paid: the part of it that filled the step before
     if (!paidFor(ship)) {
-      sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
+      const share = ship.landedShare ?? 1, on = sim.comboTimer > 0, filled = (on ? sim.comboPart : 0) + share, next = filled > 1 + 1e-9;
+      if (next && sim.combo < COMBO_MAX) short = (share - (filled - 1)) / share;
+      sim.combo = on ? Math.min(COMBO_MAX, sim.combo + (next ? 1 : 0)) : 1;
+      sim.comboPart = next ? filled - 1 : filled;
       sim.comboTimer = COMBO_WINDOW;
     }
-    const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
+    const points = Math.round(pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo - short));
     payPlace(ship, points);
     sim.score += points;
     sim.killScore += points;
@@ -7355,7 +7362,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** A rogue's bounty is paid, whoever of yours downed it: a Reaver's and their cruiser's are their own. */
   function rogueBounty(ship, by) {
     const base = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain);
-    const credits = Math.round(onTheirGround(ship) * (ship.back ? bountyOf(base, ship.back) : base));
+    const credits = Math.round(onTheirGround(ship) * partOf(ship) * (ship.back ? bountyOf(base, ship.back) : base));
     sim.bounty += credits;
     emit({ type: 'bounty', name: null, credits, by });
   }
@@ -7364,7 +7371,7 @@ const at = new Vector3(), turn = new Quaternion();
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
-   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (its `raider`'s, baseraiders.js). A part pays once a place:
+   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (partOf). A part pays once a place:
    * one in a place already paid (a socket's rebuild) pays nothing, nor does what is paid by its share of a battle on the ground (payForce).
    */
   function pointsOf(ship) {
@@ -7374,7 +7381,7 @@ const at = new Vector3(), turn = new Quaternion();
       const host = ship.mount?.host, ends = host?.owes && host.split.bodies.every((b) => b === ship || !b.alive); // the last of a Swarm of three
       return Math.round((POINTS[ship.role] + (ends ? host.owes : 0)) * scale);
     }
-    const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
+    const points = ship.raider || ship.landedShare ? Math.round(POINTS[ship.role] * partOf(ship)) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
     return Math.round(onTheirGround(ship) * points * (finale && !cruiserDue && ship.wave === waves.length - 1 ? FINALE_PAY : 1)); // a cruiser's has none of the ships that share is for
@@ -7399,7 +7406,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** A part that does `does` comes off `ship`, which still stands: what it pays, as a kill of `by`'s would but for the combo (PART_POINTS). */
   function payPart(ship, does, by, source, fleetShot) {
     if (ship.friendly || (by !== 'player' && by !== 'wing')) return 0;
-    const points = Math.round((PART_POINTS[does] ?? 0) * (ship.raider?.paysShare ?? 1) * (by === 'player' || winged || paysWhole(source, fleetShot) ? 1 : WING_SHARE));
+    const points = Math.round((PART_POINTS[does] ?? 0) * partOf(ship) * (by === 'player' || winged || paysWhole(source, fleetShot) ? 1 : WING_SHARE));
     sim.score += points;
     sim.killScore += points;
     return points;
@@ -7408,9 +7415,9 @@ const at = new Vector3(), turn = new Quaternion();
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
   const salvaged = () => (twist === 'salvage' ? SALVAGE_DROPS : 1);
 
-  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: its `raider`'s share), if the pool has room. */
+  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: its share, partOf), if the pool has room. */
   function dropFrom(ship) {
-    const part = ship.raider?.paysShare ?? 1, roll = dropRng.next() / (salvaged() * part);
+    const part = partOf(ship), roll = dropRng.next() / (salvaged() * part);
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
     const pod = part === 1 || dropRng.chance(part) ? seeds?.drop() : null;

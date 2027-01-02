@@ -18,6 +18,8 @@ export const THINNER = 0.75;
 const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0);
 /** Who lands for a squad of three, `few`: of two tanks and one other five and two, in rows of two; of a shield vehicle and who shelters by it that one, and four. */
 export const landingOf = (few) => (few[0] === 'shield' ? [few[0], few[1], few[1], few[1], few[1]] : [...few, few[0], few[0], few[0], few[2]]);
+/** What of a kill's pay and of its chances `ship` is: one of many's share (a raider's, baseraiders.js; a landed vehicle's, `landedShare`), else the whole. */
+export const partOf = (ship) => ship.raider?.paysShare ?? ship.landedShare ?? 1;
 /** `st` (one of VEHICLES) as it drives out of a dropship at Cairn, with `share` of its strength. */
 export const landedOf = (st, share) => (share === 1 ? st : { ...sharedOf(st, share), hull: st.hull * share * THINNER });
 /** What share of one of full size each `kind` of a landing has, that stands for `few`. */

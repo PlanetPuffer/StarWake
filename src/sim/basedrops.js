@@ -48,7 +48,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   /** What a `kind` of landing `n` has and counts for: its share of those of full size it stands for. */
   function sharing(n, kind) {
     const walks = kind === 'stalker', share = walks ? 1 / STALKERS : shareOf(few(n), kind);
-    return { st: landedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
+    return { share, st: landedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
   }
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing, walk: STALKERS }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
 
