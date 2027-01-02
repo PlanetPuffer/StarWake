@@ -25,6 +25,6 @@ Measured (`tests/tools/grounddefence.mjs`, a pilot held still with perfect aim),
 | its dome, by steady fire | 6/2.1 -> 4/1.3 | 83/8.0 -> 33/3.3 | never -> 68/8.7 |
 
 Whole planets flown by the average hand (`surfacefight.mjs --gear half|full`, six kinds of world, four seeds each), before -> now, middle seconds: half upgraded 98 -> 75, 114 -> 102 and 124 -> 99 at sectors 5, 8 and 12; fully upgraded
-54 -> 54, 54 -> 65 and 80 -> 75. Every one was cleared both times. Middle harm taken by a full ship: 227 -> 192, 123 -> 224, 193 -> 277; by a half-upgraded one less at all three.
+54 -> 54, 54 -> 65 and 80 -> 75. Every one was cleared both times. Middle harm taken by a full ship: 227 -> 192, 123 -> 224, 193 -> 277; by a half-upgraded one less at all three. The full ship's longer fights and greater harm are meant: these defences fell too easily. Few flights a cell, so a figure may be a tenth off.
 
 The attacks on Cairn go step for step as on `tougher-ships` (`simtrace.mjs`, 18 fights, one seed). A front line (`warfight.mjs`, sector 8, desert, six seeds) is the same where you sit idle; where you fight, 6 won of 6 -> 5 of 6, the ground won in 4:26 -> 4:34.

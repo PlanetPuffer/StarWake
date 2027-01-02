@@ -127,7 +127,7 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
 - **Tougher parts, built** (`tougher-rogues`): its parts and hull, the prison barge's and the great walkers' parts harden under fire from sector 4, in full from 6. Its fight
   with a half-upgraded ship may last a quarter longer at most; with a full one 40 s or more from the first hit.
 - **The other big ships harden too, built** (`tougher-ships`): the parts of cruisers, capital ships, diving warships and sky fortresses, and destroyers (hull too). Only the player's own fire is held, on every ship that hardens, the walkers, the barge and the rogues' cruiser included. A full ship's raids and sky fortresses take about 15 to 50% longer.
-- **An enemy's ground defences harden too, built** (`tougher-ground`): guns, batteries, radars, airfields and hives stand 5 or 6 shots of a fully upgraded ship, under the player's fire alone, from sector 4 and in full from 6; a new ship hardly needs longer. An enemy's shield generator and dome break sooner; your base's are as they were. Figures: `docs/verify/tougher-ground.md`.
+- **An enemy's ground defences harden too, built** (`tougher-ground`): guns, batteries, radars, airfields and hives stand 5 or 6 shots of a fully upgraded ship (a spitter 4), under the player's fire alone, from sector 4 and in full from 6; a new ship hardly needs longer. An enemy's shield generator and dome break sooner; your base's are as they were. Figures: `docs/verify/tougher-ground.md`.
 
 **The Bloom's attack on Cairn**
 - Pods drill in instead of drop ships. In assaults and sieges the Crescent carries them inside its horns; it can be attacked

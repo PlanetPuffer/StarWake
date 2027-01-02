@@ -233,7 +233,7 @@ const ENTRIES = {
     tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it. Boost away from a mine that wakes.',
   },
   generator: {
-    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
+    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, and a thin shield is all it has: once that is down it stays down. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
   reactor: {
