@@ -1544,9 +1544,10 @@ export function createSim({
     destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [...new Set(planned.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side))], // whose destroyers its fleet battle, its waves or the attack over your base bring, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
-    /** The sides of the great ships that can be lost here, each `{ side, lesser }`: its raid's capital ship, a battle's two, else its boss; and, `lesser`, its cruisers and destroyers, due or here (a satellite is neither); read only. */
+    /** The sides of the great ships that can be lost here, each `{ side, lesser }`: its raid's capital ship, a battle's two, else its boss, and any of them here; and, `lesser`, its cruisers and destroyers, due or here (a satellite is neither); read only. */
     get lossesDue() {
       const great = raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : [];
+      great.push(...[...this.capitals.filter((c) => c.parts), this.boss].filter((s) => s?.alive).map(({ side }) => side)); // (a capital with no parts has no finisher: she is never lost)
       const led = [cruiserDue, this.baseFight?.cruiserDue].filter(Boolean).map((design) => CRUISER_PLANS[design]?.side ?? 'bloom'); // (the Crescent has a plan of its own)
       const fleets = battleRival ? [ship.side, battleRival].filter((side) => CRUISER_OF[side]) : [];
       const here = [...[...this.cruisers, this.crescent].filter((c) => c && !c.sat && !c.apart), ...this.enemies.filter((e) => isDestroyer(e.role))].map(({ side }) => side);

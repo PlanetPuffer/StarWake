@@ -516,6 +516,7 @@ The great guns and the great ships' deaths (`great-sounds`).
 - Played, the loudest half second: great gun -15.4 LUFS, deaths -14.5 to -14.7, with everything else -13.9 to -14.0. They carry their weight under 150 Hz, with no drive, so warnings keep their place (`OVER_DEATH`, tests/bakedmix.test.js). A destroyer's charge is 14.5 dB clear at the split, accepted.
 - What dies so is said in one place (`deathIn`, src/audio/deaths.js): every boss but the Gate, which breaks open, and the Starwake, which is not killed; capital ships, cruisers, destroyers. Ironmaw and the drone swarm have no falling wreck: theirs begins at the blast (`ends` on the sim's `explode`).
 - A cruiser's and a destroyer's are the same recipes, higher, shorter and quieter (`.lesser`): in Chrome alone -15.3 to -16.1 LUFS, 0.1 over the loudest great gun at most, and -14.4 with everything else. The test holds them to 2 dB over it (tests/bakedmix.test.js).
-- A sector bakes the deaths it can have (`lossesDue`, world.js); a cruiser or a destroyer it was not known to bring has hers made ready as she comes (`bringsLoss`).
+- A sector bakes the deaths it can have (`lossesDue`, world.js); a great ship, a cruiser or a destroyer it was not known to bring has hers made ready as she comes (`bringsLoss`).
 - The blasts she splits in play as plain ones when no death is sounding.
+- While the game stands still (a pause, the settings page, a hidden tab) a death and a great gun's charge (`IN_STEP`, src/audio/audio.js) are cut, and go on from there with it, in step with what is seen; a plain one does not, and the plain blasts are heard. Every other sound is played out or lost as before.
 - `bakedlevels.mjs` has no row for the deaths: their levels are set by hand in `BAKED_SHEET`.

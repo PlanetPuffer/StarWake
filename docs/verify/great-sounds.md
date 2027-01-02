@@ -14,3 +14,4 @@ Sound on, effects up. Best with headphones once, and once on the computer's own 
 - [ ] The warp taken, or the run ended, while she is still dying: the sound fades in half a second, never cut dead.
 - [ ] The rogues' cruiser (Tab+Space): the clicks of its great gun's charge are clear, so you know when to move; the shot hits hard.
 - [ ] The Hegemony's destroyer (Tab+F2), a walker's gun and the Gate's fire: each weightier than your own guns, none tiring after a few.
+- [ ] Pause a second into a great ship's strain, wait, and go on: the strain goes on from there, and the blast still comes just as she splits. With music on and with it off.

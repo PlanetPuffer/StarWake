@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createAudio } from '../src/audio/audio.js';
 import { bringsLoss, deathIn } from '../src/audio/deaths.js';
 import { bake } from '../src/audio/baked/bake.js';
@@ -31,7 +31,7 @@ import { KEEP } from '../src/sim/walkerkeep.js';
 import { KINDS, mergeVolume } from '../src/audio/volume.js';
 import { BAKED_SHEET } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
-import { fakeContext, fakeTimer } from './audiokit.js';
+import { fakeContext, fakeTimer, heardFrom } from './audiokit.js';
 import { baseSim } from './basefightkit.js';
 import { battleSector } from './battlekit.js';
 import { raidSector } from './capitalkit.js';
@@ -371,6 +371,19 @@ test("a cruiser's and a destroyer's death is baked with its sector, or as it com
   stray.spawnGroup('destroyerhegemony', new Vector3(0, 0, -900), 1, undefined, undefined, { side: 'hegemony' });
   assert.ok(told(stray));
   assert.deepEqual(lesser(stray), ['shipDies.steel.lesser']);
+  const great = (sim) => deathsDue(sim).filter((name) => !name.endsWith('.lesser')), met = inSector(null);
+  met.drainEvents();
+  met.spawnBoss(new Vector3(0, 0, -500), 'ovarch');
+  assert.ok(told(met), 'a boss come unlooked for');
+  assert.deepEqual(great(met), ['shipDies.living']);
+  const raided = inSector(null);
+  raided.drainEvents();
+  raided.warpCapital(new Vector3(0, 0, -900), new Quaternion(), 'meridian', { side: 'rogue', parts: true });
+  assert.ok(told(raided), 'and a capital');
+  assert.deepEqual(great(raided), ['shipDies.scrap']);
+  const passing = inSector(null);
+  passing.warpCapital(new Vector3(0, 0, -900), new Quaternion());
+  assert.deepEqual(great(passing), [], 'one with no finisher is never lost');
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /if \(bringsLoss\(ev\)\) audio\.also\(deathsDue\(sim\)\);/);
   assert.deepEqual(lesser(battleSector()), ['shipDies.steel.lesser'], 'both navies of a fleet battle, once');
   assert.ok(sectorSounds(battleSector()).includes('shipDies.steel.lesser'));
@@ -544,6 +557,103 @@ test("what tells a great gun's time, and what of the Gate lasts as long as its a
 });
 test('a hit on living flesh, a weak or a sealed one, and an arc of a breach and an empty frame stay plain', () => {
   for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
+});
+
+/** The game in play with every baked sound there, each a take and a tail of 20 s: `baked()` those of it played so far, as `{ at, skip, level }` on the sound's own clock. */
+function atWar(music) {
+  const fake = fakeContext(), timer = fakeTimer(), long = { duration: 20 };
+  const audio = createAudio(fake.Ctx, { volume: mergeVolume({ music, effects: 1, off: false }), every: timer.every, later: timer.later, shelf: { want() {}, keep() {}, ready: () => ({ takes: [long, { ...long }, { ...long }], tail: { duration: 21 }, rapid: false }) } });
+  audio.setMusic(3, 'belt');
+  audio.resume();
+  const baked = () => fake.nodes.filter((n) => n.began !== undefined && n.buffer?.duration === 20).map((n) => ({ at: n.began, skip: n.offset ?? 0, rate: n.playbackRate.value, take: n.buffer }));
+  /** The game stands still by `stop` for 3 s, for as long of which its sound runs as it does in a browser, and goes on. */
+  const still = async (stop = audio.pause, go = audio.resume) => {
+    stop();
+    await heardFrom();
+    for (let i = 0; i < 30; i++) { if (fake.clock().state === 'running') fake.clock().currentTime += 0.1; if (i === 2) timer.pass(); await heardFrom(); }
+    go();
+    await heardFrom();
+  };
+  return { ...fake, audio, baked, still };
+}
+const DEATH = [5, 'steel', { level: 1, near: 1, side: 0, of: 'death' }];
+/** When the blast of the death played as `{ at, skip, rate }` is heard. */
+const blastOf = ({ at, skip, rate }) => at + (SPLIT - skip) / rate;
+
+test('a death the game stands still in goes on from where it was, its blast still as she splits, whatever stopped it and with music or none', async () => {
+  for (const music of [1, 0]) for (const how of ['pause', 'page', 'hidden', 'tuning']) {
+    const { audio, baked, still, clock } = atWar(music), says = `${how}, music ${music}`;
+    const [stop, go] = { pause: [audio.pause, audio.resume], page: [() => audio.setPage(true), () => audio.setPage(false)], hidden: [() => audio.setHidden(true), () => audio.setHidden(false)], tuning: [audio.suspend, audio.resume] }[how];
+    await heardFrom();
+    audio.shipDies(...DEATH);
+    const began = clock().currentTime;
+    assert.ok(Math.abs(blastOf(baked()[0]) - began - 5) < 1e-6, says);
+    clock().currentTime += 1;
+    await still(() => { stop(); assert.ok(audio.sounding('death'), `${says}: it is not over`); assert.equal(baked().length, 1); }, go);
+    assert.equal(baked().length, 2, says);
+    const [first, second] = baked(), now = clock().currentTime;
+    assert.ok(Math.abs(blastOf(second) - now - 4) < 1e-6, `${says}: ${blastOf(second) - now}`);
+    assert.ok(second.take === first.take && second.rate === first.rate, 'the same one');
+    assert.ok(audio.sounding('death'));
+    clock().currentTime += 1;
+    await still(stop, go); // and a second time
+    assert.ok(Math.abs(blastOf(baked()[2]) - clock().currentTime - 3) < 1e-6, says);
+    clock().currentTime += 30;
+    assert.ok(!audio.sounding('death'));
+    await still(stop, go);
+    assert.equal(baked().length, 3, `${says}: one that is over stays so`);
+  }
+});
+
+test('a death held is forgotten with its cut, or the end of its run', async () => {
+  for (const ends of [(audio) => audio.cut('death', 0.5), (audio) => audio.finish()]) {
+    const { audio, baked, still, clock } = atWar(1);
+    audio.shipDies(...DEATH);
+    clock().currentTime += 1;
+    await still(() => { audio.pause(); ends(audio); assert.ok(!audio.sounding('death') || baked().length === 1); });
+    assert.equal(baked().length, 1);
+    assert.ok(!audio.sounding('death'));
+  }
+});
+
+test("a death's own bed gives way as she splits after a pause too, and for no longer than what is left", async () => {
+  const { audio, still, clock, nodes } = atWar(1), dips = () => nodes.filter((n) => n.kind === 'gain').flatMap((n) => n.gain.events).filter(({ kind, v, at }) => kind === 'target' && v < 1 && v > 0 && at > clock().currentTime).map(({ at }) => at - clock().currentTime);
+  audio.shipDies(...DEATH);
+  const first = dips();
+  clock().currentTime += 1;
+  await still();
+  assert.ok(first.length > 0 && first.some((at) => Math.abs(at - 5) < 1e-6));
+  assert.ok(dips().some((at) => Math.abs(at - 4) < 1e-6), `${dips()}`);
+});
+
+test('a plain death is not taken up again after a pause: the blasts she splits in are heard', async () => {
+  const { Ctx, clock } = fakeContext(), timer = fakeTimer();
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf: { want() {}, keep() {}, ready: () => undefined } });
+  audio.setMusic(3, 'belt');
+  audio.resume();
+  audio.shipDies(...DEATH);
+  clock().currentTime += 1;
+  assert.ok(audio.sounding('death'));
+  audio.pause();
+  audio.resume();
+  assert.ok(!audio.sounding('death'));
+});
+
+test("a great gun's charge goes on after a pause too, its ticks and its lock with it", async () => {
+  const { audio, baked, still, clock, starts } = atWar(1), LONG = 3, own = { level: 1, near: 1, side: 0, of: 'gun' };
+  audio.rogueGreat(LONG, own);
+  const all = starts.map(({ t }) => t - clock().currentTime);
+  clock().currentTime += 1;
+  let n;
+  await still(undefined, () => { n = starts.length; audio.resume(); });
+  assert.equal(baked().length, 2);
+  assert.ok(Math.abs(baked()[1].skip - baked()[1].rate) < 1e-6);
+  const left = starts.slice(n).map(({ t }) => t - clock().currentTime);
+  assert.ok(left.length > 3 && left.length < all.length && Math.min(...left) >= 0, 'none of those before it again');
+  for (const at of left.filter((t) => t > 0)) assert.ok(all.some((was) => Math.abs(was - 1 - at) < 1e-6), `${at}`);
+  audio.cut('gun');
+  await still();
+  assert.equal(baked().length, 2, 'stopped');
 });
 
 test("a great ship's death is heard from as far into it as makes it split as she does", () => {
