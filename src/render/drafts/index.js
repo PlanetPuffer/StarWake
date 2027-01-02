@@ -6,9 +6,10 @@ import { createForest } from './forest.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
 import { createOcean } from './ocean.js';
+import { createRocky } from './rocky.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks };
+const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {

@@ -19,8 +19,23 @@ float sunAt(vec3 at) {
   return s / 9.0;
 }`;
 
-/** A sun's depth picture of `meshes` round `middle`, `half` to each side: uniforms, and `draw(renderer)`, once. */
-export function sunPicture(way, middle, half) {
+/** As SHADOW, from two pictures: a near one, and where that ends a wide one (`sunPicture(…, 'Wide')`). */
+export const SHADOW_TWO = /* glsl */ `
+uniform sampler2D uSunDepth, uSunDepthWide; uniform mat4 uSunMatrix, uSunMatrixWide;
+float sunIn(sampler2D map, vec3 p, float bias) {
+  float s = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(p.z - bias, texture2D(map, p.xy + vec2(float(i), float(j)) / 4096.0).r);
+  return s / 9.0;
+}
+float sunAt(vec3 at) {
+  vec3 p = (uSunMatrix * vec4(at, 1.0)).xyz;
+  if (all(greaterThan(p, vec3(0.002))) && all(lessThan(p, vec3(0.998)))) return sunIn(uSunDepth, p, 0.0006);
+  p = (uSunMatrixWide * vec4(at, 1.0)).xyz;
+  return all(greaterThan(p, vec3(0.002))) && all(lessThan(p, vec3(0.998))) ? sunIn(uSunDepthWide, p, 0.0005) : 1.0;
+}`;
+
+/** A sun's depth picture of `meshes` round `middle`, `half` to each side: uniforms (their names ending in `tag`), and `draw(renderer)`, once. */
+export function sunPicture(way, middle, half, tag = '') {
   const target = new THREE.WebGLRenderTarget(4096, 4096, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.FloatType) });
   const eye = new THREE.OrthographicCamera(-half, half, half, -half, 1, half * 4);
   eye.position.copy(middle).addScaledVector(way, half * 2);
@@ -29,7 +44,7 @@ export function sunPicture(way, middle, half) {
   const matrix = new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
   const depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
   return {
-    uniforms: { uSunDepth: { value: target.depthTexture }, uSunMatrix: { value: matrix } },
+    uniforms: { [`uSunDepth${tag}`]: { value: target.depthTexture }, [`uSunMatrix${tag}`]: { value: matrix } },
     draw(renderer, meshes) {
       const scene = new THREE.Scene(), was = renderer.getRenderTarget();
       scene.overrideMaterial = depth;
@@ -63,6 +78,7 @@ export function builder() {
   };
   const self = {
     at(x, y, z, yaw = 0, pitch = 0, roll = 0) { frame.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), new THREE.Vector3(1, 1, 1)); return self; },
+    part(shape, matrix, color, glow = 0) { put(shape, matrix, color, glow); return self; },
     box([x, y, z], [w, h, d], color, glow = 0) { put(BOX, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(w, h, d)), color, glow); return self; },
     ball([x, y, z], r, color, glow = 0, flat = 1) { put(BALL, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(r, r * flat, r)), color, glow); return self; },
     rim([x, y, z], r, color, glow = 0) { put(RIM, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(r, r, r)), color, glow); return self; },
@@ -114,15 +130,17 @@ export function builder() {
   return self;
 }
 
-/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own. */
-export const builtPaint = (air, uniforms, dust) => new THREE.ShaderMaterial({
+/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own; `stain` (GLSL on `c`) its wear, `lamps` the light its lamps throw, `vec3 lampOn(vec3 at, vec3 face)`. */
+const RUST = 'c = mix(c, c * vec3(0.5, 0.36, 0.3) + vec3(0.07, 0.025, 0.01), smoothstep(0.5, 0.68, streak * 0.6 + wear * 0.5) * 0.75);', NO_LAMPS = 'vec3 lampOn(vec3 at, vec3 f) { return vec3(0.0); }';
+export const builtPaint = (air, uniforms, dust, { stain = RUST, lamps = NO_LAMPS, shadow = SHADOW } = {}) => new THREE.ShaderMaterial({
   uniforms: { uNoise, ...uniforms },
   vertexShader: 'attribute vec4 aPaint; varying vec4 vPaint; varying vec3 vAt, vFace; void main() { vPaint = aPaint; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',
   fragmentShader: /* glsl */ `
 varying vec4 vPaint; varying vec3 vAt, vFace;
 ${PARS}
-${SHADOW}
+${shadow}
 ${air}
+${lamps}
 void main() {
   vec3 f = normalize(vFace), c = vPaint.rgb;
   vec2 on = abs(f.y) > 0.7 ? vAt.xz : vec2(dot(vAt, normalize(vec3(f.z, 0.0, -f.x) + 1e-4)), vAt.y);
@@ -130,11 +148,11 @@ void main() {
   float seam = max(smoothstep(0.5 - w.x - 0.02, 0.5, line.x), smoothstep(0.5 - w.y - 0.02, 0.5, line.y)) * smoothstep(0.35, 0.05, max(w.x, w.y)), plate = n3(vec3(floor(cell), 3.0));
   float wear = fbm(vAt * 0.21), streak = fbm(vec3(vAt.xz * 0.9, vAt.y * 0.09)), up = smoothstep(0.35, 0.9, f.y);
   c *= 0.72 + 0.34 * plate + 0.3 * (wear - 0.5);
-  c = mix(c, c * vec3(0.5, 0.36, 0.3) + vec3(0.07, 0.025, 0.01), smoothstep(0.5, 0.68, streak * 0.6 + wear * 0.5) * 0.75);
+  ${stain}
   c = mix(c * (1.0 - 0.45 * seam), vec3(${dust.join(',')}), up * smoothstep(0.35, 0.6, wear) * 0.8);
   float sun = max(dot(f, uSunWay), 0.0);
   if (sun > 0.0) sun *= sunAt(vAt + f * 0.8);
-  vec3 lit = held(hazed(lightOn(c, sun, f), vAt));
+  vec3 lit = held(hazed(lightOn(c, sun, f) + c * lampOn(vAt, f), vAt));
   gl_FragColor = vec4(vPaint.a > 0.0 ? vPaint.rgb * vPaint.a : lit, 1.0);
   ${OUT}
 }`,
@@ -206,9 +224,9 @@ export function gasWalk({ bake, walk, side, uniforms }) {
 }
 
 /** A sky painted once by `fragment` (of `vDir`) into a cube map: `mesh`, its `texture`, and `bake(renderer)`. `after` (GLSL) is laid on `c` in each frame. */
-export function paintedSky(fragment, uniforms = {}, after = '') {
+export function paintedSky(fragment, uniforms = {}, after = '', face = 1280) {
   const round = new THREE.SphereGeometry(40000, 48, 24);
-  const map = createCubeBake(round, { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: fragment, uniforms: { uNoise, ...uniforms } }, null, { face: 1280, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const map = createCubeBake(round, { vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: fragment, uniforms: { uNoise, ...uniforms } }, null, { face, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const mesh = new THREE.Mesh(round, new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }', fragmentShader: `uniform samplerCube uSky; varying vec3 vDir; void main() { vec3 d = normalize(vDir), c = textureCube(uSky, d).rgb; ${after} gl_FragColor = vec4(c, 1.0); ${OUT} }`, uniforms: { uSky: { value: map.texture } }, side: THREE.BackSide, depthWrite: false }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
