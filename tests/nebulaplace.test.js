@@ -1,9 +1,15 @@
 import { test } from 'node:test';
 // The nebula laid out by seed (src/gen/places/nebula.js): its lane, its solids, and room for all that a sector holds.
 import assert from 'node:assert/strict';
-import { planSector, seedFor } from '../src/gen/scene.js';
+import { Vector3 } from 'three';
+import { BATTLE_ARENA_RADIUS, planSector, seedFor } from '../src/gen/scene.js';
 import { LANE_HALF, START_OPEN, asNebula, nebulaFaults, offGas, offLane, planNebula, seaAt, viewOf } from '../src/gen/places/nebula.js';
+import { hullGap } from '../src/sim/boss.js';
+import { laneStart } from '../src/sim/escort.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
+import { matesAt, squadronSim } from './handskit.js';
+import { controls } from './simkit.js';
 
 const SEEDS = 200;
 const plans = Array.from({ length: SEEDS }, (_, seed) => asNebula(planSector(seed, 'nebula', { descent: seed % 2 === 1 })));
@@ -73,4 +79,37 @@ test('only with `place` has the sim one: its lighthouse and buoys stop a ship, a
   const sim = createSim({ seed, place: true }), { lighthouse, buoys } = sim.plan.place;
   assert.equal(sim.greatPieces.length, 3);
   for (const at of [lighthouse.at, lighthouse.lamp, buoys[0].pos]) assert.ok(sim.obstacleGrid.query({ x: at[0], y: at[1], z: at[2] }, 5, []).some((s) => s.hp === Infinity));
+});
+
+const nebulas = []; for (let at = -1; nebulas.length < 60; nebulas.push(at)) at = seedFor('nebula', at + 1);
+const rivals = { kind: 'rival', sides: ['hegemony'] }, yours = { kind: 'yours', sides: ['hegemony'] };
+const { ship } = squadronSim({ side: 'compact', number: 9, wing: 0, seed: 1 });
+
+test('the prison barge, which steers among great pieces, comes to a nebula with a lighthouse', () => {
+  const seed = nebulas.find((s) => planNebula(planSector(s)).lighthouse), sim = createSim({ ...sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sectorSeed: seed, sector: 9, boss: 'barge', planet: false, twist: null, capital: null, battle: null, territory: rivals, mix: { kind: 'solo' } }), ship, place: true });
+  sim.invincible = true;
+  sim.spawnBoss(undefined, 'barge');
+  for (let i = 0; i < 600; i++) sim.step(1 / 60, controls(sim));
+  assert.ok(sim.boss?.alive);
+});
+
+// Every sector with something of its own in it, in 60 nebulas each: what stands, and what comes by on a line of its own, is clear of what is solid.
+/** The least gap by `off` (a point's) from a solid of the sim's nebula, over its radius. */
+const clearOf = (sim, off) => Math.min(...sim.plan.place.solids.map((s) => off(new Vector3(...s.pos)) - s.radius));
+/** …and of the line of `route` that starts at `start`. */
+const lineGap = (route, start) => (p) => start.clone().addScaledVector(route.dir, Math.max(0, Math.min(route.length, p.clone().sub(start).dot(route.dir)))).distanceTo(p);
+const SPECIAL = {
+  escort: { room: 90, more: { mix: { kind: 'escort', wing: 0 } }, gaps: (sim) => { const { route } = sim.mission; return [0, 1, 2].map((lane) => clearOf(sim, lineGap(route, laneStart(route, lane)))); } },
+  intercept: { room: 150, more: { mix: { kind: 'intercept', wing: 0 } }, gaps: (sim) => [clearOf(sim, lineGap(sim.mission.route, sim.mission.route.start))] },
+  defend: { room: 200, more: { mix: { kind: 'defend', wing: 0 }, territory: yours }, gaps: (sim) => [clearOf(sim, (p) => p.distanceTo(sim.station.flight.position)) - sim.station.radius] },
+  battle: { room: 150, more: { battle: { rival: 'hegemony' }, arena: BATTLE_ARENA_RADIUS, boss: 'carrier', mix: { kind: 'battle', wing: 0 } }, gaps: (sim) => { for (let i = 0; i < 5; i++) sim.step(1 / 60, controls(sim)); assert.equal(sim.capitals.length, 2); return sim.capitals.map((c) => clearOf(sim, (p) => hullGap(c, p))); } },
+  'a capital of yours': { room: 150, more: { mix: { kind: 'squadron', role: 'defence', wing: 3, capital: 'meridian' }, squadron: matesAt('compact', 'regular', 3, 1) }, gaps: (sim) => { assert.equal(sim.capitals.length, 1); return [clearOf(sim, (p) => hullGap(sim.capitals[0], p))]; } },
+  'a raid': { room: 150, more: { capital: 'bastion', boss: 'carrier' }, gaps: (sim) => { const { position, quaternion } = sim.capitalSpot(650, 'bastion'); const cap = sim.warpCapital(position, quaternion, 'bastion', { arrived: true }); return [clearOf(sim, (p) => hullGap(cap, p))]; } },
+};
+for (const [kind, { room, more, gaps }] of Object.entries(SPECIAL)) test(`60 nebulas with ${kind}: clear of the lighthouse and the buoys`, () => {
+  for (const seed of nebulas) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sectorSeed: seed, sector: 9, boss: null, planet: false, twist: null, capital: null, battle: null, territory: rivals, mix: { kind: 'solo' }, ...more };
+    const sim = createSim({ ...sectorOptions(run), ship, place: true });
+    for (const gap of gaps(sim)) assert.ok(gap >= room, `seed ${seed}: ${Math.round(gap)} clear`);
+  }
 });

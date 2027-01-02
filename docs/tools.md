@@ -44,6 +44,8 @@ whole. Each tool's own header says more.
   How hard they are: `surfacefight.mjs --biomes shore,desert`. How ships get about there: `amongwrecks.mjs --skies shore`.
 - `npm run shot -- rogue-shore --gpu --sheet [--seed N]`: the Breaking Shore (`src/gen/shore.js`) from over the row, against the sun, at and in the open hull, by the engines, from the sea and behind the row. `npm run gpuframe -- --scenes shoreabove,shorelow,shorehull`: its
   frame with a full wave and your squadron. `modelcheck.mjs shore`: what stands on it. `planetload.mjs ... --shore`: how long it loads. In the console `starwake.rogueSpace(seed, { leg: 'surface' })`.
+- `node tests/tools/nebulamissions.mjs <kind,kind...> [--seeds 3] [--cap 480] [--dark]`: a nebula sector's missions flown to their end with the nebula laid out by its seed (`place`) and
+  without: when each ends, who runs into the lighthouse, the buoys and the rocks (touches/hard ones), and how near the convoy, the great hulls, the station and the gate come to what is solid.
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--sky rogue] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against

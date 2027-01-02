@@ -37,8 +37,9 @@ function off({ over, under, berth }, wide, dx, dy, dz, r) {
   return Math.hypot(Math.max(0, out - wide), Math.max(0, dy > 0 ? dy - over - lift : -dy - under - lift)) >= r + berth;
 }
 const nets = new WeakMap(); // by the pieces of a sector
-/** What stands in `sim`'s sector for good, each `{ pos, reach, spheres }`: the great pieces, the hauler, and the way the ring is hauled along. */
+/** What stands in `sim`'s sector for good, each `{ pos, reach, spheres }`: the great pieces, and in the rogues' litter the hauler, and the way the ring is hauled along. */
 function standing({ greatPieces, plan }) {
+  if (!plan.litter) return greatPieces; // a nebula's lighthouse
   const { tow, hauler } = plan.litter.work, from = new Vector3(...tow.from), to = new Vector3(...tow.to), n = Math.ceil(from.distanceTo(to) / tow.reach), at = new Vector3(...hauler.at);
   const lane = Array.from({ length: n + 1 }, (_, i) => ({ pos: from.clone().lerp(to, i / n), radius: 1.12 * tow.reach })); // (so far apart, they cover the lane between them too)
   return [...greatPieces.filter((p) => !p.move), { pos: at, reach: HAULER.radius, spheres: [{ pos: at, radius: HAULER.radius }] },
