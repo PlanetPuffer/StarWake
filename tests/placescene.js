@@ -91,7 +91,7 @@ const summary = (t) => [t, (audio) => audio.finish()], dock = (t) => [t, (audio)
 const CALMLY = /^[\w-]+-calm$/, MAP = /^map, [\w-]+-calm$/;
 /** What was fought is won at `t`, the gate open; and a new run begins at `t`. */
 const won = (t) => [[t, (audio) => audio.setScene({ scene: 'sector', stage: SECTOR.gate })]];
-const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.resume(); }]];
+export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.resume(); }]];
 
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {

@@ -43,7 +43,7 @@ const UNDER = 1.3;              // s of a band's ending left, its last chord rin
 const LINGER = 2;               // s awake after a menu's last sound
 const CLOSE_AFTER = 100;        // ms from the fade of an example to its context's end
 const SLEEP_AFTER = 300, FALL_ASLEEP = 0.06; // ms from the sound's fade to its sleep or its end, and the fade's time constant, s
-const SINK = 1600, SINKS = 0.35; // and the same where a run is left from its pause: its music sinks away
+const SINK = 2500, SINKS = 0.35; // and the same where a run is left from its pause: its music sinks away, and a recorded piece, a bar (2.31 s) in going, is out before the sleep, or the rest of it would start the next run
 const TRY_GAP = 0.15;           // s between two sounds of a slider being dragged
 const FADED = 8;                // a fade's time constants to nothing
 /** The Starwake's chord (setChord): an open A, low, each note twice, `apart` cents either way; its filter from `shut` at rest to `open` in a boost, Hz. */

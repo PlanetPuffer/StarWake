@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SCENES, SECTOR, calmly, ordinary } from '../src/audio/score.js';
 import { PLACES } from '../src/audio/turns.js';
 import { halves, largestFall } from './fightscene.js';
-import { COMES, IS, JOINS, endsOf, hide } from './placescene.js';
+import { COMES, IS, JOINS, endsOf, hide, launch } from './placescene.js';
 import { bar, heard, packs, play } from './placeheard.js';
 
 const BEFORE = [-0.065, -0.11]; // just before a bar: 0.15 s, too late for it, and a quarter
@@ -155,4 +155,17 @@ test('a second change in the middle of any join ends in the last place asked for
     for (const x of INTO) cuts.push([`${name}, ${x} bars in: ${next}`, () => cutInto(join, come + x * bar, (t) => COMES[next](t, is), settled(next)), next]);
   }
   await none(cuts);
+});
+
+test('turned back to the hangar from a take-off, what played is out before the sound sleeps: no scrap of it starts the next run', async () => {
+  const scraps = [], back = 30, off = back + 6;
+  for (const x of MOMENTS) {
+    const t = back + x * bar;
+    await play([...JOINS['calm flight by itself'].script(), [t - 1, (audio) => audio.pause()], [t, (audio) => audio.finish()], ...launch(off)], off + 2 * bar, { each: (now, { ctx, audio }) => {
+      if (now <= off) return;
+      const old = ctx.playing().filter(({ name }) => name.startsWith('piano-calm:')); // the first run's; the next one's is another
+      if (old.length || /piano/.test(audio.music())) scraps.push(`${x.toFixed(2)} bars in, ${(now - off).toFixed(2)} s into the run: ${old.map(({ name, loud }) => `${name} ${loud.toFixed(3)}`)}`);
+    } });
+  }
+  assert.deepEqual(scraps.slice(0, 4), []);
 });
