@@ -9,7 +9,7 @@ const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow
 const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3, 0.016], [3.5, 0]]; // and of the run over as you leave it: 6 dB each half second
 const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar
-const LOUD = { gather: 0.8, run: 0.4, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
+const LOUD = { gather: 0.8, run: 0.56, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
 const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, a tick of the music's timer late
 
 /** The player on `ctx`, out to `out`, on the clock `bars`. `unpack(bytes, rate)` gives a promise of a piece's sound. */
