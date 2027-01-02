@@ -5216,6 +5216,24 @@ const NEW_LOOKS_STATION = (side, sector) => [
   NEW_LOOK('look(sim.station.flight.position, sim.station.radius * 12)'), { shot: 'station-far' },
 ];
 
+/** Page code of 'nebula-place': the nebula of `seed`, and in it `by`, what you look at (`eye`), from `off` past its skin (`at`); `hold(at, eye)`: you there, facing it. */
+const NEBULA_AT = (seed, by, off) => `const sw = starwake; sw.nebula(${seed}); sw.loop.setPaused(true); const { sim } = sw, place = sim.plan.place, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const near = (list) => list.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2]))[0], { from, to } = place.bolts[0];
+  const c = '${by}' === 'arch' ? near(place.pillars.flatMap((p) => p.spine).filter((c) => c[1] > 250)) : '${by}' === 'bolt' ? [...from.map((v, i) => (v + to[i]) / 2), 0] : near(place.pillars.map((p) => p.spine[1]));
+  const eye = '${by}' === 'arch' ? new V(c[0], c[1] - 200, c[2]) : new V(c[0], c[1] + 120, c[2]), at = '${by}' === 'arch' ? new V(c[0], 0, c[2] + 300) : new V(-c[0], 0, -c[2]).normalize().multiplyScalar(c[3] + ${off}).add(eye);
+  const hold = (at, eye) => { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); };`;
+/** …a fight of `who` (navy or bloom) before its nearest pillar, both sides shooting, with a drop of two kinds. */
+const NEBULA_FIGHT = (seed, who) => [{ call: `(() => { ${NEBULA_AT(seed, 'pillar', 620)}
+  hold(at, eye); sw.advance(0.5); for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
+  const out = eye.clone().sub(at).normalize(), side = new V(-out.z, 0, out.x), kinds = '${who}' === 'navy' ? [['dart', 'compact'], ['strafer', 'hegemony'], ['gunboat', 'compact'], ['frigate', 'hegemony'], ['dart', 'hegemony']] : [['skimmer'], ['striker'], ['leech'], ['gunner'], ['skimmer']];
+  kinds.forEach(([kind, of], i) => sim.spawnEnemy(kind, at.clone().addScaledVector(out, [130, 210, 260, 380, 300][i]).addScaledVector(side, [-40, 60, -90, 70, 5][i]).add(new V(0, [20, 34, 10, 50, 62][i], 0)), undefined, 5 + i, { side: of ?? 'bloom' }));
+  ['hull', 'seed'].forEach((kind, i) => sim.addPickup(kind, at.clone().addScaledVector(out, 90).addScaledVector(side, i ? 34 : -34).add(new V(0, -8, 0)), new V()));
+  sw.input.fire = true; for (let i = 0; i < 150; i++) { hold(at, eye); sw.input.secondary = i === 110; sw.advance(1 / 60); } sw.input.fire = false; return sim.enemies.filter((e) => e.alive).length + ' foes'; })()` }, { shot: `${seed}-${who}`, say: `Seed ${seed}: ${who}` }];
+/** …five frames a tenth of a second apart as you go by `by` at 110 a second. */
+const NEBULA_PAST = (seed, by) => [0, 1, 2, 3, 4].flatMap((n) => [{ call: `(() => { ${n ? 'const { hold, at, eye, step, sw } = window.nebulaPast;' : `${NEBULA_AT(seed, by, 260)} document.getElementById('hud').style.visibility = 'hidden'; for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
+  const out = eye.clone().sub(at).normalize(), step = '${by}' === 'arch' ? out.clone().setY(0).multiplyScalar(11) : new V(-out.z, 0, out.x).multiplyScalar(11); hold(at, eye); sw.advance(0.5); sim.time = Math.ceil(sim.time / 5.3) * 5.3 + 3.7 - 0.15; window.nebulaPast = { hold, at, eye, step, sw };`}
+  for (let i = 0; i < 6; i++) { at.addScaledVector(step, 1 / 6); eye.addScaledVector(step, 1 / 6); hold(at, eye); sw.advance(1 / 60); } return 'ok'; })()` }, { shot: `${seed}-${by}-${n}`, say: `${by}, ${n / 10} s` }]);
+
 export const SCENARIOS = {
   'rogue-space': {
     describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
@@ -5324,10 +5342,12 @@ export const SCENARIOS = {
     },
   },
   'nebula-place': {
-    describe: 'the nebula of its layout (src/gen/places/nebula.js, off in play) in its own look (src/render/places/nebula.js; --gpu), one of each stand from where you come in, down the lane, as lightning strikes (SEEDS=1,2,3: these, neighbours being alike; CLOSE=1: under the arch, at the lighthouse, by a pillar, and ships before the gas)',
+    describe: 'the nebula of its layout (src/gen/places/nebula.js, off in play) in its own look (src/render/places/nebula.js; --gpu), one of each stand from where you come in, down the lane, as lightning strikes (SEEDS=1,2,3: these, neighbours being alike; CLOSE=1: under the arch, at the lighthouse, by a pillar, and ships before the gas; CLOSE=fight: navies and the Bloom shooting before the violet, the rose and the orange gas; CLOSE=motion: five frames a tenth of a second apart past a pillar, under the arch and by a bolt)',
     sheet: { columns: 2, kb: 900 },
     steps({ side }) {
       const closes = [[0, 'arch'], [300, 'lighthouse'], [30, 'pillar'], [60, 'ships'], [300, 'ships']];
+      if (process.env.CLOSE === 'fight') return [...launchRun(side, 6), ...invincible, ...[60, 0, 30].flatMap((seed) => ['navy', 'bloom'].flatMap((who) => NEBULA_FIGHT(seed, who)))];
+      if (process.env.CLOSE === 'motion') return [...launchRun(side, 6), ...invincible, ...[[30, 'pillar'], [0, 'arch'], [30, 'bolt']].flatMap(([seed, by]) => NEBULA_PAST(seed, by))];
       const looks = process.env.CLOSE ? closes : (process.env.SEEDS?.split(',').map(Number) ?? [30, 60, 0, 300, 450, 150]).map((seed) => [seed, 'start']);
       return [
         ...launchRun(side, 6), ...invincible,

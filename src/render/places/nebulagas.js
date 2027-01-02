@@ -105,6 +105,7 @@ void main() {
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
         light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
+        light *= mix(0.42, 1.0, smoothstep(700.0, 2100.0, t)); // darker at fighting distance: a ship stands out before it
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
         c += light * took * sheen; glow += lit * took * sheen; far += (met > 0.0 ? met : t) * took; all += took; clear -= took;
