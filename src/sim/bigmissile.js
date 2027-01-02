@@ -21,10 +21,10 @@ const _from = new Vector3(), _via = new Vector3(), _way = new Vector3(), _at = n
 /** One ship's: `phase` null, 'light' (`t` seconds left) or 'out', while what it sent still comes at someone. */
 export const createCradle = () => ({ phase: null, t: 0 });
 
-/** Whether `ship` may light its cradle at `mark` (a flight): near and far enough, on any side, nothing great between, and not flying off faster than what it sends can follow. */
+/** Whether `ship` may light its cradle at `mark` (a flight): near and far enough, on any side, nothing great between it and where the missile turns in, and not flying off faster than what it sends can follow. */
 export function cradleFits(ship, mark, io) {
   const from = ship.flight.position, far = from.distanceTo(mark.position);
-  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && arrives(ship.flight, mark) && !io.stops(from, mark.position, _way, ship);
+  return far >= GREAT_MISSILE.near && far <= GREAT_MISSILE.far && arrives(ship.flight, mark) && io.reaches(ship, _via, mark.position); // (_via: as arrives left it)
 }
 
 /**

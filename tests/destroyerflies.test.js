@@ -1,12 +1,11 @@
 // The Hegemony's destroyer in the sim (docs/superpowers/specs/2026-12-31-destroyers-design.md, build 2): its flight, its hull, plates, parts and small guns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS, avoidance, steerToward } from '../src/sim/ai.js';
-import { flyDestroyer } from '../src/sim/destroyerhegemony.js';
+import { flyHegemony } from '../src/sim/destroyerhegemony.js';
 import { throttleFor } from '../src/sim/flight.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { DESTROYERS, REACH, TURN_GAP } from '../src/sim/destroyer.js';
@@ -130,19 +129,11 @@ test('boxed in ahead and to every side, closer than it likes to be, it turns out
   assert.ok(off <= 600, `ended ${off.toFixed(0)} off`);
 });
 test('flying it allocates next to nothing, round a rock too', () => {
-  setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc'), s = facing(1100), helm = { ROLE_STATS, avoidance, steerToward, throttleFor };
+  const s = facing(1100), helm = { ROLE_STATS, avoidance, steerToward, throttleFor };
   past(s, [[[s.at.x + 4, s.at.y, s.at.z - 900], 60]], 2);
-  const step = () => flyDestroyer(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
-  for (let i = 0; i < 20000; i++) step();
-  let each = Infinity;
-  for (let k = 0; k < 12 && each >= 1000; k++) { // (the grid's query and its list make a few hundred bytes, as for every ship)
-    gc();
-    const was = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 500; i++) step();
-    each = Math.min(each, (process.memoryUsage().heapUsed - was) / 500);
-  }
-  assert.ok(each < 1000, `${Math.round(each)} bytes a step`);
+  const step = () => flyHegemony(s.ship, s.sim, helm, s.me.flight, DESTROYERS.hegemony.hold);
+  const made = madeBy(step, 1.1);
+  assert.ok(made < 1.5, `${made} made a step`); // (one, as for every ship: the store of the grid query's list, emptied for each query and made anew at the first thing put in it)
 });
 test('dying it gives up its turn, hangs together a while, then breaks in two with a blast that hurts whatever is near', () => {
   const s = facing(450), { sim, ship } = s, other = sim.spawnEnemy('destroyerhegemony', new Vector3(0, 900, 0), new Quaternion(), { side: 'hegemony' });

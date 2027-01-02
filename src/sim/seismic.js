@@ -103,7 +103,11 @@ function meetsBall(pos, radius) {
 const _edges = new WeakMap();
 function edgesOf(solid) {
   let edges = _edges.get(solid);
-  if (edges) return edges;
+  if (!edges) _edges.set(solid, edges = cornersOf(solid));
+  return edges;
+}
+// (by itself: closures in `edgesOf` made their context at every call of it)
+function cornersOf(solid) {
   const out = [], add = (a, b) => { for (const p of [a, b]) out.push(...(solid.turn ? p.applyQuaternion(solid.turn) : p).add(solid.center).toArray()); }, v = (x, y, z) => new Vector3(x, y, z);
   if (solid.type === 'box') {
     const h = solid.half, signs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
@@ -114,8 +118,7 @@ function edgesOf(solid) {
     const on = (k, z) => v(solid.outer * Math.cos((k * 2 * Math.PI) / SIDES), solid.outer * Math.sin((k * 2 * Math.PI) / SIDES), z);
     for (let k = 0; k < SIDES; k++) { add(on(k, -solid.half), on(k, solid.half)); for (const z of [-solid.half, solid.half]) add(on(k, z), on(k + 1, z)); }
   }
-  _edges.set(solid, edges = Float64Array.from(out));
-  return edges;
+  return Float64Array.from(out);
 }
 
 let _cut = new Float64Array(512); // where a solid's edges lie within reach of the plane: two numbers each, in the plane, from the charge

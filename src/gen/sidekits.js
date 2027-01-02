@@ -557,10 +557,10 @@ const FRAMES = {
   dart: dartFrame, strafer: straferFrame, grazer: grazerFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, courier: courierFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, warden: wardenFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
-/** The Hegemony's destroyer is drawn whole (render/destroyerview.js): its plan is what it is hit by. */
-const destroyerFrame = () => ({ parts: [], engines: [], guns: [], boxes: BOXES.hegemony, reach: DESTROYER_REACH, ...DESTROYER_FALL });
+/** The navies' destroyers are drawn whole (render/destroyerview.js): their plans are what they are hit by. */
+const destroyerFrame = (navy) => () => ({ parts: [], engines: [], guns: [], boxes: BOXES[navy], reach: DESTROYER_REACH, ...DESTROYER_FALL[navy] });
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
-const OWN_FRAMES = { destroyerhegemony: destroyerFrame, aegis: aegisFrame, reaver: reaverFrame, tether: tetherFrame };
+const OWN_FRAMES = { destroyerhegemony: destroyerFrame('hegemony'), destroyercompact: destroyerFrame('compact'), aegis: aegisFrame, reaver: reaverFrame, tether: tetherFrame };
 
 /** The shared raider roles: the ones every side builds in its own look. */
 export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));

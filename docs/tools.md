@@ -93,6 +93,8 @@ whole. Each tool's own header says more.
   [--seed 3] [--from 20] [--to 40]`: how the rogues' cruiser flies round calm pilots, chasers, one sitting on its stern and one ramming, with fins and engines
   lost: longest run, charge and opening, shortest glide, share of the time gliding, nearest its hull came and the flights it touched in; or one flight every
   half second. For a change to its flying or its weapons; the limits: `tests/roguecruiserflight.test.js`.
+- `node tests/tools/compactfight.mjs [--pilots straight,weaves,weak,average,good] [--aim middle|dish] [--seeds 12] [--sector 8] [--level 3] [--start 350]`: a whole fight with the Compact's destroyer alone
+  (`src/sim/destroyercompact.js`): harm a minute, racks let out, seconds to destroy it, when its dish went. For a change to its attacks, its racks, its pieces or its hull.
 - `node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] [--seeds 48] [--dodge] [--aim all|hull|engines|guns] [--wing 0] [--without 0] [--whole] [--by]
   [--back 0,1:energy,3:energy] [--guns pulse,rail] [--second seeker|penetrator|none]`, or `--held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good]`: how strong the rogues' cruiser is: the sectors it comes to beside the same without it
   (won, died, destroyed, escaped, lost, neither, and when), by how often it has got away and what it is plated against (`--back`), by your weapons, and by stage what it does to you: harm and attacks a minute, the share that land, the most one did, by attack (`--by`). For a change
@@ -172,6 +174,8 @@ whole. Each tool's own header says more.
   alive, with how much hull, after how long, what did them harm, how near it flies, touches of the wall and seconds in the dark. `mix.jump: true` begins the duel there. The way out of each attack, for hands and film: `tests/jumpways.js`.
   `npm run film -- starwake-jump <out folder> --stills`; `npm run gpuframe -- --scenes starwakejump,jumpround,jumpstair,jumpremembers`.
 - `node tests/tools/destroyershots.mjs [--shots 100]`: the seismic ring and the great missile of the Hegemony's destroyer (`src/sim/seismic.js`, `src/sim/bigmissile.js`): how many hurt a pilot who does not answer, weaves, climbs or dives, turns hard or shoots it, and the harm each.
+- `node tests/tools/salvoshots.mjs [--shots 100] [--dish off] [--attack breach|turnback]`: the eight missiles of the Compact's destroyer (`src/sim/destroyercompact.js`), or its penetrating one: how many of a salvo strike a pilot who flies straight on, turns hard, shoots them or lets go his flares, the harm a salvo and how many he brings down; `turnback`: how often its dish turns a missile of his, sent alone, two at once or from within 170, and how often the turned one strikes him. For a change to their speed, turn, jump or harm.
+- `npm run shot -- destroyer-drones --gpu --sheet`: the six drones of the Compact's destroyer (`src/sim/deckdrones.js`, `src/render/deckdroneview.js`): hung, let out, at their places, one near by, its bolt, the racks filling, the ship dead. `npm run gpuframe -- --scenes compactracks,compactdrones`: its frame 230 off with them hung, and with them out; `--nearing 300` on `compactdronesfar`: whether one is seen to change as you near it.
 - `node tests/tools/railshots.mjs [--shots 100] [--speed 60]`: the railgun of the Hegemony's destroyer (`src/sim/hegemonyattacks.js`): how many of its shots hit a pilot that flies straight on, weaves or leaves the lane, from 300 and 600, and the harm a shot.
   For a change to its aim, its lead or its warning. `npm run shot -- destroyer-rail --gpu`: one shot seen from the side, from your fleeing ship, and its line across and along; `destroyer-looks --gpu`: what burns along its way, and the great missile's opening, from 200, 400 and 600 off. `npm run gpuframe -- --scenes destroyerrail,destroyerring,destroyersix`: the frame just after the slug, with the ring out, and with the great missile just opened.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
@@ -313,6 +317,13 @@ whole. Each tool's own header says more.
   and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
   said there (see that file).
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
+- `node tests/tools/destroyerduel.mjs [--navies hegemony,compact] [--hands weak,average,good] [--guns pulse] [--seconds seeker] [--seeds 24] [--sector 8] [--drones 1] [--hull 1.5] [--shield 1]`:
+  how long a destroyer lasts alone against one pilot, and what is shot off it first, for a change to its hull, shield or parts (see that file)
+- `node tests/tools/destroyersectors.mjs [--navies hegemony,compact] [--sectors 5,8,12] [--hands weak,average,good] [--seeds 100] [--from 1] [--guns pulse] [--beside bloom|navy] [--wing 3] [--idle]`:
+  the ordinary sectors a destroyer comes to, flown with it and without: won, harm a minute, and the time and harm of the wave it is in, in a navy's space, at a border or in a squadron sector (the curve's model does not know of destroyers), for a change to its weight, odds, hull or attacks
+- `node tests/tools/destroyerwar.mjs [--sector 8] [--side compact] [--hands average] [--seeds 12] [--from 1] [--only ours|theirs] [--weights 4,11]`: fleet battles with destroyers
+  in them against the same seeds without: who wins, how long, how long a destroyer lives, its share of the harm done to you, the ships and
+  the capitals' parts, who harms you by role and how many of the enemy's are out at once, for a change to when they come, how many or what they do (48 seeds on GitHub; see that file).
 - `node tests/tools/improvedwins.mjs [--branch b] [--seeds 1152] [--out file]`: how many more fleet battles a fully improved capital wins
   than one as built, each side, against the owner's limit of 12 in 100, flown on GitHub, for a change to its improvements or to the fleet
   battle (see that file).
@@ -324,8 +335,9 @@ whole. Each tool's own header says more.
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/bakedlevels.mjs [--write] [--only scatter,rail]`: how loud each baked sound is beside the plain one it stands for, through the
   game's mix in headless Chrome; `--write` sets `BAKED_SHEET`. After any change to a recipe, `bake.js` or a plain sound's level.
-- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, the mean and the worst of eight draws of the takes, in plain maths, in half a minute: for a
-  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound.
+- `node tests/tools/warnclear.mjs`: how clear each warning stands of the thickest hits and blasts of a dogfight and a fleet battle, dB, the mean and the worst of eight draws of the takes, in plain maths, in under a minute: for a
+  change to a warning, to what gives way to one (`DUCKS`), or to a heavy sound. `--music a.m4a:36-52,b.m4a:5-50`: of recorded music too (taken by `soundrecord.mjs --only music`),
+  alone and under those fights, at eight fixed places in those seconds of each file, one to each draw.
 - `node docs/mockups/soundweight/render.mjs <out dir> [measure] [fight] [film] [--only pulse,rail]`: the baked sounds beside today's through the
   game's own mix, off line: levels and spectrograms, how clear each warning stands in a sample fight (good to 2 or 3 dB: one set of takes), and the
   film of your guns. Needs ffmpeg.
@@ -335,12 +347,21 @@ whole. Each tool's own header says more.
   battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmturns,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
-  [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmflight,calmturns,fightmusic,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
+  [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--balance [all,rest]]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the others are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
-  what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. Each scene prints second by second what music the game plays.
+  what the music does (see that file). `calmturns`: the four recorded calm pieces over four jumps, a fight, a pause and a dead ship, 280 s. `fightmusic`: calm flight, a
+  sector's last wave at the recorded music's levels, badly hurt, mended, its end, calm, 80 s, in the sector of `--seed`. `calmflight`: 50 s of calm flight to the piece of `--calm`. `--only`: the music alone, all but it, the warnings alone or all but those, to set one beside the other.
+  `--balance`: no file, but how loud the whole game and the music in it are in calm flight and at each level of the fight, and how clear the warnings stand there, for a change to how loud music is or what it gives way to. Each scene prints second by second what music the game plays.
+- `node tests/tools/soundlive.mjs memory|thread [--html build.html]`: the built game's sound in real time: the unpacked sounds held through a run of three sectors, stage by stage and piece by piece (some five
+  minutes, so in the background); or the audio thread's milliseconds a second in one hot fight, for any build, main's too. For a change to what recorded music keeps, or to what sounds at once.
 - `npm run music <name> -- --notes <folder> [--rate 64] [--work <folder>]`: makes one pack of recorded music from its score in `scripts/music/` and puts it in `music/`
   in place of the last; then name the new file in `src/audio/turns.js`. Needs ffmpeg and the recorded notes, which are not in the repository (`scripts/music/notes.json` lists those used).
+  A fight's layers (`orchestra-fight`) go round without an end, add up, and carry in the pack's list who plays at each level; each has its own rate there, not `--rate`; `tests/fightmusic.test.js` holds the score and the seams.
+- `node tests/tools/fightrecord.mjs <out.m4a>`: 80 s of a calm piece into a recorded fight and out again, as the game's own players lay it off line (`src/audio/fightmusic.js`), to listen to,
+  with the largest fall in half a second and how loud each level is (`tests/fightplayer.test.js` holds the same with made sounds).
+- `node tests/tools/fightheat.mjs [--sectors 1,3,6,9,12] [--seeds 1,2] [--hand average|good] [--json <file>]`: how hot ordinary fights run for their music (`src/audio/heat.js`): flights by a scripted hand, how full
+  each part of the number is, and the share of the fight each level is asked for and played. Ten flights in some 5 s. Run it for any change to the number, its weights or its levels.
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).
@@ -439,9 +460,9 @@ whole. Each tool's own header says more.
 - `npm run basetable -- [--branch b] [--by bloom|navy] [--kinds ground,space,both] [--sizes assault,siege] [--sectors 5,8,12] [--hands away,weak,average] [--sat] [--seeds 1-24] [--set '{...}'] [--against figures.json] [--from <log or folder>] [--yes]`:
   the base's strength table in one command (`scripts/base-table.mjs`): the `basefight` sets flown on GitHub, their parts joined, won of fights by hand, place, size and sector, marked outside the
   limits the band tests hold, with the change since an earlier run (`*`: over two standard errors). `--from` tabulates a finished run again without flying it.
-- `node tests/tools/basefight.mjs [--by bloom] [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3,garage:light|mixed|heavy] [--all none,flak] [--way ground,above,up,once,between]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--by bloom] [--kind ground|space|both] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3,garage:light|mixed|heavy] [--all none,flak] [--way ground,above,up,once,between] [--without-destroyers]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
-  defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. Many fights: `npm run remote -- basefight`.
+  defence is worth (see that file); for any number of that fight. `--way`, for `--kind both`: where the pilot is, all through or by turns. `--without-destroyers`: a navy's destroyer, which comes from sector 7, stays away. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/baseharm.mjs <bloom|navy> <weak|average|good> <raid|assault|siege> <sector> <seeds, 1-12> [ground|space|both]`: what hurts the pilot in that fight:
   harm a minute by who did it, that of the last 15 s of those shot down, and how each fight ended; for why a hand loses where `basefight.mjs` says how often.
 - `node tests/tools/basewhose.mjs <none,empty,light,mixed,heavy> <raid|assault|siege> <sector> <seeds, 101-116> [ground|both] [satellite's level]`: whose harm falls on what in that fight with

@@ -1,12 +1,11 @@
 // The great missile of the Hegemony's destroyer (docs/superpowers/specs/2026-12-31-destroyers-design.md §5, H3): its cradle, its way out, where it opens into six, and whom those hit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { Quaternion, Vector3 } from 'three';
 import { GREAT_MISSILE, OPENS, PETAL } from '../src/sim/bigmissile.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
 import { incomingMissiles } from '../src/ui/hud.js';
+import { madeBy } from './madekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
@@ -271,19 +270,10 @@ test('its turn is over once nothing of it comes at anyone, and its ship dead its
   u.until(() => u.petals().length === 6);
 });
 test('a step with one in the air, or its six, allocates next to nothing', () => {
-  setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc'), pool = createOrdnance(40), t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -400), velocity: new Vector3(40, 0, 0) } };
+  const pool = createOrdnance(40), t = { id: 1, alive: true, flight: { position: new Vector3(0, 0, -400), velocity: new Vector3(40, 0, 0) } };
   const great = { kind: 'missile', big: true, opens: OPENS, pos: new Vector3(), vel: new Vector3(0, 0, -90), life: 9, damage: 27, target: t, targetId: 1, owner: 'enemy', side: 'hegemony', source: 7 };
-  const round = () => { great.vel.set(0, 0, -90); pool.spawn(great); for (let i = 0; i < 700; i++) pool.step(DT); };
-  for (let i = 0; i < 30; i++) round();
-  let each = Infinity;
-  for (let k = 0; k < 12 && each >= 100; k++) {
-    gc();
-    const was = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 10; i++) round();
-    each = Math.min(each, (process.memoryUsage().heapUsed - was) / 7000);
-  }
-  assert.ok(each < 100, `${each} bytes a step`);
+  const made = madeBy((i) => { if (i % 700 === 0) { great.vel.set(0, 0, -90); pool.spawn(great); } pool.step(DT); });
+  assert.ok(made < 0.5, `${made} made a step`);
 });
 
 test('there is no safe place: a pilot who keeps still anywhere round it is shot at within 15 s, and hit in the end', () => {

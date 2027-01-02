@@ -21,7 +21,7 @@ export function fakeContext() {
   };
   const source = (kind, name) => {
     const n = node(kind, { frequency: param(440), detune: param(), loop: false, setPeriodicWave() { n.type = 'wave'; } });
-    n.start = (t, offset) => { n.began = t ?? clock.currentTime; n.offset = offset; log.push(name(n)); starts.push({ t: n.began, now: clock.currentTime }); };
+    n.start = (t, offset) => { if (offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`); n.began = t ?? clock.currentTime; n.offset = offset; log.push(name(n)); starts.push({ t: n.began, now: clock.currentTime }); };
     n.stop = (t) => { n.ends = t; };
     return n;
   };
@@ -50,7 +50,7 @@ export function fakeContext() {
     createOscillator() { return source('osc', (n) => `osc:${n.type}`); }
     createBufferSource() { return Object.assign(source('noise', () => 'noise'), { playbackRate: param(1) }); }
     createBiquadFilter() {
-      const f = node('filter', { type: 'lowpass', frequency: param(350), Q: param(), gain: param() }), { connect } = f;
+      const f = node('filter', { type: 'lowpass', frequency: param(350), detune: param(), Q: param(), gain: param() }), { connect } = f;
       f.connect = (next) => { log.push(`filter:${f.type}`); return connect(next); };
       return f;
     }

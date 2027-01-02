@@ -272,6 +272,13 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */
+.radar-snow { fill: #c4d4e4; animation: snow-in 0.8s ease-out; } /* jammed: layers of specks that fade into each other, none in under two seconds */
+.radar-snow path { opacity: 0.3; animation: snow 2.3s ease-in-out infinite alternate; }
+.radar-snow path:nth-child(2) { animation-duration: 3.1s; animation-delay: -2.2s; }
+.radar-snow path:nth-child(3) { animation-duration: 2.7s; animation-delay: -4.1s; }
+.radar-snow path:nth-child(4) { animation-duration: 3.7s; animation-delay: -1.3s; }
+@keyframes snow { from { opacity: 0.04; } to { opacity: 0.6; } }
+@keyframes snow-in { from { opacity: 0; } }
 .radar-front { stroke: #e8eef4; stroke-opacity: 0.75; stroke-width: 1.8; } /* where two armies on the ground meet */
 .radar-place { --place: #ff8a3c; stroke: var(--place); stroke-width: 1.6; stroke-dasharray: 6 5; } /* a solar flare's course, coming… */
 .radar-place.lit { stroke-dasharray: none; } /* …and there */

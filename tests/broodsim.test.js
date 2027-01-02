@@ -151,6 +151,23 @@ test('a creature does not feed on your own side\'s dead', () => {
   assert.equal(sim.brood.fed.length, 0);
 });
 
+test("a drone of a destroyer's rack is no kill: not a creature's, nor food, whoever shot it, and its hunter hunts on", () => {
+  for (const role of ['deckdrone', 'dart']) for (const by of ['creature', 'you', 'your fleet']) {
+    const sim = fly(run(), 1), [w] = creatures(sim), e = sim.spawnEnemy(role, w.flight.position.clone(), undefined, undefined, { side: 'compact' });
+    e.arrival = 0;
+    Object.assign(e.dmg, { hull: 0.01, shield: 0 });
+    w.mind.foe = e;
+    for (const x of sim.wing) x.turn.hunting = true;
+    const { score, kills } = sim, from = { creature: ['wing', w.id], you: ['player', sim.player.id], 'your fleet': ['wing', -1] }[by];
+    sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: e.flight.velocity.clone(), damage: 1e6, owner: from[0], side: 'bloom', source: from[1], life: 1, radius: 8 });
+    for (let i = 0; i < 5 && e.alive; i++) sim.step(DT, controls(sim));
+    assert.ok(!e.alive, `${role} by ${by} died`);
+    const fed = sim.brood.fed.length + Object.values(sim.brood.kills).reduce((a, b) => a + b, 0);
+    if (role === 'dart') { if (by === 'creature') assert.ok(fed > 0 && sim.score > score, 'a dart is one'); continue; }
+    assert.deepEqual([fed, sim.score, sim.kills, w.turn.hunting], [0, score, kills, true], `by ${by}`);
+  }
+});
+
 test('hurt, a creature breaks off for a while unless it is relentless', () => {
   for (const [temperament, breaks] of [['skittish', true], ['relentless', false]]) {
     const r = run();

@@ -599,6 +599,7 @@ function route(ev, cleared, arrivals) {
       break;
     case 'explode':
       audio.cut(ev.id);
+      if (ev.dark) break; // it only goes dark
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
@@ -940,13 +941,19 @@ function route(ev, cleared, arrivals) {
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
-    case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
-    case 'destroyerCharge': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // (stand-ins, till its own sounds are made)
-    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
-    case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
+    case 'destroyerRail': audio.destroyerWhine(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerSlug': audio.destroyerCrack(heard(ev.pos, FULL)); break;
+    case 'destroyerCharge': audio.destroyerDrop(ev.lasts, heard(ev.pos, FULL)); break;
     case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
-    case 'destroyerRing':
-    case 'destroyerSlug': audio.beam(0, heard(ev.pos, FULL)); break;
+    case 'destroyerRing': audio.destroyerThump(heard(ev.pos, FULL)); break;
+    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileOpens': audio.destroyerPops(heard(ev.pos)); break;
+    case 'destroyerHatches': audio[ev.attack === 'breach' ? 'destroyerNote' : 'destroyerKnocks'](ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileLeaps': audio.destroyerTick(heard(ev.pos)); break;
+    case 'destroyerDish': audio.destroyerHum(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'destroyerSnow': if (ev.on) audio.destroyerStatic(); break; // (and again in the frame, as long as it lasts)
+    case 'destroyerRack': audio.tell(ev.lasts, heard(ev.pos)); break;
+    case 'missileTurned': audio.foe('explosive', heard(ev.pos)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
@@ -1064,6 +1071,7 @@ function frame(dt, alpha, interval = null) {
   hearWalker.listen(sim);
   hearDiver.listen(sim);
   hearSheath.listen(sim);
+  if (sim.snow) audio.destroyerStatic();
   hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
@@ -1863,14 +1871,14 @@ function rogueCruiserComes() {
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
 }
 
-/** Debug: a Hegemony destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
-function callDestroyer() {
+/** Debug: `side`'s destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer(side) {
   const p = sim.player, into = view;
   if (!p.alive) return;
   if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
-  view.whenReady('destroyer', () => {
+  view.whenReady(`destroyer${side}`, () => {
     const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
-    sim.warpIn(sim.spawnEnemy('destroyerhegemony', pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side: 'hegemony' }));
+    sim.warpIn(sim.spawnEnemy(`destroyer${side}`, pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side }));
     hud.debug('DESTROYER INBOUND');
   }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
 }
@@ -2311,7 +2319,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
-  destroyer: callDestroyer,
+  destroyer: callDestroyer, // ('hegemony' or 'compact')
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

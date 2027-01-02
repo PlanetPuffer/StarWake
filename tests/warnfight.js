@@ -1,5 +1,5 @@
 // A warning over a fight, in plain maths, no browser: the game's own sounds as they would be heard, each at its level, what gives way to a warning
-// turned down as mix.js turns it, and how far each warning then stands clear. For tests/bakedmix.test.js and tests/tools/warnclear.mjs.
+// turned down as mix.js turns it, and how far each warning then stands clear. For tests/bakedmix.test.js, tests/destroyercomms.test.js and tests/tools/warnclear.mjs.
 import { HEAVY_OF, PAIRS } from '../docs/mockups/soundweight/items.js';
 import { over } from '../docs/mockups/soundweight/measure.js';
 import { HEAVY } from '../docs/mockups/soundweight/sounds.js';
@@ -7,7 +7,7 @@ import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { MESSAGES } from '../src/audio/baked/messages.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
-import { BUSES, cutOf, DIP, DUCKS, LOUD, LOUD_SPARE, TURNS } from '../src/audio/mix.js';
+import { BUSES, cutOf, DIP, DUCKS, LOUD, LOUD_SPARE, MUSIC_DIP, TURNS } from '../src/audio/mix.js';
 import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
@@ -71,7 +71,7 @@ function turned(warned, n, bus, tail) {
   return at;
 }
 /** `x` less what the warnings `warned` cut of it (mix.js `cutOf`): the browser's bandpass, its figures new every 128 samples. */
-function dipped(x, warned) {
+function dipped(x, warned, down = TURNS) {
   const y = new Float32Array(x.length), wide = ({ duck }) => duck.q ?? DIP.q, stands = standing(warned.filter(({ duck }) => duck.dip), x.length, (a, b) => wide(a) - wide(b) || b.duck.dip - a.duck.dip || b.from - a.from);
   for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, c = 0, k = 0, norm = 1, less = 0, back = 0.25; i < x.length; i++) {
     const one = stands[i], { take, Q } = one && i % 128 === 0 ? cutOf(one.duck.dip, wide(one)) : {};
@@ -80,7 +80,7 @@ function dipped(x, warned) {
       norm = 1 + bend; k = bend / norm; c = (2 * cos(w)) / norm;
       back = one.duck.after;
     }
-    less += ((one ? cutOf(one.duck.dip).take : 0) - less) / (RATE * (one ? TURNS : back));
+    less += ((one ? cutOf(one.duck.dip).take : 0) - less) / (RATE * (one ? down : back));
     const band = k * (x[i] - x2) + c * y1 - ((2 - norm) / norm) * y2;
     y[i] = x[i] - less * band;
     x2 = x1; x1 = x[i]; y2 = y1; y1 = band;
@@ -90,10 +90,10 @@ function dipped(x, warned) {
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
  * those of later builds as loud as the plain one they stand for. A bus that is full plays no more (mix.js `open`, which also lets one that is `sure` replace the quietest: none here is). `draw` says which take of a sound
- * each time plays.
+ * each time plays. `music`: recorded music as it comes to its bus, played under it all.
  */
-export function fight(list, seconds, draw) {
-  const warns = blank(seconds), rest = blank(seconds), warned = [], r = dice(draw);
+export function fight(list, seconds, draw, music = null) {
+  const warns = blank(seconds + 8), rest = blank(seconds + 8), warned = [], r = dice(draw);
   for (const [t, name, arg] of list) {
     const [game, ...args] = PAIRS[name] ?? [name, arg];
     if (SOUNDS[game].bus !== 'warn') continue;
@@ -102,7 +102,7 @@ export function fight(list, seconds, draw) {
     const { duck, hold = long(SOUNDS[game], args) } = SOUNDS[game], says = typeof duck === 'function' ? duck(...args) : { kind: duck, hold };
     warned.push({ from: t, until: t + says.hold + 0.05, duck: DUCKS[says.kind] ?? DUCKS.warn, f: says.at ?? DIP.f });
   }
-  const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds) }).x;
+  const buses = {}, heard = (bus, tail) => (buses[bus + tail] ??= { bus, tail, x: blank(seconds + 8) }).x;
   const playing = {}; // when what each bus plays ends
   for (const [t, name, place] of [...list].sort(([a], [b]) => a - b)) {
     if (!PAIRS[name]) continue;
@@ -119,6 +119,10 @@ export function fight(list, seconds, draw) {
   for (const { bus, tail, x } of Object.values(buses)) {
     const share = turned(warned, x.length, bus, tail), y = x.map((v, i) => v * share[i]);
     put(rest, DIP.buses.includes(bus) ? dipped(y, warned) : y);
+  }
+  if (music) {
+    const share = turned(warned, rest.length, 'recorded', 1), kept = MUSIC_DIP.beside.reduce((y, by) => dipped(y, warned.map((one) => ({ ...one, f: one.f * by, duck: { ...one.duck, ...(one.duck.dip && { dip: MUSIC_DIP.dip, q: MUSIC_DIP.q, after: MUSIC_DIP.after }) } })), MUSIC_DIP.down), music.subarray(0, rest.length).map((v, i) => v * share[i] * BUSES.recorded.level));
+    put(rest, kept);
   }
   return [[warns, warns], [rest, rest]];
 }
@@ -141,13 +145,15 @@ export function overDraws(clear) {
   const all = DRAWS.map(clear);
   return { mean: all.reduce((sum, v) => sum + v, 0) / all.length, worst: min(...all) };
 }
-/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` where it is clearest, dB: see `overDraws`. */
-export function clearOf(warning, where) {
+/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` (none, over nothing else), and recorded `music` under that (one piece, or a list of one for each draw), where it is clearest, dB: see `overDraws`. */
+export function clearOf(warning, where, music) {
   const until = max(Math.max(...warning.map(([at]) => at)) + 0.1, 2.34);
-  return overDraws((draw) => over(...fight([...warning, ...THICK[where]], until + 0.1, draw), 2, until).by);
+  return overDraws((draw, i) => over(...fight([...warning, ...(THICK[where] ?? [])], until + 0.1, draw, Array.isArray(music) ? music[i] : music), 2, until).by);
 }
 /** The warnings as they come in a fight, by what they are. */
 export const WARNINGS = {
+  "a destroyer's rail": [[2, 'destroyerWhine', 2.6]], 'its charge': [[2, 'destroyerDrop', 1.5]], 'its hatches': [[2, 'destroyerKnocks', 1.2]],
+  'its great missile': [[2, 'destroyerNote', 1.6]], 'its dish': [[2, 'destroyerHum', 1.2]],
   'a missile': every(0.22, 2, 4, 'missileWarn'), 'a missile, urgent': every(0.09, 2, 4, 'missileWarn', true),
   'your shield down': [[2, 'shieldDown']],
   'your hull low': [[2, 'lowHull']],

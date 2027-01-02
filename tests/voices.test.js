@@ -314,7 +314,7 @@ test('facts of a plain kill: where it was from you, what it was, and how many ar
   assert.ok(!holds(f, 'justUs'));
   for (const s of sim.wing) if (s !== w) s.alive = false;
   assert.ok(holds(f, 'justUs'));
-  assert.ok(holds(f, 'few', { groups: [{ count: 3 }] }) && !holds(f, 'few', { groups: [{ count: 4 }] }));
+  assert.ok(holds(f, 'few', { groups: [{ role: 'dart', count: 3 }] }) && !holds(f, 'few', { groups: [{ role: 'dart', count: 4 }] }));
 });
 
 test("a pilot's kills are those on their record, the run's and this sector's", () => {

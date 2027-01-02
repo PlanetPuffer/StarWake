@@ -2,7 +2,7 @@
 // ago, the job it sends; its bombers kept out, no job over half, its last twelve, its tempers, its answer to you. Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import {
   BEHIND, BOMBERS_LEAST, HUNT_PARTS, HUNT_WITHIN, JOB_LEAST, LAST_BAYS, LAST_CALL, LOOK_EVERY, NAVY_AFTER, NAVY_WAIT, RUN_ROOM, SEE_LATE, TEMPERS, TURNING_POINT,
   broke, createCommander, order, scoreOf, viewOf, watch,
@@ -188,7 +188,7 @@ test('repaired ships go with the next group on their own jobs, while there is ro
 });
 
 test("what it sees: their bombers and hunters out, whoever is near its capital, their parts shut and open, their bays, both bars, and your landing", () => {
-  const capital = (side, x) => ({ side, alive: true, flight: { position: new Vector3(x, 0, 0) }, hullBar: { hp: 100, max: 100 }, parts: [], shields: new Set(), silent: new Set(), fallen: new Set(), doors: [], plan: { sections: [], bays: [] } });
+  const capital = (side, x) => ({ side, alive: true, flight: { position: new Vector3(x, 0, 0), quaternion: new Quaternion() }, hullBar: { hp: 100, max: 100 }, parts: [], shields: new Set(), silent: new Set(), fallen: new Set(), doors: [], plan: { sections: [], bays: [] } });
   const ours = { cap: capital('compact', -900) }, theirs = { cap: capital('hegemony', 900) }, war = createWar(ours, theirs);
   const add = (name, kind, x) => {
     const e = { alive: true, flight: { position: new Vector3(x, 0, 0) }, berth: { job: name }, task: createTask(kind, theirs.cap, ours.cap) };

@@ -64,7 +64,11 @@ export function createOrdnance(max = 160) {
     skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
     steers: Infinity, // seconds it still turns after its mark; then it flies straight on
     opens: null, half: 0, late: 0, // what it opens into on its way (bigmissile.js OPENS), how far from its mark that is, and the life it has left when it opens whatever its mark does; null: it stays whole
-    flower: null, aside: new Vector3(), age: 0, flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, since when, and how far it is now
+    leap: null, leaps: 0, way: 0, // a destroyer's missile's one jump along its line (destroyercompact.js SALVO), seconds of it left, and how far off its mark was as it left
+    age: 0, // seconds since it was let go
+    turned: false, // another's, turned back on its sender by a destroyer's dish (destroyercompact.js TURNBACK)
+    flower: null, aside: new Vector3(), flung: 0, // one of the six's: how it is thrown off its way at first (bigmissile.js PETAL), which way, and how far it is now
+    pierce: false, // the Compact's destroyer's penetrating missile (destroyercompact.js BREACH): past a shield to the hull
     big: false, petal: false, // the Hegemony's destroyer's great missile, and one of the six out of it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -92,7 +96,7 @@ export function createOrdnance(max = 160) {
       return;
     }
     s.steers -= dt;
-    if (s.skin > 0 && !s.opens && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+    if (s.skin > 0 && !s.opens && !s.pierce && passed(s, t)) { // turned inside, it flies on; close by, it goes off
       if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
       s.target = null;
       return;
@@ -100,9 +104,29 @@ export function createOrdnance(max = 160) {
     turnFor(s, meets(s, t), dt);
   }
 
-  /** Where `s` makes for to meet `t`, in scratch. */
+  /** Whether `s` is in its jump, which this step moves it by: straight on, and never to nearer its mark than it may. */
+  function leaping(s, dt) {
+    const { at, far, takes, keeps } = s.leap, t = s.target;
+    if (!t || !followable(t) || t.id !== s.targetId) { s.leap = null; return false; }
+    const off = t.flight.position.distanceTo(s.pos);
+    const starts = s.leaps === 0;
+    if (starts) {
+      if (s.climb > 0 || off > s.way * at) return false;
+      s.leaps = takes;
+    }
+    const on = Math.min((far / takes) * Math.min(dt, s.leaps), off - keeps);
+    s.leaps -= dt;
+    if (on <= 0 || s.leaps <= 1e-9) s.leap = null; // it jumps once
+    if (on <= 0) return false;
+    if (starts) api.onLeap?.(s);
+    s.pos.addScaledVector(s.vel, on / s.speed);
+    return true;
+  }
+
+  /** Where `s` makes for to meet `t`, in scratch: its jump counted in. */
   function meets(s, t) {
-    if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
+    const leap = s.leap ? Math.max(0, Math.min(s.leap.far, s.way * s.leap.at - s.leap.keeps)) * (1 - (s.leap.takes * s.speed) / s.leap.far) : 0; // (what it saves over flying them)
+    if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want, leap)) _want.copy(t.flight.position);
     return _want;
   }
 
@@ -119,9 +143,8 @@ export function createOrdnance(max = 160) {
   }
 
   /** `s`, moved along its own way, set as far off it as it is thrown by now; its flower is over once it is back. */
-  function fling(s, dt) {
+  function fling(s) {
     const { wide, out, back } = s.flower;
-    s.age += dt;
     if (s.age >= out + back) { s.flower = null; return; }
     s.flung = s.age < out ? wide * Math.sin((s.age / out) * (Math.PI / 2)) : (wide * (1 + Math.cos(((s.age - out) / back) * Math.PI))) / 2;
     s.pos.addScaledVector(s.aside, s.flung);
@@ -219,11 +242,16 @@ export function createOrdnance(max = 160) {
       s.opens = spec.opens ?? null;
       s.half = s.opens && s.target ? Math.max(s.opens.near, s.target.flight.position.distanceTo(s.pos) / 2) : 0;
       s.late = s.opens ? s.life - s.opens.by : 0;
+      s.leap = spec.target ? spec.leap ?? null : null;
+      s.leaps = 0;
+      s.way = s.leap ? spec.target.flight.position.distanceTo(s.pos) : 0;
       s.flower = (spec.aside && spec.flower) ?? null;
       if (s.flower) s.aside.copy(spec.aside);
       s.age = s.flung = 0;
       s.big = spec.big ?? false;
       s.petal = spec.petal ?? false;
+      s.pierce = spec.pierce ?? false;
+      s.turned = spec.turned ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;
@@ -241,6 +269,7 @@ export function createOrdnance(max = 160) {
     onDown: null,
     /** Told of each missile that opens, as it does (the world's). */
     onOpen: null,
+    onLeap: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a rack's rocket on its way to the ground too).
@@ -260,6 +289,7 @@ export function createOrdnance(max = 160) {
       for (const s of slots) {
         if (!s.active) continue;
         s.life -= dt;
+        s.age += dt;
         if (s.life <= 0) {
           onExpire?.(s);
           api.kill(s);
@@ -267,6 +297,7 @@ export function createOrdnance(max = 160) {
         }
         s.prev.copy(s.pos);
         if (s.flower) s.pos.addScaledVector(s.aside, -s.flung); // (it steers from its own way)
+        if (s.leap && leaping(s, dt)) continue;
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade' && (s.out -= dt) <= 0) s.damage = 0; // a blade past its reach tumbles on, harmless
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
@@ -275,7 +306,7 @@ export function createOrdnance(max = 160) {
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on
         s.pos.addScaledVector(s.vel, dt);
-        if (s.flower) fling(s, dt);
+        if (s.flower) fling(s);
         if (s.fall > 0) {
           s.pos.y -= (s.fall * dt * dt) / 2;
           s.vel.y -= s.fall * dt;
@@ -291,10 +322,14 @@ export function createOrdnance(max = 160) {
       for (const s of slots) if (s.active && (s.kind === 'missile' || s.kind === 'mine') && s.target === ship && s.targetId === ship.id) out.push(s);
       return out;
     },
-    /** Whether a missile of ship `source`'s still comes at someone. */
+    /** Whether a missile ship `source` itself let go still comes at someone. */
     comesFrom(source) {
-      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source && s.target !== null) return true;
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source && !s.turned && s.target !== null) return true;
       return false;
+    },
+    /** Ship `source`'s missiles turn for no more than `seconds` from now (one still on its way up, from there). */
+    blind(source, seconds) {
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.source === source) s.steers = Math.min(s.steers, seconds);
     },
     /** Live slots of `kind` (and of `owner`, when given). */
     countKind(kind, owner) {
