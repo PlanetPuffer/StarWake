@@ -21,7 +21,6 @@ import { layerHits } from './matchups.js';
 import { AIRFIELD } from './airfield.js';
 import { OPENS } from './bigmissile.js';
 import { DRONES } from './deckdrones.js';
-import { BIG } from './baseraiders.js';
 import { isDestroyer } from './destroyer.js';
 import { DESTROYER_FROM } from './destroyerwaves.js';
 import { SALVO, SNOW } from './destroyercompact.js';
@@ -676,7 +675,7 @@ const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see land
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
   // A destroyer is in no wave's mix: it joins a navy's sectors, fleet battles and attacks on a base (see destroyerwaves.js).
-  if (isDestroyer(id)) return { from: DESTROYER_FROM, places: [`${SIDES[ownSide(id)].short} space`, `Fleet battles from sector ${BATTLE_FROM}`, `Attacks on your base from sector ${BIG.from}`] };
+  if (isDestroyer(id)) return { from: DESTROYER_FROM, places: [`${SIDES[ownSide(id)].short} space`, `Fleet battles and attacks on your base from sector ${BATTLE_FROM}`] };
   if (id === 'relay') return { from: RELAY_FROM, places: ['Any space sector, in about a third of them', `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
   if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
   if (satelliteOf(id)) return { from: SATS_FROM, places: [`Over a planet in ${SIDES[satelliteOf(id)[0].side].short} space with a fight above it`, 'There before the first wave; larger from sectors 6 and 10'] };

@@ -89,7 +89,8 @@ test("each navy's destroyer has every attack on its page, how to answer it, and 
   // The slug stops on a great body; one rack of two shot off leaves the other sending.
   assert.ok(hegemony.includes('only planets, moons and great hulls stop its slug') && compact.includes('no more drones come from it'));
   for (const [id, navy] of [['destroyerhegemony', 'Hegemony'], ['destroyercompact', 'Compact']]) {
-    assert.equal(foundLine(encounterFacts(id)), `From sector ${DESTROYER_FROM}: ${navy} space · Fleet battles from sector ${BATTLE_FROM} · Attacks on your base from sector ${BIG.from}`);
+    assert.equal(foundLine(encounterFacts(id)), `From sector ${DESTROYER_FROM}: ${navy} space · Fleet battles and attacks on your base from sector ${BATTLE_FROM}`);
+    assert.equal(BIG.from, BATTLE_FROM, 'the line names one sector for both');
   }
   // No page of a destroyer runs longer than the longest there is, the rogues' cruiser's.
   const long = told('sheath').length;
