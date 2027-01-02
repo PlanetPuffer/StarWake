@@ -365,12 +365,17 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   }
 
   let after = Infinity; // s since the last place turned, the ground decided, till the last line is said
+  let turning = true; // whether a place is still to turn then
+  const nextTurn = () => { const p = reckoning.dry ? null : goal(armies[ended === 'won' ? 0 : 1]); return p && !guarded(p) ? p : null; };
   /** The ground decided: the places that nobody holds any more turn to whoever has it, one after another from their side of the line, and the last line is said after the last, once it is over. With both armies spent there is nobody to go there. */
   function settles(dt) {
     if (after === Infinity || (after += dt) < TURNS) return;
-    const a = armies[ended === 'won' ? 0 : 1], left = () => { const p = reckoning.dry ? null : goal(a); return p && !guarded(p) ? p : null; }, p = left();
-    if (p) { turns(p, a); after = 0; }
-    if (left() || !over) return;
+    if (turning) {
+      const p = nextTurn();
+      if (p) { turns(p, armies[ended === 'won' ? 0 : 1]); after = 0; }
+      turning = nextTurn() !== null;
+    }
+    if (turning || !over) return;
     words.last(reckoning.dry ? (over === 'won' ? SAID.dryWon : SAID.dryLost) : over === 'won' ? SAID.won : SAID.lostAll);
     after = Infinity;
   }
@@ -473,7 +478,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
         for (const { a, ship } of drops.landings) if (a.prey && ship.alive) flying.push(ship);
         for (const p of places) {
           if (!p.gun?.alive) continue;
-          if (p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
+          if (p.gun.friendly) p.gun.ai.quarry = ended ? null : nearestOf(prey, p.gun, POST_GUN.reach);
           else { // theirs: held while their army is shaken, and with their walker at you by it, at your fliers and not at you
             const shaken = armies[1].shaken > 0, holds = shaken || kept(p.gun);
             if (holds || p.gun.ai.waits) p.gun.ai.quarry = holds && !shaken ? nearestOf(flying, p.gun, POST_GUN.reach) : null;
