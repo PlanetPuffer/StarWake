@@ -5192,8 +5192,8 @@ export const SCENARIOS = {
     steps({ side, seed }) {
       const ring = (process.env.PLACE ?? 'ring') === 'ring', only = (process.env.ONLY ?? 'today,first,near,third').split(',');
       const views = ring
-        ? [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [470, 95, -640], [-420, -70, -560], 'From a third side']]
-        : [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [170, 95, 250], [-60, 20, -60], 'At the pumping town'], ['third', [-620, 120, -420], [60, 50, 60], 'From a third side']];
+        ? [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [330, 40, -560], [-420, -60, -600], 'From a third side']]
+        : [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [130, 190, 290], [-25, -10, -30], 'At the pumping town'], ['third', [-285, 42, -660], [-255, 86, -260], 'From a third side']];
       const today = ring
         ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('ringed', seed ?? 5) }), "starwake.sim.plan.environment === 'ringed'") }]
         : [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, 'desert') ? 'ok' : 'FAIL'; })()` }];

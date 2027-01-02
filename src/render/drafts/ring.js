@@ -47,21 +47,21 @@ vec3 giant(vec3 n, vec3 d) {
   float w = many(q * 3.0), w2 = many(q * vec3(7.0, 9.0, 7.0) + w * 2.4), fine = many(q * vec3(20.0, 32.0, 20.0) + w2 * 4.0);
   // storms: the bands wound round their eyes
   float storm = 0.0, turn = 0.0;
-  for (int i = 0; i < 7; i++) {
-    float k = float(i); vec3 at = normalize(-C + vec3(sin(k * 2.4) * 1.0, (fract(k * 0.618) - 0.5) * 1.3, cos(k * 1.7) * 0.7)); float wide = 0.05 + 0.09 * fract(k * 0.37 + 0.2), r = length((n - at) * vec3(0.62, 1.25, 0.62)) / wide;
-    storm = max(storm, smoothstep(1.0, 0.6, r) * (0.45 + 0.75 * fbm(vec3(r * 5.0 + w2 * 2.0, k, fine * 2.0)))); turn += exp(-r * r * 0.7);
+  for (int i = 0; i < 5; i++) {
+    float k = float(i); vec3 at = normalize(-C + vec3(sin(k * 2.4) * 1.0, (fract(k * 0.618) - 0.5) * 1.3, cos(k * 1.7) * 0.7)); float wide = 0.05 + 0.09 * fract(k * 0.37 + 0.2), r = length((n - at) * vec3(0.5, 1.7, 0.5)) / wide + (w2 - 0.5) * 1.3;
+    storm = max(storm, smoothstep(1.0, 0.35, r) * (0.25 + 1.0 * fine)); turn += exp(-r * r * 0.7);
   }
   float y = lat * 10.0 + (w - 0.5) * 1.1 + (w2 - 0.5) * 0.9 * (0.5 + turn), b = 0.5 + 0.5 * sin(y * 2.3), b2 = 0.5 + 0.5 * sin(y * 5.9 + 1.0);
-  vec3 c = mix(vec3(0.16, 0.36, 0.46), vec3(0.86, 0.8, 0.66), smoothstep(0.15, 0.85, b));
-  c = mix(c, vec3(0.72, 0.36, 0.24), 0.62 * smoothstep(0.55, 0.95, b2) * smoothstep(0.35, 0.7, b));
+  vec3 c = mix(vec3(0.07, 0.25, 0.37), vec3(0.8, 0.7, 0.54), smoothstep(0.2, 0.8, b + (fine - 0.5) * 0.7));
+  c = mix(c, vec3(0.62, 0.24, 0.13), 0.85 * smoothstep(0.55, 0.95, b2) * smoothstep(0.35, 0.7, b));
   c = mix(c, vec3(0.1, 0.25, 0.4), 0.5 * smoothstep(0.55, 0.95, abs(lat)));
-  c *= 0.62 + 0.8 * fine;
-  c = mix(c, vec3(1.0, 0.95, 0.85), storm * 0.75);
+  c *= 0.3 + 1.3 * fine + 0.25 * sin(lat * 61.0 + w2 * 9.0) * w;
+  c = mix(c, vec3(0.98, 0.86, 0.7), storm * 0.7);
   float sun = dot(n, uSunWay), day = smoothstep(-0.1, 0.75, sun);
-  vec3 at = n; float t = -dot(at, N) / dot(uSunWay, N), shade = 0.0;
-  if (t > 0.0) shade = ring(length(at + uSunWay * t));
+  float t = lat / dot(uSunWay, N), shade = 0.0; // the sun taken from under the plane here: its true shadow lies on the half the rings hide
+  if (t > 0.0) { vec3 o = n + uSunWay * t; shade = ring(length(o - N * dot(o, N))); }
   float face = clamp(dot(-d, n), 0.0, 1.0);
-  c *= day * (1.0 - 0.86 * shade) * 1.25 + 0.012;
+  c *= day * (1.0 - 0.86 * shade) * 1.05 + 0.012;
   return mix(c, vec3(0.5, 0.78, 0.95) * smoothstep(-0.2, 0.5, sun), 0.75 * pow(1.0 - face, 3.2));
 }
 void main() {
@@ -72,8 +72,8 @@ void main() {
   c += vec3(0.8, 0.9, 1.0) * smoothstep(0.985, 1.0, star) * smoothstep(0.5, 0.1, length(fract(d * 260.0) - 0.5)) * 1.2;
   c += vec3(1.0, 0.93, 0.8) * (0.05 * pow(s, 5.0) + 0.3 * pow(s, 60.0) + 9.0 * smoothstep(0.99985, 0.99993, s));
   float b = dot(d, C), h = b * b - dot(C, C) + 1.0, far = 1e9;
-  if (h > 0.0 && b > 0.0) { far = b - sqrt(h); c = giant(normalize(d * far - C), d); }
-  else if (b > 0.0) { float e = sqrt(dot(C, C) - b * b) - 1.0; vec3 rim = normalize(d * b - C); c += vec3(0.3, 0.7, 0.95) * smoothstep(-0.2, 0.5, dot(rim, uSunWay)) * (0.7 * exp(-e * 90.0) + 0.2 * exp(-e * 16.0)); }
+  if (h > 0.0 && b > 0.0) { far = b - sqrt(h); c = mix(c, giant(normalize(d * far - C), d), exp(min(dot(d, N), 0.0) * 22.0)); } // lost in the dust under the plane
+  else if (b > 0.0 && dot(d, N) > 0.0) { float e = sqrt(dot(C, C) - b * b) - 1.0; vec3 rim = normalize(d * b - C); c += vec3(0.3, 0.7, 0.95) * smoothstep(-0.2, 0.5, dot(rim, uSunWay)) * (0.7 * exp(-e * 90.0) + 0.2 * exp(-e * 16.0)); }
   // the rings, the eye being just over them
   float down = dot(d, N), t = -LOW / down;
   vec3 over = C - N * (dot(C, N) + LOW);
@@ -159,7 +159,7 @@ function works(paint) {
     b.beam([dx + 8, 60, 28 + long * out], [dx + 8, -44, 28 + long * out], 0.45, dark).box([dx + 8, -50, 28 + long * out], [13, 12, 11], rust).drum([dx + 8, -58, 28 + long * out], 3, 6, dark);
   }
   // catwalks and stairs down the steps, a loading jetty, blocks cut and stacked
-  for (let s = 0; s < 4; s++) { const sy = -14 - s * 25, sz = 56 + s * 27; b.box([0, sy + 1.5, sz], [150, 1, 4], dark); for (let i = 0; i < 13; i++) b.beam([-74 + i * 12.3, sy + 1, sz + 2], [-74 + i * 12.3, sy + 6, sz + 2], 0.25, pale); b.beam([-75, sy + 6, sz + 2], [75, sy + 6, sz + 2], 0.28, pale).beam([(s % 2 ? -50 : 50), sy + 2, sz], [(s % 2 ? -20 : 20), sy - 23, sz + 27], 1.2, rust, { square: true }); for (let i = 0; i < 7; i++) b.ball([-66 + i * 22, sy + 7, sz + 2], 0.9, warm, 2.6); }
+  for (let s = 0; s < 4; s++) { const sy = -14 - s * 25, sz = 56 + s * 27; b.box([0, sy + 1.5, sz], [150, 1, 4], dark); for (let i = 0; i < 13; i++) b.beam([-74 + i * 12.3, sy + 1, sz + 2], [-74 + i * 12.3, sy + 6, sz + 2], 0.25, pale); b.beam([-75, sy + 6, sz + 2], [75, sy + 6, sz + 2], 0.28, pale).beam([(s % 2 ? -50 : 50), sy + 2, sz], [(s % 2 ? -20 : 20), sy - 23, sz + 27], 1.2, rust, { square: true }); for (let i = 0; i < 5; i++) b.ball([-66 + i * 22, sy + 7, sz + 2], 0.9, warm, 2.6); }
   b.truss([-46, 4, -10], [-190, 4, -10], 16, 12, teal).box([-120, 13, -10], [150, 1.5, 14], dark);
   for (let i = 0; i < 13; i++) b.box([-88 - (i % 7) * 15, 19.5 + (i > 6 ? 11 : 0), -10], [11, 10, 11], 0xa9dcec);
   for (let i = 0; i < 6; i++) b.ball([-80 - i * 22, 15, -2.5], 1.1, i % 2 ? 0x7dffc0 : warm, 2.6);
@@ -188,6 +188,7 @@ export function createRing() {
     for (let i = 0; i < 400; i++) {
       const o = r.range(-reach, reach), a = r.range(-reach, reach), at = OUTWARD.clone().multiplyScalar(o).addScaledVector(ALONG, a);
       if (r.next() > lanesAt(o, a) || Math.hypot(at.x - BERG.x, at.z - BERG.z) < 330 || at.distanceTo(MOON) < MOON_WIDE * 1.5) continue;
+      if (at.z < BERG.z - 150 && Math.abs(at.x - (at.z - 60) * 0.49) < 230) continue; // open sky behind the works, seen from where you arrive
       return at.setY(-85 + (r.next() + r.next() + r.next() - 1.5) * thick);
     }
     return V(0, -900, 0);
@@ -197,8 +198,8 @@ export function createRing() {
   // the berg, quarried in steps on the side its works look out on; the moon
   const berg = lump(r, 70, 7, (v) => { v.y = Math.min(v.y, 0.4); const u = v.x * Math.sin(0.25) + v.z * Math.cos(0.25); if (u > 0.1 && Math.abs(v.x) < 0.66) { const step = Math.floor((u - 0.1) / 0.176 + 0.25); v.y = Math.min(v.y, 0.4 - step * 0.162); } });
   stand(berg, [{ at: BERG, size: V(BERG_LONG, 154, BERG_LONG * 0.92), ice: 1 }]);
-  const pits = Array.from({ length: 70 }, () => [V(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), 0.05 + 0.34 * r.next() ** 3]);
-  stand(lump(r, 60, 0, (v) => { const n = v.clone().normalize(); let d = 0; for (const [at, w] of pits) { const o = n.distanceTo(at) / w; if (o < 1.5) d += w * (o < 1 ? 0.62 * (o * o - 1) + 0.16 : 0.16 * (1.5 - o) * 2); } v.copy(n).multiplyScalar(1 + d + 0.02 * Math.sin(n.x * 9) * Math.sin(n.z * 8)); v.y *= 0.84 + 0.1 * Math.exp(-n.y * n.y * 60); }), [{ at: MOON, size: V(MOON_WIDE, MOON_WIDE, MOON_WIDE), ice: 0.45 }]);
+  const m = createRng(4).fork('draft moon'), pits = Array.from({ length: 90 }, () => [V(m.range(-1, 1), m.range(-1, 1), m.range(-1, 1)).normalize(), 0.04 + 0.24 * m.next() ** 4]);
+  stand(lump(m, 90, 0, (v) => { const n = v.clone().normalize(); let d = 0; for (const [at, w] of pits) { const o = n.distanceTo(at) / w; if (o < 1.5) d += w * (o < 1 ? 0.62 * (o * o - 1) + 0.16 : 0.16 * (1.5 - o) * 2); } v.copy(n).multiplyScalar(1 + d + 0.02 * Math.sin(n.x * 9) * Math.sin(n.z * 8)); v.y *= 0.84 + 0.1 * Math.exp(-n.y * n.y * 60); }), [{ at: MOON, size: V(MOON_WIDE, MOON_WIDE, MOON_WIDE), ice: 0.45 }]);
   const built = works(builtPaint(AIR, uniforms, [0.75, 0.84, 0.88]));
   object.add(built); casts.push(built);
   // the floor of dust: three thin sheets, which the shadows fall across
@@ -212,8 +213,11 @@ ${LANES}
 void main() {
   float o = dot(vAt, ${glsl(OUTWARD)}), a = dot(vAt, ${glsl(ALONG)}), l = distance(vAt, cameraPosition);
   float f = fbm(vec3(o * 0.02, a * 0.0032, ${i}.0)) * 0.6 + fbm(vec3(o * 0.09, a * 0.02, ${i}.5)) * 0.5, k = max(0.0, lanes(o)) * furrow(o, a) * smoothstep(0.34, 0.72, f) * smoothstep(0.0, 260.0, l) * smoothstep(4300.0, 1500.0, length(vAt.xz));
+  vec2 off = vec2(o - dot(${glsl(BERG)}, ${glsl(OUTWARD)}), a - dot(${glsl(BERG)}, ${glsl(ALONG)})); k *= smoothstep(170.0, 400.0, length(off * vec2(1.0, 0.7))); // its own swept space about the berg
+  float grit = fbm(vec3(o * 0.5, a * 0.16, ${i}.2)); k *= mix(0.55 + 0.95 * grit, 1.0, smoothstep(300.0, 1500.0, l));
+  vec3 tone = mix(vec3(0.5, 0.68, 0.84), vec3(0.88, 0.7, 0.54), smoothstep(0.35, 0.65, n3(vec3(o * 0.006, 4.0, 2.0))));
   float s = pow(max(dot(normalize(vAt - cameraPosition), uSunWay), 0.0), 4.0), sun = 0.16 + 0.84 * sunAt(vAt);
-  gl_FragColor = vec4(held(hazed(vec3(0.66, 0.74, 0.8) * (0.62 + 0.9 * s) * sun, vAt)), k * ${(0.5 - i * 0.1).toFixed(2)});
+  gl_FragColor = vec4(held(hazed(tone * (0.62 + 0.9 * s) * sun, vAt)), k * ${(0.5 - i * 0.1).toFixed(2)});
   ${OUT}
 }` }));
     sheet.position.y = y; sheet.renderOrder = 110 + i; sheet.frustumCulled = false;

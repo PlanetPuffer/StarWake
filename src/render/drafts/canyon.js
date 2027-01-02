@@ -6,7 +6,7 @@ import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
 import { OUT, PARS, SHADOW, builder, builtPaint, sunPicture } from './kit.js';
 
-const V = (...a) => new THREE.Vector3(...a), SUN = V(0.74, 0.36, 0.42).normalize(), HOLE = 120, DEPTH = 190;
+const V = (...a) => new THREE.Vector3(...a), SUN = V(0.84, 0.31, 0.24).normalize(), HOLE = 120, DEPTH = 190;
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ease(0, 1, x - i), v = ease(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
@@ -14,7 +14,7 @@ const folds = (x, z) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.27 
 
 /** The ground: a flat sea bed, its hole in the middle, and mesas in steps about it, cut by a canyon to the north. */
 function heightAt(x, z) {
-  const far = Math.hypot(x, z * 0.85), lump = folds(x * 0.0016 + 3, z * 0.0016 + 8), shore = ease(620, 1500, far + (lump - 0.5) * 1300);
+  const far = Math.hypot(x, z * 0.85), lump = folds(x * 0.0016 + 3, z * 0.0016 + 8), shore = ease(620, 1500, far + (lump - 0.5) * 2600) * (0.25 + 0.75 * ease(0.34, 0.52, folds(x * 0.0026 + 11, z * 0.0026 + 2)));
   const cut = Math.abs(x + 190 * Math.sin(z * 0.0021) + 90) + Math.max(0, z + 300) * 3, gorge = ease(110, 330, cut);
   let h = (folds(x * 0.0011, z * 0.0011) * 0.9 + 0.28 * folds(x * 0.006, z * 0.006)) * shore * gorge * 1.25;
   const s = h * 6, step = Math.floor(s), rise = s - step;
@@ -31,25 +31,25 @@ ${PARS}
 float many(vec3 p) { return fbm(p) * 0.8 + 0.2 * fbm(p * 5.3 + 3.0); }
 void main() {
   vec3 d = normalize(vDir); float up = max(d.y, 0.0), s = max(dot(d, uSunWay), 0.0);
-  vec3 c = mix(vec3(0.95, 0.76, 0.58), vec3(0.34, 0.62, 0.72), smoothstep(0.0, 0.26, up)); c = mix(c, vec3(0.06, 0.24, 0.46), smoothstep(0.16, 0.95, up));
+  vec3 c = mix(vec3(0.86, 0.6, 0.4), vec3(0.2, 0.5, 0.6), smoothstep(0.0, 0.26, up)); c = mix(c, vec3(0.03, 0.16, 0.34), smoothstep(0.16, 0.95, up));
   vec2 flat_ = d.xz / (up + 0.13); float wisp = many(vec3(flat_ * vec2(0.9, 2.6), 2.0)), w2 = many(vec3(flat_ * vec2(2.4, 7.0) + wisp * 2.0, 6.0));
   c = mix(c, vec3(1.0, 0.94, 0.86), smoothstep(0.46, 0.74, wisp * 0.6 + w2 * 0.45) * smoothstep(0.03, 0.22, up) * 0.6);
   // two pale moons
   for (int i = 0; i < 2; i++) { vec3 m = i == 0 ? normalize(vec3(-0.42, 0.42, -0.8)) : normalize(vec3(-0.18, 0.55, -0.8)); float r = i == 0 ? 0.085 : 0.026, off = length(d - m) / r; if (off < 1.0) { vec3 n = normalize((d - m) / r - m * sqrt(1.0 - off * off)); c += vec3(0.5, 0.46, 0.42) * max(dot(n, uSunWay), 0.0) * (0.55 + 0.8 * many(n * 3.0)) * smoothstep(1.0, 0.95, off); } }
   // the wall of storm: towers of dust along the west and north
-  float a = atan(d.z, d.x), e = d.y, top = 0.12 + 0.15 * fbm(vec3(cos(a) * 3.0, sin(a) * 3.0, 1.0)) * 2.0, where = smoothstep(0.15, 0.75, dot(normalize(d.xz + 1e-4), normalize(vec2(-0.8, -0.6))));
+  float a = atan(d.z, d.x), e = d.y, top = 0.17 + 0.17 * fbm(vec3(cos(a) * 3.0, sin(a) * 3.0, 1.0)) * 2.0, where = smoothstep(-0.15, 0.2, dot(normalize(d.xz + 1e-4), normalize(vec2(-0.8, -0.6))));
   vec3 q = vec3(d.x, e * 1.25, d.z) * 9.0; float b = many(q), b2 = many(q * 2.6 + b * 2.5), lump = b * 0.6 + b2 * 0.5, edge = top * where + (lump - 0.5) * 0.17;
-  float body = smoothstep(0.0, 0.02, edge - e) * smoothstep(0.02, 0.2, where), lit = clamp((lump - many(q + uSunWay * 0.5) * 0.6 - many(q * 2.6 + b * 2.5 + uSunWay * 0.7) * 0.5) * 6.0 + 0.45, 0.0, 1.0);
-  c = mix(c, mix(vec3(0.3, 0.17, 0.2), vec3(0.98, 0.66, 0.42), lit) * (0.72 + 0.5 * smoothstep(0.0, top, e)), body * (0.96 - 0.5 * exp(-up * 34.0)));
+  float body = smoothstep(0.0, 0.02, edge - e) * smoothstep(0.02, 0.2, where), lit = clamp((lump - many(q + uSunWay * 0.5) * 0.6 - many(q * 2.6 + b * 2.5 + uSunWay * 0.7) * 0.5) * 2.2 + 0.42, 0.0, 1.0);
+  c = mix(c, mix(vec3(0.2, 0.09, 0.1), vec3(0.86, 0.46, 0.25), lit) * (0.5 + 0.7 * smoothstep(0.0, top, e)), body * (0.96 - 0.5 * exp(-up * 34.0)));
   c += vec3(1.0, 0.86, 0.62) * (0.22 * pow(s, 7.0) + 0.4 * pow(s, 90.0) + 7.0 * smoothstep(0.9995, 0.9997, s));
   gl_FragColor = vec4(held(c) + max(vec3(0.0), c - 2.0), 1.0);
 }`;
 const AIR = /* glsl */ `
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 d = at - cameraPosition; float l = length(d), s = max(dot(d / l, uSunWay), 0.0);
-  return mix(lit, mix(vec3(0.62, 0.6, 0.66), vec3(0.95, 0.74, 0.55), 0.35 + 0.65 * s), (1.0 - exp(-l / 5200.0)) * mix(1.0, 0.72, smoothstep(0.0, 500.0, at.y)));
+  return mix(lit, mix(vec3(0.42, 0.44, 0.54), vec3(0.88, 0.58, 0.38), 0.35 + 0.65 * s), (1.0 - exp(-l / 6500.0)) * mix(1.0, 0.72, smoothstep(0.0, 500.0, at.y)));
 }
-vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(1.5, 1.16, 0.8) * sun + mix(vec3(0.34, 0.23, 0.18), vec3(0.24, 0.36, 0.5), 0.5 + 0.5 * f.y)); }`;
+vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(1.34, 0.9, 0.54) * sun + mix(vec3(0.2, 0.13, 0.11), vec3(0.12, 0.2, 0.3), 0.5 + 0.5 * f.y)); }`;
 const LAND = /* glsl */ `
 varying vec3 vAt, vFace;
 ${PARS}
@@ -57,24 +57,25 @@ ${SHADOW}
 ${AIR}
 vec3 bands(float h) {
   float a = n3(vec3(h * 0.085, 1.0, 4.0)), b = n3(vec3(h * 0.31, 6.0, 2.0)), c = n3(vec3(h * 1.1, 3.0, 9.0));
-  vec3 k = mix(vec3(0.64, 0.25, 0.15), vec3(0.9, 0.62, 0.38), smoothstep(0.3, 0.6, a)); k = mix(k, vec3(0.94, 0.85, 0.7), smoothstep(0.66, 0.78, b)); k = mix(k, vec3(0.4, 0.3, 0.38), smoothstep(0.3, 0.18, b) * 0.85);
+  vec3 k = mix(vec3(0.5, 0.16, 0.09), vec3(0.78, 0.4, 0.22), smoothstep(0.25, 0.7, a)); k = mix(k, vec3(0.86, 0.68, 0.48), smoothstep(0.58, 0.74, n3(vec3(h * 0.045, 2.0, 7.0))) * 0.8); k = mix(k, vec3(0.34, 0.2, 0.26), smoothstep(0.42, 0.2, b) * 0.6);
   return k * (0.74 + 0.5 * c);
 }
 void main() {
   vec3 f = normalize(vFace); float l = distance(vAt, cameraPosition), big = fbm(vAt * 0.012), mid = fbm(vAt * 0.07), fine = fbm(vAt * 0.5), steep = smoothstep(0.86, 0.66, f.y + 0.12 * (mid - 0.5));
   float flute = fbm(vec3(vAt.xz * 0.16, vAt.y * 0.018)); f = normalize(f + steep * (vec3(flute, 0.0, fbm(vec3(vAt.zx * 0.16, vAt.y * 0.018 + 5.0))) - vec3(0.45, 0.0, 0.45)) * 1.3);
-  vec3 rock = bands(vAt.y + 15.0 * (big - 0.5) + 4.0 * (mid - 0.5)) * (0.62 + 0.8 * flute);
-  float wave = n3(vec3(vAt.x * 0.05 + 3.0 * big, vAt.z * 0.34 + 7.0 * mid, 1.0)); vec3 sand = mix(vec3(0.86, 0.58, 0.36), vec3(0.95, 0.74, 0.5), mid) * (0.82 + 0.2 * wave + 0.14 * fine);
+  vec3 rock = bands(vAt.y + 34.0 * (big - 0.5) + 9.0 * (mid - 0.5)) * (0.35 + 1.25 * flute) * (0.7 + 0.6 * fine);
+  float wave = n3(vec3(vAt.x * 0.05 + 3.0 * big, vAt.z * 0.34 + 7.0 * mid, 1.0)); vec3 sand = mix(vec3(0.72, 0.38, 0.2), vec3(0.88, 0.58, 0.34), mid) * (0.82 + 0.2 * wave + 0.14 * fine);
   // the sea bed: salt in plates, old shorelines, a stain of copper green about the hole
   vec2 cell = vAt.xz * 0.06 + 1.2 * mid, i0 = floor(cell); float d1 = 9.0, d2 = 9.0;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = i0 + vec2(float(i), float(j)), o = g + vec2(n3(vec3(g, 1.5)), n3(vec3(g, 7.5))) - cell; float q = dot(o, o); if (q < d1) { d2 = d1; d1 = q; } else d2 = min(d2, q); }
   float far = length(vAt.xz), crack = smoothstep(0.09, 0.0, sqrt(d2) - sqrt(d1)) * smoothstep(900.0, 150.0, l), rings = smoothstep(0.55, 0.7, n3(vec3(far * 0.035 + 2.5 * big, 2.0, 2.0)));
-  vec3 salt = mix(vec3(0.88, 0.84, 0.78), vec3(0.72, 0.62, 0.55), rings * 0.7) * (0.8 + 0.34 * mid); salt = mix(salt, vec3(0.5, 0.38, 0.32), crack * 0.75); salt = mix(salt, vec3(0.22, 0.58, 0.54), 0.75 * smoothstep(330.0, 130.0, far + 150.0 * (big - 0.5)) * smoothstep(0.4, 0.6, mid));
+  vec3 salt = mix(vec3(0.84, 0.75, 0.64), vec3(0.6, 0.42, 0.32), rings * 0.8) * (0.55 + 0.5 * mid + 0.3 * fine * big); salt = mix(salt, vec3(0.5, 0.38, 0.32), crack * 0.75); salt = mix(salt, vec3(0.22, 0.58, 0.54), 0.75 * smoothstep(330.0, 130.0, far + 150.0 * (big - 0.5)) * smoothstep(0.4, 0.6, mid));
   vec3 c = mix(mix(salt, sand, smoothstep(3.0, 9.0, vAt.y + 5.0 * (big - 0.5))), rock, steep);
+  float wet = smoothstep(-168.0, -172.0, vAt.y); c = mix(c, vec3(0.03, 0.2, 0.2), wet);
   float sun = max(dot(f, uSunWay), 0.0); if (sun > 0.0) sun *= sunAt(vAt + normalize(vFace) * 2.0);
-  vec3 lit = lightOn(c, sun, f) * mix(0.28, 1.0, smoothstep(-170.0, 4.0, vAt.y));
+  vec3 lit = lightOn(c, sun, f) * mix(0.42, 1.0, smoothstep(-170.0, 4.0, vAt.y)); { vec3 e = reflect(normalize(vAt - cameraPosition), vec3(0.0, 1.0, 0.0)); lit += wet * textureLod(uSky, e, 1.0).rgb * 0.3; }
   // the hot air over the flat holds the sky upside down
-  vec3 eye = normalize(vAt - cameraPosition); float mirage = (1.0 - steep) * smoothstep(6.0, 0.0, abs(vAt.y)) * smoothstep(0.1, 0.02, -eye.y) * smoothstep(0.35, 0.6, n3(vec3(vAt.x * 0.006, vAt.z * 0.03, uTime * 0.3)));
+  vec3 eye = normalize(vAt - cameraPosition); float mirage = (1.0 - steep) * smoothstep(6.0, 0.0, abs(vAt.y)) * smoothstep(0.24, 0.07, -eye.y) * smoothstep(0.35, 0.6, n3(vec3(vAt.x * 0.006, vAt.z * 0.03, uTime * 0.3)));
   lit = mix(lit, textureLod(uSky, vec3(eye.x, abs(eye.y) + 0.06, eye.z), 2.0).rgb, mirage * 0.6);
   gl_FragColor = vec4(held(hazed(lit, vAt)), 1.0);
   ${OUT}
@@ -84,10 +85,10 @@ const AT = 'varying vec3 vAt, vFace; void main() { vAt = (modelMatrix * vec4(pos
 /** An arch of rock from `a` to `b`, `high` at its crown. */
 function arch(a, b, high, thick) {
   const line = new THREE.CatmullRomCurve3([V(...a).add(V(0, -30, 0)), V(...a).lerp(V(...b), 0.1).add(V(0, high * 0.62, 0)), V(...a).lerp(V(...b), 0.48).add(V(0, high, 0)), V(...a).lerp(V(...b), 0.88).add(V(0, high * 0.7, 0)), V(...b).add(V(0, -30, 0))]);
-  const g = new THREE.TubeGeometry(line, 90, thick, 36), p = g.attributes.position, c = V(), v = V();
+  const g = new THREE.TubeGeometry(line, 240, thick, 96), p = g.attributes.position, c = V(), v = V();
   for (let i = 0; i < p.count; i++) {
-    const t = Math.floor(i / 37) / 90; line.getPointAt(t, c); v.fromBufferAttribute(p, i).sub(c);
-    const k = (0.75 + 1.5 * Math.abs(t - 0.47) ** 1.3 * 2) * (0.72 + 0.6 * folds(v.x * 0.03 + t * 7, v.z * 0.03 + v.y * 0.05 + 3)) * (1 + 0.1 * Math.sin((c.y + v.y) * 0.42));
+    const t = Math.floor(i / 97) / 240; line.getPointAt(t, c); v.fromBufferAttribute(p, i).sub(c);
+    const k = (0.75 + 1.5 * Math.abs(t - 0.47) ** 1.3 * 2) * (0.72 + 0.6 * folds(v.x * 0.03 + t * 7, v.z * 0.03 + v.y * 0.05 + 3)) * (0.9 + 0.22 * noise((c.y + v.y) * 0.11, 4) + 0.12 * (folds(v.x * 0.11 + t * 9, v.z * 0.11 + v.y * 0.03) - 0.5) + 0.07 * (noise((c.y + v.y) * 0.5, 9) - 0.5) + 0.07 * (folds(v.x * 0.3 + t * 30, v.z * 0.3 + v.y * 0.08) - 0.5));
     v.multiplyScalar(k).add(c); p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
@@ -130,9 +131,9 @@ export function createCanyon() {
   const n = 620, land = new THREE.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), p = land.attributes.position, wide = (u) => u * 900 + Math.sign(u) * Math.abs(u) ** 4 * 8000;
   for (let i = 0; i < p.count; i++) { const x = wide(p.getX(i)), z = wide(p.getZ(i)); p.setXYZ(i, x, heightAt(x, z), z); }
   land.computeVertexNormals();
-  const casts = [new THREE.Mesh(land, rock), ...[[[-470, 0, -330], [-215, 0, -470], 190, 30], [[330, 0, -560], [560, 0, -420], 150, 26], [[-60, 0, -900], [180, 0, -860], 230, 34]].map((a) => new THREE.Mesh(arch(...a), rock)), town(r, builtPaint(AIR, uniforms, [0.86, 0.66, 0.46]))];
+  const casts = [new THREE.Mesh(land, rock), ...[[[-470, 0, -330], [-215, 0, -470], 190, 30], [[330, 0, -560], [560, 0, -420], 150, 26], [[-60, 0, -900], [180, 0, -860], 230, 34]].map((a) => new THREE.Mesh(arch(...a), rock)), town(r, builtPaint(AIR, uniforms, [0.7, 0.42, 0.25]))];
   // dust off the crests: one draw of soft streamers, each set where the land is high and falls away down the wind
-  const spots = []; for (let i = 0; i < 9000 && spots.length < 90; i++) { const x = r.range(-2200, 2200), z = r.range(-2600, 1500), h = heightAt(x, z); if (h > 90 && h - heightAt(x - 40, z - 12) > 38) spots.push([x, h, z]); }
+  const spots = []; for (let i = 0; i < 9000 && spots.length < 130; i++) { const x = r.range(-2200, 2200), z = r.range(-2600, 1500), h = heightAt(x, z); if (h > 80 && h - heightAt(x - 45, z - 14) > 26) spots.push([x, h, z]); }
   const quad = new THREE.PlaneGeometry(1, 1, 8, 1), dust = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: /* glsl */ `
 varying vec2 vOn; varying vec3 vAt; varying float vSeed;
 void main() { vOn = uv; vec3 o = instanceMatrix[3].xyz; vSeed = fract(o.x * 0.137 + o.z * 0.071); float s = 130.0 + 170.0 * vSeed; vec3 way = normalize(vec3(-1.0, 0.03, -0.3)); vAt = o + way * uv.x * s + vec3(0.0, (uv.y - 0.25) * s * (0.1 + 0.32 * uv.x), 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`, fragmentShader: /* glsl */ `
@@ -140,7 +141,7 @@ varying vec2 vOn; varying vec3 vAt; varying float vSeed;
 ${PARS}
 ${AIR}
 void main() { float f = fbm(vec3(vOn.x * 5.0 - uTime * 0.5, vOn.y * 3.0, vSeed * 40.0)) * 0.7 + 0.4 * fbm(vec3(vOn.x * 14.0 - uTime, vOn.y * 8.0, vSeed * 9.0)), y = abs(vOn.y - 0.45) * 2.0;
-  float a = smoothstep(0.32, 0.75, f) * smoothstep(1.0, 0.2, y) * smoothstep(0.0, 0.05, vOn.x) * pow(1.0 - vOn.x, 1.3) * 0.75; gl_FragColor = vec4(held(hazed(vec3(1.02, 0.78, 0.55), vAt)), a); ${OUT} }` }), spots.length);
+  float a = smoothstep(0.3, 0.62, f) * smoothstep(1.0, 0.2, y) * smoothstep(0.0, 0.05, vOn.x) * pow(max(1.0 - vOn.x, 0.0), 1.3) * 0.9; gl_FragColor = vec4(held(hazed(vec3(0.98, 0.64, 0.4), vAt)), a); ${OUT} }` }), spots.length);
   spots.forEach(([x, y, z], i) => dust.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z)));
   dust.renderOrder = 120;
   object.add(dome, ...casts, dust);
