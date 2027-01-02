@@ -18,3 +18,15 @@ export function drawWingman(k) {
   k.box([0.26, 0.24, 1.2], [0.72, -0.07, 0.05], { paint: 'patch', nose: [0.75, 0.75], tail: [0.6, 0.6], cut: 0.05 }); gun(k, [0.72, -0.07], -0.4, -1.6, 0.05);
   engine(k, [0.25, 0, 1.85], 0.19, 0.17, 1.0);
 }
+
+const LONG = 3.9; // the craft from its nose to its engines
+/** The cradle on your ship, in its own units about the middle of its plate's top: a post under the hull and an arm under each wing; `craft` puts down what stands in it, its engines out. */
+export function drawCradle(k, craft) {
+  const still = { ...k, get fine() { return k.fine; }, bell: ([x, y, z], w, h) => k.drum([x, y], [[z - 0.4, w * 0.8, h * 0.8, 'metal'], [z, w, h, 'metal'], [z, w * 0.8, h * 0.8, 'soot'], [z - 0.25, 0.001, 0.001, 'soot']], { seg: 14, both: x > 0 }) };
+  const up = 0.7; // the craft's middle over the plate
+  k.box([0.3, 0.5, 0.5], [0, up - 0.5, 0.35], { paint: 'dark' });
+  k.box([0.14, 0.72, 0.34], [0.72, up - 0.42, 0.5], { paint: 'dark' });
+  craft(() => k.place([0, up, 0], 1, () => drawWingman(still)));
+}
+/** One of the cradle's units on a plate `long`: the craft is a little shorter than its plate. */
+export const cradleUnit = (long) => (long * 0.92) / LONG;

@@ -2,7 +2,7 @@
 // and the wingman drone (wingman.js). `npm run round -- docs/mockups/refresh-two/machines.js <out>` makes their three sheets.
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
-import { DRONE_GLOW, DRONE_PALETTE, planDrone } from '../../../src/gen/droneplan.js';
+import { createDroneView } from '../../../src/render/drone.js';
 import { wornPalette } from '../../../src/gen/palettes.js';
 import { planShip, planStation } from '../../../src/gen/shipplan.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
@@ -14,12 +14,12 @@ import { WINGMEN } from './wingman.js';
 /** What the game has today, as it is. */
 const asIs = (name, wide, object) => ({ name, origin: true, size: [wide, wide, wide], pose() {}, pieces: { it: { object } } });
 const navy = (side) => asIs(`${side} today`, 92, () => buildShipMesh(planStation(createRng(3), side), wornPalette(createRng(3), side, true)));
-/** Today's drone in its cloud (render/drone.js). */
+/** The drone as the game draws it (render/drone.js). */
 function drone() {
-  const plan = planDrone(), craft = buildShipMesh(plan, DRONE_PALETTE);
-  const cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(DRONE_GLOW).multiplyScalar(0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  cloud.scale.setScalar(plan.radius * 2);
-  return new THREE.Group().add(craft, cloud);
+  const scene = new THREE.Group();
+  createDroneView(scene);
+  scene.children[0].visible = true;
+  return scene;
 }
 const carrying = (modules) => ({ primary: { id: 'pulse', level: 5 }, secondaries: [], moduleSlots: 1, modules });
 const yours = (name, modules) => asIs(name, 5, () => buildShipMesh(planShip(createRng(3), 'wayfarer', null, carrying(modules)), wornPalette(createRng(3), 'compact')));

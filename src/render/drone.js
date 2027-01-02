@@ -1,14 +1,19 @@
-// The wingman drone: a small dark craft of the ship kit (gen/droneplan.js) in a soft halo, drawn where the sim's drone
+// The wingman drone: a small grey craft of two guns (gen/shipkit/wingman.js) with a faint breath of light at its engines, drawn where the sim's drone
 // is (interpolated between steps) while its module runs. The sim's drone has no heading: the view gives it one, along
 // its motion and onto the ship the sim says it can fire on, and its engine burns with its own speed and its change (see flames.js).
 import * as THREE from 'three';
 import { glowTexture } from './textures.js';
-import { buildShipMesh } from './ships.js';
+import { flamesOf } from './kitflames.js';
+import { assembleKitShip } from './kitship.js';
 import { easeFlame, flameLength } from './flames.js';
-import { DRONE_GLOW, DRONE_PALETTE, planDrone } from '../gen/droneplan.js';
+import { DRONE_GLOW, DRONE_PALETTE, DRONE_RADIUS } from '../gen/droneplan.js';
+import { createKit } from '../gen/shipkit/kit.js';
+import { drawWingman } from '../gen/shipkit/wingman.js';
 import { FLIGHT_DEFAULTS, forwardOf, upOf } from '../sim/flight.js';
 
-const HALO = 2;      // the halo's size, as a multiple of the craft's radius (the octahedron's was 7 times its own)
+const UNIT = 0.5;    // one of the drawing's units, in the game's
+const FLAME = 0.8;   // its flames' length, as a ship's
+const LAMPS = 1.5;   // its lights, brighter than a ship's: it is found at a glance beside yours
 const TURN_RATE = 6; // the craft turns onto its heading at this rate (1/s)
 const STILL = 1;     // slower than this (units/s), it has no motion to face
 
@@ -46,14 +51,19 @@ function turned(q, dir, up, out) {
 }
 
 export function createDroneView(scene) {
-  const plan = planDrone();
-  const craft = buildShipMesh(plan, DRONE_PALETTE);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture(), color: new THREE.Color(DRONE_GLOW).multiplyScalar(0.5),
+  const k = createKit();
+  drawWingman(k);
+  const ship = assembleKitShip({ geometry: k.finish(), flames: flamesOf(k.engines), parts: k.parts }, { palette: DRONE_PALETTE, radius: DRONE_RADIUS, flame: FLAME });
+  ship.hull.material.userData.u.uLamp.value = LAMPS;
+  ship.object.scale.setScalar(UNIT);
+  const breath = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture(), color: new THREE.Color(DRONE_GLOW).multiplyScalar(0.16),
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
   }));
-  halo.scale.setScalar(plan.radius * HALO);
-  craft.add(halo);
+  breath.scale.setScalar(2.4);
+  breath.position.z = 1.6; // at its engines
+  ship.object.add(breath);
+  const craft = new THREE.Group().add(ship.object);
   craft.visible = false;
   scene.add(craft);
   let flying = false; // whether it flew last frame: a launch faces at once, then it turns
@@ -83,13 +93,13 @@ export function createDroneView(scene) {
       flame = flying ? easeFlame(flame, target, dt) : target;
       glow = flying ? easeFlame(glow, steady, dt) : steady;
       flying = true;
-      craft.userData.setEngines(flame, glow);
-      halo.material.opacity = 0.75 + 0.25 * Math.sin(time * 9);
+      ship.pose({}, flame, glow);
+      breath.material.opacity = 0.75 + 0.25 * Math.sin(time * 9);
     },
     dispose() {
       scene.remove(craft);
-      craft.userData.dispose();
-      halo.material.dispose();
+      for (const mesh of [ship.hull, ship.flame]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+      breath.material.dispose();
     },
   };
 }

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture, hullTexture } from './textures.js';
-import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
+import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { buildMimic } from './geodestone.js';
 import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
@@ -113,28 +113,6 @@ function lightGround(materials, finish) {
     if (!skin) Object.assign(m, GROUND_SURFACE);
   }
   return materials;
-}
-
-/**
- * A lit nozzle face dimmed with its ship's engines (see setEngines): `uNozzle` on the vertices marked `nozzle`, the
- * rest of the material's lights as they are. One function, so every ship's lights share one program.
- */
-function nozzlePatch(shader) {
-  shader.uniforms.uNozzle = this.userData.nozzle;
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute float nozzle;\nvarying float vNozzle;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvNozzle = nozzle;');
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uNozzle;\nvarying float vNozzle;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= mix( 1.0, uNozzle, vNozzle );');
-}
-
-/** A light's material in `color`, whose nozzle faces dim with the engines. */
-function nozzleMaterial(color) {
-  const material = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  material.userData.nozzle = { value: 1 };
-  material.onBeforeCompile = nozzlePatch;
-  return material;
 }
 
 /** A painted part's material in `finish` and `color`; with a `rim` colour (an enemy's), it wears that rim. */
@@ -256,11 +234,7 @@ export function shipGeometries(plan) {
     return on ? `${part.material}@${on}` : part.material;
   };
   for (const part of plan.parts) {
-    const geometries = partGeometries(part);
-    if (part.material === 'glow') { // each vertex says whether it is a nozzle's face (see nozzlePatch)
-      for (const g of geometries) g.setAttribute('nozzle', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(part.kind === 'nozzle' ? 1 : 0), 1));
-    }
-    (byMaterial[keyOf(part)] ??= []).push(...geometries);
+    (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
   }
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
@@ -288,7 +262,7 @@ export function materialsFor(palette) {
     chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
-    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST)),
+    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
   };
@@ -430,12 +404,11 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   group.userData = {
     /**
      * Its engines at flame `length` (see flames.js), on a ship whose speed alone would give `steady`: the glow round
-     * each, and the lit face of each nozzle, brightens with the length but never passes the speed's own, so a surge
+     * each brightens with the length but never passes the speed's own, so a surge
      * does not hide what is ahead.
      */
     setEngines(length, steady = length) {
       const lit = Math.min(length, steady), wide = glowBase * glowSize(lit), bright = glowBright(lit);
-      materials.glow.userData.nozzle.value = nozzleBright(lit);
       for (const { sprite, flame, size } of engines) {
         sprite.scale.setScalar(wide);
         sprite.material.opacity = bright;

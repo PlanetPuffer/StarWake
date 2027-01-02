@@ -2,6 +2,7 @@
 // (arsenal.js), its shield and modules (gen/hardware.js), the Bloom's growth and its kill bars; or a raider's, as its
 // builder makes its role (gen/shipkit/raiders.js). Kept by all that shapes it, so ships alike share one; built at once, or a slice at a time (`want`, `buildSlices`) so that a ship arriving
 // mid-fight does not hitch the frame.
+import { cradleUnit, drawCradle } from '../gen/shipkit/wingman.js';
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
@@ -106,8 +107,7 @@ export function bandsOf(plan, band) {
   return [...(at[0] ?? [0, 0]), ...(at[1] ?? [0, 0])];
 }
 
-const PAINT_OF = { glow: 'lamp', droneHull: 'body', droneGlow: 'lamp' };
-const DRONE = new Set(['droneHull', 'droneGlow']);
+const PAINT_OF = { glow: 'lamp' };
 
 /** `spec`'s shield and modules drawn on the hardpoints of `made`, each slot's triangles told to `run`. A docked drone can leave its cradle. */
 export function hardware(k, made, spec, run) {
@@ -115,9 +115,11 @@ export function hardware(k, made, spec, run) {
   const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: spec.shield && { id: spec.shield }, modules: spec.modules.map((id) => id && { id }), moduleSlots: spec.modules.length });
   const draw = (p) => { for (const g of partGeometries(p)) { k.other(g, PAINT_OF[p.material] ?? p.material); g.dispose(); } };
   for (const slot of new Set(parts.map((p) => p.slot))) run(slot, () => {
-    const mine = parts.filter((p) => p.slot === slot), drone = mine.filter((p) => DRONE.has(p.material));
-    mine.filter((p) => !DRONE.has(p.material)).forEach(draw);
-    if (drone.length > 0) k.move(made.hardpoints.module[0].at, () => ({}), () => drone.forEach(draw), { name: 'drone' });
+    const mine = parts.filter((p) => p.slot === slot), plate = mine.find((p) => p.item === 'drone');
+    mine.forEach(draw);
+    if (!plate) return;
+    const { at, dir = 1 } = made.hardpoints.module[Number(slot.split('-')[1]) - 1], [x, y, z] = plate.pos;
+    k.place([x, y + (dir * plate.size[1]) / 2, z], cradleUnit(plate.size[2]), () => drawCradle(k, (craft) => k.move(at, () => ({}), craft, { name: 'drone' })), dir);
   });
 }
 
