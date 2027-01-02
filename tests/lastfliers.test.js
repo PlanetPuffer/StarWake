@@ -60,6 +60,11 @@ test('a fight left for the other place keeps the clock', () => {
   const o = { kind: 'both', by: 'bloom', base: usualAt(8), sector: 8 }, sim = baseSim(o), up = crossed(sim, o, (both) => { both.last = { t: 31, told: true }; });
   assert.deepEqual(up.baseFight.handBack().last, { t: 31, told: true });
   assert.deepEqual(crossed(up, o).baseFight.handBack().last, { t: 31, told: true });
+  for (const above of [false, true]) { // (and what has run since you came)
+    const at = crossed(baseSim({ ...BOTH, above: !above }), BOTH, (both) => { spent(both); Object.assign(both, { raiders: [{ role: 'strafer', above: true, escort: false, hull: 1, shield: 1 }], last: { t: 5, told: true } }); });
+    runs(at, 10);
+    assert.ok(Math.abs(at.baseFight.handBack().last.t - 15) < 0.1, `${above ? 'above' : 'below'}: ${at.baseFight.handBack().last.t}`);
+  }
 });
 
 /** Nothing of the force of `both` is left. */
@@ -106,6 +111,20 @@ test('their destroyer left above is one of the last below, and gone with their t
   runs(down, LAST.leaves);
   assert.equal(down.baseFight.over, 'won');
   assert.equal(down.baseFight.handBack().destroyer.at, 'gone');
+});
+
+test('their destroyer taken away as it has drones out takes them with it', () => {
+  const o = { ...BOTH, by: 'compact', side: 'hegemony', destroyers: true, above: true }, sim = baseSim(o), big = (at) => theirs(at).find((e) => isDestroyer(e.role));
+  runs(sim, 200, () => big(sim));
+  const up = crossed(crossed(sim, o, (both) => { spent(both); both.raiders = []; }), o, (both) => { both.last = { t: LAST.leaves - 30, told: true }; }), { position } = up.player.flight;
+  runs(up, 0.1);
+  const ship = big(up), out = () => ship.attacks.racks.list.flatMap((rack) => rack.out), beside = new Vector3(90, 0, 0);
+  runs(up, 29, () => { position.copy(ship.flight.position).add(beside); return out().length > 0; });
+  const drones = out();
+  assert.ok(drones.length > 0 && drones.every((e) => e.alive), 'none came out');
+  runs(up, 40, () => { position.copy(ship.flight.position).addScaledVector(beside, 20); return !ship.alive; });
+  assert.ok(!ship.alive);
+  assert.equal(drones.filter((e) => e.alive).length, 0);
 });
 
 for (const [role, by] of [['minelayer', 'hegemony'], ['tether', 'hegemony'], ['aegis', 'compact'], ['leech', 'bloom'], ['striker', 'bloom']]) {
@@ -162,16 +181,17 @@ for (const [comes, kind, way] of [['bloom', 'ground', 'ground'], [null, 'ground'
           won ??= out.seconds;
         } else if (f.flying > 0) {
           from ??= out.seconds;
-          if (known && place === sim) late.push(...theirs(sim).filter((e) => !known.has(e.id)).map((e) => e.role));
+          // (those you left in the other place come after you)
+          if (known && place === sim) late.push(...theirs(sim).filter((e) => !known.has(e.id) && !e.fromBelow).map((e) => e.role));
           known = new Set(theirs(sim).map((e) => e.id));
           place = sim;
         }
       },
     });
-    if (!r.won) return void assert.equal(left, null);
+    assert.ok(r.won && from !== null, 'it never came to the last of them');
     assert.deepEqual(left, []);
-    if (kind !== 'both') assert.deepEqual(late, []); // (fought in both, those you left behind come after you)
-    if (from !== null) assert.ok(won - from < LAST.leaves + LAST.gone + 15, `${(won - from).toFixed(0)} s for the last of them`);
-    console.log(`# ${comes ?? 'navy'} ${kind}: won at ${won.toFixed(0)} s, ${from === null ? 'none left over' : `${(won - from).toFixed(0)} s of it for the last`}`);
+    assert.deepEqual(late, []);
+    assert.ok(won - from < LAST.leaves + LAST.gone + 15, `${(won - from).toFixed(0)} s for the last of them`);
+    console.log(`# ${comes ?? 'navy'} ${kind}: won at ${won.toFixed(0)} s, ${(won - from).toFixed(0)} s of it for the last`);
   });
 }
