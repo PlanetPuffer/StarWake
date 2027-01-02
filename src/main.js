@@ -111,7 +111,6 @@ import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, 
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { ROGUE_HELD, alienWorld, bloomHeld, fillTerritory, rogueHeld } from './sim/territory.js';
-import { showDraft } from './render/drafts/index.js';
 import { ROGUE_BOSS } from './sim/roguecard.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
@@ -2703,8 +2702,6 @@ function held(fn) {
 }
 
 window.starwake = {
-  /** Debug (`npm run shot -- richer`): a rough picture of a richer place over this sector (render/drafts/). */
-  draft: (name) => showDraft(gfx, name, sim.player.flight.position),
   country: debugCountry,
   nebula: debugNebula,
   get sim() { return sim; },

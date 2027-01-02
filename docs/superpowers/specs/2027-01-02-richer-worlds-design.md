@@ -1,6 +1,6 @@
 # Richer worlds: how a rough picture becomes a place in the game
 
-**2 January 2027.** Twenty places are drawn in `src/render/drafts/`, off in play (`starwake.draft(name)`, `PLACE=<name> npm run shot -- richer --gpu --sheet`). Each is one fixed place, with nothing solid and nobody to fight. This says how one goes in.
+**2 January 2027.** Twenty places are drawn roughly, in `src/render/drafts/` on branch `richer-worlds` (not on `main`: there `starwake.draft(name)` and `PLACE=<name> npm run shot -- richer --gpu --sheet` show them). Each is one fixed place, with nothing solid and nobody to fight. This says how one goes in.
 *(Owner)* marks the owner's word, *(Proposal)* what they have not spoken to, *(Not measured)* a guess.
 
 ## 1. What holds for every place
@@ -39,12 +39,12 @@ Each is used by every place after it. They go in with the first place that needs
 1. **The regions**, `src/gen/places/regions.js`. From a planet's seed: which kind of region, whether the great place is here (one in three), and if not, which way it lies and what shows of it. Its draws come from a stream of their own, so the sky, sun and wind of a seed stay as they are. The same file serves spaces (colours, tilt, where the great thing stands).
 2. **The ground as one sheet of heights**, `src/gen/places/heights.js`. The drafts' grounds are costly functions, and a game's ground is asked some 100,000 times as it loads and hundreds of times a step. So the land is worked out once on a grid, in squares filled as they are first asked for, and **both the sim and the picture read the grid**, across the same triangles. Then they cannot differ. The grid's fineness is the first thing to measure: 8 apart over the arena is 251,000 heights. It uses the game's own noise (`src/core/noise.js`), not the drafts' `hash`, which rests on `Math.sin` and need not give the same on every machine.
 3. **Built things as a plain list**, `src/gen/places/parts.js`: boxes, tubes and balls, with place, turn and paint. The draft's `builder()` (`src/render/places/kit.js`) is changed to draw such a list, and the sim reads its balls off the same list. Cloth, cables and thin masts are marked as not solid, as on the shore.
-4. **The picture's kit**, moved from `drafts/` to `src/render/places/`: `kit.js`, `shapes.js`, `stage.js`. Changed on the way: every bake and sun picture is a step that yields; everything has a `dispose`; `uFine` for Low.
+4. **The picture's kit**, `src/render/places/kit.js`. What else a place needs is taken from the drafts on `richer-worlds` as it goes in (`kit.js`'s `gasWalk`, `shapes.js`, `stage.js`). Changed on the way: every bake and sun picture is a step that yields; everything has a `dispose`; `uFine` for Low.
 5. **The light on what the game puts there**, in `src/render/places/light.js`: ships, guns, tanks and walkers take the place's sun and sky colours, and throw a shadow on its ground. `world.shade` (`src/render/groundshade.js`) is where today's ground does this; how well it goes on a draft's shader is not known.
-6. **One way to draw gas.** `gasWalk` (`kit.js`) walks a picture made beforehand; `cloudpass.js` walks the cloud itself and draws all solids a second time. Both lay a half-size picture over the frame. Keep `gasWalk`, and move the cloud sea to it when that place is built.
+6. **One way to draw gas.** `gasWalk` (the drafts' `kit.js`) walks a picture made beforehand; `cloudpass.js` walks the cloud itself and draws all solids a second time. Both lay a half-size picture over the frame. Keep `gasWalk`, and move the cloud sea to it when that place is built.
 7. **The checks**, `tests/places.test.js`: over 200 seeds, the start is clear; no layout blocks a fight; every kind of mission finds its sites; no ball stands out past what is drawn by more than the shore's test allows; the great place comes in 28 to 38 of a hundred landings.
 
-When a place goes in, its draft file and its row in the `richer` shot go out.
+Each place is built from its draft on `richer-worlds`; no draft lands on `main`.
 
 ## 4. The first planet: the lava country *(Proposal)*
 

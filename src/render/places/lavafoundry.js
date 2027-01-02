@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { CORNER, DECK, DIP, GANTRY, JIB, PYLON, STAGE, chainAt, working } from '../../gen/places/foundry.js';
 import { builder, builtPaint } from './kit.js';
-import { V } from './shapes.js';
 
+const V = (...a) => new THREE.Vector3(...a);
 const IRON = 0x3a3c42, DARK = 0x1c1e24, RUST = 0x7a3a20, PALE = 0xb9b2a2, TEAL = 0x2f7a72, YELLOW = 0xc98a1e, WARM = 0xffb765, MELT = 0xff8a2a, RED = 0xff3b22, COLD = 0xbfe8ff, LINK = 0x4a4c52;
 /** A heap as it was tipped: a cone of flat uneven faces, 1 high. */
 const HEAP = (() => {

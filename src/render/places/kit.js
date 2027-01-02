@@ -1,4 +1,4 @@
-// What the rough places share. A sun's depth picture drawn once, a builder that merges boxes
+// What the pictures of places share. A sun's depth picture drawn once, a builder that merges boxes
 // and tubes into one painted mesh, and the one paint for what is built.
 import * as THREE from 'three';
 import { SLOTS } from '../../gen/shipkit/kit.js';
@@ -166,71 +166,6 @@ void main() {
   ${OUT}
 }`,
 });
-
-// The walk is made at half the width and height; here it is laid over the frame, each pixel taking from those of its four neighbours that lie as far off as itself, for what is built to keep its edges.
-const LAID = /* glsl */ `
-varying vec2 vUv; uniform sampler2D uLow, uSeen;
-float away(vec2 at) { return 60000.0 / (60000.0 - texture2D(uSeen, at).r * 59999.0); }
-void main() {
-  vec2 size = vec2(textureSize(uLow, 0)), q = vUv * size - 0.5, i = floor(q), f = q - i;
-  float own = away(vUv), all = 0.0;
-  vec4 c = vec4(0.0);
-  for (int k = 0; k < 4; k++) {
-    vec2 o = vec2(float(k & 1), float(k >> 1)), at = (i + o + 0.5) / size, b = mix(1.0 - f, f, o);
-    float w = (b.x * b.y + 0.001) / (0.01 + abs(log(away(at) / own)));
-    c += texture2D(uLow, at) * w; all += w;
-  }
-  gl_FragColor = c / all;
-  ${OUT.replace('#include <colorspace_fragment>', '')}
-  gl_FragColor.a = c.a / all;
-}`;
-const plane = new THREE.PlaneGeometry(2, 2), flat = (z) => `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, ${z}, 1.0); }`;
-/**
- * Gas in a box: its shape and light worked out once into a volume of `side` cubed (`bake`, a fragment shader with `uLayer`), then walked
- * each frame by `walk` (`uGas`, `uSeen` the depth of what is built, `uBack`, `uEye`), and laid over the frame.
- */
-export function gasWalk({ bake, walk, side, uniforms }) {
-  const volume = new THREE.WebGL3DRenderTarget(side, side, side, { depthBuffer: false });
-  Object.assign(volume.texture, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); // three drops these from a 3D target's options: as bytes, all that is outside the gas would read as its edge
-  const seen = new THREE.WebGLRenderTarget(1600, 900, { depthTexture: new THREE.DepthTexture(1600, 900, THREE.FloatType) }), back = { value: new THREE.Matrix4() }, eye = { value: new THREE.Vector3() };
-  const low = new THREE.WebGLRenderTarget(800, 450, { type: THREE.HalfFloatType, depthBuffer: false }), walked = new THREE.Scene(), step = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-    vertexShader: flat('0.0'), fragmentShader: walk, uniforms: { uNoise, ...uniforms, uGas: { value: volume.texture }, uSeen: { value: seen.depthTexture }, uBack: back, uEye: eye },
-    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-  }));
-  step.frustumCulled = false;
-  walked.add(step);
-  const mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-    vertexShader: flat('0.95'), fragmentShader: LAID, uniforms: { uLow: { value: low.texture }, uSeen: { value: seen.depthTexture } },
-    depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 50;
-  return {
-    mesh,
-    bake(renderer) {
-      const was = renderer.getRenderTarget(), layer = { value: 0 }, scene = new THREE.Scene(), lens = new THREE.Camera();
-      const drawn = new THREE.Mesh(plane, new THREE.ShaderMaterial({ vertexShader: flat('0.0'), fragmentShader: bake, uniforms: { uNoise, ...uniforms, uLayer: layer }, depthTest: false }));
-      drawn.frustumCulled = false;
-      scene.add(drawn);
-      for (let i = 0; i < side; i++) { layer.value = (i + 0.5) / side; renderer.setRenderTarget(volume, i); renderer.render(scene, lens); }
-      renderer.setRenderTarget(was);
-    },
-    /** Before each frame: the depth of `solids`, and the walk. */
-    update(camera, renderer, solids) {
-      back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-      eye.value.copy(camera.position);
-      const was = renderer.getRenderTarget(), scene = new THREE.Scene(), homes = solids.map((o) => o.parent);
-      scene.overrideMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
-      scene.add(...solids);
-      renderer.setRenderTarget(seen);
-      renderer.clear();
-      renderer.render(scene, camera);
-      if (mesh.visible) { renderer.setRenderTarget(low); renderer.render(walked, camera); }
-      renderer.setRenderTarget(was);
-      solids.forEach((o, i) => homes[i].add(o));
-    },
-  };
-}
 
 const WAY = 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', BEHIND = WAY.replace('modelViewMatrix * vec4(position, 1.0)', 'vec4(mat3(viewMatrix) * position, 1.0)').replace(/; }$/, '; gl_Position = gl_Position.xyww; }');
 /**
