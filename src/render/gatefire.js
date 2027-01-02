@@ -6,32 +6,13 @@ import * as THREE from 'three';
 import { CUT, FIRE, NOWHERE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, inGap, petalLine, petalsAt, millAt, pillarAt, ropeAt, slotAt, wholeAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
 import { clamp, ease } from '../gen/warships/gate/rig.js';
+import { fireGrain } from './firelook.js';
 import { glowTexture } from './textures.js';
 
 const NEAR = 60;        // a sheet is seen through this near to the eye
-const SIZE = 256;       // the noise's width in pixels
 const AT_ONCE = 2;      // fires of one kind burning at once, at most…
 const CUTS = 3;         // …but for its cuts, which stand together
 const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30, ship: 0x58a8ff, mill: 0xff6a26, geysers: 0xff6a26, lane: 0xffc890, whole: 0xffa840 }); // green: you may be inside; orange: you may not
-
-/** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
-function grain() {
-  const data = new Uint8Array(SIZE * SIZE * 2), rng = createRng(41);
-  for (const [c, first] of [[0, 4], [1, 6]]) {
-    const layers = [0, 1, 2, 3].map((o) => { const n = first << o; return { n, amp: 0.5 ** (o + 1), at: Float32Array.from({ length: n * n }, () => rng.range(0, 1)) }; });
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      let sum = 0;
-      for (const { n, amp, at } of layers) {
-        const u = (x / SIZE) * n, v = (y / SIZE) * n, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b), i1 = (i + 1) % n, j1 = (j + 1) % n;
-        sum += amp * ((at[j * n + i] * (1 - s) + at[j * n + i1] * s) * (1 - t) + (at[j1 * n + i] * (1 - s) + at[j1 * n + i1] * s) * t);
-      }
-      data[2 * (y * SIZE + x) + c] = Math.round(255 * Math.min(1, sum));
-    }
-  }
-  const map = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGFormat);
-  Object.assign(map, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true, anisotropy: 4 });
-  return map;
-}
 
 const VERTEX = `
 attribute float heat; attribute vec2 flow; varying float vHeat, vNear; varying vec2 vFlow; varying vec3 vAt, vOut;
@@ -236,7 +217,7 @@ function createMotes() {
 
 /** The Gate's fires, in `group`'s frame, which is the world's. */
 export function createGateFire(group) {
-  const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: kind === 'cut' ? CUTS : AT_ONCE }, () => specs.map((s) => sheetOf(s, map, s.hue ?? HUES[kind])))])), used = {};
+  const map = fireGrain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: kind === 'cut' ? CUTS : AT_ONCE }, () => specs.map((s) => sheetOf(s, map, s.hue ?? HUES[kind])))])), used = {};
   const all = Object.values(pools).flat(2);
   const motes = createMotes();
   for (const s of [...all, motes]) group.add(s.mesh);

@@ -265,3 +265,20 @@ test('a drifting pod is drawn and on the radar until the shuttle has it', async 
   drawn.dispose();
   assert.equal(root.children.length, 0);
 });
+
+test('a drifting pod is the lifeboat, whole and lit, and the ones a capital throws off are its far shape: one size, nose and tail alike', async () => {
+  const { Group } = await import('three');
+  const { createLostPods } = await import('../src/render/lostpods.js');
+  const { podGeometry } = await import('../src/render/pods.js');
+  const { SLOTS } = await import('../src/gen/shipkit/kit.js');
+  const near = createLostPods(new Group()).mesh.geometry, far = podGeometry(), { position, aGlow } = far.attributes;
+  const worn = new Set(near.attributes.slot.array);
+  for (const paint of ['glass', 'accent', 'soot', 'lamp']) assert.ok(worn.has(SLOTS.indexOf(paint)), `no ${paint} on it`);
+  near.computeBoundingBox();
+  const box = { min: [9, 9, 9], max: [-9, -9, -9] };
+  for (let i = 0; i < position.count; i++) if (aGlow.getX(i) !== 1) for (const a of [0, 1, 2]) { const v = position.array[3 * i + a]; box.min[a] = Math.min(box.min[a], v); box.max[a] = Math.max(box.max[a], v); }
+  for (const end of ['min', 'max']) near.boundingBox[end].toArray().forEach((v, a) => assert.ok(Math.abs(v - box[end][a]) < 0.16, `${end} ${a}: near ${v}, far ${box[end][a]}`));
+  assert.ok(near.attributes.position.count / 3 <= 3800 && position.count / 3 < 260, `${near.attributes.position.count / 3} and ${position.count / 3} triangles`);
+  const out = (g) => { const p = g.attributes.position.array; let v = 0; for (let i = 0; i < p.length; i += 9) v += p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) + p[i + 1] * (p[i + 5] * p[i + 6] - p[i + 3] * p[i + 8]) + p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]); return v; };
+  assert.ok(out(far) > 0, 'its faces look inward');
+});

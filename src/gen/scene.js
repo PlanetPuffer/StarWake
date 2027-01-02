@@ -347,7 +347,7 @@ const ROGUE_SUN = { radius: 300, pos: [5200, 3400, 2600], color: 0xfff1d6 };
 
 /**
  * The world under it, the Breaking Shore's: `wide` the sine of half its width as its sky shows it from the middle (render/roguesky.js, which
- * paints it: `painted`, nothing draws the body), `under` how far below that its ground lies, and its atmosphere `into` below: in reach from
+ * paints it, and grows it as you come nearer: `painted`, nothing draws the body), `under` how far below that its ground lies, and its atmosphere `into` below: in reach from
  * anywhere in the arena, and none of the litter in it.
  */
 export const ROGUE_WORLD = Object.freeze({ way: Object.freeze(normalize([-0.156, -0.934, -0.322])), wide: 0.925, under: 2400, into: 1350 });

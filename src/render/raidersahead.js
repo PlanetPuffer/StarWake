@@ -14,10 +14,12 @@ export function raidersAhead(sim, opened) {
   const groups = [...sim.waves.flat(), ...(sim.mission?.attacks ?? []).flatMap((a) => a.groups)];
   for (const { groups: strike } of sim.mission?.strikes ?? []) for (const g of strike) groups.push({ role: g.role, side: 'rogue' }); // the standoff's
   groups.push({ role: 'dart' }); // a carrier's fighters, and what a relay calls
+  for (const { role, side } of sim.enemies) if (role === 'relay') groups.push({ role, side });
+  if (sim.station?.role === 'station') groups.push({ role: 'station', side: sim.ship.side ?? 'compact' }); // the one you hold
   if (sim.fort) for (const role of sim.fort.brings) groups.push({ role, side: sim.fort.side }); // a sky fortress's launches
   if (sim.home) groups.push({ role: 'courier', side: sim.ship.side }); // your capital's rescue shuttle
   if (sim.distress) groups.push({ role: 'freighter' }); // a distress call's (a convoy's are there as the sector opens)
-  if (sim.landing) groups.push({ role: 'dropship' });
+  if (sim.landing) groups.push({ role: 'dropship' }, { role: 'burner', side: sim.raiders });
   if (sim.groundFight) for (const what of sim.groundFight.brings) groups.push({ side: sim.groundFight.by, ...what });
   for (const ev of opened) {
     if (ev.type === 'battleOpen') {

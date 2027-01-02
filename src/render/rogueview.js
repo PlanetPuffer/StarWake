@@ -9,6 +9,7 @@ import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createSunMap } from './deadshiplight.js';
 import { LAMPS_GLSL, lampLight } from './roguelamps.js';
 import { KIND, cutShapes, roguePaint, shapeOf, standKinds } from './roguepaint.js';
+import { rogueSkyGlsl } from './roguesky.js';
 
 /** The sun's depth picture, in texels: about 1.3 units each over the whole of the litter. */
 const SHADOWS = Object.freeze([2048, 2048]);
@@ -18,14 +19,14 @@ export const HOOK = Object.freeze({});
 
 /** The sun, the sky above and the bright world below, the lamps they work by, and the haze: the sky itself, blurred. */
 const LIGHT = /* glsl */ `
-uniform samplerCube uSky;
+${rogueSkyGlsl()}
 ${LAMPS_GLSL}
 const vec3 SUN = vec3(1.4, 1.37, 1.34), OVER = vec3(0.24, 0.24, 0.28), UNDER = vec3(0.36, 0.45, 0.57);
 vec3 lightOn(vec3 paint, float sunny, vec3 at, vec3 face) {
   vec3 lit = paint * (SUN * sunny + mix(UNDER, OVER, 0.5 + 0.5 * face.y));
   return uFine > 0.5 ? lit + paint * lamplight(at, face) : lit;
 }
-vec3 hazed(vec3 lit, vec3 at) { return mix(lit, textureLod(uSky, at - cameraPosition, 6.0).rgb, 1.0 - exp(-distance(at, cameraPosition) / 7000.0)); }`;
+vec3 hazed(vec3 lit, vec3 at) { return mix(lit, rogueSky(cameraPosition, normalize(at - cameraPosition), 0.08, 6.0).rgb, 1.0 - exp(-distance(at, cameraPosition) / 7000.0)); }`;
 
 /** Every shape cut, in steps, if it is not yet. */
 export const litterShapes = () => cutShapes(LITTER);

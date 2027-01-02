@@ -39,7 +39,7 @@ export function groundPaints(palette, id) {
     flesh: concrete, // the kit's flesh slot is poured concrete on a defence
     fire: c(id === 'repairrig' ? MENDS.fire : palette.fire ?? 0xff5c12),
     vein: c(id === 'repairrig' ? MENDS.vein : id === 'smokegun' ? palette.fire ?? 0xff5c12 : id === 'generator' || id === 'bowl' || id === 'reactor' ? DOME_VEIN : palette.glow),
-    lamp: c(0xffdba0),
+    lamp: c(id.endsWith(' relay') ? palette.glow : 0xffdba0), // (a relay's say what it is, as a raider's do)
   };
 }
 
@@ -76,6 +76,9 @@ const LIGHTS = {
   pointdef: { vein: (l) => 0.8 + 3 * l },
   airfield: { lamp: () => 1.5, fire: (l, charge, time) => 1.5 + 0.12 * Math.sin(time * 7), vein: () => 1.6 },
   fallen: { lamp: () => 0.12, fire: (l, charge, time) => 0.55 + 0.2 * Math.sin(time * 5) * Math.sin(time * 7.3), vein: () => 0 }, // (its power gone)
+  burner: { lamp: (l) => 2.4 * l }, // its pilot lights gutter
+  relay: { lamp: (l) => 3.6 * l, vein: (l) => 4 * l }, // they flash as it calls
+  station: { lamp: () => 1.5, vein: () => 2 }, // its windows, and your side's lamp
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },
   bowl: { vein: (l) => 2.4 + 3 * l },
@@ -142,7 +145,7 @@ function shellLook(palette, { rest, afloat, shell: { inner, beat, size } }) {
 export function groundLook(palette, id) {
   if (GROUND[id].vehicle) return vehicleLook(palette, GROUND[id]);
   if (GROUND[id].shell) return shellLook(palette, GROUND[id]);
-  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[def.field ? (id.endsWith('falls') ? 'fallen' : 'airfield') : id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
+  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[def.field ? (id.endsWith('falls') ? 'fallen' : 'airfield') : id.endsWith(' relay') ? 'relay' : id.endsWith(' burner') ? 'burner' : id.endsWith(' station') ? 'station' : id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
   return {
     paints,
     /** A version of it as built (kitship.js assembleKitShip): lit to be seen, its charge's plates dark. */
@@ -164,6 +167,7 @@ export function groundLook(palette, id) {
     /** How many of its charge's plates are lit at `charge` (of the beam tower's `plates`; none has any other). */
     plates: (charge) => (def.plates ? Math.min(def.plates, Math.floor(charge * (def.plates + 0.5))) : 0),
     rest: def.rest,
+    turrets: def.turrets ?? 0,
     spins: def.spins === true,
   };
 }
