@@ -28,6 +28,8 @@ export const LARGER = 1.25;
 export const WAR_SIZE = LARGER * SMALLER;
 /** How large a `kind` is made there: a bunker as built. */
 export const sizeOf = (kind) => ({ bunker: 1, crawler: LARGER })[kind] ?? WAR_SIZE;
+/** How large what a `kind` built at `size` fires is drawn, and how it bursts, LARGER being full: as it is built, but a bunker full. */
+export const shownAt = (kind, size) => (kind === 'bunker' ? LARGER : size);
 /** The most of a side that drive at once, in places: what each counts for (smallforce.js warShareOf, vehicles.js PLACES_OF). */
 export const ARMY = 12;
 /** A bunker: its hull, and its two guns, which fire in turn at whoever is before them, a flier of the other side first. */

@@ -48,6 +48,16 @@ test('each is drawn and solid at one size, and an army has no more places than i
   }
 });
 
+test('a bunker is built as it was and shoots, flashes and bursts at a battle\'s full size; a crawler and its guard are as large', () => {
+  const sim = warSim({ sector: 8 }), { places, crawlers } = sim.groundFight, bunkers = places.flatMap((p) => p.bunker ?? []);
+  assert.ok(bunkers.length > 0 && crawlers.length === 2);
+  for (const ship of bunkers) {
+    near(ship.plan.radius, ATTACKERS[ship.plan.design].reach, 'as built');
+    near(ship.sized, LARGER, 'as drawn');
+  }
+  for (const ship of crawlers.flatMap((c) => [c.ship, ...c.guard.map((g) => g.ship)])) near(ship.sized, LARGER, ship.plan.design);
+});
+
 test('one of two that stand for one counts for half of a kill: of the combo, and of the chance of a pickup and what its parts pay', () => {
   const sim = warSim(), theirs = sim.groundFight.armies[1].driven.list;
   const two = theirs.filter((v) => warShareOf(v.kind) < 1).slice(0, 2);
