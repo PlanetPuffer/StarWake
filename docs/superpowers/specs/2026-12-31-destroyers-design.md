@@ -1,6 +1,6 @@
 # The two navies' destroyers
 
-**Status:** builds 1 to 3 of section 10, the fleet battles of build 4 and the ordinary sectors of build 5 are built (see the "Built" sections). They come in ordinary sectors, in fleet battles and with attacks on the base. Their guide pages, own sounds and comms are not made. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
+**Status:** builds 1 to 6 of section 10 are built (see the "Built" sections). They come in ordinary sectors, in fleet battles and with attacks on the base. Their guide pages, own sounds and comms came in build 6. The look is approved (31 December 2026): "Yes destroyers look good now", round three, `docs/mockups/destroyers/round3.js` (`HD`, `CD`), sheets by `destroyers3.js`.
 
 **In short.** A ship between a gunboat and a cruiser, one design a navy. The Hegemony's is a railgun with a hull round it, plated on its sides. The Compact's is a radar dish with missiles under it. Break the plates or the dish, or neither: any way wins.
 
@@ -518,6 +518,16 @@ A navy's attack on your base brings one destroyer from sector 7, over the planet
 
 - Build 6: their guide pages, own sounds and comms.
 - The load of a frame with one in a sector; the film.
+
+## Built: build 6 (pages, sounds, comms)
+
+`encounterfacts.js` (a page each), `src/audio/destroyer.js` (ten sounds, their levels in `sheet.js`), `messages.js` (the lines), and the events they need in `world.js` and `ordnance.js`. How they fight, look and how often they come are unchanged.
+
+**Rulings as it was built**
+
+- **Pages:** one each in Ships, open once met: every attack, its answer and what can be shot off, its figures read from the sim's. Where they are found is said apart, as they are in no wave's mix. Neither is longer than the longest page there was (the rogues' cruiser's).
+- **Sounds:** all tones and soft noise. Each of the five warnings stands 20 to 34 dB over the heaviest fight (`tests/destroyercomms.test.js`); the whine, drop, knocks and hum are turned down to hold that. The static is silent in a pause. A rack filling keeps the sound the game has.
+- **Comms,** for an enemy's only: on the field and sides bare, once a sector; its gun or dish off and down, once for each ship (added to section 7's lines). Section 7's jammed, turned and drones lines were there from build 3. The jammed, turned and drones lines are now once a sector too: build 3 said them again once no Compact destroyer was left. A dish shot off while it jams is told by the radar's own line, and once that has been said, by its own. Nothing new stands in the middle of the screen.
 
 ## 11. Doubts about the drawing
 

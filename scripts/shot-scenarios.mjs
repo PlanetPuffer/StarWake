@@ -5527,10 +5527,12 @@ export const SCENARIOS = {
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(MISSILE_SHOTS)],
   },
   'destroyer-guide': {
-    describe: "the Hegemony's destroyer on its guide page (add --fonts)",
+    describe: "each navy's destroyer on its guide page (add --fonts)",
     steps: ({ side }) => [
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { starwake.progress.defeated.destroyerhegemony = 1; return 'ok'; })()` },
-      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, { call: `(() => { document.querySelector('.enc-page-tab[data-page="hegemony"]').click(); document.querySelector('.enc-tile[data-id="destroyerhegemony"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: 'guide' },
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { Object.assign(starwake.progress.defeated, { destroyerhegemony: 1, destroyercompact: 1 }); return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
+      ...['hegemony', 'compact'].flatMap((navy) => [{ call: `(() => { document.querySelector('.enc-page-tab[data-page="${navy}"]').click(); document.querySelector('.enc-tile[data-id="destroyer${navy}"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: navy },
+        { call: `(() => { const e = [...document.querySelectorAll('*')].filter((n) => n.textContent.includes('warship between') && n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)).pop(); if (!e) return 'nothing scrolls'; e.scrollTop = e.scrollHeight; return e.className; })()` }, { wait: 400 }, { shot: `${navy}-tip` }]),
     ],
   },
   'rogue-cruiser': {

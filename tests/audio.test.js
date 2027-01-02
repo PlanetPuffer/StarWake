@@ -518,6 +518,7 @@ test('paused, the music alone goes on, 9 dB down and dark in 0.4 s, and comes ba
   }
   const began = fake.starts.length;
   audio.blaster();
+  audio.destroyerStatic(); // the jammed radar's, which the game's frame asks for as long as the jamming lasts
   assert.equal(fake.starts.length, began, 'the fight is heard');
   audio.pickup('hull'); // a button of the pause screen
   timer.pass();

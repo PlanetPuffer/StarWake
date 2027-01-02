@@ -941,18 +941,19 @@ function route(ev, cleared, arrivals) {
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
-    case 'destroyerRail': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
-    case 'destroyerCharge': audio.tell(ev.lasts, heard(ev.pos, FULL)); break; // (stand-ins, till its own sounds are made)
-    case 'destroyerHatches':
-    case 'destroyerDish':
-    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
-    case 'destroyerSnow': if (ev.on) audio.tell(1.5, heard(ev.pos, FULL)); break; // (a stand-in for its static)
-    case 'destroyerRack': audio.tell(ev.lasts, heard(ev.pos)); break; // (a stand-in, as the two above and below)
-    case 'missileTurned': audio.foe('explosive', heard(ev.pos)); break;
-    case 'missileOpens': audio.explosion(0.3, heard(ev.pos)); break;
+    case 'destroyerRail': audio.destroyerWhine(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerSlug': audio.destroyerCrack(heard(ev.pos, FULL)); break;
+    case 'destroyerCharge': audio.destroyerDrop(ev.lasts, heard(ev.pos, FULL)); break;
     case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
-    case 'destroyerRing':
-    case 'destroyerSlug': audio.beam(0, heard(ev.pos, FULL)); break;
+    case 'destroyerRing': audio.destroyerThump(heard(ev.pos, FULL)); break;
+    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileOpens': audio.destroyerPops(heard(ev.pos)); break;
+    case 'destroyerHatches': audio[ev.attack === 'breach' ? 'destroyerNote' : 'destroyerKnocks'](ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileLeaps': audio.destroyerTick(heard(ev.pos)); break;
+    case 'destroyerDish': audio.destroyerHum(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'destroyerSnow': if (ev.on) audio.destroyerStatic(); break; // (and again in the frame, as long as it lasts)
+    case 'destroyerRack': audio.tell(ev.lasts, heard(ev.pos)); break;
+    case 'missileTurned': audio.foe('explosive', heard(ev.pos)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
@@ -1070,6 +1071,7 @@ function frame(dt, alpha, interval = null) {
   hearWalker.listen(sim);
   hearDiver.listen(sim);
   hearSheath.listen(sim);
+  if (sim.snow) audio.destroyerStatic();
   hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
