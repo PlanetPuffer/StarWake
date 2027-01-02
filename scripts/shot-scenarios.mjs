@@ -5187,7 +5187,7 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice|belt|lava; the moon is new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
+    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice|belt|lava|city|bloomworld; the moon is new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const place = process.env.PLACE ?? 'ring', space = { ring: 'ringed', belt: 'belt' }[place], only = (process.env.ONLY ?? 'today,first,near,third').split(',');
@@ -5198,10 +5198,11 @@ export const SCENARIOS = {
         ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
         belt: [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']],
         lava: [['first', [25, 150, 500], [50, 135, -420], 'As you arrive'], ['near', [262, 208, -125], [18, 150, -450], 'At the foundry'], ['third', [375, 62, -600], [-60, 165, -400], 'From beside the falls']],
+        city: [['first', [-30, 128, 800], [-110, 560, -1250], 'As you arrive'], ['near', [-470, 330, -560], [60, 560, -1250], 'At the great tower'], ['third', [560, 150, -820], [-60, 260, -1300], 'From the ring road']],
       }[place];
       const today = space
         ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(space, seed ?? 5) }), `starwake.sim.plan.environment === '${space}'`) }]
-        : [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, '${{ ice: 'ice', lava: 'lava' }[place] ?? 'desert'}') ? 'ok' : 'FAIL'; })()` }];
+        : { city: SURFACE('city'), bloomworld: SURFACE('alien') }[place] ?? [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, '${{ ice: 'ice', lava: 'lava' }[place] ?? 'desert'}') ? 'ok' : 'FAIL'; })()` }];
       const face = space ? 'new V(...(sim.plan.planets[0]?.pos ?? [0, 0, -9000]))' : 'at.clone().add(new V(-60, -80, -1100))';
       return [
         ...launchRun(side, 6), ...invincible, ...today, { settle: 5 },
