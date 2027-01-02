@@ -38,7 +38,7 @@ ${PARS}
 vec3 clear_(vec3 d) {
   float s = dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uSunWay.x, 0.0, uSunWay.z))), up = max(d.y, 0.0), day = smoothstep(-0.3, 0.97, s);
   vec3 low = mix(vec3(0.03, 0.075, 0.19), vec3(0.2, 0.34, 0.37), smoothstep(0.0, 0.42, day)); low = mix(low, vec3(0.5, 0.33, 0.2), smoothstep(0.38, 0.8, day)); low = mix(low, vec3(0.7, 0.47, 0.21), smoothstep(0.78, 1.0, day));
-  vec3 high = mix(vec3(0.006, 0.012, 0.045), vec3(0.07, 0.17, 0.3), day); return mix(low, high, smoothstep(0.0, 0.62, pow(up, 0.72)));
+  vec3 high = mix(vec3(0.006, 0.012, 0.045), vec3(0.07, 0.17, 0.3), day); return mix(low, high, smoothstep(0.0, 0.62, pow(max(up, 0.0), 0.72)));
 }
 float roll(vec3 p, out float r) {
   vec2 q = p.xy - vec2(30.0 - 1100.0 * (1.0 - exp(-p.z * p.z / 2.6e7)), 760.0 + 50.0 * sin(p.z * 0.0011)); r = length(q * vec2(0.6, 1.45)) / 300.0; float t = atan(q.y, q.x) + 1.5 * r; // wound like a rope, longer and longer along the strip
@@ -58,7 +58,7 @@ void main() {
   // the storm that stands over the strip, seen from under it
   vec3 o = vec3(0.0, 190.0, 0.0); float a = clamp(300.0 / max(d.y, 0.01), 200.0, 16000.0), b = min(900.0 / max(d.y, 0.01), 16000.0), left = 1.0; vec3 sum = vec3(0.0);
   if (b > a && d.y > 0.0) { float dt = (b - a) / 96.0, r, r2; for (int k2 = 0; k2 < 96; k2++) { vec3 p = o + d * (a + dt * (float(k2) + 0.5)); float h = roll(p, r); if (h > 0.01) {
-    float lit = clamp(0.5 + 1.5 * (h - roll(p + vec3(75.0, 12.0, -60.0), r2)), 0.0, 1.0), side = smoothstep(-420.0, 420.0, p.x - 30.0 + 1100.0 * (1.0 - exp(-p.z * p.z / 2.6e7))), under = smoothstep(1050.0, 620.0, p.y), flash = exp(-pow(abs(mod(p.z, 5200.0) - 3050.0) / 330.0, 2.0)) * smoothstep(1.0, 0.2, r);
+    float lit = clamp(0.5 + 1.5 * (h - roll(p + vec3(75.0, 12.0, -60.0), r2)), 0.0, 1.0), side = smoothstep(-420.0, 420.0, p.x - 30.0 + 1100.0 * (1.0 - exp(-p.z * p.z / 2.6e7))), under = smoothstep(1050.0, 620.0, p.y), flash = exp(-pow(max(abs(mod(p.z, 5200.0) - 3050.0) / 330.0, 0.0), 2.0)) * smoothstep(1.0, 0.2, r);
     vec3 col = mix(vec3(0.03, 0.055, 0.1), vec3(0.13, 0.19, 0.24), lit) * (1.15 - 0.45 * under) + lit * lit * side * vec3(0.72, 0.37, 0.16) + 0.06 * side * vec3(1.0, 0.6, 0.34) + flash * vec3(0.5, 0.65, 1.0) * (0.3 + lit);
     col = mix(col, clear_(normalize(vec3(d.x, 0.03, d.z))), 1.0 - exp(-length(p) / 9000.0)); float q2 = 1.0 - exp(-h * dt * 0.011); sum += left * q2 * col; left *= 1.0 - q2; } } }
   c = c * left + sum; c = mix(c, clear_(vec3(d.x, 0.0, d.z)) * 0.8, smoothstep(0.004, -0.02, d.y) * (1.0 - smoothstep(0.9949, 0.9956, s)));
@@ -105,7 +105,7 @@ const WATER = /* glsl */ `
 ${HEAD}
 void main() {
   vec2 p = vAt.xz; vec3 e = normalize(vAt - cameraPosition); float a = across(p), slow = uTime * 0.35, n = fbm(vec3(p * 0.045 - vec2(slow, 0.0), 1.0)), m = fbm(vec3(p * 0.16 - vec2(slow * 2.0, 0.0), 4.0)); vec3 f = normalize(vec3(0.16 * (n - 0.5) + 0.1 * (m - 0.5), 1.0, 0.16 * (fbm(vec3(p * 0.045, 7.0)) - 0.5)));
-  vec3 back = reflect(e, f); back.y = abs(back.y) + 0.02; float rim = 0.06 + 0.9 * pow(max(1.0 - max(dot(f, -e), 0.0), 0.0), 3.0); vec3 c = mix(vec3(0.02, 0.16, 0.19), vec3(0.07, 0.12, 0.1), smoothstep(-350.0, 0.0, a)) + textureLod(uSky, back, 2.0).rgb * rim;
+  vec3 back = reflect(e, f); back.y = abs(back.y) + 0.02; float rim = 0.06 + 0.9 * pow(max(1.0 - clamp(dot(f, -e), 0.0, 1.0), 0.0), 3.0); vec3 c = mix(vec3(0.02, 0.16, 0.19), vec3(0.07, 0.12, 0.1), smoothstep(-350.0, 0.0, a)) + textureLod(uSky, back, 2.0).rgb * rim;
   float floe = plates(p * 0.045).x; c = mix(c, vec3(0.42, 0.56, 0.66) * (0.6 + 0.6 * m), smoothstep(0.16, 0.22, floe) * smoothstep(-120.0, -330.0, a + 200.0 * (n - 0.5))); c += vec3(0.6, 0.5, 0.4) * smoothstep(0.56, 0.7, m) * smoothstep(150.0, 400.0, a);
   gl_FragColor = vec4(held(hazed(c, vAt)), 1.0); ${OUT}
 }`;
@@ -125,7 +125,7 @@ void main() {
 }`;
 /** glow -1: a wall of windows; -2: glass over growing things; -3: a mirror. */
 const KINDS = /* glsl */ `
-vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, f); float rim = pow(max(1.0 - max(dot(f, -eye), 0.0), 0.0), 4.0), dusk = smoothstep(0.35, -0.35, dot(f, normalize(vec3(uSunWay.x, 0.0, uSunWay.z)))); back.y = abs(back.y);
+vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, f); float rim = pow(max(1.0 - clamp(dot(f, -eye), 0.0, 1.0), 0.0), 4.0), dusk = smoothstep(0.35, -0.35, dot(f, normalize(vec3(uSunWay.x, 0.0, uSunWay.z)))); back.y = abs(back.y);
 if (vPaint.a < -2.5) lit = mix(min(textureLod(uSky, back, 1.5).rgb, vec3(0.75, 0.55, 0.3)), vec3(0.06), seam) * 0.8 + vec3(0.3, 0.19, 0.08) + vec3(0.75, 0.5, 0.22) * pow(max(dot(back, uSunWay), 0.0), 24.0);
 else if (vPaint.a < -1.5) { vec2 q = on / vec2(4.0, 5.0), ln = abs(fract(q) - 0.5), fw = fwidth(q); float bar = max(smoothstep(0.43 - fw.x, 0.47, ln.x), smoothstep(0.44 - fw.y, 0.48, ln.y)); vec3 green = mix(vec3(0.04, 0.16, 0.05), vec3(0.34, 0.5, 0.12), fbm(vAt * 0.5)) * (0.8 + 0.7 * smoothstep(0.35, 0.7, fbm(vAt * 0.17))); lit = held(hazed(mix(green + textureLod(uSky, back, 2.0).rgb * (0.14 + 0.7 * rim) + sun * vec3(0.9, 0.6, 0.3) * 0.5, vec3(0.3, 0.26, 0.2), bar * 0.8), vAt)); }
 else if (vPaint.a < -0.5 && abs(f.y) < 0.5) { vec2 q = on / vec2(4.6, 6.2), id = floor(q), r = abs(fract(q) - 0.5), fw = fwidth(q); float pane = smoothstep(0.34 + fw.x, 0.3, r.x) * smoothstep(0.32 + fw.y, 0.27, r.y), who = n3(vec3(id, 3.0) + floor(vPaint.r * 40.0)), lamp = step(0.48 - 0.2 * dusk, who) * (0.35 + 0.9 * dusk), far = smoothstep(0.25, 0.9, max(fw.x, fw.y)); pane = mix(pane, 0.36, far);
