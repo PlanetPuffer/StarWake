@@ -50,11 +50,9 @@ const BIOME = {
     skies: [[0x4f7fb8, 0xe6d2b0], [0x6a80a8, 0xf0dcc0], [0x5878a8, 0xe8c8a0]],
     liquid: null,
   },
-  lava: {
-    mean: 30, low: -45, high: 90,
+  lava: { // its land, height and liquid are its country's (places/lava.js)
     ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
     skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
-    liquid: { kind: 'lava', level: 12 },
   },
   ocean: {
     mean: 0,

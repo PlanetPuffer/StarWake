@@ -49,7 +49,7 @@ const keptBare = (sim, most = Infinity) => [...(sim.hazards?.vents ?? []).slice(
 const over = (terrain, x, z, up = 20) => new THREE.Vector3(x, terrain.surfaceAt(x, z) + up, z);
 
 test('every wild ground is rough and strewn, a city is worn, and your own base keeps the ground it has', () => {
-  for (const b of WILD) assert.ok(RELIEF[b] && LITTER[b].length > 0, b);
+  for (const b of WILD) assert.ok(RELIEF[b] && (b === 'lava' || LITTER[b].length > 0), b); // (nothing is strewn on a lava country)
   const defines = (biome) => groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, biome))).material.defines;
   for (const b of WILD) assert.ok('WILD' in defines(b) && !('STREETS' in defines(b)), b);
   assert.ok('STREETS' in defines('city') && !('WILD' in defines('city')));
@@ -75,7 +75,7 @@ test('no light is kept in the ground: what fills its shade and shines on it is t
 });
 
 test('loose things lie on the ground, low, dry, off the pads and the same every time', () => {
-  for (const biome of WILD) {
+  for (const biome of WILD.filter((b) => b !== 'lava')) { // (nothing is strewn on a lava country)
     const sim = landed(biome), { terrain } = sim, litter = createLitter(terrain, sim.seed), again = createLitter(terrain, sim.seed);
     const spots = [[0, 0], ...sim.sites.slice(0, 2).map((s) => [s.x, s.z])];
     let seen = 0;

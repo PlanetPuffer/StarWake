@@ -51,7 +51,6 @@ export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], forest: [-25, 135], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
-const LAVA = 0xff5a1a;
 const WOODED = [145, 183]; // over the mean ground, where a wood's floor gives way to open heights
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
@@ -353,10 +352,9 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   }
 
   let liquid = null, water = null;
-  if (plan.liquid) {
-    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor, shade });
-    const material = water ? water.material : radialFog(new THREE.MeshBasicMaterial({ color: LAVA }));
-    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
+  if (plan.liquid) { // (water: a lava country is drawn by places/lava.js)
+    water = createWater({ horizon, sunDir, sunColor, shade });
+    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), water.material);
     liquid.rotation.x = -Math.PI / 2;
     liquid.position.y = plan.liquid.level;
     root.add(liquid);
@@ -491,7 +489,6 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       if (liquid) {
         liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
         liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;
-        if (!water) liquid.material.color.setHex(LAVA).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
       }
     },
     /** Frees the pictures of its sky, to be drawn again (by what `bake` was given) before it is seen again: all it holds on the GPU but what its objects do. */

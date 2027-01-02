@@ -77,7 +77,6 @@ export const LITTER = Object.freeze({
     grass({ shape: () => flowers(7), hues: [0xf2d24a, 0xf6f0dc, 0xb26ad0, 0xe87aa0], tries: 80, reach: 260, size: [1.3, 3], drift: 0.9, glade: true })],
   ice: [stone({ shape: () => rock(1.0, 0.7, 0.3), hues: [0x9cc4dc, 0xb8d8ea, 0x7fb0d0], tries: 34, size: [0.8, 7.9], drift: 0.36 }), stone({ shape: () => rock(0.42, 0.1, 0.5), hues: [0xc9d8e6, 0xb4c8da], size: [1.2, 7.9], drift: 0.36 })],
   desert: [stone({ hues: [0xa06a42, 0xb87e50, 0x8a5636], drift: 0.45 }), grass({ hues: [0xa08c4c, 0x8c8248, 0xb49a5c], tries: 26, reach: 240, size: [1.2, 3.2], drift: 0.35 })],
-  lava: [stone({ shape: () => rock(1.0, 0.5), hues: [0x3a3234, 0x2c2628, 0x4c4042], drift: 0.6 })],
   ocean: [stone({ hues: [0x8c8a7a, 0x77766c, 0xa09a84], drift: 0.35 }), grass({ hues: [0x6d8a34, 0x86a040, 0x587a2c, 0xa8a050], tries: 140 }), grass({ shape: () => tuft(16, 0.2, 0.62), hues: [0x3f6a26, 0x4f7c2c, 0x2f5a28], tries: 24, reach: 420, size: [2, 6.5], drift: 0.5 })],
   alien: [stone({ shape: () => rock(0.8, 0.1), hues: [0x5a3a66, 0x3c5a48, 0x6a4478], drift: 0.45 }), grass({ shape: () => tuft(9, 0.12, 0.7), hues: [0x3aa088, 0x5a4a9a, 0x2f7a5c], tries: 40, reach: 260, size: [1.4, 4.2], drift: 0.45 })],
 });
