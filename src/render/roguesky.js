@@ -33,7 +33,7 @@ export const rogueSkyGlsl = (fine = '') => /* glsl */ `
 uniform samplerCube uSky;
 ${WORLD}
 float wideFrom(float far) { return min(WORLD_WIDE / far, 0.9999); }
-float reach(float along, float far) { return far * (along - sqrt(max(0.0, pow(wideFrom(far), 2.0) - 1.0 + along * along))); }
+float reach(float along, float far) { float w = wideFrom(far); return far * (along - sqrt(max(0.0, w * w - 1.0 + along * along))); }
 vec4 gasAlong(vec3 d, float level) {
   float along = dot(d, WORLD_WAY), within = sqrt(1.0 - WORLD_PAINTED * WORLD_PAINTED);
   if (along > within) {
@@ -65,7 +65,7 @@ vec4 rogueSky(vec3 eye, vec3 d, float pixel, float level) {
     vec4 ground = textureLod(uSky, p, max(0.0, level + log2(max(near, 0.01))));
     float wet = clamp(ground.a - 1.0, 0.0, 1.0);
     vec3 g = ground.rgb * mix(tone, 1.0, 0.7 * wet) + 0.6 * pow(max(dot(reflect(d, n), uSunWay), 0.0), 30.0) * wet;
-    c = mix(c, vec4(held(mix(g, vec3(0.3, 0.6, 1.0) * lit * 1.05, 0.1 + 0.9 * pow(1.0 - face, 3.5))), 1.0), solid);
+    c = mix(c, vec4(held(mix(g, vec3(0.3, 0.6, 1.0) * lit * 1.05, 0.1 + 0.9 * pow(max(0.0, 1.0 - face), 3.5))), 1.0), solid);
   }
   return c;
 }`;
