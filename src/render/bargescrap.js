@@ -1,7 +1,7 @@
 // What the prison barge throws, torn plate, girder ends and cut hull skin, out of her scrap guns (sim/bargefight.js) and out of the ports about her hull
-// (sim/bargeflak.js); and those ports as they heat, throat, lip and chute dull red and then orange, a thread of smoke off each, with sparks and dark smoke as it throws. Every piece is where
+// (sim/bargeflak.js); and those ports as they heat, a fire at the bottom of each one's throat, a thread of smoke off each, with sparks and dark smoke as it throws. Every piece is where
 // the sim has it. Four draw calls at the most, none while she throws nothing. bargeview.js steps it; a port's mouth is drawn by gen/warships/barge.js.
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { PORTS, UNIT } from '../gen/warships/bargelayout.js';
 import { SCRAP } from '../sim/bargefight.js';
 import { blockStands } from '../sim/bargebreak.js';
@@ -10,7 +10,7 @@ import { FLAK, portAt } from '../sim/bargeflak.js';
 const COOLS = 1.1; // a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
 const MOST = SCRAP.each * 3 * 2 + 2 * FLAK.ports * FLAK.plates; // two blasts of each in the air
-const DULL = new Color(0.6, 0.05, 0.01), ORANGE = new Color(2.2, 0.56, 0.08), DIES = 0.6, SMOKES = 0.22; // a throat as it begins to heat and as it throws, how long it cools, and the seconds between its puffs as it heats
+const DIES = 0.6, SMOKES = 0.22; // how long a throat cools, and the seconds between its puffs as it heats
 const SPARK = { wide: 0.5, tip: 0.1, hair: 0.0011, near: 12, tail: 5 }, SPARKS = 6, FLY = 0.32, FIRE = new Color(2, 0.9, 0.28);
 /** How many lines its sparks take. */
 export const SPARK_LINES = FLAK.ports * SPARKS;
@@ -54,27 +54,45 @@ const SHAPES = [
   },
 ];
 
-/** What of a port's chute heats (gen/warships/barge.js portChute), its mouth at the origin looking along +z: its throat, lit from the floor, its lip, and its outside, less and less the further back. Light laid over the steel it is on. */
+const FACE = { floor: 0, wall: 1, lip: 2, trunk: 3, air: 4 }, WARM = 0.5, SHINES = 1.7; // how far back from its mouth a chute's outside is warm, and how far out of it its light is seen, in the units she is drawn in
+/** Where a port's chute (gen/warships/barge.js portChute) is lit as it heats, its mouth at the origin looking along +z: all of its throat (here 1 deep, as deep as the port's in the shader), its lip, the first of its trunk, and the air before its mouth. Light laid over the steel it is on, which stays steel. */
 function hotChute(half) {
-  const at = [], tint = [], off = 0.03, ring = ([z0, r0, t0], [z1, r1, t1], red = false) => {
-    for (let i = 0; i < 4; i++) {
-      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]], [a, b] = [c[i], c[(i + 1) % 4]], ps = [[a, r0, z0], [b, r0, z0], [b, r1, z1], [a, r1, z1]].map(([[x, y], r, z]) => [x * r * UNIT, y * r * UNIT, z * UNIT]), ts = [t0, t0, t1, t1];
-      for (const j of [0, 1, 2, 0, 2, 3]) { at.push(ps[j]); tint.push(red ? [ts[j], ts[j] * 0.45, ts[j] * 0.3] : ts[j]); }
-    }
-  };
-  ring([0, half - off, 0.25], [-1.5, half - off, 0.8]);
-  ring([-1.5, half - off, 0.8], [-1.5, 0, 1]);
-  ring([off, half + 0.5, 0.42], [off, half, 0.6], true);
-  ring([-0.8, half + 0.3 + off, 0.34], [off, half + 0.5 + off, 0.42], true);
-  ring([-4.2, half + 0.3 + off, 0], [-0.8, half + 0.3 + off, 0.34], true);
-  return geometry(at, tint);
+  const at = [], face = [], off = 0.03, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const ring = (kind, [z0, r0], [z1, r1]) => corners.forEach(([ax, ay], i) => {
+    const [bx, by] = corners[(i + 1) % 4], p = (x, y, r, z) => [x * r * UNIT, y * r * UNIT, z * UNIT], [a, b, c, d] = [p(ax, ay, r0, z0), p(bx, by, r0, z0), p(bx, by, r1, z1), p(ax, ay, r1, z1)];
+    for (const v of [a, b, c, a, c, d]) { at.push(v); face.push(kind); }
+  });
+  ring(FACE.wall, [0, half - off], [-1, half - off]);
+  ring(FACE.floor, [-1, half - off], [-1, 0]);
+  ring(FACE.lip, [off, half + 0.5], [off, half]);
+  ring(FACE.trunk, [-WARM, half + 0.5 - 0.25 * WARM + off], [off, half + 0.5 + off]);
+  ring(FACE.air, [off, half], [SHINES, 1.5 * half]);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(at.flat(), 3));
+  g.setAttribute('face', new Float32BufferAttribute(face, 1));
+  return g;
 }
+/** The light of a hot chute, by where on it a point is (`vAt`, in the units she is drawn in): a grate of dark bars over a fire, its walls redder and darker toward the mouth and ribbed, a lip whose inner edge catches it. */
+const HOT = `
+  float heat = vHot.x, face = vHot.y, in01 = clamp(-vAt.z, 0.0, 1.0), out1 = max(abs(vAt.x), abs(vAt.y));
+  vec3 lit;
+  if (face < 0.5) {
+    float bars = smoothstep(0.1, 0.2, abs(fract(vAt.x * 1.7 + 0.5) - 0.5)) * smoothstep(0.05, 0.12, abs(vAt.y));
+    lit = mix(vec3(0.5, 0.03, 0.005), vec3(2.5, 0.62, 0.07), heat) * heat * (0.18 + 0.82 * bars) * (1.0 - 0.45 * out1);
+  } else if (face < 1.5) {
+    float burns = heat * (0.1 + 0.9 * pow(in01, 1.2)), rib = smoothstep(0.03, 0.09, abs(fract(in01 * 4.0) - 0.5));
+    lit = mix(vec3(0.5, 0.035, 0.006), vec3(2.5, 0.68, 0.08), burns) * burns * (0.35 + 0.65 * rib);
+  } else if (face < 2.5) lit = vec3(1.5, 0.34, 0.05) * heat * exp(-9.0 * (out1 - ${(PORTS[0].wide).toFixed(2)}));
+  else if (face < 3.5) lit = vec3(0.09, 0.02, 0.005) * heat * clamp(1.0 + vAt.z / ${WARM.toFixed(2)}, 0.0, 1.0);
+  else lit = vec3(0.42, 0.11, 0.022) * heat * pow(clamp(1.0 - vAt.z / ${SHINES.toFixed(2)}, 0.0, 1.0), 2.0);
+  diffuseColor.rgb = lit;
+`;
 const TURNS = PORTS.map(({ way }) => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...way)));
-const _m = new Matrix4(), _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _a = new Vector3(), _b = new Vector3(), _way = new Vector3(), _c = new Color();
+const _m = new Matrix4(), _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _a = new Vector3(), _b = new Vector3(), _way = new Vector3();
 const ONE = new Vector3(1, 1, 1), hash = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 export function createBargeScrap(group, effects) {
-  const steel = new MeshStandardMaterial({ color: 0x9a968f, roughness: 0.65, metalness: 0.25, vertexColors: true }), glow = new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false });
+  const steel = new MeshStandardMaterial({ color: 0x9a968f, roughness: 0.65, metalness: 0.25, vertexColors: true }), glow = new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   // A plate is hot along its torn edges, which shine in shade too; its faces keep a little of their own colour there, or it is a black hole in her yard.
   steel.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float torn, heat;\nvarying vec2 vHeat;\nvoid main() {\n  vHeat = vec2(heat, torn);');
@@ -82,18 +100,25 @@ export function createBargeScrap(group, effects) {
       .replace('#include <emissivemap_fragment>', 'float burns = vHeat.x * smoothstep(1.0 - 0.7 * vHeat.x, 1.1, vHeat.y);\n  totalEmissiveRadiance += diffuseColor.rgb * 0.2 + burns * mix(vec3(0.5, 0.03, 0.005), vec3(1.7, 0.3, 0.03), burns);');
   };
   steel.customProgramCacheKey = () => 'barge scrap';
+  glow.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', `attribute float heat, deep, face;\nvarying vec2 vHot;\nvarying vec3 vAt;\nvoid main() {\n  vHot = vec2(heat, face);\n  vAt = position / ${UNIT.toFixed(4)};`);
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (face < 1.5) transformed.z *= deep;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vHot;\nvarying vec3 vAt;\nvoid main() {').replace('#include <color_fragment>', HOT);
+  };
+  glow.customProgramCacheKey = () => 'barge ports';
   const pool = (shape, material, most, name) => {
     const mesh = new InstancedMesh(shape, material, most);
     Object.assign(mesh, { name, frustumCulled: false, visible: false, count: 0 });
-    mesh.setColorAt(0, DULL);
-    if (material === steel) shape.setAttribute('heat', new InstancedBufferAttribute(new Float32Array(most), 1));
+    if (material === steel) mesh.setColorAt(0, STEELS[0]);
+    shape.setAttribute('heat', new InstancedBufferAttribute(new Float32Array(most), 1));
     group.add(mesh);
     return mesh;
   };
   const kinds = SHAPES.map((shape, i) => pool(shape(), steel, MOST, `barge scrap ${i}`)), throats = pool(hotChute(PORTS[0].wide), glow, PORTS.length, 'barge ports'), all = [...kinds, throats];
+  throats.geometry.setAttribute('deep', new InstancedBufferAttribute(new Float32Array(PORTS.length), 1));
   const heat = PORTS.map(() => 0);
   let then = 0, of = null, thrown = 0, puffed = 0;
-  const put = (mesh, color) => { mesh.setMatrixAt(mesh.count, _m); mesh.setColorAt(mesh.count++, color); };
+  const put = (mesh, hot) => { mesh.setMatrixAt(mesh.count, _m); mesh.geometry.attributes.heat.setX(mesh.count++, hot); };
   /** The pieces of a blast, `after` seconds on from where the sim left them, `left` of them burnt down. */
   function flies({ t: flown, pieces, serial }, after, left) {
     for (const p of pieces) {
@@ -102,8 +127,8 @@ export function createBargeScrap(group, effects) {
       const t = flown + after;
       _spin.set(Math.sin(p.salt * 7.1), Math.sin(p.salt * 3.7 + serial), Math.cos(p.salt * 5.3)).normalize();
       _m.compose(_a.copy(p.at).addScaledVector(p.vel, after), _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.setScalar(2 * p.r * left));
-      mesh.geometry.attributes.heat.setX(mesh.count, Math.max(0, 1 - t / COOLS));
-      put(mesh, STEELS[p.salt % STEELS.length]);
+      mesh.setColorAt(mesh.count, STEELS[p.salt % STEELS.length]);
+      put(mesh, Math.max(0, 1 - t / COOLS));
     }
   }
   /** Her ports: what glows, and what flies at a mouth as it throws. */
@@ -112,13 +137,14 @@ export function createBargeScrap(group, effects) {
     puffed += dt;
     const wisps = puffed >= SMOKES;
     if (wisps) puffed = 0;
-    PORTS.forEach(({ side, way }, p) => {
+    PORTS.forEach(({ side, way, deep }, p) => {
       const heats = flak.mode === 'glows' && flak.ports.includes(p) ? flak.t / FLAK.tell : 0, stands = side === 0 || blockStands(barge.ai, side);
       heat[p] = stands ? Math.max(heats, heat[p] - dt / DIES) : 0;
       if (heat[p] <= 0) return;
       _m.compose(portAt({ flight: { position, quaternion } }, p, _a), _q.copy(quaternion).multiply(TURNS[p]), ONE);
       if (wisps && heats > 0.25) effects.fume(_a, _way.set(...way).applyQuaternion(quaternion), 6, 2.6, 0.9);
-      put(throats, _c.copy(DULL).lerp(ORANGE, heat[p] ** 1.6).multiplyScalar(Math.min(1, heat[p] * 5)));
+      throats.geometry.attributes.deep.setX(throats.count, deep);
+      put(throats, heat[p]);
     });
     if (!blast || blast.t > FLY) return;
     const puffs = blast.serial !== thrown, u = blast.t / FLY;
@@ -144,8 +170,7 @@ export function createBargeScrap(group, effects) {
       if (barge && left > 0) for (const { blasts } of [barge.ai.scrap, barge.ai.flak]) for (const blast of blasts) flies(blast, after, left);
       if (barge && stands) ports(barge, dt, poseOf(barge), light);
       for (const mesh of all) if (mesh.visible = mesh.count > 0) {
-        mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
-        if (mesh !== throats) mesh.geometry.attributes.heat.needsUpdate = true;
+        mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.heat.needsUpdate = (mesh === throats ? mesh.geometry.attributes.deep : mesh.instanceColor).needsUpdate = true;
       }
     },
     dispose() {

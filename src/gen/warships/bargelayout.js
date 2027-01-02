@@ -51,15 +51,15 @@ export const HATCH = { wide: 7.4, sill: -3.2, head: 4.6, face: 38.2, back: 43.6,
 export const RACK = { x: 24, y: 12.6, first: 70.4, apart: 3.1, holds: 6, end: 73.4, house: [46, 52] };
 /** Her side chutes, that let fire drums go at one hard by her: under the outer edge of each cell block, and through the floor of her yard; each one's mouth, which way it opens, and the block it hangs on. */
 export const CHUTES = [{ at: [38.2, -11.6, 14], way: [1, 0, 0], side: 1 }, { at: [-38.2, -11.6, 14], way: [-1, 0, 0], side: -1 }, { at: [0, -14.6, -24], way: [0, -1, 0], side: 0 }];
-const port = (at, way, side) => ({ at, way, side, wide: 0.9 });
-/** Her ports, short square mouths of plate that throw scrap at whoever stays hard by her (sim/bargeflak.js): each one's mouth, the way it looks, half how wide it is, and the block it goes with (0: her stern, which stays). On her roof, on the ribs of her flanks, under her and in the walls of her yard. */
+const port = (at, way, side, deep) => ({ at, way, side, wide: 0.9, deep });
+/** Her ports, short square mouths of plate that throw scrap at whoever stays hard by her (sim/bargeflak.js): each one's mouth, the way it looks, half how wide it is, how deep its throat (her plate is no nearer its mouth), and the block it goes with (0: her stern, which stays). On her roof, on the ribs of her flanks, under her and in the walls of her yard. */
 export const PORTS = [
-  ...[[1, [-3, 11, 27, 41]], [-1, [-34, 8, 27, 41]]].flatMap(([s, along]) => along.map((z) => port([s * 31, 13, z], [0, 1, 0], s))), // clear of her drums
+  ...[[1, [-3, 11, 27, 41]], [-1, [-34, 8, 27, 41]]].flatMap(([s, along]) => along.map((z) => port([s * 31, 13, z], [0, 1, 0], s, z === 27 ? 1.6 : 2.8))), // clear of her drums
   ...SIDES.flatMap((s) => [
-    port([s * 26, 12.4, -53], [0, 1, 0], s), port([s * 30.4, 12, 58], [0, 1, 0], 0),
-    ...[-19.5, 25.5].map((z) => port([s * 38, 4, z], [s, 0, 0], s)),
-    ...[-33, -8, 32].map((z) => port([s * 26, -10.8, z], [0, -1, 0], s)), port([s * 22, -11.8, 57], [0, -1, 0], 0),
-    ...[-8, 2, 28].map((z) => port([s * 13.8, 7, z], [-s, 0, 0], s)), // in the walls of her yard, over its drums
+    port([s * 26, 12.4, -53], [0, 1, 0], s, 2.5), port([s * 30.4, 12, 58], [0, 1, 0], 0, 2.1),
+    ...[-19.5, 25.5].map((z) => port([s * 38, 4, z], [s, 0, 0], s, 1.4)),
+    ...[-33, -8, 32].map((z) => port([s * 26, -10.8, z], [0, -1, 0], s, z === 32 ? 1.1 : 1.4)), port([s * 22, -11.8, 57], [0, -1, 0], 0, 1.7),
+    ...[-8, 2, 28].map((z) => port([s * 13.8, 7, z], [-s, 0, 0], s, 3.1)), // in the walls of her yard, over its drums
   ]),
 ];
 

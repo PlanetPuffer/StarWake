@@ -168,10 +168,10 @@ function chute(k, long) {
   box(k, [4.8, 0.3, 4.8], [0, 1.6, 0], 'soot', { cut: 0 });
   box(k, [4.6, 3.2, 0.3], [0, -1.2, 3.1], 'primer', { cut: 0.1, rot: [0.18, 0, 0] });
 }
-/** One of her ports, its mouth toward -z at the origin, `half` its opening: a short square chute of rusted plate with a worn lip, its throat black. */
-function portChute(k, half) {
+/** One of her ports, its mouth toward -z at the origin, `half` its opening and `deep` its throat: a short square chute of rusted plate with a worn lip, its throat black. */
+function portChute(k, half, deep) {
   const at = (z, out, paint) => [z, (half + out) * Math.SQRT2, (half + out) * Math.SQRT2, paint]; // (four-sided, by its corners)
-  rolled(k, [0, 0, 0], TAU / 8, () => k.drum([0, 0], [[1.6, 0.01, 0.01, 'soot'], at(1.6, 0, 'soot'), at(0, 0, 'metal'), at(0, 0.5, 'mark'), at(0.8, 0.3, 'dark'), at(5, 0.3, 'dark')], { seg: 4, both: false }));
+  rolled(k, [0, 0, 0], TAU / 8, () => k.drum([0, 0], [[deep, 0.01, 0.01, 'soot'], at(deep, 0, 'soot'), at(0, 0, 'bar'), at(0, 0.5, 'bar'), at(0.8, 0.3, 'dark'), at(5, 0.3, 'dark')], { seg: 4, both: false }));
 }
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];
@@ -193,7 +193,7 @@ function* draw(k, rig) {
   rack(k);
   for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k, out ? 9 : 4)); // (turned to look out along its `way`)
   yield;
-  for (const { at: [x, y, z], way: [out, up], wide } of PORTS) k.turned(([a, b, c]) => (out ? [x - out * c, y + b, z + out * a] : [x + a, y - up * c, z + up * b]), () => portChute(k, wide)); // (turned to look out along its `way`)
+  for (const { at: [x, y, z], way: [out, up], wide, deep } of PORTS) k.turned(([a, b, c]) => (out ? [x - out * c, y + b, z + out * a] : [x + a, y - up * c, z + up * b]), () => portChute(k, wide, deep)); // (turned to look out along its `way`)
   yield;
   hatch(k, rig);
   yield;
@@ -226,7 +226,7 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 export const BARGE = freeze({
   id: 'barge', name: 'Prison barge', unit: UNIT, length: LENGTH, fittings: FITTINGS, scars: SCARS, cuts: CUTS, pieces: 9, sheds: BLOCKS, pieceOf, draw,
   look: {
-    paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
+    paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, bar: 0x5c3a2a, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
     fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 37.1 * UNIT, radius: 12.9 * UNIT, burn: 0.7 },
   },
 });

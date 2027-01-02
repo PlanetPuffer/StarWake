@@ -5309,6 +5309,7 @@ export const SCENARIOS = {
         look(yard, off, ahead, GLOWS), { shot: 'glow-off', say: 'About to throw, from 300 off' },
         look(yard, off, ahead, BURST), { shot: 'burst-off', say: 'The throw from there' },
         look(roof, roof, [30, 12, 20], GLOWS), { shot: 'glow-roof', say: 'Over her roof' },
+        look(yard, [7.4, 9.4, 33], [13.8, 7, 28], GLOWS), { shot: 'glow-near', say: 'One of them from 40 off' },
         QUALITY('low'), look(yard, yard, ahead, BURST), { shot: 'burst-low', say: 'The throw, on Low' },
       ];
     },
