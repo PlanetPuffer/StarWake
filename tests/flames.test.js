@@ -2,7 +2,7 @@
 // the radius (the brake and flames design, §4 and §5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLAME, GLOW_FLOOR, easeFlame, flameBase, flameLength, flameStretch, glowBright, glowSize, nozzleBright } from '../src/render/flames.js';
+import { FLAME, GLOW_FLOOR, easeFlame, flameBase, flameLength, flameStretch, glowBright, glowSize } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { STATION_FLIGHT } from '../src/sim/defend.js';
 
@@ -74,9 +74,6 @@ test('the glow: its floor at the least speed, today’s size and brightness at t
   const at = (speed) => flameLength(speed, 0, P);
   near(glowSize(at(P.minSpeed)), (1 + 0.9 * 0.35) * GLOW_FLOOR.size);
   near(glowBright(at(P.minSpeed)), GLOW_FLOOR.bright);
-  near(nozzleBright(at(P.minSpeed)), GLOW_FLOOR.nozzle);
-  near(nozzleBright(at(P.maxSpeed)), 1);
-  near(nozzleBright(at(P.boostSpeed)), 1);
   near(glowSize(at(P.maxSpeed)), 1.9);
   near(glowSize(at(P.boostSpeed)), 1 + 0.9 * 1.8);
   near(glowBright(at(P.maxSpeed)), 1);

@@ -18,8 +18,20 @@ function bubbles(k, t, dur, n, peak, out, low = 380, high = 1500) {
   }
 }
 /** A crackle: `n` splinters of noise within `dur`, thinning out. */
-export function crackle(k, t, dur, n, peak, out, f = 2600) {
+function crackle(k, t, dur, n, peak, out, f = 2600) {
   for (let i = 0; i < n; i++) k.burst(t + dur * (i / n) ** 1.4 + 0.004 * k.rnd(), 0.009 + 0.008 * k.rnd(), peak * (1 - 0.7 * i / n), 'bandpass', f * (0.7 + 0.9 * k.rnd()), f * 0.6, out, { q: 1.5 });
+}
+
+/** A clean zap, `dur` long: a note falling from `f` into a coil's hum, its edges rounded, and no noise (the sound design of weight, section 10). */
+export function zaps(k, t, f, dur, peak, out) {
+  k.tone('sine', f, f * 0.2, t, dur, peak, out, { a: 0.006, slide: 0.08 });
+  k.tone('triangle', f * 0.1, f * 0.095, t, dur, peak * 0.7, out, { a: 0.02 });
+}
+/** Thunder, `dur` long: a round blow, its roll with the top taken off, and a low chord's note sagging. */
+export function thunder(k, t, dur, peak, out) {
+  k.tone('thump', 92, 28, t, dur, peak, out);
+  k.burst(t, dur, peak * 0.4, 'lowpass', 900, 80, out, { a: 0.012 });
+  k.tone('triangle', 165, 60, t, dur, peak * 0.18, out, { a: 0.02 });
 }
 
 /** A length that grows with the level: `a` at level 1, `b` at level 5. */
@@ -139,9 +151,7 @@ export const WEAPON_SOUNDS = Object.freeze({
   emp: gun(over(1.03, 1.53), (k, t, out, x = 0) => {
     const blow = t + 0.26, long = mid(0.75, 1.2, x); // the pull, a beat of nothing, then the thunder
     k.tone('sine', 62, 150, t, 0.2, 0.2, out, { a: 0.18 });
-    k.tone('thump', 92, 28, blow, long, 0.5, out);
-    k.burst(blow, long, 0.2, 'lowpass', 900, 80, out, { a: 0.012 });
-    k.tone('triangle', 165, 60, blow, long, 0.09, out, { a: 0.02 });
+    thunder(k, blow, long, 0.5, out);
   }),
   /** The siege mortar: down a long pipe. */
   mortar: gun(0.84, (k, t, out, x = 0) => {
