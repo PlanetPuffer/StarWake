@@ -110,13 +110,13 @@ void main() {
         vec3 tint = mix(uSeaTint, uBodyTint, smoothstep(0.36, 0.62, much * 0.55 + 0.5 * high));
         vec3 hue = mix(tint / max(max(tint.r, tint.g), tint.b), vec3(0.6), 0.12); float fight = smoothstep(3800.0, 1700.0, t) * smoothstep(1000.0, 350.0, p.y) * smoothstep(0.03, 0.36, high); // behind a fight the pale light takes the gas's own deep colour, and none is as bright as a ship; the crowns, the sea and all far off keep theirs
         vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * mix(vec3(1.0), hue * 0.62, fight) * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease) * mix(1.0, 0.12 + 0.88 * smoothstep(0.55, 0.4, much), uDeep * (1.0 - high)); // uDeep: clouds' shadows on a wide open sea
-        light += mix(uBodyTint * vec3(2.6, 1.6, 0.9), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * 3.0 * (0.7 + 0.3 * crease);
+        light += mix(uBodyTint * vec3(2.6, 1.6, 0.9), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * (3.0 - 1.7 * fight) * (0.7 + 0.3 * crease);
         for (int k = 0; k < 2; k++) if (uBolts[k].w > 0.0) { vec3 f = p - uBolts[k].xyz; light += uBolts[k].w * (vec3(0.4, 0.5, 1.1) * 0.7 * exp(-dot(f, f) / 60000.0) + vec3(0.2, 0.25, 0.8) * 0.4 * exp(-length(f) / 260.0)) * (0.3 + 0.8 * crease); }
         vec3 v = p - uLamp, lit = vec3(0.0); float s = dot(v, uBeam), o = length(v - uBeam * s), r = 9.0 * uLampSize + max(s, 0.0) * 0.05;
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
         if (near > 0.0) light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
-        light /= 1.0 + 1.1 * fight * max(max(light.r, light.g), light.b);
+        light /= 1.0 + 1.6 * fight * max(max(light.r, light.g), light.b);
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
         c += light * took * sheen; glow += lit * took * sheen; far += (met > 0.0 ? met : t) * took; all += took; clear -= took;

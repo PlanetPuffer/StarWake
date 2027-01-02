@@ -182,12 +182,16 @@ const COUNTRY = (seed, off, up) => `${DOWN('lava', seedFor('belt', 4242))} sw.co
   const land = sw.sim.terrain, to = land.plan.country.views[0], g = land.surfaceAt(to.x, to.z), near = Math.hypot(to.x, to.z) || 1, x = to.x - to.x / near * ${off}, z = to.z - to.z / near * ${off}, y = Math.max(g, land.surfaceAt(x, z)) + ${up};
   ${FACE('{ x, y, z }', '{ x: to.x, y: g + 20, z: to.z }')}
 }`;
-/** Page code: the nebula of its layout (gen/places/nebula.js) at `seed`, five foes before you: from the start of its lane, or `off` from the side of its nearest pillar, which then fills the view. Time it with `--passes`: its gas is walked in the view's update, which a plain run leaves out. */
-const IN_GAS = (seed, off = 0) => `${SPACE('nebula', 1)} sw.nebula(${seed}); sw.advance(2); sw.sim.invincible = true; {
+/** Page code: the nebula of its layout (gen/places/nebula.js) at `seed`, five foes before you: from the start of its lane, or `off` from the side of its nearest pillar, which then fills the view; `fight`: seventeen foes, and all of them and you shooting. Time it with `--passes`: its gas is walked in the view's update, which a plain run leaves out. */
+const IN_GAS = (seed, off = 0, fight = false) => `${SPACE('nebula', 1)} sw.nebula(${seed}); sw.advance(2); sw.sim.invincible = true; {
   const { lane, pillars } = sw.sim.plan.place, V = sw.sim.player.flight.position.constructor, c = pillars.map((p) => p.spine[1]).sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2]))[0];
   const to = ${off} ? new V(c[0], c[1] + 120, c[2]) : new V(...lane.points[2]), at = ${off} ? new V(-c[0], 0, -c[2]).normalize().multiplyScalar(c[3] + ${off}).add(to) : new V(...lane.points[0]);
   ['reaver', 'mimic', 'dart', 'burner', 'gunboat'].forEach((kind, i) => sw.sim.spawnEnemy(kind, at.clone().lerp(to, 0.2 + 0.06 * i).add(new V(0, 12 * i - 20, 0)), undefined, 5));
   ${FACE('at', 'to')}
+  if (${fight}) {
+    const s = sw.sim; for (let i = 0; i < 12; i++) s.spawnEnemy(['skimmer', 'striker', 'leech', 'gunner', 'dart', 'strafer'][i % 6], at.clone().lerp(to, 0.12 + 0.03 * i).add(new V(70 * Math.sin(i * 2.4), 50 * Math.cos(i * 2.4), 0)), undefined, 8);
+    sw.input.fire = true; for (let i = 0; i < 180; i++) { s.player.flight.position.copy(at); s.player.flight.velocity.set(0, 0, 0); sw.advance(1 / 60); } sw.input.fire = false; ${FACE('at', 'to')}
+  }
 }`;
 /** Page code: by a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings */
 const AT_SITE = `{
@@ -1070,6 +1074,7 @@ export const SCENES = {
   // the lava planet's land by seed: a caldera with its falls, and the stairs of basalt with the most columns
   lavacaldera: COUNTRY(1, 900, 200),
   nebulacanyon: IN_GAS(30),
+  nebulacanyonfight: IN_GAS(30, 0, true),
   nebulaarch: IN_GAS(0),
   nebulapillar: IN_GAS(30, 340),
   lavabasalt: COUNTRY(2, 800, 120),
