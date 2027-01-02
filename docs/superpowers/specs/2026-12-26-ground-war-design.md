@@ -105,6 +105,7 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
   The mast's lamp goes dark, then lights in the new colour. A place taken gets no new guns: whoever's vehicles stand there hold it, so it can be taken back.
 - **The enemy is always the rival navy**, in open space too, where the code would send rogues (`raiderSide`): a battle sets whose raiders, guns and dropships the sector has.
 - **A squad is three vehicles**, two of them tanks. Each side's squads come **in waves**, some of them by dropship: section 3d has the rule. **At most 12 vehicles a side drive at once**, a heavy one counted as two.
+  *(Built, bigger-war: a squad drives as six, the three above twice over, a heavy one once; each three fifths as large (`WAR_SIZE`), an ordinary one with half the strength and counted half toward the 12 that may drive. What is said below of a squad's or a dropship's "three vehicles" is six. Smaller marks are missed more, so each army's shots at the ground are 1.15 as hard (`MISSED`, smallforce.js).)*
 - **They come** up, each squad its own way, at twice their speed (18) up to their own line, then at 9 as today: 33 seconds from one place to the next.
 - **Whom they shoot:** a tank the nearest vehicle or stand ahead of it; a siege gun stands, bunkers and walls; an enemy flak tank you, one time in four a squadmate (`markFor`); your own flak tanks the fliers. One hit by you turns its
   light gun on you. Only you and your wing can hurt their walker.
