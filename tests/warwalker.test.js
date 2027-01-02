@@ -250,11 +250,20 @@ test('the place that falls to you is not taken back by those still giving ground
 });
 
 test('a rack near it that you have hit does not answer you while it is at you', () => {
-  for (const seed of [8, 10]) {
-    const sim = warSim({ seed, sector: 8, walker: 'siege' }), g = sim.groundFight, w = sim.walker;
-    for (let t = 0; t < 101; t++) { runs(sim, 1); for (const v of g.armies[1].driven.list) if (v.kind === 'rack') v.ship.dmg.hull = v.ship.dmg.hullMax; }
-    const rack = g.armies[1].driven.list.find((v) => v.kind === 'rack' && v.ship.alive), at = rack.ship.flight.position;
-    const k = w.beat.places.map((q, n) => [Math.hypot(q.x - at.x, q.z - at.z), n]).sort((a, b) => a[0] - b[0])[0][1]; // stood by it
+  let met = 0;
+  for (let seed = 8; met < 2; seed++) { // (two battles in which one of theirs comes by where it walks, once it is down)
+    assert.ok(seed < 20, `${met} racks near it`);
+    const sim = warSim({ seed, sector: 8, walker: 'siege' }), g = sim.groundFight, w = sim.walker, racks = () => g.armies[1].driven.list.filter((v) => v.kind === 'rack' && v.ship.alive);
+    const nearest = ({ ship: { flight: { position: p } } }) => w.beat.places.map((q, n) => [Math.hypot(q.x - p.x, q.z - p.z), n]).sort((a, b) => a[0] - b[0])[0];
+    let rack = null;
+    for (let t = 0; t < 160 && !rack; t++) {
+      runs(sim, 1);
+      for (const v of racks()) v.ship.dmg.hull = v.ship.dmg.hullMax;
+      if (t >= 100) rack = racks().find((v) => nearest(v)[0] < WAR_WALKER.near * 0.85);
+    }
+    if (!rack) continue;
+    met++;
+    const at = rack.ship.flight.position, k = nearest(rack)[1]; // stood by it
     w.along = k * 30;
     w.gait.pos[0] = w.beat.places[k].x; w.gait.pos[2] = w.beat.places[k].z;
     runs(sim, 0.5);

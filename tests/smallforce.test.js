@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
-import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
+import { LANDS, SMALLER, THINNER, landedOf, landingOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
 import { LANDINGS } from '../src/gen/baseplan.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
@@ -19,6 +19,14 @@ test('a landing has the hull and does the harm a second of those it stands for, 
     assert.equal(kinds.length, few[0] === 'shield' ? 5 : LANDS);
     totals(now).forEach((n, i) => assert.ok(Math.abs(n - totals(few.map((k) => VEHICLES[k]))[i]) < 1e-9, `${few} ${i}: ${n}`));
     now.forEach((st, i) => assert.ok(!((st.every ?? 1) < (VEHICLES[kinds[i]].every ?? 1)) && !(st.damage > VEHICLES[kinds[i]].damage)));
+  }
+});
+
+test('what lands has less hull than its share, being missed the more, and all of its guns; a shield vehicle, which comes alone, is whole', () => {
+  for (const few of SQUADS) for (const kind of new Set(few)) {
+    const share = shareOf(few, kind), { hull, ...rest } = landedOf(VEHICLES[kind], share), { hull: whole, ...same } = sharedOf(VEHICLES[kind], share);
+    assert.equal(hull, kind === 'shield' ? VEHICLES.shield.hull : whole * THINNER);
+    assert.deepEqual(rest, same);
   }
 });
 

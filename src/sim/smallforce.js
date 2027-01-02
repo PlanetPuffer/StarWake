@@ -8,9 +8,18 @@ export const LANDS = 7, STALKERS = 2;
 /** One of several that stand for fewer fires this many times as seldom (of a burst, so many fewer in the same time), each shot the harder for it: fewer shells in the air at once. */
 export const SELDOM = 1.5;
 
+/**
+ * …and its hull this many times what its share of one of full size comes to: a smaller mark is missed the more, so that with the whole of it
+ * each lived longer than one of full size does (a tank 24.1 s for 22.6) and a siege's landings were on the ground past its length. Theirs as they
+ * land only: what you bought for your Garage has its own hull (garagefight.js), and a shield vehicle, which comes alone, all of it.
+ */
+export const THINNER = 0.75;
+
 const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0);
 /** Who lands for a squad of three, `few`: of two tanks and one other five and two, in rows of two; of a shield vehicle and who shelters by it that one, and four. */
 export const landingOf = (few) => (few[0] === 'shield' ? [few[0], few[1], few[1], few[1], few[1]] : [...few, few[0], few[0], few[0], few[2]]);
+/** `st` (one of VEHICLES) as it drives out of a dropship at Cairn, with `share` of its strength. */
+export const landedOf = (st, share) => (share === 1 ? st : { ...sharedOf(st, share), hull: st.hull * share * THINNER });
 /** What share of one of full size each `kind` of a landing has, that stands for `few`. */
 export const shareOf = (few, kind) => many(few, kind) / many(landingOf(few), kind);
 /** `st` (one of VEHICLES) at `share` of its strength: that much of the hull, and of the harm a second of each of its guns. */
