@@ -6,6 +6,7 @@ import { DROPSHIPS } from '../src/gen/shipkit/dropships.js';
 import { LARGER } from '../src/sim/groundwar.js';
 import { GUARD } from '../src/sim/warair.js';
 import { DROPS_MOST, LANDS } from '../src/sim/wardrops.js';
+import { SAID } from '../src/sim/warwords.js';
 import { hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -80,6 +81,7 @@ test('shot down with its load aboard it takes those with it, and they count for 
   for (const how of ['down', 'deck', 'empty']) {
     const sim = battle({ side: 'hegemony', seed: 2 }), { force } = sim.groundFight.reckoning, posts = sim.groundFight.places.filter((p) => p.side === sim.groundFight.theirs).length, k = first(sim, 1, how === 'empty' ? 'lift' : 'glide'), g = sim.groundFight, { ship } = k, was = g.reckoning.broken.army;
     assert.equal(force, 8 * 3 + 6 + posts * 3);
+    const aboard = ship.lander.cargo?.all.length;
     if (how === 'deck') {
       ship.lander.off.add('deck');
       assert.equal(g.spill(ship, 'player'), 3 / force); // its load's share of their force, which is what it pays
@@ -88,6 +90,11 @@ test('shot down with its load aboard it takes those with it, and they count for 
     } else sim.groundFight.fell(ship, null);
     if (how === 'down') assert.equal(g.reckoning.broken.army, was + 4);
     if (how === 'empty') assert.equal(g.reckoning.broken.army, was + 1);
+    if (how !== 'empty') {
+      assert.ok(aboard > 3, `${aboard} aboard`);
+      const told = fly(sim, 30).filter((e) => e.type === 'callout').map((e) => e.text);
+      assert.ok(told.includes(SAID.ferryShot(aboard)), `${aboard}: ${told}`);
+    }
   }
 });
 

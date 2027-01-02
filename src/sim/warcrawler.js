@@ -11,6 +11,7 @@ import { gunPoint, pivotPoint, reaches, turnPivot } from './pivots.js';
 import { hostile } from './sides.js';
 import { openCloud } from './smoke.js';
 import { createVehicles, leftOf } from './vehicles.js';
+import { WAITS } from './warwords.js';
 
 /**
  * What it is: `from` which sector, its `hull` and `speed`; it stands `back` behind the middle of its side's last place, `aside` (so far off the middle, the first that lies even), and drives in over the last `drives` of that.
@@ -180,7 +181,10 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   function hurts(c, dt) {
     const left = c.ship.dmg.hull / c.ship.dmg.hullMax;
     if (left <= 1 - CRAWLER.calls && (c.calls -= dt) <= 0) { c.calls = CRAWLER.again; call(c.a, c); }
-    if (c.ship.friendly && c.said < SAYS.length && left <= SAYS[c.said][0]) world.say(SAYS[c.said++][1]);
+    if (c.ship.friendly && c.said < SAYS.length && left <= SAYS[c.said][0]) { // (before whatever waits, and not once it is worse than that)
+      const n = ++c.said;
+      world.say(SAYS[n - 1][1], true, WAITS, () => c.ship.alive && c.said === n);
+    }
   }
 
   return {
@@ -206,7 +210,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
           c.down = true;
           c.a.skips = CRAWLER.squads;
           c.a.slow = CRAWLER.slower;
-          world.say(c.ship.friendly ? LOST.yours : LOST.theirs);
+          world.say(c.ship.friendly ? LOST.yours : LOST.theirs, true);
         }
       }
     },

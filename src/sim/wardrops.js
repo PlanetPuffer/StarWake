@@ -110,13 +110,14 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
       came(k.ship, a);
       return true;
     },
-    /** `ship` is shot down, or (`spill`) the deck its load stands on is shot off it: how many places went with it. */
+    /** `ship` is shot down, or (`spill`) the deck its load stands on is shot off it: how many places and how many vehicles went with it. */
     fell(ship, spill = false) {
       const k = landings.find((l) => l.ship === ship);
-      if (!k || k.out) return 0;
+      if (!k || k.out) return { places: 0, vehicles: 0 };
+      const vehicles = k.ship.lander.cargo.all.length;
       unload(k);
       if (spill) carriers.get(k.a).leave(k);
-      return SQUAD;
+      return { places: SQUAD, vehicles };
     },
     /** The battle is over: whoever still has its load aboard turns back. */
     ends() {

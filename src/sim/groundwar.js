@@ -304,6 +304,9 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   /** Whether `ship` is your command crawler or a part of it. */
   const ofCrawler = (ship) => crawlers !== null && (ship.mount?.host ?? ship) === crawlers.list[0].ship;
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
+  let shot = null;
+  /** Dropship `ship` is gone with what it carried (`drops.fell`): its side's line, each once a battle, before what waits. */
+  const tells = (ship, { vehicles }) => { if (vehicles) words.say(sideOf(ship.id) === theirs ? (shot ??= SAID.ferryShot(vehicles)) : SAID.ferryLost, true); };
   const worths = new Map(); // by id, what breaking one of theirs is worth
   const known = (e, side, kind = null, worth = worthOf(kind)) => { sides.set(e.id, side); if (kind && side === theirs) { worths.set(e.id, worth); e.byShare = true; } return e; };
   let paid = 0;
@@ -437,15 +440,15 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     /** The deck of dropship `ship` is shot off it by `by`, and its load with it: the share of their force to pay for. */
     spill(ship, by) {
       const lost = drops.fell(ship, true);
-      if (sideOf(ship.id) === theirs) reckoning.fell(lost, by, sim.time);
-      if (lost) words.say(sideOf(ship.id) === theirs ? SAID.ferryShot : SAID.ferryLost);
+      if (sideOf(ship.id) === theirs) reckoning.fell(lost.places, by, sim.time);
+      tells(ship, lost);
       return earned();
     },
     fell(ship, by) {
       air.fell(ship, by);
       if (ship.grounded && sides.has(ship.id)) reckoning.stirs(sim.time);
       const aboard = drops.fell(ship);
-      if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
+      tells(ship, aboard);
       const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)
       if (p?.side === theirs) {
         p.opened ||= yours === 'player' || yours === 'wing';
@@ -454,7 +457,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
           if (asked.next && postAt(asked.next) === p) { words.say(SAID.open); gives(asked.next); }
         }
       }
-      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);
+      if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard.places, yours, sim.time);
     },
     step(dt) {
       words.step();
