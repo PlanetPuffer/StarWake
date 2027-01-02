@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { placesIn } from '../src/gen/shipkit/dropships.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { LARGER, WAR_SIZE } from '../src/sim/groundwar.js';
-import { SMALLER, sharedOf, warShareOf, warSquadOf } from '../src/sim/smallforce.js';
+import { MISSED, SMALLER, sharedOf, warShareOf, warSquadOf } from '../src/sim/smallforce.js';
 import { PLACES_OF, squadOf } from '../src/sim/vehicles.js';
 import { ARMS, YOUR_ARMS } from '../src/sim/warexchange.js';
 import { SQUAD } from '../src/sim/warforces.js';
@@ -23,6 +23,11 @@ test('a squad is twice as many, a heavy one still one, with the places and the h
   near((2 * half.damage) / half.every, tank.damage / tank.every, 'its gun');
   const rate = ({ damage, shots, gap }) => (damage * shots) / gap[0];
   near(2 * rate(half.light.rakes), rate(tank.light.rakes), 'what rakes the ground');
+  const harder = sharedOf(tank, warShareOf('tank'), MISSED), flak = ARMS.flaktank;
+  near(harder.damage, half.damage * MISSED, 'its gun in a battle');
+  near(harder.light.rakes.damage, half.light.rakes.damage * MISSED, '…and what rakes the ground');
+  for (const k of ['damage', 'every']) near(harder.light[k], half.light[k], `its light gun at whoever flies: ${k}`);
+  near(sharedOf(flak, 0.5, MISSED).damage, sharedOf(flak, 0.5).damage, 'flak');
   assert.ok(half.every > tank.every && half.light.rakes.gap[0] > tank.light.rakes.gap[0]);
 });
 

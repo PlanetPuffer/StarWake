@@ -8,7 +8,7 @@ import { hostile } from './sides.js';
 import { SPOTTED_FOR, gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { onField } from '../gen/shipkit/vehicles.js';
-import { SMALLER, sharedOf, warShareOf, warSquadOf } from './smallforce.js';
+import { MISSED, SMALLER, sharedOf, warShareOf, warSquadOf } from './smallforce.js';
 import { PLACES_OF, createVehicles, roomOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { createWarDrops } from './wardrops.js';
@@ -107,7 +107,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   // ---------- the two armies ----------
 
   for (const a of armies) {
-    const weapons = a.prey ? YOUR_ARMS : ARMS, sharing = (n, kind) => ({ st: sharedOf(weapons[kind], warShareOf(kind)), counts: warShareOf(kind) * (PLACES_OF[kind] ?? 1) });
+    const weapons = a.prey ? YOUR_ARMS : ARMS, sharing = (n, kind) => ({ st: sharedOf(weapons[kind], warShareOf(kind), MISSED), counts: warShareOf(kind) * (PLACES_OF[kind] ?? 1) });
     a.driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (hull, ...of) => world.vehicle(a.side, hull * TOUGH[stage], ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,

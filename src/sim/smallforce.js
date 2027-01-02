@@ -15,12 +15,15 @@ const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0
 export const landingOf = (few) => (few[0] === 'shield' ? [few[0], few[1], few[1], few[1], few[1]] : [...few, few[0], few[0], few[0], few[2]]);
 /** What share of one of full size each `kind` of a landing has, that stands for `few`. */
 export const shareOf = (few, kind) => many(few, kind) / many(landingOf(few), kind);
-/** `st` (one of VEHICLES) at `share` of its strength: that much of the hull, and of the harm a second of each of its guns. */
-export function sharedOf(st, share) {
+/** In a battle, whose armies fire at each other, such a one's shot at the ground is so much harder besides: as a smaller mark is missed the more, a squad would do that much less to another than one of three did. */
+export const MISSED = 1.15;
+/** `st` (one of VEHICLES) at `share` of its strength: that much of the hull, and of the harm a second of each of its guns, `harder` by so much at the ground (a flak tank's is for the sky, and a light gun as it goes at whoever flies). */
+export function sharedOf(st, share, harder = 1) {
   if (share === 1) return st;
-  const light = (g) => ({ ...gun(g), ...(g.rakes && { rakes: { ...g.rakes, damage: g.rakes.damage * share * SELDOM, gap: g.rakes.gap.map((s) => s * SELDOM) } }) }); // (a battle's rakes the ground too)
+  const light = (g) => ({ ...gun(g), ...(g.rakes && { rakes: { ...g.rakes, damage: g.rakes.damage * share * SELDOM * harder, gap: g.rakes.gap.map((s) => s * SELDOM) } }) }); // (a battle's rakes the ground too)
   const gun = (g) => (g.every || g.burst ? { ...g, damage: g.damage * share * SELDOM, ...(g.every ? { every: g.every * SELDOM } : { burst: g.burst / SELDOM, apart: g.apart * SELDOM }) } : { ...g, damage: g.damage * share });
-  return { ...gun(st), hull: st.hull * share, ...(st.light && { light: light(st.light) }) };
+  const own = gun(st);
+  return { ...own, damage: own.damage * (st.burst ? 1 : harder), hull: st.hull * share, ...(st.light && { light: light(st.light) }) };
 }
 
 /** Who drives in a battle for a squad of `few` (vehicles.js squadOf): two for each, a heavy one as it is; its tanks before whoever keeps behind them, as that is how they leave their dropship. */
