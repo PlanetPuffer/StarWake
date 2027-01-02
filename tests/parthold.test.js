@@ -234,7 +234,7 @@ test('a part tougher than its plan keeps a hold of its new hull, and of what was
 test('a part the fleets fight over hardens under your fire alone: a wingman\'s hit passes whole and heats nothing, on a part you have hardened as on a cool one', () => {
   const sim = raidSector(3, 8);
   watch(sim, 20, () => sim.capitals[0]?.arrival <= 0);
-  const [cap] = sim.capitals, part = cap.parts.find((p) => p.role === 'engine'), { dmg } = part, s = dmg.staying, shot = dmg.hullMax * 0.3;
+  const [cap] = sim.capitals, part = cap.parts.find((p) => p.role === 'engine'), { dmg } = part, s = dmg.staying, shot = dmg.hullMax * 0.6; // (over what it lets through at once)
   const hit = (owner) => {
     const up = part.mount.up, was = dmg.hull;
     sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.clone().multiplyScalar(-400), damage: shot, owner, life: 1, radius: 0.6 });
