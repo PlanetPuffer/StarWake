@@ -132,9 +132,9 @@ export function builder() {
   return self;
 }
 
-/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own; `stain` (GLSL on `c`) its wear, `lamps` the light its lamps throw, `vec3 lampOn(vec3 at, vec3 face)`. */
+/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own; `stain` (GLSL on `c`) its wear, `lamps` the light its lamps throw, `vec3 lampOn(vec3 at, vec3 face)`; `kinds` (GLSL on `lit`) what parts of a `glow` below 0 are: windows, glass, mirrors. */
 const RUST = 'c = mix(c, c * vec3(0.5, 0.36, 0.3) + vec3(0.07, 0.025, 0.01), smoothstep(0.5, 0.68, streak * 0.6 + wear * 0.5) * 0.75);', NO_LAMPS = 'vec3 lampOn(vec3 at, vec3 f) { return vec3(0.0); }';
-export const builtPaint = (air, uniforms, dust, { stain = RUST, lamps = NO_LAMPS, shadow = SHADOW } = {}) => new THREE.ShaderMaterial({
+export const builtPaint = (air, uniforms, dust, { stain = RUST, lamps = NO_LAMPS, shadow = SHADOW, kinds = '' } = {}) => new THREE.ShaderMaterial({
   uniforms: { uNoise, ...uniforms },
   vertexShader: 'attribute vec4 aPaint; varying vec4 vPaint; varying vec3 vAt, vFace; void main() { vPaint = aPaint; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',
   fragmentShader: /* glsl */ `
@@ -155,6 +155,7 @@ void main() {
   float sun = max(dot(f, uSunWay), 0.0);
   if (sun > 0.0) sun *= sunAt(vAt + f * 0.8);
   vec3 lit = held(hazed(lightOn(c, sun, f) + c * lampOn(vAt, f), vAt));
+  ${kinds}
   gl_FragColor = vec4(vPaint.a > 0.0 ? vPaint.rgb * vPaint.a : lit, 1.0);
   ${OUT}
 }`,
