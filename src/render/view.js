@@ -62,6 +62,7 @@ import { createSurfaceWorld, sunDirection } from './surface.js';
 import { createGasWorld } from './gasgiant/world.js';
 import { buildShoreWorld } from './shore/world.js';
 import { buildLavaWorld } from './places/lava.js';
+import { buildNebulaPlace } from './places/nebula.js';
 import { GAS, SHORE } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -104,12 +105,12 @@ const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no ju
 function* buildSpaceWorld(sim, root, scene, gfx) {
   const { litter } = sim.plan, sunWay = new THREE.Vector3(...sim.plan.star.pos).normalize(); // the rogues' space has a sky and a paint of its own
   if (litter) yield* makeNoise();
-  const backdrop = litter ? createRogueSky(sunWay, sim.skyGate) : createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate);
+  const place = sim.plan.place ? yield* buildNebulaPlace(sim, root, gfx) : null, backdrop = place ?? (litter ? createRogueSky(sunWay, sim.skyGate) : createBackdrop(sim.plan.nebula, sim.seed, sim.skyGate));
   root.add(backdrop.object);
   yield;
-  const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };
+  const { color, density } = place?.fog ?? sim.plan.fog ?? { color: 0, density: 0 };
   scene.fog = new THREE.FogExp2(color, density); // one in every sector, of no density where it is clear: with and without are different programs, all compiled again between the two
-  const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors, sim.plan.star.pos), gas = sim.plan.fog && createGasSky(sim.seed);
+  const clouds = createClouds(place ? [] : sim.plan.clouds, sim.plan.nebula.colors, sim.plan.star.pos), gas = sim.plan.fog && createGasSky(sim.seed);
   root.add(clouds.object);
   yield;
   const planets = [], rings = [];
@@ -157,7 +158,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
-  const far = [clouds, star, ...planets, ...rings];
+  const far = [clouds, star, ...planets, ...rings, ...(place?.far ?? [])];
   return {
     /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. In the `tunnel` of the jump the dust, which stands still, is not. */
     hide(hidden, emptied, tunnel) {
@@ -182,6 +183,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       satellites.update(time, camera);
       wrecks.update(camera);
       adrift?.update(camera, gfx.quality);
+      place?.update(camera, gfx.quality);
       clouds.update(time);
       dust.update(camera);
     },
@@ -193,6 +195,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       satellites.dispose();
       wrecks.dispose();
       adrift?.dispose();
+      place?.dispose();
       clouds.dispose();
       dust.dispose();
     },

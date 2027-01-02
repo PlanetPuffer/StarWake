@@ -2061,7 +2061,7 @@ function debugRebuild(seed) {
   return true;
 }
 
-/** Debug: a nebula laid out by its seed (gen/places/nebula.js), its solids in and its picture still today's; `changes` to the run, as for debugRogueSpace. */
+/** Debug: a nebula laid out by its seed (gen/places/nebula.js), its solids in, and drawn (render/places/nebula.js); `changes` to the run, as for debugRogueSpace. */
 function debugNebula(seed = randomSeed(), changes = {}) {
   run = restartSector(run, { sectorSeed: seedFor('nebula', seed), battle: null, arena: ARENA_RADIUS, capital: null, twist: null, mix: SOLO, place: true, ...changes });
   buildSector();

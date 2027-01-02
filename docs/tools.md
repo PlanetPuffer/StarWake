@@ -33,6 +33,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/landfit.mjs [--to 300] [--kinds today,rivers,...] [--convoys]`: whether missions fit that land, region by region: its sites, its targets, and
   the convoys that find a road, of the landings that draw one; about a minute; `--convoys`: only the seeds that draw one.
 - `SEEDS=1,2,3,4,5,9 HIGH=330 npm run shot -- lava-country --gpu --sheet`: the same landings in the game, from an arriving ship's seat.
+- `SEEDS=0,30,60 npm run shot -- nebula-place --gpu --sheet`: the nebula of its layout, one of each stand from the start of its lane (`CLOSE=1`: under the arch, at the lighthouse, by a pillar, with ships before the gas).
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
   `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its
