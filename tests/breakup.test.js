@@ -1,4 +1,5 @@
 // How a destroyed ship breaks up (src/sim/wreck.js and the wreck hulks in src/sim/world.js): the cut it breaks along,
+import { FALLS } from '../src/sim/breakup.js';
 // and a big wreck's hulks, real cover that drifts, slows, fades and goes, within a bound; all of it the same every run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -132,6 +133,21 @@ test("a wreck's cut draws nothing from the fight's own stream", () => {
   killAll(sim);
   assert.equal(sim.wreckHulks.length, 2);
   assert.equal(draws, 0, "breaking a wreck shifts the fight's draws");
+});
+
+test('of the blasts of a boss as she goes, those she splits in are marked, as her death is heard for them, and no other', () => {
+  const sim = arena(), marked = [], others = [];
+  oneAhead(sim, 'dreadnought', 600);
+  killAll(sim);
+  for (let i = 0; i < 60 * 8; i++) {
+    for (const ev of sim.drainEvents()) {
+      if (ev.type !== 'explode') continue;
+      (ev.splits ? marked : others).push(i / 60);
+    }
+    sim.step(1 / 60, controls(sim));
+  }
+  assert.ok(marked.length > 0 && marked.every((t) => Math.abs(t - FALLS) < 0.1), `splits at ${FALLS}, marked at ${marked}`);
+  assert.ok(others.some((t) => t < FALLS - 0.1), 'the blasts before it are heard');
 });
 
 test('hulks drift with their ship, slow down, then shrink away and leave the grid', () => {

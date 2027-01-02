@@ -11,6 +11,7 @@ import { RATE, filter, loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
 import { FINDS, ORDER, USERS, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
+import { SPLIT } from '../src/audio/baked/recipes.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
 import { createSim } from '../src/sim/world.js';
@@ -376,6 +377,18 @@ test("what tells a great gun's time, and what of the Gate lasts as long as its a
 });
 test('a hit on living flesh, a weak or a sealed one, and an arc of a breach and an empty frame stay plain', () => {
   for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
+});
+
+test("a great ship's death is heard from as far into it as makes it split as she does", () => {
+  const { Ctx } = fakeContext(), ctx = new Ctx(), starts = [], source = ctx.createBufferSource.bind(ctx);
+  ctx.createBufferSource = () => Object.assign(source(), { start(at, skip = 0) { starts.push([at, skip]); } });
+  const voices = createVoices(ctx, { tail: () => null }, { want() {}, ready: () => ({ takes: [{ duration: 9 }], tail: { duration: 1 }, rapid: false }) }, () => 0.5);
+  for (const split of [2.5, 5, 6]) {
+    const voice = voices.of('shipDies.steel', Infinity), rate = voices.rate(voice, split);
+    voices.play(voice, 1, rate, split, ctx.destination, 'blasts', 1);
+    const [at, skip] = starts.at(-1);
+    assert.ok(Math.abs(at + (SPLIT - skip) / rate - (1 + split)) < 1e-6, `${split}: from ${skip} at ${at}`);
+  }
 });
 
 test('what is many shots or a long burst is as many takes, and as long, as the plain one', () => {
