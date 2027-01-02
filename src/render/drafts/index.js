@@ -1,0 +1,43 @@
+// Rough pictures of two richer places (by a star, in a nebula), for the owner to choose by. Off in play: only
+// `npm run shot -- richer` asks for one, through `starwake.draft(name)`; it covers the sector on screen with the draft.
+import * as THREE from 'three';
+import { makeNoise } from '../roguenoise.js';
+import { createHarvest } from './harvest.js';
+import { createPillars } from './pillars.js';
+
+const PLACES = { harvest: createHarvest, pillars: createPillars };
+
+/** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
+export function showDraft(gfx, name, ship) {
+  for (const _ of makeNoise());
+  const { scene, camera, renderer } = gfx, place = PLACES[name](), root = scene.children.find((o) => o.isGroup), yours = [];
+  const at = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (!yours.length && !o.isMesh && !o.isLight && o !== root && o.getWorldPosition(at).distanceTo(ship) < 3) { let meshes = 0; o.traverse((m) => { if (m.isMesh && m.visible) meshes++; }); if (meshes) yours.push(o); } });
+  if (yours[0]) scene.attach(yours[0]);
+  for (const o of [...scene.children.filter((o) => o !== camera && o !== root && o !== yours[0]), ...root.children]) {
+    if (o.isLight) { if (o.isDirectionalLight) o.position.copy(place.sun).multiplyScalar(900).add(o.target.position); continue; }
+    o.visible = false;
+  }
+  scene.fog = null;
+  scene.add(place.object);
+  place.bake(renderer);
+  return {
+    look(from, to, time, seat = true) {
+      camera.position.fromArray(from);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(...to);
+      camera.fov = 70;
+      camera.near = 1;
+      camera.far = 60000;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      for (const o of yours) { o.visible = seat; o.position.set(0, -3.4, -15).applyQuaternion(camera.quaternion).add(camera.position); o.quaternion.copy(camera.quaternion); }
+      place.update(time, camera, renderer);
+      let calls = 0, triangles = 0;
+      place.object.traverse((o) => { if (o.isMesh) { calls++; triangles += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.isInstancedMesh ? o.count : 1); } });
+      gfx.render();
+      return `ok ${calls} draws, ${Math.round(triangles)} triangles, ship of ${yours.length}`;
+    },
+  };
+}
