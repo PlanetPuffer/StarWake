@@ -222,9 +222,6 @@ export function createTerrain(plan, pads = [], field = null) {
       h += 150 * smooth(0.3, 0.36, mesa) + 25 * smooth(0.5, 0.55, mesa); // a plateau with a step on top
       return h;
     },
-    lava(x, z) {
-      return 22 + 55 * f(n1, x, z, 650, 5) + 25 * (1 - Math.abs(f(n2, x, z, 300, 3))) - 12;
-    },
     ocean(x, z) {
       const island = f(n1, x, z, 800, 5);
       return -60 + 230 * island + 40 * smooth(0.25, 0.5, island) * f(n2, x, z, 150, 3);

@@ -2448,7 +2448,7 @@ export function createSim({
   if (holdsMini) placeDiver();
   if (terrain && !bare && !attack && !front) placeHazards();
   if (holdsMini) placeWalker();
-  if (terrain && !bare && !attack && !gasWorks && !shore) placeProps();
+  if (terrain && !bare && !attack && !gasWorks && !shore && !terrain.plan.country) placeProps(); // (a lava country is drawn with nothing strewn on it)
   if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = onBase ? placeBaseFight() : placeBaseSpace();

@@ -205,7 +205,7 @@ test('a flier steers round a big prop in its path', () => {
 
 // A mimic lurks 250–400 ahead of the player, within 40° of their heading, so each case points the player at a tall prop.
 test('no enemy spawns inside a big prop', () => {
-  for (const biome of ['rocky', 'ice', 'lava']) {
+  for (const biome of ['rocky', 'ice']) {
     const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
@@ -242,4 +242,9 @@ test('the ground spots and the start are clear of props', () => {
       assert.ok(sim.clearings.some((c) => Math.hypot(e.flight.position.x - c.x, e.flight.position.z - c.z) + 16 <= c.r), `${biome}: a target with no clearing`);
     }
   }
+});
+
+// Nothing is strewn on a lava country's picture (render/places/lava.js), so a rock the sim held there could not be seen.
+test('a lava country holds no strewn rocks for a ship to fly into', () => {
+  for (const sim of [surface('lava'), surface('lava', 1)]) assert.equal(sim.props.length, 0);
 });
