@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHTS, createFightTurns } from '../src/audio/turns.js';
+import { CALM, FIGHTS, PLACES, createFightTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
@@ -173,12 +173,17 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   let line = true;
   const { audio, asked, to, calm, band } = await flown(t, { fights: true, answer: (file) => (line ? Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf(file) }) : new Promise(() => {})) });
   await to(20);
-  assert.equal(new Set(asked).size, 8, 'two calm pieces, the three fights and the three places');
+  assert.equal(new Set(asked).size, 7, 'two calm pieces, the three fights and the two places a run may come to at any moment');
   line = false; // from here on nothing more comes
   audio.setMusic(8, 'belt');
   await to(40);
   assert.equal(audio.music(), CALM.find(({ file }) => file === asked.filter((sent) => CALM.some((piece) => piece.file === sent))[1]).name);
   for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1 && band(at) === 0, `a hole, or the band, at ${at}`);
+});
+
+test('the run won is fetched in the story\'s last sector, and let go of in the next', async () => {
+  const packs = createPacks(there), fetched = async (...sector) => { packs.turn(...sector); for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise(setImmediate); } return packs.of(PLACES.won) !== null; };
+  assert.deepEqual([await fetched(CALM[0], CALM[1]), await fetched(CALM[1], CALM[2], true), await fetched(CALM[2], CALM[3])], [false, true, false]);
 });
 
 test('a piece still on its way keeps the next one\'s from being asked for', async (t) => {

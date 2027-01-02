@@ -6,7 +6,7 @@
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
 // context then, on that click or key; turning it off closes it. It is awake while the game is played, and in a menu from a
-// sound of the menu's own until LINGER seconds after it, or till a lost run's music has ended, and while the game is paused,
+// sound of the menu's own until LINGER seconds after it, or till the music of a run that is over has sunk, and while the game is paused,
 // if it has music; never on a hidden tab.
 // Asleep, the context is suspended, after a short fade, and the music's timer stopped: nothing runs. While the settings page is open the game's
 // sound is asleep wherever it was opened, to go on from there when it shuts, and the page's examples are played on a
@@ -199,15 +199,15 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       endExample();
       goOn();
     },
-    /** This sector's music, from its seed and environment, kept for a sound built later in the sector. */
-    setMusic(seed, environment) {
+    /** This sector's music, from its seed and environment, and whether the run can be won in it, kept for a sound built later in the sector. */
+    setMusic(seed, environment, winnable = false) {
       if (seed === music?.seed && environment === music.environment) return;
       draw ??= createTurns(CALM, createRng(seed).fork('music'));
       fights ??= createFightTurns(packs, createRng(seed).fork('music:fights'));
       fights.end();
       music = { seed, environment, piece: coming ?? draw(), fights };
       coming = draw();
-      packs.turn(music.piece, coming);
+      packs.turn(music.piece, coming, winnable);
       if (sound) fetchPack();
       sound?.setMusic(music);
       example?.setMusic(music);

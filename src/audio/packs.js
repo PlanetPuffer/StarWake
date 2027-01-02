@@ -3,7 +3,7 @@
 import { readPack } from './pack.js';
 import { PLACES } from './turns.js';
 
-const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAST = PLACES.won.file; // a run may be over at any moment; the run won can wait
+const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAST = PLACES.won.file; // a run may be over at any moment, but won only in the story's last sector
 
 const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.baseURI));
 
@@ -13,7 +13,7 @@ const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.ba
  */
 export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null) {
   const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
-  let here = null, next = null; // the files of this sector's piece and of the next one's
+  let here = null, next = null, last = null; // the files of this sector's piece, of the next one's, and of the run won's where this sector is the story's last
   let fights = []; // the files of the ordinary fights' styles, as they are wanted
   const missing = new Set(); // files that are not there
   let came = false; // whether any pack has
@@ -36,8 +36,8 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
   }
   /** Has this sector's pack fetched, once it is here the places', the fights' and the next sector's, one after the other. */
   function fetch() {
-    for (const file of [here, ...ALWAYS, ...fights, next, LAST]) {
-      want(file);
+    for (const file of [here, ...ALWAYS, ...fights, last, next]) {
+      if (file) want(file);
       if (kept.get(file)?.coming) return;
     }
   }
@@ -49,10 +49,10 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     coming: ({ file }) => kept.get(file)?.coming ?? false,
     /** `piece` could not be unpacked. */
     drop({ file }) { kept.set(file, { coming: false, pack: null }); },
-    /** A new sector, whose piece is `piece`, and the next one's `coming`: only those, the fights' and the places' are kept, and what was broken may be asked for once more. */
-    turn({ file }, coming) {
-      [here, next] = [file, coming.file];
-      const wanted = [here, next, LAST, ...ALWAYS, ...fights];
+    /** A new sector, whose piece is `piece`, the next one's `coming`, and whether the run can be won in it: only those, the fights' and the places' are kept, and what was broken may be asked for once more. */
+    turn({ file }, coming, winnable = false) {
+      [here, next, last] = [file, coming.file, winnable ? LAST : null];
+      const wanted = [here, next, last, ...ALWAYS, ...fights];
       for (const [name, { coming: due, pack }] of kept) if (!(due || pack) || !wanted.includes(name)) kept.delete(name);
     },
     /** The ordinary fights' pieces, the first one's first. */

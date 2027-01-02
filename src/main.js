@@ -51,7 +51,7 @@ import { buyOwn, fixCapital, foesOf, homeAfter, improveCapital, shipIn } from '.
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, crossLeg, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, lastOfStory, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -243,6 +243,8 @@ function placeNow() {
   return mode === 'summary' || (mode === 'playing' && !sim.player.alive) ? 'over' : null;
 }
 
+const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
+
 const liveRun = () => run !== null && !run.over;
 
 const saveClient = createSaveClient(globalThis, (u, o) => fetch(u, o), (u, body) => navigator.sendBeacon(u, new Blob([body], { type: 'text/plain' })));
@@ -330,7 +332,7 @@ function show(next, made = null, place = null, keep = false) {
   else last?.dispose();
   if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
-  if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
+  if (mode !== 'takeoff' && !visit) setMusic(sim);
 }
 
 let spare = null; // in an attack on your base fought in two places, a view of the one you are not in, for the GPU to keep what that is drawn with
@@ -508,7 +510,7 @@ function announceSector() {
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
   audio.expect(sectorSounds(next)); // the jump covers their making
-  if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
+  if (!known && !r.both) setMusic(next); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
@@ -1531,7 +1533,7 @@ function enterSpace() {
 function startRun() {
   if (takeoff.making !== 'sector') scrapAhead();
   const { next, first, steps } = takeoff;
-  audio.setMusic(first.seed, first.plan.environment);
+  setMusic(first);
   view.setWarp();
   jumpTo(next, 'through', steps ?? makeSector(next, first));
 }
