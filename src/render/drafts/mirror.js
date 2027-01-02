@@ -29,7 +29,7 @@ float cloud(vec3 p, bool fine) {
   if (d < -2.0) return d; float puff = abs(2.0 * n3(p * 0.62) - 1.0) * 1.15 + abs(2.0 * n3(p * 1.37 + 7.0) - 1.0) * 0.62; if (fine) puff += abs(2.0 * n3(p * 3.1 + 3.0) - 1.0) * 0.3 + abs(2.0 * n3(p * 6.7) - 1.0) * 0.15 + 0.2 * fbm(p * 2.6); else puff += 0.32; return min(d + puff - 1.25, d + 0.3);
 }
 void main() {
-  vec3 d = normalize(vDir); float s = max(dot(d, uSunWay), 0.0), up = max(d.y, 0.0), to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz));
+  vec3 d = normalize(vDir); float s = dot(d, uSunWay), up = max(d.y, 0.0), to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz));
   // the last light on one side; on the other the world's own shadow rising, rose above it, then violet
   vec3 low = mix(vec3(0.27, 0.17, 0.34), vec3(0.7, 0.33, 0.14), smoothstep(0.42, 1.0, to)), belt = mix(vec3(0.46, 0.2, 0.31), vec3(0.58, 0.27, 0.22), smoothstep(0.4, 1.0, to)), mid = mix(vec3(0.15, 0.085, 0.3), vec3(0.22, 0.11, 0.27), to), high = vec3(0.02, 0.018, 0.115);
   vec3 c = mix(mix(mix(low, belt, smoothstep(0.0, 0.11, up)), mid, smoothstep(0.1, 0.36, up)), high, smoothstep(0.3, 0.9, up));
@@ -41,7 +41,7 @@ void main() {
   // the moon: seas and bright rays, a soft ring of light about it
   if (disc > 0.0) { vec3 b = vec3(q, sqrt(max(1.0 - r * r, 0.0))); float sea = smoothstep(0.46, 0.56, fbm(b * 1.5 + 2.3) * 0.75 + 0.25 * fbm(b * 5.0)), pit = 0.0; for (int j = 0; j < 14; j++) { float a = float(j) * 2.399, l = 0.2 + 0.74 * fract(float(j) * 0.618), z = 0.035 + 0.09 * fract(float(j) * 0.37); float e = length((q - l * vec2(cos(a), sin(a)))) / z; pit += smoothstep(0.35, 0.0, abs(e - 1.0)) * 0.12 - smoothstep(1.0, 0.7, e) * 0.08 + 0.05 * smoothstep(5.0, 1.0, e) * fbm(vec3(atan(q.y - l * sin(a), q.x - l * cos(a)) * 3.0, 1.0, float(j))); }
     c = mix(c, mix(vec3(0.6, 0.5, 0.47), vec3(0.36, 0.28, 0.34), sea) * (0.88 + 0.24 * fbm(b * 9.0) + pit) * (0.78 + 0.22 * b.z), disc * 0.96); } else c += vec3(0.11, 0.075, 0.09) * exp(-max(r - 1.0, 0.0) * 2.6) * step(0.0, dot(d, m));
-  c += vec3(1.1, 0.5, 0.2) * (0.16 * pow(s, 14.0) + 0.4 * pow(s, 300.0)); c = mix(c, vec3(3.4, 1.9, 0.9), smoothstep(0.99935, 0.9996, dot(d, uSunWay)));
+  c += vec3(1.1, 0.5, 0.2) * (0.16 * pow(max(s, 0.0), 14.0) + 0.4 * pow(max(s, 0.0), 300.0)); c = mix(c, vec3(3.4, 1.9, 0.9), smoothstep(0.99935, 0.9996, dot(d, uSunWay)));
   // the far towers, walked through once as the sky is baked
   if (d.y > -0.01 && d.y < 0.56) {
     vec3 sum = vec3(0.0), flat2 = normalize(vec3(d.xz, 1e-4)).xyz; float through = 1.0, t = 13.0 + 0.3 * fract(sin(dot(d.xy, vec2(912.9, 78.2))) * 4375.5), first = 0.0; vec3 to2 = normalize(uSunWay + vec3(0.0, 0.16, 0.0));
@@ -49,7 +49,7 @@ void main() {
       vec3 p = d * t; if (p.y > 11.5) break; float a = cloud(p, true); if (a < 0.0) { t += max(0.09, -a * 0.5); continue; }
       if (first == 0.0) first = t; float deep = 0.0; deep += max(cloud(p + to2 * 0.35, false), 0.0) * 0.5; deep += max(cloud(p + to2 * 0.95, false), 0.0) * 0.8; deep += max(cloud(p + to2 * 2.1, false), 0.0) * 1.1;
       float sun = exp(-deep * 2.3) * smoothstep(0.1, 2.6, p.y), sky = 0.45 + 0.55 * exp(-max(cloud(p + vec3(0.0, 0.7, 0.0), false), 0.0) * 1.3);
-      vec3 lit = mix(vec3(0.19, 0.14, 0.33), vec3(0.33, 0.24, 0.47), clamp(p.y / 7.0, 0.0, 1.0)) * sky + mix(vec3(0.56, 0.2, 0.14), vec3(0.78, 0.4, 0.17), smoothstep(1.0, 7.0, p.y)) * sun; lit *= vec3(0.88, 0.74, 0.6); lit += vec3(0.5, 0.2, 0.08) * pow(s, 6.0) * exp(-a * 3.0);
+      vec3 lit = mix(vec3(0.19, 0.14, 0.33), vec3(0.33, 0.24, 0.47), clamp(p.y / 7.0, 0.0, 1.0)) * sky + mix(vec3(0.56, 0.2, 0.14), vec3(0.78, 0.4, 0.17), smoothstep(1.0, 7.0, p.y)) * sun; lit *= vec3(0.88, 0.74, 0.6); lit += vec3(0.5, 0.2, 0.08) * pow(max(s, 0.0), 6.0) * exp(-a * 3.0);
       lit = mix(lit, mix(low, belt, 0.4), (1.0 - exp(-t / 75.0)) * (0.55 + 0.45 * exp(-p.y * 0.8))); float step2 = 0.13 + 0.05 * a, o = 1.0 - exp(-min(a * 9.0, 7.0) * step2 * 2.0); sum += through * o * lit; through *= 1.0 - o; t += step2;
     }
     c = c * through + sum;
