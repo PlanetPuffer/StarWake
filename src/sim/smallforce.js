@@ -10,7 +10,7 @@ export const SELDOM = 1.5;
 
 /**
  * …and its hull this many times what its share of one of full size comes to: a smaller mark is missed the more, so that with the whole of it
- * each lived longer than one of full size does (a tank 24.1 s for 22.6) and a siege's landings were on the ground past its length. Theirs as they
+ * a tank lived 24.1 s where one of full size does 22.6, and a siege ran past its length (with this, 21.0 s, and it does not). Theirs as they
  * land only: what you bought for your Garage has its own hull (garagefight.js), and a shield vehicle, which comes alone, all of it.
  */
 export const THINNER = 0.75;
