@@ -419,6 +419,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     calm.run(clock);
     places.run(clock);
   };
+  let faded = false; // whether all of it was faded out, and not woken since
   let stopTicking = null, falling = null, sinking = null; // cancels the music's timer; the sleep that follows a fade, till it sleeps or wakes; and the end of music left to sink, whatever wakes the rest
 
   // What is held leads through here to your bus, as loud as the level it `follows` (volume.js: the bus of that kind).
@@ -700,6 +701,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     fade(over) {
       this.still();
       mix.fade(ctx.currentTime, over);
+      faded = true;
     },
     /** The game is paused, or is not: its music dark and quiet. */
     dim(on) {
@@ -708,7 +710,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     },
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
-      if (falling) mix.rise(ctx.currentTime);
+      if (faded) mix.rise(ctx.currentTime); // on its way down, or asleep since
+      faded = false;
       falling?.();
       falling = null;
       ctx.resume().catch(NOOP);

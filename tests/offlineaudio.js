@@ -11,7 +11,7 @@ function param(ctx, value) {
     let i = events.findIndex((e) => e.t > t);
     if (i < 0) i = events.length;
     const last = events[i - 1], next = events[i];
-    if (!next?.ramp) return last ? last.v : rest;
+    if (!next?.ramp || !last) return last ? last.v : rest;
     return last.v + (next.v - last.v) * (t - last.t) / (next.t - last.t);
   };
   const put = (e) => {

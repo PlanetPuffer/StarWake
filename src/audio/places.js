@@ -92,8 +92,8 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     done: (clock) => now === 'won' && bars.at(clock + NOTICE) >= since + all.at(-1).pack.before.whole - 1,
     /** The bar the last lead out of hyperspace leads to. */
     lands: () => lands,
-    /** The seconds from `clock` till all of it is silent; what goes round goes on for good. */
-    left: (clock) => all.reduce((most, { takes: [one] }) => Math.max(most, timeOf(one.out) - clock), 0),
+    /** The seconds from `clock` till all of it is silent, once the run over is left: what goes round still goes then. */
+    left: (clock) => all.reduce((most, { takes: [one] }) => Math.max(most, one.out === Infinity ? GONE.at(-1)[0] : timeOf(one.out) - clock), 0),
     /** Starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
       if (bars.origin === null) return;
