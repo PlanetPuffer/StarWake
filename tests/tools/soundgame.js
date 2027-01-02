@@ -6,7 +6,7 @@ import { USERS, userOf } from '../../src/audio/baked/users.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { BOSS_SCENES, LAST, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { createRng } from '../../src/core/rng.js';
-import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
+import { PLAYABLE_SIDES } from '../../src/sim/sides.js';
 import * as shape from '../soundshape.js';
 import { fullShelf } from './bakedhere.js';
 import { WAYS } from '../soundways.js';
@@ -41,7 +41,7 @@ const HANDS = {
   'boss through its phases': [34, [0, 'setScene', boss('hegemony', 0)], [8, 'setScene', boss('hegemony', 1)], [16, 'setScene', boss('hegemony', 2)], [25.3, 'setScene', boss('hegemony', LAST)]],
   'last stand to won': [16, [0, 'setScene', boss('hegemony', LAST)], [6.4, 'endMusic', true, null], [6.4, 'setScene', own('calm')]],
   'voices to won': [16, [0, 'setScene', boss('bloom', 2)], [6.4, 'endMusic', true, null], [6.4, 'setScene', own('calm')]],
-  ...Object.fromEntries(SIM_SIDES.map((side) => [`lost to ${side}`, [14, [0, 'setScene', boss(side, 1)], [6.4, 'endMusic', false, side], [6.4, 'setScene', null]]])),
+  ...Object.fromEntries(PLAYABLE_SIDES.map((side) => [`lost to ${side}`, [14, [0, 'setScene', boss(side, 1)], [6.4, 'endMusic', false, side], [6.4, 'setScene', null]]])),
   'battle turning': [30, [0, 'setScene', march(1, 'losing')], [8, 'setScene', march(1, 'even')], [16, 'setScene', march(2, 'winning')], [23, 'setScene', march(LAST, 'winning')]],
   'battle lost, fought on': [18, [0, 'setScene', march(2, 'losing')], [6.4, 'endMusic', false, 'hegemony'], [6.4, 'setScene', march(LAST, 'losing')]],
   'raid through its sections': [58, [0, 'setScene', raid('compact', 0)], [8, 'setScene', raid('compact', 1)], [16, 'setScene', raid('compact', 2)], [24.4, 'setScene', raid('compact', LAST)]], // and its finisher's climb
