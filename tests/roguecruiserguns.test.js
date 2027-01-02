@@ -931,7 +931,8 @@ const CUTS = {
 for (const [how, [cut, on]] of Object.entries(CUTS)) test(`no attack keeps it open for ever: ${how} as it warns, or as it fires`, () => {
   const cuts = {};
   let most = 0, longest = 0;
-  for (const left of [0.9, 0.3]) for (const after of [0.2, 1.2, 2.2]) for (const seed of [1, 2, 3, 4]) {
+  for (const left of [0.9, 0.35]) for (const after of [0.2, 1.2, 2.2]) // (its last stage: its guns and its prow are 0.31 of its hull, and it is to live without them)
+    for (const seed of [1, 2, 3, 4]) {
     let n = -1, t0 = 0, done = false;
     fight({ seed, left, s: 50, each({ sim, c, t }) {
       const { arms } = c;
