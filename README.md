@@ -3,7 +3,7 @@
 ![Starwake title screen: an asteroid field, a ringed blue planet and the game's controls](docs/screenshots/title.jpg)
 
 **A roguelike space shooter in one HTML page. Every ship, rock, planet and
-city in it is made by code while you play, and every sound but the calm music.**
+city in it is made by code while you play, and every sound but the recorded music.**
 
 You launch from a dock with whatever you can afford, warp from sector to
 sector, and fight your way through raiders, space creatures and bosses that
@@ -40,9 +40,10 @@ their names, characters, art or sound.
   keeps save files on disk).
 - **About 2 MB, around 750 KB gzipped.** The first design budgeted 250 KB
   and the game has grown well past that, but all of it is still code: the game
-  loads no art and no mesh. The calm music's recordings (1.4 MB a piece) are
-  fetched while you play, if the music is on; without them the game plays
-  music of its own making.
+  loads no art and no mesh. The recorded music, for calm
+  flight, fights, hyperspace and the end of a run (1.5 MB a piece at most), is
+  fetched while you play, if the music is on; without it the game plays music
+  of its own making.
 - **Built on [Three.js](https://threejs.org/)**, loaded from a pinned CDN
   version (0.170.0), so the page needs an internet connection to start.
   Everything else (generation, simulation, HUD, menus and the synthesized

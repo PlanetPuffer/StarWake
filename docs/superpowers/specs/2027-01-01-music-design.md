@@ -123,7 +123,7 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | Fleet, siege and base layers | 0.7 |
 | The Bloom's own space; Communion; the last fight | 0.6; 0.8; 2.3 |
 | Title, hangar, launch, run over | 1.6 |
-| Star map and hyperspace | 0.6 |
+| Star map and hyperspace, one place (made: 0.39) | 0.6 |
 | Lead-ins, endings, held notes (about 30, 3 s each) | 0.6 |
 | **All** | **21.2** |
 
@@ -148,7 +148,7 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | An ordinary fight | orchestra, chase or synths, in turns | (Plan told) |
 | Objectives (escort, defend, intercept, stand-off) | an ordinary fight, calm while nothing attacks | (Proposed) |
 | A duel between squads | an ordinary fight; the last pair lets its tune in | (Proposed) |
-| Star map, hyperspace | the synths; drops gather into a run before arrival | (Plan told) |
+| Star map and hyperspace, one place | the synths: drops gather into the tune, which takes turns with its bed for as long as you read the map | (Built) |
 | A boss | the full orchestra on its side's tune, and the boss's own sound (section 8) | (Plan told) |
 | Fleet battle, capital raid | the full orchestra (section 9) | (Plan told) |
 | Your base attacked | the base's defence (section 9) | (Plan told) |
@@ -159,19 +159,22 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | The run is over | one note stays, then a piano alone; the hangar warms it up again | (Plan told) |
 | The run is won | the theme whole, once, then the title's small start | (Proposed) |
 
-**The places round the fights, as made** (packs made, not yet played by the game; `tests/framemusic.test.js` holds them). A number is bars; "before" is how many a lead takes before the beat it leads to.
+**The places round the fights, as made** (`tests/framemusic.test.js` holds the packs, `tests/places.test.js` how the game plays them, by `src/audio/places.js`). A number is bars; "before" is how many a lead takes before the beat it leads to.
 
 | Pack | Goes round | Played once | Mark |
 |---|---|---|---|
 | `title` | `loop` 16: harp nearly alone, then far violins and cellos, then the horn | `intro` before 4; `out` before 2, into the hangar | pack made, not yet played |
 | `hangar` | `music` 40: piano, cellos, rest, piano, rest; `machine` 8, the slow pulse | `lead` before 2, into the launch; `out` before 2, into the title | pack made, not yet played |
 | `launch` | `go` 8, the chase with its tune, as long as the flying off lasts, or not at all | `start` before 4, out of the pulse; `out` before 4, into calm flight | pack made, not yet played |
-| `jump` | `map` 8, over any calm piece's bed, D and A alone; `run` 8 | `gather` before 2; `up` before 1, for a fight or a boss; `go` before 2, into calm flight | pack made, not yet played |
-| `over` | `note` 1, the high D, at most 0.4 MB unpacked; `alone` 32, the piano | `out` before 2, into the hangar | pack made, not yet played |
-| `won` | | `whole` before 12: the theme played through once, the horns first and everyone's answer, its last A is the title's first | pack made, not yet played |
+| `jump` | `run` 8, the tune, and `map` 8, its bed of D and A alone, by turns | `gather` before 2, from the next beat; `go` before 2, into calm flight, from the next beat after you arrive; `up` before 1, for a fight or a boss, from the next bar | played: the star map and the jump are one place |
+| `over` | `note` 1, the high D, at most 0.4 MB unpacked; `alone` 32, the piano | `out` before 2, into the hangar | played |
+| `won` | | `whole` before 12: the theme played through once, the horns first and everyone's answer, its last A is the title's first | played |
 
 Left to the player's step: a flying off can be over in some 2 s (Boost held on the strip) and a jump lasts 0.8 s, both shorter than their leads. So `out` of `launch` may take the place of `start` on any bar,
-and calm flight's air comes in under it at once; `gather` begins on the star map or as the jump is asked for, and `run` is skipped when the arrival is already there.
+and calm flight's air comes in under it at once.
+
+**The star map and the jump (Built).** You read the map inside the tunnel, so they are one place. `gather` begins on the next beat after the map opens and leads into the tune, 8 bars; its bed has the next 8, then the tune again, by turns.
+As you arrive, what played holds till its lead is there: `go` from the next beat into calm flight, or `up` from the next bar into a fight or a boss that waits. A fight that comes just after an arrival does not wait for `go` to end: it comes in at once.
 
 **Tunes.** Compact: D G F Bb | G A G D **(Plan told)**. Hegemony: its tune in `src/audio/tunes.js` today, moved to D minor **(Proposed)**. Rogues: to be replaced **(Plan told)**;
 the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | A D | C D | D C F **(Plan told)**.
@@ -236,11 +239,11 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 6 | Fight, calm | the pulse thins to the tick, a cello holds D or F; drums go first, then brass, then run | next bar | 4 bars, 9.2 s | last enemy gone |
 | 7 | Fight, hurt and back | everything: the same riff, shut down; heart and low choir over it | next beat | one bar; back over two | nothing |
 | 8 | Fight, next wave | everything; the number in section 7 falls and rises | no join | | |
-| 9 | Calm or fight, hyperspace | the last chord drawn out, its drops gather into sixteenths | next bar | 8 beats, 4.6 s | the jump's start |
-| 10 | Calm, star map and back | the bed stays; the synths come over it, the tune rests | next bar | 1 bar | nothing |
-| 11 | Hyperspace, calm | the synth's pad becomes the new bed, its sixteenths slow to the new tick | bar of arrival | 2 bars | arrival time |
-| 12 | Hyperspace, boss or fleet | a run up to E; players let go one by one over 1.7 s; the pad's thread stays | F, all at once, on arrival | 4 beats, 2.3 s | arrival and what waits, 4 to 5 s |
-| 13 | Hyperspace, fight | the sixteenths become the fight's run | bar of arrival | 4 beats | the same |
+| 9 | Calm flight, hyperspace with its star map **(Built)** | the last chord drawn out, its drops gather into the tune | next beat | 2 bars at most, 4.6 s | nothing |
+| 10 | The tune and its bed, while you read the map **(Built)** | both run on together; one rises, then the other falls | every 8th bar | 1 bar each | nothing |
+| 11 | Hyperspace, calm **(Built)** | the tune or its bed holds till `go` is there; the synth's pad becomes the new bed | next beat after arrival | 2 bars at most | nothing |
+| 12 | Hyperspace, boss or fleet **(Built)** | the tune or its bed holds till `up` is there, a run up to E | F, all at once, a bar after the next | 1 bar, from the next | nothing |
+| 13 | Hyperspace, fight **(Built)** | where enemies wait, as 12; where they come just after you arrive, `go` gives way to the fight | as 12; else as 5, at once | as 12; else up to one bar | nothing |
 | 14 | Calm, boss | tick, then the boss's tune alone in low brass | bar it arrives | 2 bars | its call (`inbound`) |
 | 15 | Fight, boss: it comes in mid-fight | the fight's drums and low strings play on; its tune leaves, the boss's call goes over them | second bar after the call | 2 bars | nothing |
 | 16 | Boss, its next phase or last stand | everything; one layer more, its own sound closer | next bar; last stand next beat | a fill of a bar, or none | nothing |
@@ -273,7 +276,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | Music turned to nothing | 0.4 s down, all packs let go, nothing unpacked any more |
 | A frame or two lost, or a slow unpack | pieces are set one bar ahead at least; a layer whose next piece is late falls over 0.3 s and comes back on the next bar |
 | Computer asleep, audio clock jumped | more than one bar late: the place starts again as if sound were just turned on |
-| A page over the game (map, hangar's pages, settings) | the music of the place it opened from, except the star map's synths |
+| A page over the game (hangar's pages, settings) | the music of the place it opened from. The star map is no such page: it is hyperspace |
 
 ## 7. Following the fight
 
@@ -423,7 +426,7 @@ pitch and lose their beat while the drums never do. At the end the two tunes fit
 | `music/`, all packs | 24 MB |
 | First fetched, title and hangar | 2 MB; nothing at all while the sound is off |
 | Fetched before a sector | 5 MB, during the jump; one pack at a time |
-| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB: the three fights' and the calm pieces of this sector, the last and the next (8.06 MB where those are the piano, the title and the synths, else less) |
+| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB: the three fights', the places round them, and the calm pieces of this sector and the next. Measured with all of them: 7.78 MB packed; 37.8 MB unpacked in the usual courses, 43.3 MB at worst (`tests/musicsizes.test.js`) |
 | Layers sounding at once | 8 in a place, 14 in a join |
 | Main thread | 0.1 ms a frame on average, 1 ms at most; no work for layers that do not change |
 | Audio thread | 1.5% of a core over the same scene without music; a live room only in Communion, 6 s at a time |

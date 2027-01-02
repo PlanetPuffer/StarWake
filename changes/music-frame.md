@@ -1,0 +1,9 @@
+### Added
+
+- **New music for hyperspace and its star map.** As the gate takes you, the calm piece gathers into a tune for synthesizers, which takes turns with a quieter part for as long as you read the map. It leads you into whatever waits: calm flight, a fight or a boss.
+- **New music for the end of a run.** When your ship is lost everything stops on one high, held note, and a piano plays on alone. When the last sector of the story is won, the whole orchestra plays the game's tune through once.
+
+### Changed
+
+- **The tunnel's hum makes room for the music.** It swells as the tunnel closes, then sinks to a quiet hum under the map, now in the key of the music, and comes back up as you pick your card. With the music off it does the same. Your own engine is not heard in there any more.
+- **Music changes places on the beat.** From calm flight into hyperspace, out of it and into a fight, each change has a short passage of its own, with no gap and no cut. Enemies that come just after you arrive bring their music at once.
