@@ -2,9 +2,11 @@
 // Every layer is written from a round before it is cut, so that what rings on over its end rings into its beginning. 4 beats a bar at 104.
 import { hand } from './hand.mjs';
 
-const ROUND = 32, WRITTEN = ROUND * 3 + 4, LEAD = 4; // beats; the bar before the first beat is for what starts ahead of it
+/** Beats in a bar. */
+export const BEATS = 4;
+const ROUND = 32, WRITTEN = ROUND * 3 + BEATS; // beats; the bar before the first beat is for what starts ahead of it
 /** Seconds into a stem at beat `b`. */
-export const time = (b) => (b + LEAD) * 60 / 104;
+export const time = (b) => (b + BEATS) * 60 / 104;
 export const LENGTH = 62; // s
 // The sample's round: `[beat, tones over D, low note]`. The last bar stands on the fifth, which leads home.
 const again = (notes) => [0, 1, 2, 3].flatMap((n) => notes.map(([b, ...rest]) => [b + n * ROUND, ...rest])).filter(([b]) => b < WRITTEN);

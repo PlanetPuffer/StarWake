@@ -1,4 +1,4 @@
-// What is struck or plucked on a string by code: a felt piano, its lid off, some way down the hall, and soft basses.
+// What is struck or plucked on a string by code: a felt piano, its lid off, some way down the hall, soft basses, a driven low string, a growling bass and a shaker.
 import { RATE, biquad, chance, clamp, hz, through } from './dsp.mjs';
 
 const pair = (length) => [new Float32Array(length), new Float32Array(length)];
@@ -56,3 +56,64 @@ export const pluck = (notes, length) => [[3.2, 8.6], [4.4, 9], [3.8, 10], [5.2, 
   }
   return { x, z, buf: through(buf, biquad('peak', 110, 0.9, 3), biquad('peak', 420, 1, 2), biquad('low', 1900, 0.6)) };
 });
+
+/** A low plucked string, hit hard with the hand half on it: `short` from 0 (ringing) to 1 (stopped). */
+function string(buf, { at, to, midi, v, short = 0.6 }, rnd, cents) {
+  const f = hz(midi + cents / 100), bright = 0.5 + 0.18 * (1 - short), T = RATE / f - (1 - bright) / bright * 0.9, N = Math.floor(T - 0.2), rest = T - N, all = (1 - rest) / (1 + rest), line = new Float32Array(N), pick = biquad('low', 2600 + 3600 * v, 0.6), from = Math.floor(at * RATE);
+  let mean = 0;
+  for (let i = 0; i < N; i++) { line[i] = pick(rnd.noise()); mean += line[i] / N; }
+  const spot = Math.floor(N * 0.13), first = line.map((x, i) => x - mean - 0.8 * (line[(i - spot + N) % N] - mean)), keeps = Math.exp(-1 / (f * (0.9 - 0.72 * short)));
+  line.set(first);
+  let a = 0, x1 = 0, y1 = 0;
+  const held = (to - at) * RATE, total = held + 0.06 * RATE;
+  for (let i = 0, k = 0; i < total && from + i < buf.length; i++, k = (k + 1) % N) {
+    const x = line[k];
+    a += (x - a) * bright;
+    const y = all * a + x1 - all * y1; x1 = a; y1 = y;
+    line[k] = y * keeps * (i > held ? 0.9 : 1);
+    buf[from + i] += x * v * Math.min(1, (total - i) / 400);
+  }
+}
+// The three below are heard close by, not from a seat: they give `near`, a sound for each ear, and `far`, what is sent to the hall's tail.
+/** The riff, notes `{ at, to, midi, v, short, power }`: the same hands twice, one in each ear, each through its own driven amplifier and box. */
+export function riff(notes, length) {
+  const near = [0, 1].map((e) => {
+    const rnd = chance(61 + e * 17), buf = new Float32Array(length);
+    for (const n of notes) { const at = n.at + rnd.normal() * 0.0035; for (const up of n.power ? [0, 7, 12] : [0]) string(buf, { ...n, at, midi: n.midi + up, v: n.v * (up ? 0.8 : 1) * (0.94 + 0.12 * rnd()) }, rnd, rnd.noise() * 2.5 + (e ? 2 : -2)); }
+    through(buf, biquad('high', 95, 0.7), biquad('peak', 750, 0.7, 5));
+    // driven at four times the rate, so that it does not fold back
+    const ups = [biquad('low', RATE / 9.5, 0.54), biquad('low', RATE / 9.5, 1.3)], downs = [biquad('low', RATE / 9.5, 0.54), biquad('low', RATE / 9.5, 1.3)];
+    let old = 0;
+    const box = buf.map((x) => { let y = 0; for (let u = 1; u <= 4; u++) { const s = ups[1](ups[0](old + (x - old) * u / 4)) * 14; y = downs[1](downs[0](Math.tanh(s + 0.25) - 0.245 + 0.25 * Math.tanh(s * 0.3))); } old = x; return y; });
+    return through(box, biquad('high', 90, 0.7), biquad('peak', 130, 0.9, 2.5), biquad('peak', 480, 0.8, -3.5), biquad('peak', 2300 + e * 250, 0.9, 4), biquad('low', 4600, 0.75), biquad('low', 5600, 0.6)).map((x) => x * 0.35);
+  });
+  return { near, far: near[0].map((x, i) => (x + near[1][i]) * 0.5) };
+}
+/** The low bass that growls: two saws and a sine, bitten, a mouth opening on every push. */
+export function growl(notes, length) {
+  const buf = new Float32Array(length), rnd = chance(71);
+  for (const { at, to, midi, v } of notes) {
+    const f = hz(midi) / RATE, from = Math.floor(at * RATE), held = Math.floor((to - at) * RATE), total = held + Math.floor(0.05 * RATE);
+    let p = 0, q = rnd(), low = 0, band = 0, l2 = 0, b2 = 0;
+    for (let i = 0; i < total && from + i < length; i++) {
+      const t = i / RATE;
+      p += f; q += f * 1.006;
+      const raw = (2 * (p % 1) - 1) + (2 * (q % 1) - 1) * 0.8, mouth = 2 * Math.sin(Math.PI * Math.min(0.2, (210 + 900 * v * Math.exp(-t / 0.13) * (1 - Math.exp(-t / 0.015))) / RATE)), two = 2 * Math.sin(Math.PI * (700 + 1300 * v * Math.exp(-t / 0.09)) / RATE);
+      low += mouth * band; band += mouth * (raw - low - band * 0.45);
+      l2 += two * b2; b2 += two * (raw - l2 - b2 * 0.3);
+      const y = Math.tanh(1.5 * low + 0.25 * b2) * 0.75 + Math.sin(2 * Math.PI * p) * 0.6;
+      buf[from + i] += y * v * Math.min(1, i / 120) * (i > held ? Math.exp(-(i - held) / RATE / 0.012) : 1) * Math.min(1, (total - i) / 300);
+    }
+  }
+  through(buf, biquad('low', 3200, 0.6), biquad('high', 32, 0.7));
+  return { near: [buf, buf.slice()], far: buf.map((x) => x * 0.3) };
+}
+/** Steel shot in a can, shaken hard: every shake is two hundred small knocks, thrown forward and caught. */
+export function shaker(notes, length) {
+  const near = [new Float32Array(length), new Float32Array(length)], rnd = chance(83);
+  for (const { at, v } of notes) for (let k = 0; k < 220; k++) {
+    const t = at - 0.012 + 0.016 * Math.abs(rnd.normal()) + (k % 4 ? 0 : 0.045 * rnd()), from = Math.floor(t * RATE), f = (4800 + 5200 * rnd()) / RATE, loud = v * (0.55 + 0.45 * rnd()) * 0.07, side = 0.35 + 0.3 * rnd(), p = rnd();
+    for (let i = 0; i < 260 && from + i < length; i++) if (from + i >= 0) { const y = loud * Math.sin(2 * Math.PI * (f * i + p)) * Math.min(1, i / 24) * Math.exp(-i / 48); near[0][from + i] += y * (1 - side); near[1][from + i] += y * side; }
+  }
+  return { near, far: near[0].map((x, i) => (x + near[1][i]) * 0.5) };
+}
