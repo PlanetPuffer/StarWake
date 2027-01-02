@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, readyOf, thingAt, wreckedIn } from './base.js';
-import { createLastFliers } from './lastfliers.js';
+import { LAST, createLastFliers } from './lastfliers.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
@@ -166,7 +166,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.
   const escorts = !beside ? null : createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, which: (w) => (both || w === 0 ? 0 : Math.min(1, list[w].length - 1)), power: () => sim.difficulty.damage, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
-  const last = createLastFliers({ sim, emit, ships: () => fliers.filter((e) => e.alive), waiting: () => both?.raiders.length ?? 0, leave: world.leave, state: both?.last, ground: true });
+  const last = createLastFliers({ sim, emit, ships(out) { for (const e of fliers) if (e.alive) out.push(e); }, waiting: () => (both ? both.raiders.length + (both.destroyer?.at === 'here' ? 1 : 0) : 0), leave: world.leave, state: both?.last, ground: true });
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
@@ -220,7 +220,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       ...both, ...landed.kept(), legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state }, sat: sat?.kept ?? both.sat,
-      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !e.leaves && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, last: last.state, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
+      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !e.leaves && !lots.raiding(e)).map(raiderKept)], raid: fliers.filter((e) => lots.raiding(e) && !e.leaves).map(raiderKept), owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, last: last.state, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
     });
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
@@ -367,7 +367,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       } else if (waves.next !== null && landed.nextOn()) posts.next(waves.next, landed.nextOn(), landings.length, room(1));
       waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
       const done = (both && pods ? toCome() === 0 : waves.spent) && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
-      if (done) { // (nobody new comes: who is left is the last)
+      if (done) { // (nobody new comes: who is left is the last, their destroyer too if you left it over the planet: it goes unseen when they turn away)
+        if (both?.destroyer?.at === 'here' && last.state.t >= LAST.leaves) both.destroyer.at = 'gone';
         if (!last.step(dt)) return;
         over = 'won';
         posts.over();

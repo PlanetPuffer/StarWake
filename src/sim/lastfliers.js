@@ -12,8 +12,9 @@ const _to = new Vector3(), _nose = new Vector3();
 /** How long only fliers are left, and whether you were told: what the record of an attack fought in two places keeps. */
 export const lastBegins = () => ({ t: 0, told: false });
 
-/** `ships()`: those of theirs that fly; `waiting()`: how many more are on their way after you; `leave(e)` takes one away; `state`: as it was left; `ground`: whether there was a force on the ground. */
+/** `ships(out)` puts those of theirs that fly in `out`; `waiting()`: how many more are on their way after you; `leave(e)` takes one away; `state`: as it was left; `ground`: whether there was a force on the ground. */
 export function createLastFliers({ sim, emit, ships, leave, waiting = () => 0, state = lastBegins(), ground = false }) {
+  const left = [];
   /** `e` breaks off, whatever it was at. */
   function turnsAway(e, away) {
     Object.assign(e, { leaves: true, raid: null, raids: null, keeps: null, escort: null });
@@ -28,7 +29,9 @@ export function createLastFliers({ sim, emit, ships, leave, waiting = () => 0, s
     up: 0,
     /** None of the force is left: `dt` more of it. Returns whether nobody flies any more. */
     step(dt) {
-      const { state: s } = last, left = ships(), { position, quaternion } = sim.player.flight;
+      const { state: s } = last, { position, quaternion } = sim.player.flight;
+      left.length = 0;
+      ships(left);
       last.up = left.length + waiting();
       if (last.up === 0) return true;
       if (!s.told) emit({ type: 'lastFliers', ground });

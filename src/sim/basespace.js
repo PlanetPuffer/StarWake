@@ -254,8 +254,6 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const cruiserLeft = () => cruiserDue() || Boolean(cruiser?.alive);
   /** How many of the Bloom's pods are not settled: to come from the dark, in the ship's seats or with it, on their way. */
   const podsLeft = () => (both ? both.pods.fromDark - both.pods.dark + crossing(both) : ofDark - dark) + (withShip && cruiserDue() ? (both ? seatsLeft(both) : SEATS.length) : pods.left) + pods.up;
-  /** Whoever the Crescent has woken, or borne, and still flies. */
-  const wokenLeft = () => (cruiser?.pack ? [...cruiser.pack.born.map((b) => b.ship), ...cruiser.raiders].filter((e) => e.alive) : []);
 
   // ---------- who comes when ----------
   let dark = 0; // the pods that have set out from the dark
@@ -294,7 +292,15 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const forceLeft = () => (pods ? podsLeft() > 0 || cruiserLeft() : !waves.spent) || comeDown.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft() || (both !== null && ground.left() > 0);
   const up = () => (pods ? pods.up : landings.reduce((n, k) => n + k.ship.alive, 0));
 
-  const last = createLastFliers({ sim, emit, ships: () => [...fliers, ...wokenLeft(), ...landings.map((k) => k.ship)].filter((e) => e.alive), waiting: () => both?.raiders.length ?? 0, leave: world.leave, state: both?.last, ground: both !== null });
+  /** Those of theirs that fly, into `out`; of the Crescent's, whoever it has woken, or borne. */
+  function flyingInto(out) {
+    for (const e of fliers) if (e.alive) out.push(e);
+    for (const k of landings) if (k.ship.alive) out.push(k.ship);
+    if (!cruiser?.pack) return;
+    for (const b of cruiser.pack.born) if (b.ship.alive) out.push(b.ship);
+    for (const e of cruiser.raiders) if (e.alive) out.push(e);
+  }
+  const last = createLastFliers({ sim, emit, ships: flyingInto, waiting: () => both?.raiders.length ?? 0, leave: world.leave, state: both?.last, ground: both !== null });
 
   /** What the attack had up here as you came: the dropships on their way, the Beacon's ships. */
   function comeBack() {
@@ -347,7 +353,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
-      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...(cruiser.alive ? cruiser.pack.born.map((b) => b.ship) : []), ...cruiser.raiders] : [])].filter((e) => e.alive && !e.leaves && e !== bigShip).map(raiderKept)], ...(bigShip && { destroyer: bigShip.alive ? destroyerKept(bigShip) : { at: 'gone' } }), ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
+      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...cruiser.pack.born.map((b) => b.ship), ...cruiser.raiders] : [])].filter((e) => e.alive && !e.leaves && e !== bigShip).map(raiderKept)], ...(bigShip && { destroyer: bigShip.alive ? destroyerKept(bigShip) : { at: 'gone' } }), ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
     });
   }
 
@@ -452,7 +458,11 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       }
       waves.step(dt, both ? BY_CLOCK : pods ? up() + pods.owed : up(), () => true);
       const more = forceLeft();
-      if (!more) { // (nobody new comes: who is left is the last)
+      if (!more) { // (nobody new comes: who is left is the last, and of a raid you left below no raid is left: they come after you)
+        if (both?.raid.length) {
+          both.raiders.push(...both.raid.splice(0));
+          follow = FOLLOWS;
+        }
         if (last.step(dt)) over = 'won';
         return;
       }

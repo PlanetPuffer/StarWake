@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { LAST, createLastFliers } from '../src/sim/lastfliers.js';
-import { settleBoth } from '../src/sim/baseboth.js';
+import { bothWaves, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { baseSim, crossed, usualAt } from './basefightkit.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
+import { controls } from './simkit.js';
 import { flyBaseFight } from './basepilots.js';
 
 const DT = 1 / 10;
@@ -12,7 +14,7 @@ const ship = (x, y, z) => ({ id: 1, role: 'strafer', alive: true, ai: {}, raid: 
 /** The last of `ships`, you at the middle looking along -z; `said` is what was told. */
 function lastOf(ships, more = {}) {
   const said = [], sim = { player: { flight: { position: new Vector3(), quaternion: new Quaternion() } } };
-  const last = createLastFliers({ sim, emit: (ev) => said.push(ev), leave: (e) => { e.alive = false; }, ships: () => ships.filter((e) => e.alive), ...more });
+  const last = createLastFliers({ sim, emit: (ev) => said.push(ev), leave: (e) => { e.alive = false; }, ships: (out) => out.push(...ships.filter((e) => e.alive)), ...more });
   return { last, said, sim, run(s) { for (let t = 0; t < s - 1e-9; t += DT) if (last.step(DT)) return true; return false; } };
 }
 
@@ -57,6 +59,62 @@ test('a fight left for the other place keeps the clock', () => {
   const o = { kind: 'both', by: 'bloom', base: usualAt(8), sector: 8 }, sim = baseSim(o), up = crossed(sim, o, (both) => { both.last = { t: 31, told: true }; });
   assert.deepEqual(up.baseFight.handBack().last, { t: 31, told: true });
   assert.deepEqual(crossed(up, o).baseFight.handBack().last, { t: 31, told: true });
+});
+
+/** Nothing of the force of `both`, a navy's, is left. */
+const spent = (both) => { const list = bothWaves(both.sector, both.size); Object.assign(both.waves, { wave: list.length - 1, lot: list.at(-1).length }); both.sent = 99; both.drops = []; both.cruiser.gone += shotsLeft(both); };
+/** `sim` a further `s` s, or until `done()`. */
+function runs(sim, s, done = () => false) {
+  let t = 0;
+  for (; t < s && !done(); t += 1 / 30) { sim.step(1 / 30, controls(sim, {})); sim.drainEvents(); }
+  return t;
+}
+const BOTH = { kind: 'both', by: 'hegemony', base: usualAt(8), sector: 8 };
+const inRaid = (sim) => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
+
+test('a raid left below with nothing else of the force comes up after you, and is waited for', () => {
+  const sim = baseSim(BOTH);
+  runs(sim, 30, () => inRaid(sim).length > 0);
+  const n = inRaid(sim).length, up = crossed(sim, BOTH, spent);
+  assert.ok(n > 0);
+  runs(up, 1);
+  assert.equal(up.baseFight.over, null);
+  assert.equal(up.baseFight.flying, n);
+  runs(up, 7);
+  assert.equal(theirs(up).length, n, 'they did not come after you');
+});
+
+test('a raid left below while the force fights on stays there', () => {
+  const sim = baseSim(BOTH);
+  runs(sim, 30, () => inRaid(sim).length > 0);
+  const up = crossed(sim, BOTH), before = up.baseFight.handBack();
+  assert.ok(before.raid.length > 0 && before.raiders.length === 0 && before.owed);
+});
+
+test('their destroyer left above is one of the last below, and gone with their time', () => {
+  const o = { ...BOTH, destroyers: true, above: true }, sim = baseSim(o);
+  runs(sim, 200, () => theirs(sim).some((e) => isDestroyer(e.role)));
+  const down = crossed(sim, o, (both) => { spent(both); both.raiders = []; });
+  runs(down, 5);
+  assert.equal(down.baseFight.over, null);
+  assert.equal(down.baseFight.flying, 1);
+  assert.equal(down.baseFight.handBack().destroyer.at, 'here');
+  const again = crossed(down, o, (both) => { both.last.t = LAST.leaves - 1; });
+  runs(again, 0.1);
+  assert.equal(again.baseFight.flying, 1, 'it is not there as you come back up');
+  runs(down, LAST.leaves);
+  assert.equal(down.baseFight.over, 'won');
+  assert.equal(down.baseFight.handBack().destroyer.at, 'gone');
+});
+
+test('whoever the Crescent bore comes after you as you go down, its ship gone too', () => {
+  const sim = baseSim({ ...BOTH, by: 'bloom', above: true }), f = sim.baseFight;
+  runs(sim, 60, () => f.cruiser?.alive);
+  const bore = sim.spawnEnemy('striker', f.cruiser.flight.position.clone(), new Quaternion(), { side: 'bloom' }), n = f.handBack().raiders.length;
+  f.cruiser.pack.born.push({ ship: bore, z: null });
+  assert.equal(f.handBack().raiders.length, n + 1);
+  f.cruiser.alive = false;
+  assert.equal(f.handBack().raiders.length, n + 1);
 });
 
 test('with none of the force left the base is held, whatever its tower has', () => {
