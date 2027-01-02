@@ -272,7 +272,7 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   assert.equal(of(next.file), 1);
 });
 
-test('a request that hangs is given up after 20 s, and what waited behind it is fetched; one no longer wanted, at once', async () => {
+test('a request that hangs is given up after a minute, and what waited behind it is fetched; one no longer wanted, at once', async () => {
   const sent = new Map(), due = new Set(), settled = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => { setImmediate(r); }); };
   let hangs = CALM[0].file;
   const packs = createPacks((file, signal) => {
@@ -284,7 +284,7 @@ test('a request that hangs is given up after 20 s, and what waited behind it is 
   packs.fetch();
   await settled();
   assert.ok(packs.coming(CALM[0]) && packs.of(FIGHT) === null);
-  assert.deepEqual([...due].map(({ ms }) => ms), [20000]);
+  assert.deepEqual([...due].map(({ ms }) => ms), [60000]);
   for (const { fn } of due) fn();
   await settled();
   assert.ok(sent.get(CALM[0].file).aborted && packs.broken(CALM[0]), 'still waited for');
