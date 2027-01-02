@@ -9,11 +9,12 @@ import { createRng } from '../../core/rng.js';
 import { CELL, PAD, RACK, TOPS, UNIT, planWorks, worksAt } from '../../gen/gasworks.js';
 import { FLARE, drawLighter, drawWorks } from '../../gen/shipkit/gasworks.js';
 import { shipMaterial } from '../kitship.js';
+import { FLOATS } from '../../gen/shipkit/gasfloats.js';
 import { raiderPaints } from '../raiderlook.js';
 import { GUARD, racked } from '../../gen/warships/organguards.js';
 import { createFloats } from './floats.js';
 import { worksMaterial } from './material.js';
-import { gasMaterial, puffAt, puffs, shapeOf } from './vapour.js';
+import { gasMaterial, puffAt, puffs, shapeOf, shapeSteps } from './vapour.js';
 
 const LIGHTERS = 3;
 const TRIP = { speed: 46, wait: [7, 16], arch: 46, over: 1.1 }; // units a second; seconds at a pad; how high it swings over; how far over the pad it hangs, in the works' units
@@ -59,6 +60,15 @@ function createRoute(r, plan) {
     out.rotation.set(-0.12 * push * Math.cos(k * Math.PI), yaw, 0.16 * Math.sin(turn) * push);
     return push;
   };
+}
+
+/** The shapes of all that hangs and floats over the gas giant of `seed` made ready, in steps (see core/steps.js): createGasWorks makes what is not. */
+export function* readyGasWorks(seed, afloat) {
+  const plan = planWorks(seed);
+  for (const { top } of plan) yield* shapeSteps(top, (k) => drawWorks(k, top));
+  if (plan.length > 1) yield* shapeSteps('lighter', drawLighter);
+  for (const kind of new Set(afloat.map((o) => o.f.kind))) yield* shapeSteps(kind, FLOATS[kind]);
+  for (const role of Object.keys(racked)) yield* shapeSteps(`racked ${role}`, racked[role]);
 }
 
 /** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`; null over a bare one, which has none) in the paint of the side `raiders`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */

@@ -279,8 +279,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
   warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
-  down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
+  [--ground] [--cairn] [--descent gas,ice [--up]] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
+  down to a planet's ground (`--descent`), and up to orbit again (`--up`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the

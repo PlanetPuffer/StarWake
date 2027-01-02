@@ -192,6 +192,7 @@ export function createWood(woods, biome, wind) {
       }
       if (any) gather(ci, cj);
       geometry.instanceCount = shown.reduce((sum, l) => sum + l.lie, 0);
+      return any;
     },
     near(x, z, visit) {
       const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
