@@ -7,7 +7,7 @@ import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { multiplier } from '../src/sim/matchups.js';
 import { FADES, PART_HOLDS, SIZES, partHold } from '../src/sim/parthold.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { harden, stepStaying } from '../src/sim/staying.js';
+import { harden, hardness, stepStaying } from '../src/sim/staying.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { controls, DT } from './simkit.js';
 import { GEARS, geared } from './gearkit.js';
@@ -123,4 +123,15 @@ test('a missile of 90 takes a third of a small part or more', () => {
 test('parts that harden make nothing anew, hit or cooling', () => {
   const holds = Object.keys(SIZES).map((role) => partHold(role, 300, 5));
   assert.ok(madeBy((i) => { for (const s of holds) { if (i % 20 === 0) harden(s, 40); stepStaying(s, DT); } }) < 0.1);
+});
+
+test('what shows is what is so: under the same fire a part reads as hard as the share of each hit it hardens', () => {
+  const read = (sector) => {
+    const s = partHold('walkerknee', 1000, sector);
+    for (let i = 0; i < 50; i++) harden(s, 100);
+    return hardness(s);
+  };
+  const whole = read(FADES.whole);
+  assert.ok(whole > 0.9);
+  for (const s of [4, 5]) assert.ok(Math.abs(read(s) - whole * (s - FADES.none) / (FADES.whole - FADES.none)) < 1e-9, `sector ${s}`);
 });
