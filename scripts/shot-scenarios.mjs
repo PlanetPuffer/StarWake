@@ -5176,7 +5176,8 @@ const NEW_LOOK = (body) => ({ call: `(() => {
   const clear = () => { for (const e of [...sim.enemies, ...sim.wing]) e.alive = false; step(1 / 30); };
   const look = (at, off, lift = 0.35) => {
     cam.position.copy(at).add(new V(0.7, lift, 0.65).normalize().multiplyScalar(off));
-    cam.fov = 55; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld(); sw.view.redraw();
+    cam.fov = 55; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld();
+    for (let i = 0; i < 30; i++) sw.view.frame(1 / 60, 1, sw.aim.quaternion, 0); cam.position.copy(at).add(new V(0.7, lift, 0.65).normalize().multiplyScalar(off)); cam.lookAt(at); cam.updateMatrixWorld(); sw.view.redraw(); // frames first: a thing just spawned is not drawn at once
   };
   ${body};
   return 'ok';
@@ -5191,24 +5192,24 @@ const NEW_LOOKS_SPACE = [
   NEW_LOOK("clear(); const e = sim.spawnEnemy('gunboat', stage.clone()); if (!e) return 'FAIL: no gunboat'; e.arrival = 0; step(1 / 30); sim.wakeWreck(e); step(1 / 30); const h = sim.enemies.find((x) => x.alive && x.role === 'husk'); if (!h) return 'FAIL: no husk'; window.__husk = h; look(h.flight.position, h.radius * 3.5)"),
   { shot: 'husk-0s' },
   ...[2, 4, 6].flatMap((t) => [NEW_LOOK('step(2); look(window.__husk.flight.position, window.__husk.radius * 3.5)'), { shot: `husk-${t}s` }]),
-  NEW_LOOK("clear(); sim.pods.length = 0; sim.pods.push({ mate: null, ship: -1, callsign: 'Pod', pos: stage.clone(), state: 'adrift' }); sw.view.frame(1 / 60, 1, sw.aim.quaternion, 0); look(stage, 9)"), { shot: 'pod-near' },
+  NEW_LOOK("clear(); sim.pods.length = 0; sim.pods.push({ mate: null, ship: -1, callsign: 'Pod', pos: stage.clone(), state: 'adrift' }); look(stage, 9)"), { shot: 'pod-near' },
   NEW_LOOK('look(stage, 160)'), { shot: 'pod-far' },
 ];
 /** The wingman drone, docked and flying, and the decoy beacon, thrown: a Wayfarer fitted with both. */
 const NEW_LOOKS_MODULES = (side, sector) => [
-  { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+  { click: '#screen' }, { call: `(() => { document.querySelector('${SIDE_CHOICE(side)}')?.click(); return 'side'; })()` }, { wait: 400 },
   { call: FITTED('wayfarer', 'pulse', ['seeker'], ['drone', 'decoy']) }, { wait: 2500 },
-  { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+  { click: '#screen' }, { call: `(() => { document.querySelector('${SIDE_CHOICE(side)}')?.click(); return 'side'; })()` }, { wait: 900 },
   ...launchFromDock(sector), ...invincible,
   NEW_LOOK('clear(); step(0.5); look(f.position, sim.player.radius * 2.6, 0.8)'), { shot: 'drone-docked' },
   NEW_LOOK("sim.player.modules[0].active = 99; step(1.5); if (!sim.drone.active) return 'FAIL: no drone'; look(sim.drone.pos, 7)"), { shot: 'drone-flying' },
-  { key: 'KeyE' },
+  { call: `(() => { starwake.sim.player.consumables = [{ id: 'decoy', count: 1 }]; starwake.sim.player.pick = 0; return 'ok'; })()` }, { key: 'KeyF' },
   NEW_LOOK("step(0.15); if (!sim.decoy) return 'FAIL: no decoy'; look(sim.decoy.flight.position, 8)"), { shot: 'decoy-thrown' },
   NEW_LOOK('step(2); look(sim.decoy.flight.position, 8)'), { shot: 'decoy-2s' },
 ];
 /** The station a defend sector holds, in your navy's look. */
-const NEW_LOOKS_STATION = (sector) => [
-  { call: JUMP(sector, JSON.stringify({ mix: { kind: 'defend', wing: 0 }, planet: false, twist: null, capital: null, battle: null }), 'Boolean(starwake.sim.station)') },
+const NEW_LOOKS_STATION = (side, sector) => [
+  { call: JUMP(sector, JSON.stringify({ territory: { kind: 'yours', sides: [side === 'compact' ? 'hegemony' : 'compact'] }, mix: { kind: 'defend', wing: 0 }, planet: false, twist: null, capital: null, battle: null }), 'Boolean(starwake.sim.station)') },
   { settle: 1 },
   NEW_LOOK('step(0.5); look(sim.station.flight.position, sim.station.radius * 3)'), { shot: 'station-near' },
   NEW_LOOK('look(sim.station.flight.position, sim.station.radius * 12)'), { shot: 'station-far' },
@@ -9404,6 +9405,6 @@ export const SCENARIOS = {
   },
   'new-looks-station': {
     describe: "the station of a defend sector in your navy's look (--side), near and far",
-    steps: ({ side, sector }) => [...launchRun(side, Math.max(sector, 10)), ...invincible, ...NEW_LOOKS_STATION(Math.max(sector, 10))],
+    steps: ({ side, sector }) => [...launchRun(side, Math.max(sector, 10)), ...invincible, ...NEW_LOOKS_STATION(side, Math.max(sector, 10))],
   },
 };
