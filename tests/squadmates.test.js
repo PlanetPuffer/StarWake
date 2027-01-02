@@ -214,6 +214,18 @@ test("a mate's kills are logged as theirs", () => {
   assert.equal(sim.pilotLog[w.pilot.id].downed, null);
 });
 
+test("a drone of a destroyer's rack is no kill on a mate's log", () => {
+  const { sim } = sector(attack(1), matesOf(1));
+  const w = onShot(sim);
+  const e = sim.spawnEnemy('deckdrone', w.flight.position.clone().add(new Vector3(0, 0, -200)));
+  landed(e);
+  e.stun = 100;
+  sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, e.radius + 4, 0)), vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'wing', life: 1, radius: 0.6, source: w.id });
+  run(sim, 0.2, () => controls(sim));
+  assert.equal(e.alive, false);
+  assert.equal(sim.pilotLog[w.pilot.id].kills, 0);
+});
+
 test("a mate comes down to a planet's surface and back with you, still themselves; one lost there is gone for the run", () => {
   const mates = matesOf(2);
   const { run0, sim: space } = sector(attack(2), mates, { planet: true });

@@ -9,6 +9,7 @@ import { levelStands } from './base.js';
 import { POD_SIDES, SQUAD, lastOfAll, podDraw, podsFor, podsMore, shuffled } from './baseattack.js';
 import { BULWARK_COMES, bearerOf, outOf } from './bulwark.js';
 import { DIGGER_COMES, diggerOf } from './digger.js';
+import { SKYGUARD_COMES, skyguardOf } from './skyguard.js';
 import { BELLS_MOST, POD_FLIGHT, POD_TIME, offSeat } from './podtime.js';
 import { LADEN } from './crescent.js';
 import { BURNS } from './crescentbeam.js';
@@ -25,24 +26,26 @@ export const podWavesAt = (size) => ({ first: 0, lasts: size === 'siege' ? 68 : 
  */
 export const PODS_ALONE = Object.freeze({ marches: 30, takes: 60, together: 4, most: Object.freeze({ assault: 0.31, siege: 0.24 }), past: 0.001, luck: Object.freeze([0.5, 1.5]) });
 export function podsAlone(both) {
-  const { bulwarks, diggers, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, there = (kind, of) => both.drops.filter((d) => d.at === 'down' && d[of] && (!d.squad || d.squad.some((v) => v[kind]))).length;
+  const { bulwarks, diggers, skyguards, waves } = podsOf(both), { each } = both.pods, share = SQUAD / each, there = (kind, of) => both.drops.filter((d) => d.at === 'down' && d[of] && (!d.squad || d.squad.some((v) => v[kind]))).length;
   return {
     ...PODS_ALONE, lands: POD_TIME.falls + POD_TIME.drills + POD_TIME.stands + POD_TIME.out * each,
-    /** Pod `d` has opened: whether a bulwark came out of it, or a digger, and for how many of its soldiers, as basepods.js has it. */
+    /** Pod `d` has opened: whether a bulwark came out of it, or a digger or a sky guard, and for how many of its soldiers, as basepods.js has it. */
     opened(d) {
       const n = waves[d.w]?.length, taken = bulwarks ? bearerOf(bearerDraw(both, d.w), n) : -1;
       d.bears = d.i === taken && there('bulwark', 'bears') < BULWARK_COMES.most ? bulwarks : 0;
-      d.digs = diggers && d.i === diggerOf(diggerDraw(both, d.w), n, taken) && there('digger', 'digs') < DIGGER_COMES.most ? diggers : 0;
+      const other = diggers ? diggerOf(diggerDraw(both, d.w), n, taken) : -1;
+      d.digs = d.i === other && there('digger', 'digs') < DIGGER_COMES.most ? diggers : 0;
+      d.guards = skyguards && d.i === skyguardOf(skyguardDraw(both, d.w), n, taken, other) && there('skyguard', 'guards') < SKYGUARD_COMES.most ? skyguards : 0;
     },
     /** All that came out of `d`, as the record has a squad. */
-    squad: (d) => outOf(each, d.bears, d.digs).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
-    /** `n` soldiers of `d`'s are shot, the last out first; a bulwark, or a digger, is as much work as those it came for, and what is left of it does as much less. */
+    squad: (d) => outOf(each, d.bears, d.digs, d.guards).map((v) => ({ ...v, hull: 1, at: null, stands: null, counts: v.counts * share })),
+    /** `n` soldiers of `d`'s are shot, the last out first; a bulwark, a digger or a sky guard is as much work as those it came for, and what is left of it does as much less. */
     shot(d, n) {
       const squad = d.squad.map((v) => ({ ...v }));
       for (; n > 0 && squad.length > 0; n--) {
         const v = squad.at(-1);
         v.counts -= share;
-        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / (d.bears || d.digs));
+        if (v.counts < share / 2) squad.pop(); else v.hull = Math.min(v.hull, v.counts / share / (d.bears || d.digs || d.guards));
       }
       d.squad = squad;
     },
@@ -52,6 +55,8 @@ export function podsAlone(both) {
 export const bearerDraw = ({ seed }, w) => createRng(seed).fork(`pod bulwark ${w}`);
 /** …and which bears a digger. */
 export const diggerDraw = ({ seed }, w) => createRng(seed).fork(`pod digger ${w}`);
+/** …and which a sky guard. */
+export const skyguardDraw = ({ seed }, w) => createRng(seed).fork(`pod skyguard ${w}`);
 
 const PEAKS = CRESCENT_PLAN.parts.filter(({ kind }) => kind === 'peak').map(({ name }) => name);
 

@@ -1,5 +1,5 @@
 // A baked sound played through the mix in the place of the game's own: one of its takes, never the same twice running, and its
-// tail, which alone is wide. Far off there is less of the blow and more of the place.
+// tail, which alone is wide (a place in the mix folds it to one ear, mix.js). Far off there is less of the blow and more of the place.
 import { USERS } from './users.js';
 
 const PAUSE = 0.3;      // s without it before a sound changes from the plain one to the baked: never inside a burst
@@ -9,8 +9,8 @@ const TAIL_FAR = 0.6, TAIL_SIDE = 0.5; // the power of its nearness a tail is as
 const LET_GO = 0.03;    // s a take that is not played out takes to fade
 const DRIFT = 0.15;     // how far a run's shots stray from even time, a share of its gap
 
-/** How many takes `run` is for a weapon of level `x`; one without it. */
-const many = (run, x = 0) => (run ? Math.round(run.n[0] + (run.n[1] - run.n[0]) * x) : 1);
+/** How many takes `run` is, for a weapon of level `x` where that counts; one without it. */
+const many = (run, x = 0) => (!run ? 1 : Array.isArray(run.n) ? Math.round(run.n[0] + (run.n[1] - run.n[0]) * x) : run.n);
 
 export function createVoices(ctx, mix, shelf, rnd = Math.random) {
   const turn = {}, over = new Set();
@@ -34,7 +34,7 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
     return takes[k];
   };
   return {
-    /** What sound `name` is to be played with now, `since` seconds after yours last was, or null: the plain one. Its recipe is asked for then, if nobody has. */
+    /** What `name` (an entry of `USERS`; null: none) is to be played with now, `since` seconds after yours last was, or null: the plain one. Its recipe is asked for then, if nobody has. */
     of(name, since) {
       const user = USERS[name], baked = user && shelf.ready(user.recipe);
       if (user && !baked) shelf.want([user.recipe], undefined, true);
@@ -44,7 +44,7 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
       return { ...user, ...baked };
     },
     /** How fast `voice` runs for a weapon of level `x`, 0 (1) to 1 (5). */
-    rate: ({ rate, sink }, x) => rate * (1 - sink * (sink ? x : 0)) * (1 + (rnd() * 2 - 1) * SPREAD),
+    rate: ({ rate, sink }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (1 + (rnd() * 2 - 1) * SPREAD),
     /** Seconds of its blow, without the tail. */
     long: ({ run, takes }, rate, x) => (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
     play({ recipe, run, takes, tail, rapid }, t, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {

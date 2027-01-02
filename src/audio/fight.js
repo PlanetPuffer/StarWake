@@ -1,11 +1,12 @@
 // What the fight does round you (see the sound design, §4), entries of sounds.js: other ships' fire by its kind, hits by
 // what they land on, blasts and kills, and the warnings. Everyone else's guns are all under 900 Hz, where yours are above
 // it, and all with a rasp. Each warning is one shape and used for nothing else.
+import { SEISMIC } from '../sim/seismic.js';
 import { sing, sungFor } from './tunes.js';
 
 const STEP = 1 / 60; // s; what comes of one step of the game is one sound, however many there were
 const mid = (a, b, x) => a + (b - a) * x;
-const BIG = 20; // the radius of ship (most bosses) whose end turns the rest down
+export const BIG = 20; // the radius of ship (most bosses) whose end turns the rest down
 
 /** Everyone else's guns, by the kind they deal. */
 export const FOES = Object.freeze({
@@ -62,11 +63,17 @@ const heft = (size) => Math.max(0, Math.min(1, Math.log2(size / 3) / 4.3));
 /** How long it lasts: half a second to some three, the biggest with a deep roll after. */
 const blastTime = (size) => { const s = heft(size), dur = mid(0.45, 2.6, s); return s > 0.6 ? 0.12 + dur * 1.1 : dur; };
 
-/** A ship breaking up, by its radius: a crack, the body, the pieces. What is under a dart is quieter too. */
+/** Its thump, by its heft: how strong, and how long; and what is under a dart is quieter too. */
+const thump = (s) => mid(0.34, 0.6, s), thumps = (s) => mid(0.35, 1.5, s), slight = (size) => Math.min(1, 0.4 + size / 3);
+const FILLS = 0.375; // the power of its length a blast is as loud as: a longer one fills more of the ear's moment
+/** How loud `blast` is by its ship's radius, beside a dart's: the baked ones follow it (see sheet.js). */
+export const blastLoud = (size) => slight(size) * (thump(heft(size)) / thump(0)) * (thumps(heft(size)) / thumps(0)) ** FILLS;
+
+/** A ship breaking up, by its radius: a crack, the body, the pieces. */
 export function blast(k, t, out, size) {
-  const s = heft(size), dur = mid(0.45, 2.6, s), loud = Math.min(1, 0.4 + size / 3);
+  const s = heft(size), dur = mid(0.45, 2.6, s), loud = slight(size);
   k.burst(t, 0.03, mid(0.2, 0.34, s) * loud, 'highpass', 3000, 1400, out);
-  k.tone('thump', mid(150, 70, s), mid(42, 26, s), t, mid(0.35, 1.5, s), mid(0.34, 0.6, s) * loud, out, { slide: mid(0.2, 0.7, s) });
+  k.tone('thump', mid(150, 70, s), mid(42, 26, s), t, thumps(s), thump(s) * loud, out, { slide: mid(0.2, 0.7, s) });
   k.burst(t, dur, mid(0.22, 0.42, s) * loud, 'lowpass', mid(2600, 1300, s), 110, out, { a: 0.004 });
   if (s > 0.6) k.burst(t + 0.12, dur * 1.1, 0.3 * s, 'lowpass', 420, 70, out, { deep: true, a: 0.25 });
   const bits = Math.round(mid(3, 12, s));
@@ -147,11 +154,15 @@ export const FIGHT_SOUNDS = Object.freeze({
     k.burst(t, 0.05, 0.3, 'bandpass', 2100, 900, out, { q: 1.4 });
     k.clang(262 * k.about(0.02), t, 0.75, 0.13, out);
     [0.17, 0.31, 0.42].forEach((d, i) => k.clang(392, t + d, 0.12, 0.05 - i * 0.012, out)); } },
-  /** A boom and a crackle of debris; `size` the radius of what blew up. */
+  /** A boom and a crackle of debris; `size` the radius of what blew up. Its place says `what` it was where that is not a ship: 'missile', or 'great', a great gun's shell. */
   explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck: (size) => (size > BIG ? { kind: 'big', wait: 0, hold: 1.2 } : null), play: blast },
   killed: { bus: 'hits', takes: 1, sure: true, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },
   /** A boss's tell, or a sniper's aim: as long as the tell. */
   tell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: growl },
+  // A seismic charge's two lamps go out, two dry ticks, and then nothing till its ring.
+  silence: { bus: 'warn', takes: 0, dur: 0.07, duck: 'silence', hold: SEISMIC.hush, play(k, t, out) {
+    for (const wait of [0, 0.03]) k.tone('triangle', 1250, 820, t + wait, 0.02, 0.07, out);
+  } },
   inbound: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, CALLED), 0.6 * sungFor(side, CALLED) + 0.8), duck: 'alarm', play: inbound },
   stand: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, HURRIED), 0.9), duck: 'alarm', play: stand },
   snared: { bus: 'warn', takes: 1, dur: KLAXON + 2 * CALL + 0.04, duck: 'alarm', play: snared },

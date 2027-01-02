@@ -1,10 +1,25 @@
 // Which of the game's sounds play a baked recipe (recipes.js), and how: `rate` of its pitch and speed, `sink` the share of that a
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
-// long burst, is a `run` of takes: how many at level 1 and 5, `gap` seconds apart and, with `hold`, each let go after so long.
+// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long.
+// A sound of several kinds has an entry for each, `name.kind` (see `userOf`).
+import { BIG } from '../fight.js';
+
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
-/** The recipes baked for everyone, in this order; the others when first asked for. */
-export const ORDER = Object.freeze(['pulse', 'scatter', 'rail', 'needle', 'launch']);
+/**
+ * The heights an enemy's lock rises through: its lower note `f`, a fifth under its second, and the `parts` the two are strong in, which lie together so that
+ * the fight gives up one narrow piece, round `at` Hz, for both (mix.js `DUCKS.lock`).
+ */
+export const LOCKS = Object.freeze([
+  { f: 380, parts: [5, 3], at: 1800 }, { f: 520, parts: [3, 2], at: 1560 }, { f: 660, parts: [3, 2], at: 1980 }, { f: 800, parts: [3, 2], at: 2400 },
+]);
+/** The ticks of a flak ring closing where you are going, by how long the Keep's and the Storm Fort's give you, seconds (sim: `warn`). */
+export const FINDS = Object.freeze({ findsKeep: 1.3, findsFort: 1 });
+/** Which of them a lock that far on (0 to 1) is nearest to. */
+export const lockOf = (progress) => Math.round(Math.max(0, Math.min(1, progress)) * (LOCKS.length - 1));
+
+/** The recipes baked for everyone, in this order; your own guns' and a sector's own (`sectorSounds`) before them, the others when first asked for. */
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -31,4 +46,73 @@ export const USERS = Object.freeze({
   emp: use('emp', 1, 0.3), // its stronger one longer, and so lower
   acidspit: use('wet', 0.85),
   tendril: use('wet', 1.1),
+  'hit.shield': use('shield'),
+  'hit.light': use('hullLight'),
+  'hit.heavy': use('hullHeavy'),
+  'hitYou.shield': use('shield', 0.72), // yours is the lower
+  'hitYou.hull': use('youHull'),
+  'dropOnYou.shield': use('shield', 0.9), // a drop is lighter than a shot
+  'dropOnYou.hull': use('hullHeavy', 1.25),
+  plateHit: use('hullLight', 0.8),
+  dropOnPlate: use('hullLight', 0.95),
+  plateOff: use('hullHeavy', 0.9),
+  ricochet: use('hullLight', 1.3),
+  breach: use('hullHeavy', 1.12),
+  broadsideHit: use('hullHeavy', 0.85, 0, { n: 3, gap: 0.155 }), // a volley's shells, one after another
+  closeCall: use('passing'),
+  rogueSlugPasses: use('passing', 0.8), // a great gun's slug
+  'explosion.missile': use('missileHit'),
+  'explosion.small': use('smallBlast'),
+  'explosion.large': use('bigBlast'),
+  'explosion.great': use('boom'),
+  rocket: use('missileHit', 1.15),
+  section: use('bigBlast', 0.95),
+  frameBlows: use('bigBlast', 1.1),
+  missileWarn: use('missileWarn'),
+  'lockWarn.0': use('lockWarn0'),
+  'lockWarn.1': use('lockWarn1'),
+  'lockWarn.2': use('lockWarn2'),
+  'lockWarn.3': use('lockWarn3'),
+  shieldDown: use('shieldDown'),
+  lowHull: use('lowHull'),
+  'hail.compact': use('hailCompact'),
+  'hail.hegemony': use('hailHegemony'),
+  swarmOrders: use('objective'),
+  recording: use('recording'),
+  siren: use('siren'),
+  townSiren: use('townSiren'),
+  'horn.ours': use('hornOurs'),
+  'horn.theirs': use('hornTheirs'),
+  'walkerFinds.keep': use('findsKeep'),
+  'walkerFinds.fort': use('findsFort'),
+  wardenLamps: use('wardenLamps'),
+  lockTone: use('lockTone'),
+  paint: use('paint'),
 });
+
+/** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
+const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' || surface === 'creature' ? null : surface === 'shield' ? 'hit.shield' : effect === 'strong' ? 'hit.heavy' : 'hit.light');
+const KINDS = {
+  lockWarn: (progress) => `lockWarn.${lockOf(progress)}`,
+  hail: (side) => (side === 'hegemony' ? 'hail.hegemony' : 'hail.compact'),
+  horn: (yours) => (yours ? 'horn.ours' : 'horn.theirs'),
+  walkerFinds: (seconds) => (seconds < (FINDS.findsKeep + FINDS.findsFort) / 2 ? 'walkerFinds.fort' : 'walkerFinds.keep'),
+  hit: struck,
+  hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
+  dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
+  explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
+  frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
+  breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
+};
+/** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
+export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
+/**
+ * The entries of `USERS` that only some sectors can play and that are heard once or twice there, so made ahead: of what `sim` was made with, the recording you are
+ * sent for, the siren of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps.
+ */
+export const sectorSounds = ({ voyage, baseFight, front, walker, fort, enemies }) => [
+  voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
+  enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
+].filter(Boolean);
+/** The sound that entry `user` of `USERS` is of. */
+export const soundOf = (user) => user.split('.')[0];

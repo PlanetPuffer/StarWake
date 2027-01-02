@@ -5,8 +5,11 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
+import { drawDeckDrone } from '../gen/shipkit/destroyers.js';
 import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
-import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
+import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, mouthsOf, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
+import { capturedSteps, forgetHulls } from '../gen/shipkit/captured.js';
+import { lossesFor } from '../gen/fusion.js';
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
@@ -22,6 +25,7 @@ import { LANDER_RADIUS, ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
+import { SEAT } from '../sim/boss.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { shapeSteps } from './warshipshape.js';
 import { wearSteps } from './worn.js';
@@ -54,7 +58,7 @@ export const isKitPlan = (plan, host) => (KIT_DESIGNS.includes(plan.design) && B
 const LANDER = LANDER_RADIUS / UNIT; // a base's attackers' dropship is drawn in units of its own
 /** The least and the most of `role`'s radius, as it is drawn. */
 const radiiOf = (role) => (role === 'lander' ? [LANDER, LANDER] : ROLE_RADIUS[role]);
-const middleOf = (role) => DRAWN[role] ?? (radiiOf(role)[0] + radiiOf(role)[1]) / 2;
+export const middleOf = (role) => DRAWN[role] ?? (radiiOf(role)[0] + radiiOf(role)[1]) / 2;
 /** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius, a boss as its plan says (bosses.js unitOf). */
 export function kitScale(plan, host) {
   if (gunOf(plan)) return 1; // a gun is drawn to its plan's own measures
@@ -66,14 +70,14 @@ export function kitScale(plan, host) {
 
 const grown = (plan) => plan.parts.some((p) => p.material === 'flesh');
 
-/** All that shapes a raider: its `role`, who built it, whether it has its role's other layout (raiders.js altOf) and whether the Bloom has grown over it. Its paint, its bounty's rings and its size are each ship's own. */
-export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => ({ raider: role, side, alt, growth });
+/** All that shapes a raider: its `role`, who built it, whether it has its role's other layout (raiders.js altOf) and, if the Bloom has captured it, what it lost (gen/fusion.js), else null. Its paint, its bounty's rings and its size are each ship's own. */
+export const raiderSpec = (role, side, { alt = false, captured = null } = {}) => ({ raider: role, side, alt, captured });
 
 /** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts, plated }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
 export function specOf(plan, builder = null, host = null) {
   const raider = raiderOf(plan, builder, host), gun = gunOf(plan);
-  if (gun) return { ...raiderSpec(raider.role, raider.side, { growth: grown(plan) }), gun: fitGun(plan, gun) };
-  if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), growth: grown(plan) });
+  if (gun) return { ...raiderSpec(raider.role, raider.side), gun: fitGun(plan, gun, plan.radius * SEAT[plan.role]) };
+  if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), captured: plan.role === raider.role ? plan.captured : null });
   const ground = groundOf(plan);
   if (ground) return { ground };
   const { primary, secondaries, shield, modules, turrets, extra = 0 } = plan.fitted;
@@ -117,16 +121,13 @@ export function hardware(k, made, spec, run) {
   });
 }
 
-/** The mouths of guns drawn at `points`, in the ship's own units: one off the middle line has a twin. */
-const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
-
 const places = new Map(); // by hull, where it may be wounded (spots.js placesOn): told from the bare fine hull once, so near or far, and whatever it carries, a ship is wounded in the same places
 /** Where `spec`'s hull may be wounded, a slice at a time; `bare`: it in a kit, fine and just drawn, its seats to be kept `clear`, asked for the first time. */
 function* placesOf(spec, bare) {
-  const key = JSON.stringify(spec.ground ? [spec.ground] : spec.raider ? [spec.raider, spec.side, spec.alt, spec.gun] : [spec.id, spec.turrets, spec.mounts]);
+  const key = JSON.stringify(spec.ground ? [spec.ground] : spec.raider ? [spec.raider, spec.side, spec.alt, spec.gun, spec.captured] : [spec.id, spec.turrets, spec.mounts]);
   if (!places.has(key)) {
     yield;
-    const { k, clear } = bare();
+    const { k, clear } = yield* bare();
     yield;
     const sketch = k.sketch();
     yield;
@@ -154,15 +155,15 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
  */
 function build(spec, fine) {
   if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
-  if (spec.swarm) return buildSwarm(spec);
+  if (spec.swarm) return buildSwarm(spec, fine);
   if (spec.ground) return buildGround(spec, fine);
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
-const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag };
-/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag'), which render/swarmlook.js paints and lights: its geometry alone. */
-function* buildSwarm({ swarm }) {
-  const k = createKit();
+const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag, deck: drawDeckDrone };
+/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag', or 'deck', which alone has a far one), which render/swarmlook.js paints and lights: its geometry alone. */
+function* buildSwarm({ swarm }, fine) {
+  const k = createKit({ fine: fine || swarm !== 'deck' });
   SWARM[swarm](k);
   yield;
   const geometry = yield* k.finishSteps();
@@ -187,7 +188,7 @@ function standingTop(parts, { attributes: { position, part } }, rest) {
 function* buildGround({ ground }, fine) {
   const k = createKit({ fine });
   drawGround(k, ground);
-  const wounds = yield* placesOf({ ground }, () => {
+  const wounds = yield* placesOf({ ground }, function* bare() {
     if (fine) return { k };
     const near = createKit();
     drawGround(near, ground);
@@ -209,7 +210,7 @@ function* buildFitted(spec, fine) {
   const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};
   const run = (slot, draw) => { const from = k.size(); draw(); (ranges[slot] ??= []).push([from, k.size()]); };
   ranges.hull = [[0, k.size()]];
-  const wounds = yield* placesOf(spec, () => {
+  const wounds = yield* placesOf(spec, function* bare() {
     if (fine) return { k, clear: seatsOf(made) };
     const near = createKit();
     return { clear: seatsOf(DRAW[spec.id](near, { turrets: spec.turrets, mounts: spec.mounts })), k: near };
@@ -261,32 +262,26 @@ function* buildFitted(spec, fine) {
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius
 const RAIDER_LIGHT = 5;     // far off all its mouths' glow together is this strong for its size, whatever its bells are…
 const RAIDER_REACH = 1.12; // …and it never reaches past its hit sphere by more than this, however its parts stand, but…
-const REACHES = { lander: 1.25, buzzsaw: 1.2, launcher: 1.32 }; // …a buzzsaw's guard stands round a saw as wide as it is, and a launcher runs out on its arm
+const REACHES = { lander: 1.25, buzzsaw: 1.2, launcher: 1.32, warden: 1.15 }; // …a buzzsaw's guard stands round a saw as wide as it is, a launcher runs out on its arm, and a warden's guns run far round
 const LANDER_WORN = 0.85;    // how hard used a dropship that attacks your base is
-const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its radii (your ships are about 2.5 to 4 units, their lumps' unit 1), and how many
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
-function* buildRaider({ raider: role, side, alt, growth, gun }, fine) {
-  const draw = (kit) => {
-    if (!gun) return drawRaider(kit, { role, side, alt });
+function* buildRaider({ raider: role, side, alt, captured, gun }, fine) {
+  const middle = middleOf(role);
+  function* draw(kit) {
+    if (captured) return yield* capturedSteps(kit, { role, side, alt }, captured, middle);
+    if (!gun) return yield* raiderSteps(kit, { role, side, alt });
     drawGun(kit, side, gun); // its shots are seen where the sim has them: it draws its muzzles there
     return { guns: [], mounts: null };
-  };
-  const k = createKit({ fine }), made = gun ? draw(k) : yield* raiderSteps(k, { role, side, alt }), middle = middleOf(role);
-  const wounds = yield* placesOf({ raider: role, side, alt, gun }, () => {
+  }
+  const k = createKit({ fine }), made = yield* draw(k);
+  const wounds = yield* placesOf({ raider: role, side, alt, captured, gun }, function* bare() {
     if (fine) return { k };
     const near = createKit();
-    draw(near);
+    yield* draw(near);
     return { k: near };
   });
   yield;
-  if (growth) {
-    const rng = createRng(5).fork(`growth ${role}`), bare = yield* k.finishSteps({ shade: false }), u = LUMP * middle;
-    const spots = spotsOn(bare, rng, { count: LUMPS, apart: 0.8 * u, unit: u / 2, fixed: true, faces: (n) => n.y > 0.2 });
-    bare.dispose();
-    k.place([0, 0, 0], u, () => overgrow(k, spots.map(({ at, on }) => ({ at: at.divideScalar(u), on })), rng));
-    yield;
-  }
   const geometry = yield* k.finishSteps();
   if (gun) geometry.computeBoundingSphere();
   else geometry.boundingSphere = new Sphere(new Vector3(), middle * (REACHES[role] ?? RAIDER_REACH));
@@ -314,6 +309,7 @@ const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${spec.warship ? `warshi
 function keep(key, built) {
   kept.set(key, built);
   trim(key);
+  if (!wanted.size) forgetHulls(); // (all that was wanted shares one survey a ship; with none waiting, what is kept is their geometry alone)
 }
 
 /** Free the least lately asked for of those no ship draws (`users`: how many do), past KEPT; never `held`. */
@@ -377,9 +373,9 @@ export function wantRaiders(groups, holder) {
   for (const { role } of groups) if (GROUND[role]?.afloat) for (const fine of [false, true]) want({ ground: role }, fine);
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;
-    const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, growth = Boolean(host) && role === named; // (no growth is planned over a part)
+    const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, taken = Boolean(host) && role === named; // (a part is its builder's still)
     if (!sides.includes(builder)) continue;
-    for (const alt of layoutsOf(role)) for (const fine of [false, true]) want(raiderSpec(role, builder, { alt, growth }), fine);
+    for (const alt of layoutsOf(role)) for (const captured of (taken && lossesFor(role, builder, alt)) || [null]) for (const fine of [false, true]) want(raiderSpec(role, builder, { alt, captured }), fine);
   }
 }
 

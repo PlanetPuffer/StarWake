@@ -10,6 +10,7 @@ import { MINE_LOOKS, enemyMineGeometry, enemyMineLook, enemyMineMaterial, mineFl
 import { createJagArcs, hashNoise } from './jagarcs.js';
 import { createRibbons } from './ribbons.js';
 import { DRUM_TRAIL, FAR, FLAME, ROCKET_NOSE, ROCKET_TAIL, rocketGeometry } from './bargerocket.js';
+import { createGreatMissiles } from './greatmissile.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -35,6 +36,7 @@ const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) p
 const _great = new THREE.Color();
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
+const SAP_SHELL = new THREE.Color(0x86e010).multiplyScalar(3), SAP_TRACE = new THREE.Color(0x86e010).multiplyScalar(1.2), SAP_SIZE = 0.6; // a sky guard's of the Bloom's: its acid, four of them out of one bore, each under half as wide
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const BOMB = 1.7, IRON = new THREE.Color(0.035, 0.03, 0.028); // what falls from a ship is a dark lump, not a light
 const ALLY = new THREE.Color(ALLY_COLOR);
@@ -164,6 +166,7 @@ export function createOrdnanceView(scene, effects, max) {
   const serials = new Uint32Array(max);
   let clock = 0;
   const ribbons = createRibbons(scene, effects);
+  const great = createGreatMissiles(scene, effects, ribbons, max);
   let laid = 0; // the sim's time as the ribbons were last laid
   const leaps = createJagArcs(scene, { name: 'leapArcs', max: MAX_LEAPS, strands: 3, pieces: 4, sway: 0.11, spread: LEAP_SPREAD, hold: LEAP_HOLD, fade: 3, edge: ARC_RIM, noise: hashNoise });
   // Each arc bolt's first strike, from the muzzle to where it ended: thinner and dimmer than a leap, straying less (it
@@ -232,6 +235,7 @@ export function createOrdnanceView(scene, effects, max) {
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
+  const sapTracer = (p) => effects.flame(p, SAP_TRACE, 0.4, 0.14);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
   const embers = Object.fromEntries(Object.entries(NAVY).map(([side, hue]) => [side, (p) => effects.flame(p, hue, GREAT.ember, GREAT.burns)])); // a great shell's
   const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
@@ -359,9 +363,12 @@ export function createOrdnanceView(scene, effects, max) {
     frameBlow: ribbons.frameBlow,
     rocketLane: ribbons.rocketLane,
     laneOff: ribbons.laneOff,
+    /** A great missile lit in `ship`'s cradle, each frame; and one opening, as the sim tells it (`missileOpens`). */
+    lights: great.lights, opens: great.opens,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0, nr = 0;
+      great.begin();
       ordnance.forEachActive((o) => {
         if (o.kind === 'smoke' || o.kind === 'star') return; // smoke.js's, starwakeroad.js's
         if (o.kind === 'blade') { // end over end along its way, straight; spent, it tumbles and shrinks away
@@ -388,6 +395,7 @@ export function createOrdnanceView(scene, effects, max) {
           return;
         }
         if (o.fuel) return; // a prison barge's fire drum: bargewave.js
+        if (o.big || o.petal || o.pierce) { great.add(o); return; }
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           const hunting = o.target !== null;
@@ -439,12 +447,14 @@ export function createOrdnanceView(scene, effects, max) {
           carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;
-          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : FLAK);
+          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : o.sap ? SAP_SHELL : FLAK);
+          if (o.sap) m.scale(s.setScalar(SAP_SIZE));
           shells.setMatrixAt(ns++, m);
-          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
+          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : o.sap ? sapTracer : tracer);
         }
         last[i].copy(o.pos);
       });
+      great.end(Math.max(0, time - laid));
       ribbons.update(Math.max(0, time - laid));
       laid = time;
       for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np], [rockets, nr]]) {
@@ -493,6 +503,7 @@ export function createOrdnanceView(scene, effects, max) {
       leaps.dispose();
       strikes.dispose();
       ribbons.dispose();
+      great.dispose();
       for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods, rockets]) {
         scene.remove(mesh);
         mesh.geometry.dispose();

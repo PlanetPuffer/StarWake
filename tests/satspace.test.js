@@ -10,6 +10,7 @@ import { podsOf } from '../src/sim/podsboth.js';
 import { createRng } from '../src/core/rng.js';
 import { DOCK, GREAT_SHOT, SAT_LEVELS, STRIKE, shieldBack } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { GREAT_GUN } from '../src/sim/cruiser.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { FLIGHT_DEFAULTS, throttleFor } from '../src/sim/flight.js';
@@ -110,7 +111,7 @@ test('what is told of the shots it still stands is so, worn down by raiders or n
 test('raiders: two at a time at most, none of them on you, and they wear it down but never break it', () => {
   let most = 0, took = 0;
   for (const seed of [1, 2, 3]) {
-    const f = fly({ base: withSat(1, BARE), size: 'raid', seed }), { sat, fight } = f, was = sat.dmg.hull;
+    const f = fly({ base: withSat(1, BARE), size: 'raid', seed, destroyers: false }), { sat, fight } = f, was = sat.dmg.hull; // (a destroyer fills a raid's places while it is up, and nobody has the time for the satellite)
     on(f, 150, { each: () => {
       const going = fight.fliers.filter((e) => e.raids);
       most = Math.max(most, going.length);
@@ -123,6 +124,14 @@ test('raiders: two at a time at most, none of them on you, and they wear it down
   }
   assert.equal(most, 2);
   assert.ok(took > 0);
+  const big = fly({ base: withSat(1), size: 'assault' }); // (their destroyer comes in it, and fights ships)
+  let free = 0;
+  on(big, 150, { until: () => free >= 8, each: () => {
+    const e = big.fight.fliers.find(({ role }) => isDestroyer(role));
+    if (e?.raider.leavesYou) free += DT;
+    assert.ok(!e?.raids, 'not their destroyer');
+  } });
+  assert.ok(free >= 8, 'it had the time for it');
 });
 
 /** Ship `o` of `f`'s is hurt to under what it goes home at. */

@@ -2,14 +2,17 @@
 // stands it to measure how light it reads (`show`, stage.js).
 import { createRng } from '../../src/core/rng.js';
 import { DROPSHIP_PAINTS, VEHICLE_PAINTS, wornPalette } from '../../src/gen/palettes.js';
+import { CAPTURED_PALETTE, lossesFor } from '../../src/gen/fusion.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { FREIGHTER_LOOKS } from '../../src/gen/shipkit/freighters.js';
 import { LOSES } from '../../src/render/freighterlook.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
+import { drawCaptured } from '../../src/gen/shipkit/captured.js';
 import { CREATURES } from '../../src/gen/shipkit/bloomground.js';
 import { ARMY, wholeBell, wholePod } from '../../src/gen/shipkit/bloomarmy.js';
+import { GUARD_AXLE, GUARD_BORNE, GUARD_DRUM, SKYGUARD } from '../../src/gen/shipkit/skyguard.js';
 import { BULWARK, BULWARK_OVER, HOMES, RACKS, gateAt, lidAt } from '../../src/gen/shipkit/bulwark.js';
 import { BLADES, DIGGER, bladeAt } from '../../src/gen/shipkit/digger.js';
 import { NESTLINGS } from '../../src/gen/shipkit/bloomshells.js';
@@ -42,7 +45,7 @@ import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { DIVERS } from '../../src/gen/divers/index.js';
-import { DESTROYERS } from '../../src/gen/shipkit/destroyers.js';
+import { DECK_PAINTS, DESTROYERS, drawDeckDrone } from '../../src/gen/shipkit/destroyers.js';
 import { FORTS } from '../../src/gen/forts/index.js';
 import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
@@ -59,9 +62,9 @@ import { DEVILFISH } from '../../src/gen/warships/devilfish.js';
 import { GATE } from '../../src/gen/warships/gate/gate.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
-import { COMMAND_UNIT, DRONE_UNIT, FLAG_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone, drawFlag } from '../../src/gen/warships/swarm.js';
+import { COMMAND_UNIT, DECK_DRONE_UNIT, DRONE_UNIT, FLAG_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone, drawFlag } from '../../src/gen/warships/swarm.js';
 import { PIECES } from '../../src/sim/pieces.js';
-import { hardware, specOf } from '../../src/render/kitbuild.js';
+import { hardware, middleOf, specOf } from '../../src/render/kitbuild.js';
 
 /** Kit `k` with nothing drawn on its moving parts `names`. */
 const less = (k, names) => ({ ...k, get fine() { return k.fine; }, move: (at, pose, draw, o) => (names.includes(o?.name) ? undefined : k.move(at, pose, draw, o)) });
@@ -216,6 +219,13 @@ const ALL = [
     allow: HANGS[role],
     show: raiderShow(role, side, alt),
   })))),
+  // The navies' and the rogues' ships the Bloom has captured, by what each lost.
+  ...RAIDER_ROLES.flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).flatMap((alt) => (lossesFor(role, side, alt) ?? []).map((lost) => ({
+    name: `captured ${role} ${side}${alt ? ' other layout' : ''} ${lost}`,
+    draw: (k) => { drawCaptured(k, { role, side, alt }, lost, middleOf(role)); },
+    palette: CAPTURED_PALETTE, travel: LAID[role], allow: HANGS[role],
+    show: { kind: 'raider', role, side, alt, captured: lost },
+  }))))),
   // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
   ...Object.entries(PIECES).flatMap(([role, { list }]) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
     name: `stripped ${side} ${role}${alt ? ' abreast' : ''}`,
@@ -270,6 +280,10 @@ const ALL = [
   { name: 'army digger', travel: { turned: [0, 6.3] },
     pieces: { hub: { draw: DIGGER.hub }, ...Object.fromEntries(Array.from({ length: BLADES }, (_, i) => [`blade ${i}`, { draw: DIGGER.blade, on: 'hub' }])) },
     pose({ turned = 0 }, parts) { for (let i = 0; i < BLADES; i++) bladeAt(i, turned).decompose(parts[`blade ${i}`].position, parts[`blade ${i}`].quaternion, parts[`blade ${i}`].scale); } },
+  { name: 'army sky guard', ground: 0, travel: { lift: [-0.12, 1.32], rolled: [0, 6.3] }, // (its gun from the ground near by to nearly overhead; its drum round once)
+    pieces: { drum: { draw: SKYGUARD.drum }, ...Object.fromEntries([0, 1, 2].map((i) => [`rind ${i}`, { draw: SKYGUARD[`rind ${i}`], on: 'drum' }])), cradle: { draw: SKYGUARD.cradle }, 'half 1': { draw: SKYGUARD['half 1'], on: 'cradle' }, 'half -1': { draw: SKYGUARD['half -1'], on: 'cradle' }, gun: { draw: SKYGUARD.gun, on: 'half 1' }, light: { draw: SKYGUARD.light, on: 'cradle' } },
+    pose({ lift = 0, rolled = 0 }, parts) { parts.drum.position.y = GUARD_DRUM; parts.drum.rotation.x = -rolled; parts.cradle.position.y = GUARD_AXLE; parts.gun.rotation.x = lift; parts.light.position.y = 2 * GUARD_DRUM - 0.1 - GUARD_AXLE; parts.light.scale.y = -GUARD_BORNE - parts.light.position.y; },
+    allow: [{ kind: 'carried', part: 'cradle', why: 'it rides over its drum on the light between them, touching nothing, so the drum turns under it' }] },
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'warp gate', draw: (k) => drawGateRing(k), palette: { ...GATE_PAINTS, finish: 'worn', glare: 0.3 } },
@@ -298,7 +312,8 @@ const ALL = [
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
   ...Object.entries(FORTS).map(([side, warship]) => ({ name: `sky fortress ${side}`, warship })),
-  ...Object.entries(DESTROYERS).map(([side, warship]) => ({ name: `destroyer ${side}`, warship, allow: (side === 'compact' ? ['rack-r', 'rack-l'] : ['missile', 'charge']).map((p) => ({ kind: 'loose', part: p, why: 'it has just been let go and is on its way' })) })),
+  ...Object.entries(DESTROYERS).map(([side, warship]) => ({ name: `destroyer ${side}`, warship, ...(side === 'hegemony' && { allow: ['missile', 'charge'].map((p) => ({ kind: 'loose', part: p, why: 'it has just been let go and is on its way' })) }) })),
+  { name: 'deck drone', draw: drawDeckDrone, unit: DECK_DRONE_UNIT, paints: DECK_PAINTS }, // of the Compact's destroyer's racks
   ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

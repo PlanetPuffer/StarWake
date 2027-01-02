@@ -48,6 +48,7 @@ import { createCruiserAboveView } from './cruiserabove.js';
 import { createSatBelowView } from './satbelow.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { createDestroyers } from './destroyerview.js';
+import { OWN_SIDE } from '../sim/sides.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
 import { createSatelliteOver } from './base/satellite.js';
@@ -240,7 +241,8 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
   yield;
-  const actors = yield* buildActors(sim, root, world.shade ?? null, gfx.bake);
+  const destroyers = createDestroyers(root, new THREE.Vector3(...sim.plan.star.pos)); // (in a navy's ordinary sectors; see destroyerwaves.js)
+  const actors = yield* buildActors(sim, root, world.shade ?? null, gfx.bake, destroyers);
   yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
@@ -308,7 +310,6 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
-  const destroyers = createDestroyers(root, new THREE.Vector3(...sim.plan.star.pos)); // (none stands in a run yet: `npm run shot -- destroyers` puts them there)
   if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
   const satBelow = sim.satBelow ? createSatBelowView(sim, root, effects, cruisers, sunDirection(sim.terrain.plan), (ship) => actors.meshOf(ship)) : null; // their satellite, far over the ground of a planet you attack
   if (sim.baseFight?.packs) yield* armyShapes();
@@ -406,10 +407,15 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
 
   let early = []; // the events of `settle`, for the first frame to return
   const readied = new Map(); // what was asked for before it came, by design: whether it is made ready yet
+  const navyOf = (design) => (design.startsWith('destroyer') ? OWN_SIDE[design] : null);
   /** A cruiser of `design` made ready while this is on screen: its steps. */
   function* ready(design) {
-    yield* cruiserFight.prepare(design, sheath);
+    const navy = navyOf(design);
+    if (navy) yield* destroyers.prepare(navy);
+    else yield* cruiserFight.prepare(design, sheath);
+    const waits = navy ? destroyers.waiting(navy) : null;
     yield* warmWaiting(gfx, scene);
+    if (waits) destroyers.remove(waits);
   }
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
@@ -459,7 +465,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
     overhead?.sync(dt, time);
     landed?.sync(dt, time, camera.position); // (after it: what lies in its seats)
     cruisers.update(dt, time, gfx.quality, camera.position);
-    destroyers.update(dt, time, gfx.quality, camera.position);
+    destroyers.update(dt, time, gfx.quality, camera.position, sim.time);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
@@ -561,11 +567,11 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
       scene.add(camera);
       camera.add(streaks.object);
     },
-    /** `then()` once a cruiser of `design` is made ready, to come without a stop: at once if it is, or has come; else after a slice in each frame `later` gives. A call while it is being made is left to the first. */
+    /** `then()` once a cruiser of `design` (or a navy's destroyer, by its role) is made ready, to come without a stop: at once if it is, or has come; else after a slice in each frame `later` gives. A call while it is being made is left to the first. */
     whenReady(design, then, later) {
       const made = readied.get(design);
       if (made === false) return;
-      if (made || cruiserFight.made(design)) { then(); return; }
+      if (made || (!navyOf(design) && cruiserFight.made(design))) { then(); return; }
       readied.set(design, false);
       const steps = ready(design);
       const more = () => {
@@ -578,6 +584,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
+      for (const side of sim.destroyersDue) yield* destroyers.prepare(side);
       if (sim.cruiserDue === 'crescent') crescent.ready();
       else if (sim.baseFight?.cruiserDue === 'crescent') crescent.ready(true);
       else if (sim.cruiserDue) yield* cruiserFight.prepare(sim.cruiserDue);
@@ -645,7 +652,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         cruisers.update(0, time, gfx.quality, camera.position);
-        destroyers.update(0, time, gfx.quality, camera.position);
+        destroyers.update(0, time, gfx.quality, camera.position, sim.time);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
         if (base && sim.baseFight) actors.postGuns(camera.position);

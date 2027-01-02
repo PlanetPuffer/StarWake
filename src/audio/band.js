@@ -10,6 +10,7 @@ const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const CLEAR = 15000, MUFFLED = 750; // Hz: the band as it is, and with your hull nearly gone
 const HEARTBEAT = 1.05, SECOND = 0.24; // s: from a beat of your heart to the next, and to its second knock
 const STEPPED = 1.6, LEFT = 1.6, ENDED = 0.8; // s of a fade: a stage's change; a scene left for another; one left for its ending
+const DRUMS = ['kick', 'hat', 'taiko', 'tick', 'heart']; // the layers that play no notes
 const SOON = 0.05; // s from being asked for to the first note, so it is never late
 const LATE = 1; // s unplayed (the music turned to nothing) after which an ending or a fill asked for is let go
 
@@ -148,6 +149,7 @@ export function createBand(kit, out, score = SCORE) {
     desk = desks[desk === desks[0] ? 1 : 0];
     level(layers, t, 0.03);
     desk.all.gain.setTargetAtTime(1, t, 0.01);
+    left = t + seconds;
   }
 
   let plan = null, state = null; // the sector's music, and what is playing of it (null: nothing)
@@ -157,9 +159,14 @@ export function createBand(kit, out, score = SCORE) {
   let hurt = false, beat = 0; // your hull nearly gone, and the clock time of your heart's next beat
   let bar = 0, step = 0, at = Infinity; // where the players are, and the clock time of their next step (never, until it starts)
   let ends = 0; // the clock time the last ending is out
+  const RINGS = (score.ENDING.beats + 2) * 60 / score.ENDING.bpm; // s one lasts, its last chord rung out
+  let left = 0; // and the desk last left
+  let under = 0; // s the music before it takes to go out, as the band comes in
+  let hasty = false; // whether nothing, asked for, comes on the next beat
+  let fresh = false; // a new sector's music was asked for over another's, which has yet to fade
 
   /** Whether what is asked for is a stage that does not wait for the bar (score.js `now`), not a change within it. */
-  const urgent = () => next !== null && score.partOf(next).now && !(state?.scene === next.scene && state.stage === next.stage);
+  const urgent = () => (next === null ? hasty : score.partOf(next).now && !(state?.scene === next.scene && state.stage === next.stage));
   /** What is asked for comes in at this step. */
   function enter() {
     const layers = next ? score.partOf(next).layers : {};
@@ -167,10 +174,16 @@ export function createBand(kit, out, score = SCORE) {
     if (state && next && next.scene === state.scene && !urgent()) level(layers, at, STEPPED);
     else {
       turnOver(layers, at, LEFT);
+      if (under > 0) for (const [name, g] of Object.entries(desk.layer)) if (!DRUMS.includes(name)) { // in another key: what has notes comes as that one goes
+        g.gain.cancelScheduledValues(at);
+        g.gain.setTargetAtTime(0, at, 0.01);
+        g.gain.setTargetAtTime((layers[name] ?? 0) * BAND[name], at + 0.3 * under, 0.25 * under);
+      }
       bar = step = 0;
     }
     state = next;
     next = undefined;
+    fresh = false;
   }
   /** The ending is played, all of it queued here; what comes after it waits till it is nearly out. */
   function end() {
@@ -180,7 +193,7 @@ export function createBand(kit, out, score = SCORE) {
     if (next === undefined) next = state;
     state = last = fill = null;
     step = 0;
-    ends = at + (beats + 2) * dur;
+    ends = at + RINGS;
     at += beats * dur;
   }
   /** The fill's drums on this step: from the beat after it was asked for to the bar line, and one on it. `entered`: a change came in here. */
@@ -198,17 +211,18 @@ export function createBand(kit, out, score = SCORE) {
     /** The sector's music (music.js planMusic), from its first bar at `t`; whatever was playing fades. */
     start(seed, environment, t) {
       plan = planMusic(seed, environment);
-      if (next === undefined) next = state;
+      if (state && next === undefined) next = state;
+      fresh ||= state !== null;
       state = last = fill = null;
       step = 0;
       at = t + SOON;
     },
-    /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */
-    set(to) { next = same(to, state) ? undefined : to; },
+    /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. `over`: the seconds another music still takes to go out; the drums come in over it at once, the rest as it goes. `soon`: nothing, from the next beat. */
+    set(to, over = 0, soon = false) { [under, hasty] = [over, soon]; next = same(to, state) && !fresh ? undefined : to; },
     /** The drums fill what is left of the bar. */
     fill() { if (state) fill ??= 'due'; },
-    /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. */
-    end(won, side) { if (state) last = { won, side }; },
+    /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. Nothing playing, there is none, unless `over` other music. */
+    end(won, side, over = false) { if (state || over) last = { won, side }; },
     /** Your hull is nearly gone: the band goes under water and your heart is heard, so the warnings and the hits stand clear. */
     hurt(on) {
       if (on === hurt) return;
@@ -253,8 +267,10 @@ export function createBand(kit, out, score = SCORE) {
         heart(0.6, beat + SECOND, to);
       }
     },
-    /** Seconds from `t` till the last ending is heard out. */
-    ending: (t) => Math.max(0, ends - t),
+    /** Whether by `t` nothing of it is heard, or asked for: its last desk is 26 dB down, and falling. */
+    resting: (t) => state === null && !last && next === undefined && t >= ends && t >= left,
+    /** Seconds from `t` till the last ending, or one about to begin, is heard out. */
+    ending: (t) => (last ? RINGS : Math.max(0, ends - t)),
     /** Each layer's gains, to hear one alone (tests/tools/soundcheck.mjs --layers). */
     layers: Object.fromEntries(Object.keys(BAND).map((name) => [name, desks.map((d) => d.layer[name])])),
   };

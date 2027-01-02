@@ -14,7 +14,7 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
@@ -79,9 +79,11 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
+import { sectorSounds } from './audio/baked/users.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
+import { createLowHull } from './audio/lowhull.js';
 import { createSheathEar } from './audio/sheathear.js';
 import { createGroaning, lineNear, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
@@ -102,7 +104,7 @@ import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF, yourSounds } from './audio/weapons.js';
-import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
+import { VOLUME_KEY, mergeVolume, moved, normal, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
@@ -123,8 +125,8 @@ import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
-import { createSoundSliders } from './ui/soundsliders.js';
-import { createSoundToggle } from './ui/soundtoggle.js';
+import { createSettingsButton } from './ui/settingsbutton.js';
+import { leavesSettings } from './ui/settings.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
@@ -181,7 +183,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearDigger = createDiggerEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
+const hearJump = createJumpEar(audio), hearHull = createLowHull(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearPacks = createPackEar(audio, heard), hearTread = createTreadEar(audio, heard), hearDigger = createDiggerEar(audio, heard), hearGangs = createGangEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearBarge = createBargeEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard), hearSheath = createSheathEar(audio, heard, (id) => sim.cruisers.find((c) => c.id === id && c.design === 'sheath'));
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -308,6 +310,7 @@ function show(next, made = null, place = null, keep = false) {
   const last = view;
   dropTitle();
   sim = next;
+  audio.expect(sectorSounds(sim)); // (one shown at once, or again after the other place of an attack)
   carried();
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
@@ -497,6 +500,7 @@ function announceSector() {
  */
 function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
+  audio.expect(sectorSounds(next)); // the jump covers their making
   if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
@@ -578,6 +582,7 @@ function route(ev, cleared, arrivals) {
   switch (ev.type) {
     case 'shot':
       if ((ev.friendly && ev.arm !== 'cannon') || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      else if (ev.weapon === 'skyslug') audio.guardSlug(heard(ev.pos));
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.twin !== undefined) audio.twinShot(ev.twin);
@@ -594,6 +599,7 @@ function route(ev, cleared, arrivals) {
       break;
     case 'explode':
       audio.cut(ev.id);
+      if (ev.dark) break; // it only goes dark
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
@@ -808,6 +814,7 @@ function route(ev, cleared, arrivals) {
     case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
     case 'broodOut': audio.broodOut(heard(ev.pos)); break;
     case 'digger': hearDigger.told(ev); break;
+    case 'skyguard': if (ev.what === 'lights') audio.guardLights(heard(ev.pos)); break;
     case 'bulwarkMissile': audio.bulwarkMissile(heard(ev.pos)); break;
     case 'bulwarkHit': audio.bulwarkHit(heard(ev.at)); break;
     case 'bulwarkFlares': audio.bulwarkFlares(heard(ev.pos)); break;
@@ -930,10 +937,23 @@ function route(ev, cleared, arrivals) {
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
-    case 'ordnanceHit': audio.explosion(ev.smoke ? 0.3 : 0.8, heard(ev.pos)); break;
+    case 'ordnanceHit': audio.explosion(ev.smoke ? 0.3 : 0.8, heard(ev.pos, { what: ev.smoke ? null : 'missile' })); break;
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
+    case 'destroyerRail': audio.destroyerWhine(ev.lasts, heard(ev.pos, FULL)); break; // its railgun's warning
+    case 'destroyerSlug': audio.destroyerCrack(heard(ev.pos, FULL)); break;
+    case 'destroyerCharge': audio.destroyerDrop(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'destroyerHush': audio.silence(heard(ev.pos)); break; // (where it is heard at all)
+    case 'destroyerRing': audio.destroyerThump(heard(ev.pos, FULL)); break;
+    case 'destroyerCradle': audio.tell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileOpens': audio.destroyerPops(heard(ev.pos)); break;
+    case 'destroyerHatches': audio[ev.attack === 'breach' ? 'destroyerNote' : 'destroyerKnocks'](ev.lasts, heard(ev.pos, FULL)); break;
+    case 'missileLeaps': audio.destroyerTick(heard(ev.pos)); break;
+    case 'destroyerDish': audio.destroyerHum(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'destroyerSnow': if (ev.on) audio.destroyerStatic(); break; // (and again in the frame, as long as it lasts)
+    case 'destroyerRack': audio.tell(ev.lasts, heard(ev.pos)); break;
+    case 'missileTurned': audio.foe('explosive', heard(ev.pos)); break;
     case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
@@ -944,7 +964,7 @@ function route(ev, cleared, arrivals) {
       if (ev.what === 'fills') audio.arcFills(ev.delay, heard(ev.pos, { of: ev.id })); else if (ev.what === 'strikes') audio.arcStrikes(heard(ev.pos)); else audio.arcDies(heard(ev.pos));
       break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
-    case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
+    case 'flakFire': if (ev.sap) audio.guardFlak(heard(ev.pos)); else audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
     case 'smokeFire': audio.mortar(0, heard(ev.pos)); break;
     case 'podFire': audio.pod(ev.owner === 'player' ? gunLevel('sporepod') : 0, from(ev)); break;
     case 'intercept': case 'screenShot': audio.flak(0, heard(ev.from)); break;
@@ -955,7 +975,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
+      else if (!ev.quiet) audio.explosion(ev.sap ? 0.3 : ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos, { what: ev.great ? 'great' : ev.kind === 'rocket' ? 'missile' : null }));
       break;
     case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
@@ -1051,6 +1071,7 @@ function frame(dt, alpha, interval = null) {
   hearWalker.listen(sim);
   hearDiver.listen(sim);
   hearSheath.listen(sim);
+  if (sim.snow) audio.destroyerStatic();
   hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
@@ -1072,6 +1093,8 @@ function frame(dt, alpha, interval = null) {
   const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
   const [alarm] = alarming(incoming);
   if (alarm) audio.missileWarn(alarm.urgent);
+  audio.sayWaiting();
+  if (mode !== 'paused') hearHull(p, dt, mode === 'playing' && liveRun());
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {
     const model = bayModel(run, sim, progress);
@@ -1159,7 +1182,7 @@ function pause() {
   bay.close();
   if (dock.isOpen) dock.close();
   setMode('paused');
-  stopPlaying();
+  stopPlaying(audio.pause);
   if (takeoff && !visit) screens.showPause(null);
   else screens.showPause(behind().seed, losing());
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
@@ -1537,7 +1560,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
@@ -1756,7 +1779,7 @@ function openTuning() {
 
 /** The window has the focus (`on`) or not: what moves on a screen that waits for you stands still while you are elsewhere. */
 function setWatched(on) {
-  if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
+  if (mode === 'route' || mode === 'jump') loop.setPaused(!on || screens.inSettings);
   if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
   dock.setWatched(on && mode !== 'cityview');
   city.setWatched(on);
@@ -1775,15 +1798,15 @@ function showStrange() {
   screens.setStrange(gfx.lessStrange);
 }
 
-/** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
+/** The player's volume as the settings page or M now has it (see volume.js), kept. */
 function setVolume(next) {
   audio.setVolume(next);
   storage.set(VOLUME_KEY, next);
   showVolume();
 }
 function showVolume() {
-  soundToggle.set(silent(audio.volume));
-  soundSliders.set(shown(audio.volume));
+  screens.setVolume(audio.volume);
+  settingsButton.set(silent(audio.volume));
 }
 const toggleSound = () => setVolume(toggled(audio.volume));
 
@@ -1846,6 +1869,18 @@ function callRogueCruiser() {
 function rogueCruiserComes() {
   if (sim.callRogueCruiser(run.sector)) hud.debug("ROGUES' CRUISER INBOUND");
   else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
+}
+
+/** Debug: `side`'s destroyer jumps in 800 ahead of you, its nose your way, once it is made ready. */
+function callDestroyer(side) {
+  const p = sim.player, into = view;
+  if (!p.alive) return;
+  if (sim.terrain) return hud.debug('A DESTROYER STAYS IN SPACE');
+  view.whenReady(`destroyer${side}`, () => {
+    const pos = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(800).add(p.flight.position);
+    sim.warpIn(sim.spawnEnemy(`destroyer${side}`, pos, p.flight.quaternion.clone().multiply(new Quaternion(0, 1, 0, 0)), { side }));
+    hud.debug('DESTROYER INBOUND');
+  }, (more) => requestAnimationFrame(() => { if (view === into) more(); }));
 }
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
@@ -2284,6 +2319,7 @@ const DEBUG_COMMANDS = {
   deadShip: debugDeadShip,
   cruiser: callCruiserAhead,
   rogueCruiser: callRogueCruiser,
+  destroyer: callDestroyer, // ('hegemony' or 'compact')
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -2328,20 +2364,30 @@ const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: a
 const screens = createScreens(document.getElementById('screen'), {
   onStart: () => openHangar(),
   onResume: play,
-  onQuality() {
-    gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
+  onVolume(id, to) {
+    setVolume(moved(audio.volume, id, to));
+    audio.sample(id);
+  },
+  onSound(on) {
+    if (on === silent(audio.volume)) toggleSound();
+  },
+  onNormal: () => setVolume(normal(audio.volume)),
+  onSample: (id) => audio.sample(id),
+  onQuality(quality) {
+    if (quality === gfx.quality) return;
+    gfx.setQuality(quality);
     storage.set('quality', gfx.quality);
     screens.setQuality(gfx.quality);
     if (base?.awake) standAs(base.state); // what moves there was not laid on Low
     redrawIfStill();
   },
-  onFrameRate() {
-    frameRate = frameRate === 'display' ? '60' : 'display';
+  onFrameRate(r) {
+    frameRate = r;
     storage.set('frameRate', frameRate);
     screens.setFrameRate(frameRate);
   },
-  onStrange() {
-    storage.set('strange', gfx.lessStrange ? 'full' : 'less');
+  onStrange(strange) {
+    storage.set('strange', strange);
     showStrange();
     redrawIfStill();
   },
@@ -2356,8 +2402,21 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onBindings(bindings) {
     storage.set('bindings', bindings);
-    showVolume(); // the button names the sound key
+    showVolume(); // its switch and the corner button name the sound key
   },
+  onSettingsOpen() { audio.setPage(true); },
+  onSettingsClose() {
+    audio.setPage(false);
+    if (heldIn === mode) loop.setPaused(false); // unless the game has since gone on to another screen
+    heldIn = null;
+  },
+});
+let heldIn = null; // the mode the loop was stopped in for the settings page
+// The corner button's page holds whatever runs behind it (aboard, the warp): nothing moves on while it is open.
+const settingsButton = createSettingsButton(document.getElementById('btn-corner'), () => {
+  heldIn = loop.paused ? null : mode;
+  loop.setPaused(true);
+  screens.openSettings(); // no opener: left focused, the button would take the next Space and open the page again
 });
 
 /**
@@ -2506,11 +2565,6 @@ function openLoadout() {
 screens.setQuality(gfx.quality);
 screens.setFrameRate(frameRate);
 showStrange();
-const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
-const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
-  setVolume(moved(audio.volume, which, to));
-  audio.sample(which);
-});
 showVolume();
 
 const panel = createTuningPanel(document.getElementById('tuning'), {
@@ -2534,6 +2588,11 @@ window.addEventListener('keydown', (e) => {
   const debug = typing ? null : debugCommand(e, mode, tab);
   const action = debug || tab ? null : pressAction(e); // a debug key is no action, whatever is bound to it
   const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
+  if (screens.inSettings) { // the page is its own screen: nothing behind it hears a key but the sound's
+    if (leavesSettings(e.code, action)) screens.back();
+    else if (action === 'sound') toggleSound();
+    return;
+  }
   if (mode === 'cityview') {
     if (action === 'sound') toggleSound();
     else city.keydown(e);

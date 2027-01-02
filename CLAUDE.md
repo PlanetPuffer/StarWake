@@ -197,6 +197,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Space (the rogues' cruiser), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base), Tab+Home (this sector as the rogues' space, laid out anew). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ), = (the Swarm) and End (the prison barge). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Space (the rogues' cruiser), Tab+F2 (the Hegemony's destroyer), Tab+F4 (the Compact's), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base), Tab+Home (this sector as the rogues' space, laid out anew). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ), = (the Swarm) and End (the prison barge). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

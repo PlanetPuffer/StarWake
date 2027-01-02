@@ -11,6 +11,7 @@
 // `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally `side`, `foe`,
 // `rival`, `talk: { id, last }` and `echo` (the Bloom's, under the lost pilot's name). A recording out of a satellite
 // (the story's, sim/voyage.js) is in the voices too, with a mark of its own.
+import { isDestroyer } from '../sim/destroyer.js';
 import { keyText } from '../input/bindings.js';
 import { Quaternion, Vector3 } from 'three';
 import { ITEMS, itemFor } from '../sim/arsenal.js';
@@ -787,6 +788,14 @@ export function messageFor(ev, sim) {
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
     case 'starwakeCommunion': return ev.what === 'opens' && !ev.before ? { news: news('plain', 'STRANGE SIGHTS · PAUSE TO SHOW LESS OF THEM') } : null;
+    case 'destroyerIn': return { news: news('bad', 'DESTROYER ON THE FIELD') };
+    case 'destroyerBare': return { news: news('good', 'ITS SIDES ARE BARE') };
+    case 'destroyerDisarmed': return { news: news('good', ev.what === 'gun' ? 'ITS GUN IS OFF · NO MORE RAILGUN' : 'ITS DISH IS OFF · IT TURNS NOTHING BACK') };
+    case 'kill': return isDestroyer(ev.role) ? { news: news('good', 'DESTROYER DOWN') } : null;
+    case 'destroyerSnow': return { news: ev.on ? news('bad', 'OUR RADAR IS JAMMED · BREAK THAT DISH') : news('good', 'ITS DISH IS DOWN · OUR RADAR IS BACK') };
+    case 'destroyerDrones': return ev.first ? { news: news('bad', 'MORE DRONES · SHOOT THE RACKS OFF') } : null;
+    case 'missileTurned': return ev.first ? { news: news('bad', 'IT TURNED OUR MISSILE') } : null;
+    case 'destroyerCharge': return ev.first ? { news: news('bad', `${ev.friendly ? 'OUR' : 'THEIR'} DESTROYER DROPS A CHARGE · ITS RING IS FLAT · CLIMB OR DIVE`, { key: 'seismic' }) } : null;
     case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { death: true, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': // read out every time you cross

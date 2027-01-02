@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DESTROYERS, MUZZLES, racked } from '../src/gen/shipkit/destroyers.js';
+import { DESTROYERS, MUZZLES } from '../src/gen/shipkit/destroyers.js';
 import { get, peek } from '../src/render/kitbuild.js';
 import { HOW, WHEN } from '../src/gen/warships/fittings.js';
 import { NEAR, createDestroyers } from '../src/render/destroyerview.js';
+import { createRacks, letsOut, stepRacks } from '../src/sim/deckdrones.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 
@@ -74,7 +75,7 @@ for (const side of SIDES) {
 
   test(`every part shot off the ${side}'s is thrown as itself, from where it stood`, () => {
     const { fittings, unit } = DESTROYERS[side];
-    for (const { name, at, size } of fittings.filter((f) => f.wound)) {
+    for (const { name, at, size } of fittings.filter((f) => f.wound && f.kind !== 'break')) {
       const { all, ship } = stand(side);
       ship.pose();
       const piece = ship.throwOff(name), [mesh] = piece.object.children, { geometry, material } = mesh;
@@ -108,9 +109,11 @@ test('each shot has its own way out: a hatch for each of eight missiles, a cell 
   assert.ok(MUZZLES.hegemony.gun[2] / DESTROYERS.hegemony.unit < box.min.z + 1 && MUZZLES.hegemony.charge[2] > 0, 'the gun fires at the bow, the charge drops astern');
 });
 
-test('a drone hung in its cell is at most 400 triangles', () => {
-  const alone = drawn({ ...DESTROYERS.compact, fittings: [], draw: racked });
-  assert.ok(triangles(alone) > 0 && triangles(alone) <= 400, `${triangles(alone)}`);
+test("the Compact's with six drones is within the same limits, whole and from afar", () => {
+  for (const [fine, design, most] of [[true, DESTROYERS.compact, 14000], [false, DESTROYERS.compact.far, 6000]]) {
+    const sum = triangles(drawn(design)) + 6 * triangles(get({ swarm: 'deck' }, fine));
+    assert.ok(sum <= most, `${sum}`);
+  }
 });
 
 test('the navies wear their own colours', () => {
@@ -156,4 +159,53 @@ test('every muzzle and hatch has a clear way out, jaws and lids open: nothing of
     }
     if (/^(hatch|great)/.test(fired)) assert.ok(barred, `${fired}: shut, it is in the way`);
   }
+});
+
+test("the Compact's drones clear their cells' walls by 0.15, hung and all the way out, and leave just as they hung", () => {
+  const { unit } = DESTROYERS.compact, hull = firing('compact', 'rack-r').geometry.attributes.position.array, near = [];
+  for (let i = 0; i < hull.length; i += 9) if ([0, 3, 6].every((k) => hull[i + k] > 4.6)) near.push(...hull.slice(i, i + 9).map((v) => v * unit));
+  const racked = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(near, 3)), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const flight = () => ({ position: new V(), quaternion: new THREE.Quaternion(), velocity: new V() }), racks = createRacks();
+  const ship = { id: 1, side: 'compact', flight: flight(), pieces: { list: [{ name: 'rack-r', off: false }] }, plates: [], attacks: { racks } };
+  const all = createDestroyers(new THREE.Group(), new V(0, 0, -1)), hung = [0, 1, 2].map(() => new THREE.Matrix4()), pose = new THREE.Matrix4(), one = new V(1, 1, 1);
+  all.stand(ship);
+  all.update(1 / 60, 0, 'high', CLOSE);
+  hung.forEach((m, i) => all.drones.meshes[0].getMatrixAt(i, m));
+  const points = new Map();
+  for (const fine of [true, false]) { // whole, and as it is drawn from afar
+    const { position } = get({ swarm: 'deck' }, fine).geometry.attributes;
+    for (let i = 0; i < position.count; i++) { const q = new V().fromBufferAttribute(position, i); points.set(q.toArray().map((v) => v.toFixed(3)).join(), q); }
+  }
+  const ray = new THREE.Raycaster(), from = new V(), p = new V(), way = new V(), axis = new V(), up = new V(0, 1, 0), side = new V();
+  let least = Infinity, looked = 0;
+  /** The least room round the drone whose drawing stands by `m`, of what of it is inside its cell. */
+  const room = (m, i) => {
+    const middle = from.setFromMatrixPosition(hung[i]).clone();
+    side.crossVectors(axis.set(0, 0, -1).transformDirection(hung[i]), up);
+    for (const q of points.values()) {
+      const deep = p.copy(q).applyMatrix4(m).sub(middle).dot(axis);
+      if (deep < -0.5 || deep > 3) continue; // behind the cell's back plate, or out
+      looked++;
+      const at = p.clone().add(middle);
+      from.copy(middle).addScaledVector(axis, deep);
+      ray.set(from, way.copy(at).sub(from).normalize());
+      ray.far = at.distanceTo(from);
+      assert.equal(ray.intersectObject(racked).length, 0, `drone ${i}: a wall ${ray.far.toFixed(2)} out is inside it`);
+      ray.far = Infinity;
+      for (let a = 0; a < 12; a++) {
+        ray.set(at, way.copy(up).multiplyScalar(Math.cos(a * Math.PI / 6)).addScaledVector(side, Math.sin(a * Math.PI / 6)));
+        least = Math.min(least, ray.intersectObject(racked)[0]?.distance ?? Infinity);
+      }
+    }
+  };
+  hung.forEach(room);
+  const out = [], io = { draw: () => 0.5, close: () => true, glows() {}, leaves() {}, nearest: () => null, drone: (of, at, q) => (out.push({ alive: true, flight: { ...flight(), position: at.clone(), quaternion: q.clone() } }), out.at(-1)) };
+  letsOut.starts(ship, null, io);
+  while (!letsOut.step(ship, null, 1 / 60, io));
+  const scale = hung[0].getMaxScaleOnAxis(), stood = (e) => pose.compose(e.flight.position, e.flight.quaternion, one).scale(from.setScalar(scale));
+  out.forEach((e, i) => stood(e).elements.forEach((v, k) => assert.ok(Math.abs(v - hung[i].elements[k]) < 1e-4, `drone ${i} jumps as it leaves`)));
+  for (let t = 0; t < 60; t++) { stepRacks(ship, 1 / 60, io); if (t % 3 === 0) out.forEach((e, i) => room(stood(e), i)); }
+  assert.ok(looked > 500, `${looked} points looked at`);
+  assert.ok(least >= 0.15, `${least.toFixed(3)} from the wall`);
+  all.dispose();
 });

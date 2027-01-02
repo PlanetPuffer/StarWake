@@ -64,6 +64,7 @@ const SHAPES = {
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
   spit: [0.75, 0.75, 1.1],   // a Bloom soldier's: no wider than its bore
+  skyslug: [1.7, 1.7, 5],    // its sky guard's at the ground: one fat slug, narrower than its bore (gen/shipkit/skyguard.js GUARD_BORE)
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   mote: [1.7, 1.7, 3.2],     // a Starfall's, of a gun that throws nothing that could hang (sim/starfall.js)
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
@@ -103,6 +104,7 @@ const LOOKS = {
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   spit: { player: look(SHAPES.spit, SPIT), enemy: look(SHAPES.spit, SPIT), wing: look(SHAPES.spit, SPIT) },
+  skyslug: { player: look(SHAPES.skyslug, SPIT), enemy: look(SHAPES.skyslug, SPIT), wing: look(SHAPES.skyslug, SPIT) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   bowslug: { player: look(SHAPES.bowslug, BOW), enemy: look(SHAPES.bowslug, BOW), wing: look(SHAPES.bowslug, BOW) },
@@ -169,7 +171,7 @@ export const flashSize = (look) => LOOK_FLASH[look]?.size ?? 1;
 /** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's), or of a bolt of its own `look`. */
 export function muzzleColor(owner, weapon, look) {
   if (LOOK_FLASH[look]) return LOOK_FLASH[look].color;
-  if (owner !== 'player') return weapon === 'spit' ? MUZZLE.spit : MUZZLE[owner];
+  if (owner !== 'player') return weapon === 'spit' || weapon === 'skyslug' ? MUZZLE.spit : MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
 
@@ -186,6 +188,8 @@ const POD_FLASH = SAP_FLASH.clone().multiplyScalar(0.8);
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
+const FLAK_GREEN = new THREE.Color(0.08, 1.2, 0); // (its drops add to a bright sky: with any more red or blue they are white there)
+const FLAK_DROPS = 14, FLAK_LIFE = 0.6, FLAK_DRAG = 4; // a sky guard's burst: its drops go out fast and hang at its harm's edge as they fade
 const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _low = new THREE.Vector3();
@@ -671,6 +675,15 @@ export function createEffects(scene) {
       light.spawn(p, 0, 0, 0, SAP_FLASH, wide * 0.7, 0.45, 0);
       burst(light, p, 16, wide * 1.6, SAP, wide * 0.1, 0.4, 4);
       burst(smoke, p, 4, wide * 0.25, GREY_SMOKES, wide * 0.24, 0.55, 2, 0, 1.4);
+    },
+    /** A sky guard's flak going off: a puff `wide` across, and tiny drops out of it as far as it hurts, `reach`. */
+    flakBurst(p, wide, reach) {
+      this.dartBurst(p, wide);
+      const speed = (reach * FLAK_DRAG) / (1 - Math.exp(-FLAK_DRAG * FLAK_LIFE));
+      for (let k = 0; k < FLAK_DROPS; k++) {
+        _spray.randomDirection();
+        light.spawn(p, _spray.x * speed, _spray.y * speed, _spray.z * speed, FLAK_GREEN, 0.7, FLAK_LIFE, FLAK_DRAG);
+      }
     },
     /** A pod of the Bloom's shot apart, `long` its length: no wider than the pod and gone at once, its pieces are what is seen. */
     podBurst(p, long) {

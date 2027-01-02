@@ -113,7 +113,7 @@ Each fights the whole squadron: "goes for" says whom. On the ground at the base 
 | **The bell**, crowds of it *(Owner: a crowd of one basic soldier, afloat: a bare heart in a broken ring)* | Some 7 high with the air under it. It hangs over the ground on its own light and comes on tipped ahead, 9 a second; loose pieces hang about it. A slit round it is lit and turns to its mark, then spits a short green bolt: 2.4 of harm every 1.6 s, to 110. Six in a loose clump, never a row. Dying its light goes out, it drops on its ring and its staves part | the section of wall in its way; then its pack's job; what shoots at it from within reach; a ship under 110, you first, one time in four another | anything: under a second of the first guns (five or six pulse shots at sector 5 to 8). Bursts best, from the side as well as from ahead |
 | **The bulwark**, from sector 7 *(Owner: flares in its back, 20 s to refill)* | A slow walking creature on four great side slabs, lifted and planted two at a time, at 4.5 a second ahead of a pack. It stops short, settles, the lids on its back open and four small missiles go up one after another, tip over and dive, a volley about every 9 s. A missile of yours coming: six flares go up and draw it off, and the racks take 20 s to fill | nobody: its missiles are for the nearest gun it can reach, else the wall, else the tower | from ahead its gate takes most of a shot; from behind, the side and above none. The second missile. Mortars |
 | **The digger**, from sector 6 *(Owner)* | A ring of five lapped blades that turns round a hot heart *(Owner)*. Out of its pod it rolls, tips blades first and cuts itself under. The ground breaks up over it, and stays where it fell. It comes up inside the wall and drills the nearest building or gun: sparks, dust, the thing shaking | as told; it does not shoot | Under the ground light guns only spark. A rocket, a missile, a cannon or a mortar near it throws it out, hurt; **from then on it stays out, rolls to the wall and drills that.** With light guns alone: it is on top 3 s as it goes in and all the while it drills |
-| **The sky guard**, from sector 8 *(Owner: ground and air, its gun forward; the one with the roller)* | Plants itself, its one thick gun pointing where it fires. At ships bursts of four that go off near them, to 420; at the ground single shots | whoever flies nearest the packs, by `markFor`: you, one time in four another; with nobody up, a gun | It stands still to fire, and turns slowly: come from behind |
+| **The sky guard**, from sector 8 *(Owner: ground and air, its gun forward; the one with the roller)* | Plants itself, its one thick gun pointing where it fires. At ships bursts of four that go off near them, to 420; at the ground single shots | whoever flies nearest the packs, by `markFor`: you, one time in four another; with nobody in its reach and sight, what is built near its pack's gap, its pack's section of wall, then the tower | It stands still to fire, and turns slowly: come from behind |
 
 - A pod brings one kind and bells: a bulwark in the place of three, a digger or a sky guard of three. None in a raid. At most two of each at once.
 - **All four are drawn and chosen** *(Owner)*: `units.js` and, the sky guard, `otherworld.js` 'A sky guard' (20,400 triangles as drawn: it needs thinning before the game can take it).
@@ -656,3 +656,80 @@ It does the harm of the three soldiers whose place it takes, so nothing was tune
 
 - **The drill's "heat"** has no number in the sim; it is the time at the thing it drills.
 - **No comms line** for its going under: section 6 and the sounds' list ask for none, and the grinding and the broken ground tell it.
+
+## Built: the sky guard (`bloom-skyguard`)
+
+**In play** in every assault and siege of Cairn from sector 8, never in a raid (`SKYGUARD_FROM`, baseattack.js): one pod of a wave has one, in the place of three soldiers, not the pod with the bulwark or the digger, and no more than two are there at once. Which pod is drawn on a stream of its own, above and below alike. With none due the attack is main's to the last bit: seven at sectors 5 and 7, raids at 5 and 12 and a navy's at 12, step for step.
+
+**What it does** (`src/sim/skyguard.js`, `src/sim/skygun.js`): it rolls behind its pack, plants itself off the lanes where it has the sky over the base, and cannot fire while it rolls. Hull 310, 210 points. At ships within 420, bursts of four every 4.5 s, 6 of harm each; with nobody there one shot of 16.5 every 3 s at the base: a building or a vehicle near its pack's gap, else the section of wall in its own pack's way, else the tower, never one of the base's guns, and nothing on the ground once the rest of its pack is dead (nor does it plant itself for the sake of another pack's section). A light gathers in its gun 0.8 s before either and follows nobody for the last quarter of a second. Each first gun alone kills it within 20 s at sector 8.
+
+**How it goes to its place and back.** It rolls only the way it points and turns at 0.35 rad a second. At a place it has chosen it turns on its lane, rolls straight in, plants, and comes back by the same line: straight back to its lane, round to the lane's heading there, and on. It chooses only a place with a unit to spare all that way, and never the place another sky guard has chosen. Held up on its way in for 8 s it backs out; with its way back shut (a wreck, a vehicle) it plants itself again where it is and tries once more after it next lifts. The lanes are laid out for a tank, and some bends (ways 7 and 9) are too tight for its drum: held in one, it looks for a way round (back up to 24 units, a turn, straight to a place farther on along its lane, a turn), and rolls that. On all twelve ways, both lanes, with and without the Garage, 4,000 drives with plantings and 80 without end with none held.
+
+**Why it leaves the base's guns alone.** As first built it shot at a gun whenever it saw one, and a weak pilot lost the base far too often: 29 assaults and 15 sieges won of 48 at sector 8, against 37 and 21 with the three soldiers. Its shots broke about one gun a fight, those nearest its pack's gap, from where few of them reach it (3.3 guns lost in an assault against 2.4), and the soldiers came through there: they did half as much harm again to the tower, though five fewer came. So what it did to the wall and the tower itself was not the cause, and neither its hull nor the harm of a shot was the cure: with 150 of hull weak pilots won 30 and 18, with 8 of harm a shot 33 and 19. Now it neither shoots at a gun nor stands anywhere for the sake of one, and 2.0 guns are lost.
+
+Won of 48 on the ground (seeds 1 to 48, `npm run basetable`), with the sky guard and, after the stroke, with the three soldiers:
+
+| pilot | assault, 8 | assault, 12 | siege, 8 | siege, 12 |
+|---|---|---|---|---|
+| weak | 36 / 37 | 45 / 44 | 23 / 21 | 44 / 47 |
+| average | 48 / 47 | 48 / 48 | 45 / 45 | 48 / 48 |
+
+That was before it could always come back to its lane. Measured again at sector 8 since (seeds 1 to 48; 12 was not): weak pilots win 32 assaults and 17 sieges, average ones 47 and 44. In those 192 fights a sky guard was never the last of the attack alive for more than 21 s. What was done for weak pilots since, and how they fare now, is in the next table.
+
+**How long it stands.** One list (`rankOf` in `skygun.js`) says what its gun shoots at on the ground, for the shot, for the place it chooses and for how long it stays. Before, the stay counted only the wall and the tower, and it left while it was still firing at a building. It lifts once it has seen nothing of that list for 5 s, or has had something before all of it for 15 s (a soldier, a vehicle, one of the base's guns), and it chooses no place from where one of the base's guns is before its mark. With its pack dead it stands for the sky alone.
+
+**Its flak** hurts within 16 units. The puff is no wider than the bore; 14 tiny green drops fly out of it and hang at 16 as they fade, so how far it hurts is seen. The one burst in four that is for a wingman counts once a shot has left, not when the light goes out with none.
+
+**A limit that is a rate.** `tests/packway.test.js` asks that of forty assaults at most one has a soldier held over 9 s, and none one held over 15 s. It asked for none over 9 s before. Over seeds 1 to 400 that is 6 fights now and 13 on main, so main itself fails the old one on some forties.
+
+**How soldiers get by it.** A soldier's way round a body is judged by where that body will be when he gets there, and none waits for one that walks. One before a body that walks at him is pushed straight off it, and only close before it; he was pushed aside at up to 44 units a second, by a bulwark as well. A sky guard comes down and plants only where a soldier can pass between it and another that is planted. Assaults at sector 9, seeds 1 to 400, with a soldier kept from his place for over 9 s:
+
+| | fights of 400 | longest |
+|---|---|---|
+| the three soldiers (main) | 13 | 29 s |
+| the sky guard, before this | 19 | 22 s |
+| **as it is now** | 6 | 12.5 s |
+
+**Weak pilots on 288 seeds** (sector 8, seeds 1 to 288), the most recent figures and the ones to go by:
+
+| weak pilot, won of 288 | assault | siege |
+|---|---|---|
+| the three soldiers (main) | 214 | 143 |
+| the sky guard, before it kept to its pack's section | 196 | 127 |
+| keeping to its pack's section, its shot at the base at 22 | 203 | 126 |
+| the same, its shot at three quarters of that, 16.5 | 207 | 126 |
+| the same, soldiers getting by it as above | 213 | 134 |
+| the same, at half | 205 | 124 |
+| at three quarters, no place behind a gun and the stay as above, **as it is now** | 223 | 141 |
+
+Weak pilots so win 77 in 100 assaults (74 on main) and 49 in 100 sieges (50 on main). Both are inside the bands, which ask 70 in 100 of assaults and 35 in 100 of sieges, and all thirteen `tests/basebands*.test.js` files pass. Average pilots win 140 assaults and 127 sieges of 144 (seeds 1 to 144).
+
+**With no pilot** the full base is held as often as without the sky guard (seeds 1 to 72), so the guard did not change how a base does alone, where it is already outside the limit of 18 to 20 of 24 (assaults) and 10 to 14 of 24 (the siege at 12):
+
+| no pilot, full base, won of 72 | assault, 8 | assault, 12 | siege, 8 | siege, 12 |
+|---|---|---|---|---|
+| main, without the guard | 71 | 64 | 33 | 46 |
+| with it, **as it is now** | 71 | 64 | 35 | 52 |
+
+**What drives for the base** (a rocket carrier, a repair rig) is a body the Bloom's ground units go round, as a bulwark is: where it stands, and where it is going to
+once it drives (as one that is still coming down), a square of 0.6 of its radius to each side; on its own spot it is none, since nobody comes there. It is never taken to be farther on than it is, as a
+bulwark that walks is, because it makes way: it brakes for whoever is across its way, 4 units short of him, and after 2 s lays another; of two that wait for each other the later one pulls aside at once
+(`givesWay`, `src/sim/groundcrew.js`; `crew`, `src/sim/packs.js`). From a bulwark it keeps farther
+off than from others (its plan's `ground`, 13.5), since that is longer than its radius. Each goes round in its own way:
+
+- A sky guard waits for what will be gone by itself (`passing`, `src/sim/packway.js`: it drives or walks). What stands it goes round as it does a building: straight back, a turn, straight on to its
+  lane, or by two corners 14 to 26 to a side, and a turn in, each leg with room by the walls and by every body that stands (`wayRound`, `src/sim/skyguard.js`). With no such way, looked through twice, it
+  plants itself where it is and shoots from there; each time it lifts it looks again. (Not on a digger's way under: there it goes on looking.)
+- A bulwark moves the place it walks for on to a ring round the vehicle, out of the rings of all others: of those places the nearest to where it is itself that has room, as has the ring abreast of the
+  vehicle and, looked at every 3 units, the way from where it stands (`aside`, `src/sim/bulwark.js`): as far off what is built as its lane keeps (7), off the wall, and out of every vehicle. With no such place
+  it leaves out where vehicles are only going to, and walks on: they give way. With no way round either it
+  is held up, and stands: before one that drives (`passing`) it only waits; one that stands there it settles before, and its volleys go for that (`halts`). It is held up for 20 s at most, in all, whatever the
+  vehicles do meanwhile (one record, `held`, for its lane and its way to a gun; it ends only once it has got on by 10 units), and that is over at once where none of its missiles gets at what stands there. Then it
+  goes on with its marks from where it stands: the gun it was on its way to (one it cannot hit from there it gives up, while it has no way to it), else the wall or the tower; and its pack goes on without it. Till then its pack waits
+  behind it. Once its way has been free by then for 3 s on end it walks on (chosen over staying there for good, since a vehicle may be gone a second later; the 3 s keep it from going to and fro
+  between the two), and it leads its pack again once it has got on by those 10 units.
+  At the end of its way, once it fires at what it came for, nobody is in its way and nothing holds it up, as where it stands in reach of a gun.
+- A digger that goes under beside its lane bores back to that first, at the pace it has under the ground, and then on along it.
+
+Over 180 battles, before any of this: seeds 51 and 167 had a digger in a vehicle. Over seeds 1 to 60 (sector 8, a full base and that of a tenth run by turns, 150 s), before the bulwark's part: 7 had a bulwark in one for up to 3 s,
+3.8 deep at most; after: none stands in another.

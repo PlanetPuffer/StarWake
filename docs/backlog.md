@@ -317,12 +317,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The wing arrives about 60 behind you, behind the chase camera, so its jump is out of sight (see the spec's "For the
   owner's bench"). The owner to decide whether the wing should arrive alongside instead.
 
-## Sound off by default
-
-- At desktop sizes the corner sound toggle (`#btn-sound`, top right) sits across the hangar dock frame's top-right
-  border (at 1000×640 the frame starts at 16 px, the button at 12 px). Cosmetic; the button could drop inside the
-  frame in the hangar, or the dock could leave its top-right corner to it.
-
 ## Ships, part 2
 
 - ~~A wingman's ground pull-up (`pullUp` in `ai.js`) misses steep rocky spires: escorting you 25 over a rocky surface,

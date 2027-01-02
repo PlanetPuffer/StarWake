@@ -70,6 +70,7 @@ test('it stands in the haze till it is sent, then comes up behind their first ta
 });
 
 test('it goes for your army alone: its mark lies still before it strikes, and whoever stood there is hit', () => {
+  const shells = [];
   for (const id of SHAPES) {
     const { sim, g, w } = out(id), mine = new Map();
     const p = sim.player.flight.position;
@@ -78,6 +79,7 @@ test('it goes for your army alone: its mark lies still before it strikes, and wh
       const { shot } = w.army;
       if (shot?.held && shot.phase === 'lays') { if (marked && marked.shot === shot) { held += DT; moved ||= marked.at.distanceTo(shot.at) > 0; } marked = { shot, at: shot.at.clone() }; near = Math.min(near, shot.at.distanceTo(p)); }
       for (const e of events) if (e.type === 'walker' && e.what === 'lays') strikes++;
+      shells.push(...events.filter((e) => e.type === 'burst' && e.by === w.core.id && e.kind === 'shell'));
       const landed = events.some((e) => e.type === 'burst' && e.by === w.core.id) || shot?.phase === 'burns';
       for (const { ship } of g.armies[0].driven.list) if (!mine.has(ship)) mine.set(ship, ship.dmg.hull);
       for (const [ship, was] of mine) { if (landed && was - ship.dmg.hull > 20) hurt++; mine.set(ship, ship.dmg.hull); }
@@ -87,6 +89,7 @@ test('it goes for your army alone: its mark lies still before it strikes, and wh
     assert.ok(hurt >= 2, `${id} hurt ${hurt} of yours`);
     assert.ok(w.mode === 'work' && near > 100);
   }
+  assert.ok(shells.length > 0 && shells.every((e) => e.great), 'its shell lands as a great gun\'s does');
 });
 
 test('the keep’s missiles are seen going up from it and come down together, as one great blow', () => {

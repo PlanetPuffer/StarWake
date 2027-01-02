@@ -8,12 +8,13 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
+import { BLOOM_PAINT, TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { FUSE_TIME, LIMP_TIME, POINTS, RIDER_MISFIRE, RIDER_SHAKE, createSim } from '../src/sim/world.js';
-import { PREY_ROLES, ROLE_STATS, hunts, pickQuarry } from '../src/sim/ai.js';
+import { PREY_ROLES, ROLE_STATS, hunts, pickQuarry, rideable } from '../src/sim/ai.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { withParts } from './capitalkit.js';
 import { attach } from '../src/sim/latch.js';
+import { wakeAs } from '../src/sim/wake.js';
 import { FLESH_SHARE, fuse } from '../src/sim/fusion.js';
 import { createDamageable } from '../src/sim/damage.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
@@ -24,7 +25,7 @@ import { radarBlips, createBlips } from '../src/ui/radarmodel.js';
 import { markOf, sidesPresent, SIDE_MARKS, MARK_BIT } from '../src/ui/sidemarks.js';
 import { rosterRows, wingLabel } from '../src/ui/hud.js';
 import { riderText } from '../src/ui/messages.js';
-import { DT, arena, controls, landed, placeAhead, run } from './simkit.js';
+import { DT, arena, controls, landed, openSpace, placeAhead, run } from './simkit.js';
 import { RIDER_FROM, RIDER_ODDS, planWaves } from '../src/sim/run.js';
 import { BORDER_FROM } from '../src/sim/territory.js';
 import { latchWarning, messageFor } from '../src/ui/messages.js';
@@ -177,6 +178,19 @@ test('killing the rider frees the ship at once, at either stage', () => {
   }
 });
 
+test('a ship taken for good is repainted with what is mounted on it: its blade, ring or arms the Bloom’s as the hull is', () => {
+  for (const [role, side] of [['buzzsaw', 'hegemony'], ['aegis', 'compact'], ['tether', 'hegemony']]) {
+    const sim = field({ raiders: side }), host = farRival(sim, role, { side }), parts = [...host.parts ?? []];
+    assert.ok(parts.length > 0, `${role} carries something`);
+    const { events } = rideOut(sim, host, FUSE_TIME + 0.5);
+    assert.equal(ofType(events, 'riderFuse').length, 1, role);
+    for (const part of parts) {
+      assert.equal(part.palette, host.palette, `${role}: its ${part.role}`);
+      assert.ok(ofType(events, 'refit').some((ev) => ev.id === part.id), `${role}: its ${part.role} is drawn again`);
+    }
+  }
+});
+
 test('after a longer hold the takeover is for good: the rider is consumed and the ship is a fusion', () => {
   const sim = field();
   const dart = farRival(sim);
@@ -192,7 +206,8 @@ test('after a longer hold the takeover is for good: the rider is consumed and th
   assert.ok(dart.erratic, 'it flies erratically');
   assert.equal(dart.dmg.shieldMax, 0);
   assert.ok(Math.abs(dart.dmg.fleshMax - FLESH_SHARE * total) < 1e-6, 'flesh grown over its share');
-  assert.ok(dart.plan.parts.some((p) => p.material === 'flesh'), 'overgrown');
+  assert.ok(dart.plan.captured, 'its hull captured');
+  assert.equal(dart.palette.lamp, BLOOM_PAINT.lamp, 'and in the paint of the Bloom');
   assert.ok(events.some((e) => e.type === 'refit' && e.id === dart.id), 'its look built again');
 });
 
@@ -223,6 +238,17 @@ test('a taken rival scores as that rival would, at either stage; a taken rogue s
     assert.equal(kills[0].points, POINTS.dart);
     assert.equal(sim.bounty, ROGUE_BOUNTY.plain, "a rogue's bounty");
   }
+});
+
+test("a rider never takes a drone of a destroyer's rack, nor does the Bloom wake its wreck", () => {
+  const sim = field({ raiders: 'compact' });
+  across(sim, []);
+  const drone = ahead(sim, 'deckdrone', FAR, 0, { side: 'compact' });
+  const r = facingAcross(ahead(sim, 'rider', FAR - 15));
+  run(sim, 1, () => across(sim, [[drone, FAR, 0]]));
+  assert.ok(drone.alive && r.alive);
+  assert.notEqual(r.latch?.host, drone);
+  assert.equal(wakeAs(drone), null);
 });
 
 test('a rider never takes the freighter, a fusion, a creature, a boss or a ship another rider holds', () => {
@@ -637,4 +663,11 @@ test('riders come where the Bloom is: its borders and its own space, never where
   assert.ok(met(T.bloomBorder) > 0);
   assert.ok(met(T.bloomSpace) > 0, 'in an incursion too');
   for (const t of [T.rival, T.border, T.open, T.front]) assert.equal(met(t), 0, `${t.kind} ${t.sides}`);
+});
+test('the Bloom never has a navy\'s destroyer: no rider takes it, yours neither, and nothing wakes its wreck', () => {
+  const sim = openSpace(arena()), at = sim.player.flight.position.clone();
+  const big = sim.spawnEnemy('destroyerhegemony', at.clone().setZ(at.z - 1500), undefined, 1, { side: 'hegemony' });
+  const frigate = sim.spawnEnemy('frigate', at.clone().setZ(at.z - 2500), undefined, 1, { side: 'hegemony' });
+  assert.deepEqual([big, frigate].map((e) => rideable(e, sim, null)), [false, true]);
+  assert.deepEqual([big, frigate].map((e) => wakeAs(e)?.role ?? null), [null, 'frigate']);
 });

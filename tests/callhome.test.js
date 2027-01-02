@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import assert from 'node:assert/strict';
 import { createRun, sectorOptions } from '../src/sim/run.js';
+import { isDestroyer } from '../src/sim/destroyer.js';
 import { createSim } from '../src/sim/world.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
@@ -275,7 +276,7 @@ test('hurried crews in a battle speed your fleet\'s repairs too', () => {
   const cap = capitalsOf(sim).ours, bay = cap.plan.bays[0];
   l.landing = { cap, bay, phase: 'aboard', t: 2, aboardT: 0, from: l.flight.position.clone().set(0, 0, 0), ease: 1, turn: l.flight.quaternion.clone(), swapped: false };
   assert.equal(sim.hurryCrews(), true);
-  const e = sim.enemies.find((x) => x.alive && x.carrier === cap.id);
+  const e = sim.enemies.find((x) => x.alive && x.carrier === cap.id && !isDestroyer(x.role)); // (it never docks)
   e.dmg.hull = 0.2 * e.dmg.hullMax;
   const events = [];
   fly(sim, 90, (x) => { events.push(x); return x.type === 'fighterDocked' && x.id === e.id; });

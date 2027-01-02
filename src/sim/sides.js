@@ -67,7 +67,7 @@ export const SIDES = Object.freeze({
   bloom: {
     name: 'The Bloom', short: 'Bloom', class: 'creature',
     blurb: 'The creatures: living ships of violet and green flesh, veined in glowing aqua.',
-    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields. Where it holds space, a ship that dies is not done: the Bloom grows over its wreck, and it rises again as a fusion, a ship overgrown with its flesh, unless you shoot the glowing growth before it wakes.',
+    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields. Where it holds space, a ship that dies is not done: the Bloom grows over its wreck, and it rises again as a fusion, its own shape still showing under what the Bloom grows on it, unless you shoot the glowing growth before it wakes.',
     counter: 'Beaten by the Hegemony, whose kinetic fire tears their flesh; they beat the Compact, whose shields their acid eats.',
     refitLine: '−10% shield; +40% hull as healing flesh; your weapons +8% on shields.',
     refit: [['shield', 'mul', 0.9], ['flesh', 'set', BLOOM_FLESH], ['shieldEdge', 'mul', BLOOM_EDGE]],
@@ -164,7 +164,7 @@ export function fireKind(side, role) {
  * The side-unique roles (§2, "Side-unique roles"), each with the one side that flies it: shared types are built by
  * every side, these by theirs alone.
  */
-export const OWN_SIDE = Object.freeze({ aegis: 'compact', reaver: 'rogue', tether: 'hegemony' });
+export const OWN_SIDE = Object.freeze({ aegis: 'compact', reaver: 'rogue', tether: 'hegemony', destroyerhegemony: 'hegemony', destroyercompact: 'compact' });
 
 /** The side that alone flies `role`, or null for a role any side may build. */
 export const ownSide = (role) => (Object.hasOwn(OWN_SIDE, role) ? OWN_SIDE[role] : null);

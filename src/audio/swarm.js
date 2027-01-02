@@ -33,7 +33,7 @@ export const SWARM_SOUNDS = Object.freeze({
     held(k, 'square', 2 * LOW * from, 2 * LOW * to, t, seconds, 0.014 * Math.sqrt(share), out);
     held(k, 'triangle', 5 * LOW * from, 5 * LOW * to, t, seconds, 0.03 * Math.sqrt(share), out); } },
   /** A command drone gives the order: three short radio ticks. */
-  swarmOrders: { bus: 'warn', takes: 0, sure: true, dur: 0.24, play(k, t, out) {
+  swarmOrders: { bus: 'warn', takes: 0, sure: true, dur: 0.24, message: true, play(k, t, out) {
     for (let i = 0; i < 3; i++) {
       k.tone('square', 1480, 1480, t + i * TICK, 0.022, 0.07, out);
       k.burst(t + i * TICK, 0.018, 0.12, 'bandpass', 3100, 2600, out, { q: 1.5 });

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { OPENING, stageShow } from '../sim/show.js';
 import { arriving } from '../sim/hyperspace.js';
+import { isDestroyer } from '../sim/destroyer.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
@@ -309,7 +310,8 @@ export function createShowView({ compile = () => {}, bake = () => () => {}, ...o
     if (n) {
       middleOf(members, n, mid);
       const standIn = actors.poseOf(show.sim.player).position;
-      const near = withStandIn && show.sim.player.alive && standIn.distanceTo(mid) < NEAR_RADII * reachOf(members, n, mid);
+      const far = show.sim.enemies.some((e) => e.alive && isDestroyer(e.role)); // one fights from too far off for both to be seen: framed alone
+      const near = withStandIn && !far && show.sim.player.alive && standIn.distanceTo(mid) < NEAR_RADII * reachOf(members, n, mid);
       target.copy(mid);
       if (near) target.lerp(standIn, TOWARD);
       let radius = reachOf(members, n, target);

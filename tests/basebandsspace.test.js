@@ -1,5 +1,6 @@
 // The bands of the attack on your base fought in space (src/sim/basespace.js), as tests/basebands*.test.js hold the one on the ground. By sector, not over both together: the base alone once won 21.8 of 24 at 8 and
 // 16 at 12. 24 fights of a kind move 2 of 24 by chance alone (one standard deviation), and a kind is held here to 36 at each sector, 1.6: two of 24 are left on each side. The figures over 96: `basefight --kind space`.
+// The average pilot over a full base flies 64 in all: it wins 97 in 100, and 24 fights held to 90 would fail one time in thirty by chance.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIPS } from '../src/sim/progress.js';
@@ -9,7 +10,7 @@ import { atLeast, atMost, flownSample, flyBaseFight, share } from './basepilots.
 const LATE = [8, 12], won = (r) => r.won, space = { kind: 'space' };
 const flown = (name, hands, base, n, more = {}) => LATE.map((sector) => [sector, flownSample(`${name} ${sector}`, hands, base, [sector], n, { ...space, ...more })]);
 const assault = flown('alone', 'away', BASES.full, 36), siege = flown('siege alone', 'away', BASES.full, 36, { size: 'siege' });
-const full = flown('full', 'average', BASES.full, 12), usual = flown('usual', 'average', usualAt, 12), weak = flown('weak', 'weak', usualAt, 24);
+const full = flown('full', 'average', BASES.full, 32), usual = flown('usual', 'average', usualAt, 12), weak = flown('weak', 'weak', usualAt, 24);
 
 // The owner: "if all is bought, then we need to make it win 18-20 fights without me" (of 24), and a siege 10 to 14.
 for (const [sector, all] of assault) test(`in space, everything built and the pilot not firing wins 18 to 20 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.67); atMost(all(), won, 0.92); });

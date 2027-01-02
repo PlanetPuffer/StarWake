@@ -15,6 +15,8 @@ import { BURNS, LEGS } from './stalkers.js';
 import { afterSquads, meetSquad } from './garagealone.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { sharesOf } from './baseships.js';
+import { bringsDestroyer } from './baseraiders.js';
+import { piecesAgain, piecesKept } from './pieces.js';
 import { satBegins } from './satellite.js';
 import { beginPods, podsLeft, shipLeft } from './podsboth.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
@@ -51,7 +53,7 @@ const LOOKS = 1;       // s between two looks for a rig with a charge left, once
 const STOPPED = 0.1;   // a squad that took less of the tower than this, and broke nothing, was stopped
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
-export function beginBoth({ by, size, base, from = null, posts = null }, { seed, sector }) {
+export function beginBoth({ by, size, base, from = null, posts = null, destroyers }, { seed, sector }) {
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
     legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
@@ -59,6 +61,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
     raiders: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
+    ...(bringsDestroyer({ by, destroyers }, sector) && { destroyer: { at: 'due' } }), // (then 'here', as you left it over the planet, destroyerKept, or 'gone')
     ...(by === 'bloom' && { pods: beginPods({ seed, sector, size, base }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
   };
 }
@@ -237,6 +240,16 @@ export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e
 export function raiderAgain(e, { hull, shield }) {
   e.dmg.hull = e.dmg.hullMax * hull;
   e.dmg.shield = e.dmg.shieldMax * shield;
+}
+
+/** Their destroyer for the record, its place and what has come off it with it: it stays over the planet while you are down; and `e` made as it was. */
+export const destroyerKept = (e) => ({
+  at: 'here', place: e.flight.position.toArray(), turn: e.flight.quaternion.toArray(), ...sharesOf(e), pieces: piecesKept(e), plates: e.plates?.map(({ left, off }) => ({ left, off })) ?? null,
+});
+export function destroyerAgain(e, kept) {
+  raiderAgain(e, kept);
+  piecesAgain(e, kept.pieces);
+  kept.plates?.forEach((p, i) => Object.assign(e.plates[i], p));
 }
 
 /** Whether your satellite works in `both`: it has one, whole. */

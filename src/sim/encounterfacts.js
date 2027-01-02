@@ -19,6 +19,12 @@ import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { AIRFIELD } from './airfield.js';
+import { OPENS } from './bigmissile.js';
+import { DRONES } from './deckdrones.js';
+import { isDestroyer } from './destroyer.js';
+import { DESTROYER_FROM } from './destroyerwaves.js';
+import { SALVO, SNOW } from './destroyercompact.js';
+import { RAILGUN } from './hegemonyattacks.js';
 import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix, SHEATH_FROM } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
@@ -137,6 +143,14 @@ const ENTRIES = {
     name: 'Tether', description: `A Hegemony frigate: an armoured spine with two long clamp arms reaching forward. It closes on you, guns firing, and a faint amber line shows as it aims its tractor; then the beam takes hold and reels you in before its guns for up to ${ROLE_STATS.tether.tractor.hold} seconds. It reels in your wingmen too.`,
     tip: `Boost hard against the pull: ${ROLE_STATS.tether.tractor.strain} second of boost breaks you free. Or shoot an arm off: it lets go at once and never takes hold again. A stun breaks its hold, and loses an aim it is charging.`,
   },
+  destroyerhegemony: {
+    name: 'Destroyer', description: `A Hegemony warship between a cruiser and a frigate, three armour plates down either flank. It holds its distance, nose on you, four small guns firing. Railgun: its tip slides apart and an orange lane follows its nose, then lies still for ${RAILGUN.hold} seconds; only planets, moons and great hulls stop its slug, and its line burns for ${RAILGUN.burn} seconds. Seismic charge: with you close astern it drops a charge, then a flat ring spreads out that cuts whatever it crosses. Big missile: its belly cradle lights, and one great missile comes at you and opens into ${countWords(OPENS.count)}. The slug and the ring hurt its own friends too.`,
+    tip: `Step out of the lane once it stops, and climb or dive out of the ring's plane. Shoot the big missile before it opens. The gun shot off its nose ends the railgun. A strong blow throws a plate off and the bare place takes more. One engine gone halves its turn; both, and it cannot turn and barely moves.`,
+  },
+  destroyercompact: {
+    name: 'Destroyer', description: `A Compact warship between a cruiser and a frigate, a fan dish folded on its back. It holds far off with its nose on you, four small guns firing. Eight missiles: hatches lift in pairs, the missile warning sounds, and each jumps ahead once. Penetrating missile: the great hatch opens with a blue rim; it goes past your shield. Turned back: its dish lights and a missile of yours comes round at you. Jamming: within ${SNOW.range} your radar is snow. Drones: lamps light on its racks, and ${countWords(DRONES.cells.length)} from each hang round it firing at whoever is near.`,
+    tip: `Shoot its missiles down, use flares, or turn hard late: the eight follow for ${countWords(SALVO.steers)} seconds only. With the dish shot off they and the penetrating one follow for ${countWords(SALVO.blind)}, and it turns nothing back and jams nothing, but comes closer and lets its drones out sooner. Shoot a rack off and no more drones come from it. One engine gone halves its turn; both, and it cannot turn and barely moves.`,
+  },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
@@ -162,7 +176,7 @@ const ENTRIES = {
     tip: 'Kinetic weapons tear creatures, and acid eats shields: get your shots in as a shoal wheels round, and let a rival soak its spit.',
   },
   rider: {
-    name: 'Rider', description: "A clawed creature of the Bloom that flies at a ship and rides it. A ship it holds goes limp, then turns and fights for the Bloom with its own guns; held long enough, it is the Bloom's for good, overgrown with its flesh. It takes rival ships and your wingmen alike. It never takes yours: riding you, it pulls your aim off and jams your guns.",
+    name: 'Rider', description: "A clawed creature of the Bloom that flies at a ship and rides it. A ship it holds goes limp, then turns and fights for the Bloom with its own guns; held long enough, it is the Bloom's for good, its own shape still showing under what the Bloom grows on it. It takes rival ships and your wingmen alike. It never takes yours: riding you, it pulls your aim off and jams your guns.",
     tip: 'Shoot it off a ship it holds and that ship is itself again at once. On you, boost hard to throw it, or throw flares. A wingman it has turned is fair game for your guns, but it is your wingman under it.',
   },
   leech: {
@@ -660,6 +674,8 @@ const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see land
 
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
+  // A destroyer is in no wave's mix: it joins a navy's sectors, fleet battles and attacks on a base (see destroyerwaves.js).
+  if (isDestroyer(id)) return { from: DESTROYER_FROM, places: [`${SIDES[ownSide(id)].short} space`, `Fleet battles and attacks on your base from sector ${BATTLE_FROM}`] };
   if (id === 'relay') return { from: RELAY_FROM, places: ['Any space sector, in about a third of them', `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
   if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
   if (satelliteOf(id)) return { from: SATS_FROM, places: [`Over a planet in ${SIDES[satelliteOf(id)[0].side].short} space with a fight above it`, 'There before the first wave; larger from sectors 6 and 10'] };

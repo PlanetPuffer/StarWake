@@ -7,6 +7,8 @@ import { KINDS } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
 import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
+import { CALM, createTurns } from '../../src/audio/turns.js';
+import { createRng } from '../../src/core/rng.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { SOUND_OF } from '../../src/audio/weapons.js';
 import { ENVIRONMENT_NAMES, ENVIRONMENTS } from '../../src/gen/scene.js';
@@ -24,7 +26,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut', 'carry'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music', 'fightLevel'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -143,7 +145,9 @@ const warnings = () => [
   run('Hits', 'Drops of acid on you', 'The rogues’ cruiser spits on you: heard ten times a second at the most', 6, 0.1, 'dropOnYou', true),
   twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
+  twice('Warnings', 'Your hull is low', 'Your hull falls under a quarter', 'lowHull'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
+  twice('Warnings', 'A seismic charge goes silent', 'The lamps of a Hegemony destroyer’s charge go out: its ring is 0.35 s away', 'silence'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
   twice('Warnings', 'A blade spinning up', 'An Ironmaw’s launcher feeds a blade into its mouth', 'bladeShriek'),
@@ -227,11 +231,19 @@ const incursionMusic = () => SCENES.incursion.stages.map((_, stage) => {
   const [label, when] = named(STAGES.incursion, stage, 'stage of an incursion');
   return [`Bloom incursion, ${label}`, when, { scene: 'incursion', stage, theirs: 'bloom' }];
 });
+/** The recorded pieces of calm flight by name, and the run's seed that plays each first. */
+const CALM_NAMES = { 'bloom-calm': 'the Bloom', 'synth-calm': 'synthesizers', 'piano-calm': 'the piano', 'title-calm': 'the title’s tune' };
+const seedOf = (piece) => { for (let seed = 1; ; seed++) if (createTurns(CALM, createRng(seed).fork('music'))() === piece) return seed; };
+const recorded = (name, when, calm, cues = [], length = 40) => entry('Music', name, when, length, [[0, 'setMusic', seedOf(calm), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
 const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
 const music = () => [
+  ...CALM.map((calm) => recorded(`Calm flight, ${named(CALM_NAMES, calm.name, 'calm piece')}`, 'No enemy near: one of the four recorded pieces, another each sector (its first 40 seconds)', calm)),
+  recorded('Calm flight, near something great', 'The same calm piece opens up near a planet, the dead ship or a giant ship (here from the 15th second to the 30th)', CALM[0], [[15, 'setNear', true], [30, 'setNear', false]]),
+  recorded('An ordinary fight, from calm to calm', 'The recorded fight music, one layer a bar: enemies come (8 s), it grows (11, 17, 23 and 30 s), your hull is nearly gone (42 s) and mended (50 s), the last enemy falls (58 s)', CALM[0], [
+    [8, 'setScene', { scene: 'sector', stage: SECTOR.middle }], ...[[11, 1], [17, 2], [23, 3], [30, 4]].map(([at, level]) => [at, 'setHeat', level]), [42, 'setHurt', true], [50, 'setHurt', false], [58, 'endMusic', true, null], [58, 'setScene', { scene: 'sector', stage: SECTOR.gate }]], 80),
   ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
     const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
-    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
+    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector, when the music folder is missing (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
   })),
   ...[...bossMusic(), ...raidMusic(), ...battleMusic(), ...duelMusic(), ...incursionMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
   ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle or a duel is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
@@ -365,6 +377,16 @@ export function catalogue() {
     ...bosses(),
     twice('Warnings', 'An Arsenal opening a frame', 'A frame of its launch doors begins to swing up', 'doorsOpen'),
     twice('Warnings', 'An Arsenal’s torpedo', 'A torpedo leaves its deck', 'torpedoRun'),
+    twice('Warnings', 'A destroyer’s rail gun winding up', 'Its great gun whines before it fires', 'destroyerWhine', 2.6),
+    twice('Enemy fire', 'A destroyer’s rail gun firing', 'The slug leaves the gun', 'destroyerCrack'),
+    twice('Warnings', 'A destroyer’s charge leaving', 'The charge drops from its chute, its fuse running', 'destroyerDrop', 1.5),
+    twice('Blasts and kills', 'A destroyer’s ring going out', 'The charge bursts into a ring', 'destroyerThump'),
+    twice('Enemy fire', 'A destroyer’s big missile opening', 'It opens into six', 'destroyerPops'),
+    twice('Warnings', 'A destroyer’s hatches opening', 'Its hatches lift in pairs before the salvo', 'destroyerKnocks', 1.2),
+    twice('Enemy fire', 'A destroyer’s missile jumping', 'A missile of its salvo jumps ahead', 'destroyerTick'),
+    twice('Warnings', 'A destroyer’s great hatch opening', 'Before the penetrating missile', 'destroyerNote', 1.6),
+    twice('Warnings', 'A destroyer’s dish turning your missile', 'Its dish comes to life', 'destroyerHum', 1.2),
+    twice('Warnings', 'Your radar jammed', 'A destroyer jams it, said again as long as it lasts', 'destroyerStatic'),
     twice('Warnings', 'An Arsenal’s doors jamming', 'Nearly broken, its doors jam open', 'doorsJam'),
     twice('Blasts and kills', 'A full frame blowing', 'You blow a frame with missiles still in it', 'frameBlows', true),
     twice('Blasts and kills', 'An empty frame blowing', 'You blow a frame that has fired', 'frameBlows', false),
@@ -412,6 +434,9 @@ export function catalogue() {
     twice('Warnings', 'The Bloom’s digger breaking out', 'It comes up through the ground inside your wall', 'diggerBreaks'),
     entry('Warnings', 'The Bloom’s digger drilling', 'It saws into a building or a gun, higher the longer it is at it', 8.6, Array.from({ length: 16 }, (_, i) => [0.5 * i, 'diggerDrills', i / 16])),
     entry('Ships coming and going', 'The Bloom’s digger thrown out', 'A blast near its place throws it out of the ground, and it lands', 1.9, [[0, 'diggerThrown'], [1, 'diggerLands']]),
+    entry('Warnings', 'The Bloom’s sky guard lighting its gun', 'The light gathers in its bore: it fires as this ends', 3, [[0, 'guardLights'], [1.6, 'guardLights']]),
+    entry('Warnings', 'The Bloom’s sky guard at a ship', 'Four small shells, one after another', 1.2, [0, 1, 2, 3].map((i) => [0.12 * i, 'guardFlak'])),
+    twice('Warnings', 'The Bloom’s sky guard at the ground', 'One heavy slug at the base', 'guardSlug'),
     twice('Blasts and kills', 'The Bloom’s digger broken', 'Its five blades come apart and fall', 'diggerDies'),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),

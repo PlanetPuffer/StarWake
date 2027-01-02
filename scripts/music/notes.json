@@ -1,0 +1,219 @@
+{
+ "library": {
+  "name": "VSCO 2 Community Edition",
+  "by": "Versilian Studios",
+  "address": "https://github.com/sgossner/VSCO-2-CE",
+  "licence": "CC0 1.0"
+ },
+ "about": "The recorded notes the packs are made from: public domain (CC0 1.0), kept outside the repository. `from` is the recording in its library, `sha256` that of the same recording as 48 kHz floats in two ears (<name>.f32), which make.mjs reads.",
+ "notes": {
+  "Brass_FHorn_sus_MOHorn_sus_C3_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+   "sha256": "53d730723e78dce38aa8dd1c68801b4056a01885d8047453115e715db160b4bd"
+  },
+  "Brass_FHorn_sus_MOHorn_sus_C3_v4_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_C3_v4_1.wav",
+   "sha256": "93214f2e2674dff563e7f94a529fcf2ada37124c88cf71b3cfb43945eb2e232f"
+  },
+  "Brass_FHorn_sus_MOHorn_sus_D4_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+   "sha256": "f3a9bcf457c299b0fe8bc157bb576c0471ed69e4ba4c3c3431a5155c97dd8597"
+  },
+  "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
+   "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_As1_v3_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_A#1_v3_1.wav",
+   "sha256": "cf198d5fada91933bf0cdeee4e167a7d65f304cc2c40b29348cee32c321eba34"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_Cs3_v3_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_C#3_v3_1.wav",
+   "sha256": "4b705b63326ca1aac475a7cfcb74da97e52ad96da638de70f2993ae7d32b670c"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_Ds1_v3_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_D#1_v3_1.wav",
+   "sha256": "8205a59b8625ca0f2767f27ca381444c7a39730f5c932239673758a3f871c043"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_F2_v3_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_F2_v3_1.wav",
+   "sha256": "212d50fd42c8fab3244ddb365d3ce6902a5660287b00aa3636792a093522deea"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_F3_v1_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v1_1.wav",
+   "sha256": "c649f427225de8eded2d917f683cce2e18c031d0ea0a4f18b09e81a58d1aedc9"
+  },
+  "Brass_TenorTrombone_sus_tenortbn_sus_F3_v3_1": {
+   "from": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v3_1.wav",
+   "sha256": "c43c6a603431f33187d23211893c4dfb57ee968419679e14b654d327c0fa6718"
+  },
+  "Brass_Tuba_sus_Tuba3_sus_As0_v3_rr1_Mid": {
+   "from": "Brass/Tuba/sus/Tuba3_sus_A#0_v3_rr1_Mid.wav",
+   "sha256": "0b6ecb9c5c7c51e81aeb851b6f9d26419bafdfdcc46dda227ba3e7f795d15ab7"
+  },
+  "Brass_Tuba_sus_Tuba3_sus_As1_v3_rr1_Mid": {
+   "from": "Brass/Tuba/sus/Tuba3_sus_A#1_v3_rr1_Mid.wav",
+   "sha256": "9d96141307726fb50cb7755d5bff9b36129291e5e7e9377bab2a4691cd97dd47"
+  },
+  "Brass_Tuba_sus_Tuba3_sus_F1_v3_rr1_Mid": {
+   "from": "Brass/Tuba/sus/Tuba3_sus_F1_v3_rr1_Mid.wav",
+   "sha256": "cb51f6adbac951a953c268e9b4400f9dba8a1d94e430c5fbeba16f2949c28f84"
+  },
+  "Percussion_Anvil_Hit1_v3_Sum": {
+   "from": "Percussion/Anvil_Hit1_v3_Sum.wav",
+   "sha256": "828f2246efb5879618c08ec6bb0044425733319de9070e6271be90461b119fcc"
+  },
+  "Percussion_BDrumNewhit_v5_rr1_Sum": {
+   "from": "Percussion/BDrumNewhit_v5_rr1_Sum.wav",
+   "sha256": "84d643ad89537aa96ed6a3722ff64aa6132a6a01a33d1e3c5e4e02b2d89839c2"
+  },
+  "Percussion_BDrumNewhit_v7_rr1_Sum": {
+   "from": "Percussion/BDrumNewhit_v7_rr1_Sum.wav",
+   "sha256": "96129630e457f671a80ca0e9e05f6d15cf62a715b9b6a2f3df31abd4b1379d38"
+  },
+  "Percussion_cymbal-crash1_ff_rr1": {
+   "from": "Percussion/cymbal-crash1_ff_rr1.wav",
+   "sha256": "bf985aa6235559bc77247ce733cd42399b7fdd1d1fd9269f264565622b4299c4"
+  },
+  "Percussion_gongHit_f": {
+   "from": "Percussion/gongHit_f.wav",
+   "sha256": "fdbaded23383b12757a727c13ca3ddaffe8cfc6d1508bd805d48d0681eec4857"
+  },
+  "Percussion_gongHit_mf": {
+   "from": "Percussion/gongHit_mf.wav",
+   "sha256": "693a00b3dad025c6cdb61754676730adade651ab040f36161cb0228b65b28f77"
+  },
+  "Percussion_susCymb1-cresc-Long_v1": {
+   "from": "Percussion/susCymb1-cresc-Long_v1.wav",
+   "sha256": "452c92eeb299b4173fe0684b2afdbf36ea2251b6ec2fe7f1b3f0f0c448642af5"
+  },
+  "Strings_CelloSection_spic_spic_A2_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_A2_v2_RR1.wav",
+   "sha256": "db81f1275519e52c86e9aafc46085eee26f1beed39baafe3ed388f1107ca127a"
+  },
+  "Strings_CelloSection_spic_spic_B1_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_B1_v2_RR1.wav",
+   "sha256": "5fe7068fbbc77c15a0a8c629e42b7f94c41edad38d5914b5f38b8df1783b96d3"
+  },
+  "Strings_CelloSection_spic_spic_B3_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_B3_v2_RR1.wav",
+   "sha256": "aafe4fcf403f0f7ff42de5f974a0d88355ba8a9a72a80a3d903341c96d0a1ddf"
+  },
+  "Strings_CelloSection_spic_spic_D2_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_D2_v2_RR1.wav",
+   "sha256": "da74cec013447bed759b4bdf4ea227cf41a9a6d296c085c717617499ce1f1c5b"
+  },
+  "Strings_CelloSection_spic_spic_E3_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_E3_v2_RR1.wav",
+   "sha256": "b190fcf78232ba5e3e475707bd682676eea303fcfe3d3a51051f57301fe93118"
+  },
+  "Strings_CelloSection_spic_spic_G1_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_G1_v2_RR1.wav",
+   "sha256": "3dbdd3af02151e0910fcd10a5018e7394c8aeeffc81c4d0acd37f20f44b81bff"
+  },
+  "Strings_CelloSection_spic_spic_G3_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_G3_v2_RR1.wav",
+   "sha256": "c7dba3453eb5fa0988704321a72e0d986e00edcf6bd9c171c0678bb936c43963"
+  },
+  "Strings_CelloSection_susvib_susvib_A2_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+   "sha256": "ba2c7323517545876964decb3d8816a782e689bd02c9ae7303ea39bf35fe2efc"
+  },
+  "Strings_CelloSection_susvib_susvib_B3_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+   "sha256": "0de31dbe3ef235059f144ffb0a3c942580a025dd707f677921aacc98d1a6d0e9"
+  },
+  "Strings_CelloSection_susvib_susvib_C1_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+   "sha256": "beec49b3d74cebc566a40b2cc19baea7d5788bb9ce68bb9a81ad487b1f011ba8"
+  },
+  "Strings_CelloSection_susvib_susvib_D2_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+   "sha256": "55a98f621acd0b7b07b32350ace5c484c29524e11b232e77f71bc7a5ed6b4af7"
+  },
+  "Strings_CelloSection_susvib_susvib_E3_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_E3_v3_1.wav",
+   "sha256": "de7b659b7fcd4322e2fc28b890cc7e1c59782e2be803a28f6a1e00dc57865c00"
+  },
+  "Strings_CelloSection_susvib_susvib_G1_v3_1": {
+   "from": "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+   "sha256": "53d1d3aec96a5c13ee02d0f129a3f27a14f8127d3eee26613bc8f461a93b6049"
+  },
+  "Strings_SoloContrabass_SusNV_BKCtbss_SusNV_A1_v3_rr1": {
+   "from": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_A1_v3_rr1.wav",
+   "sha256": "87ebfb231c63d55fe16243019d8181cc092a80ace566248d0e6bf1630b135e23"
+  },
+  "Strings_SoloContrabass_SusNV_BKCtbss_SusNV_C1_v3_rr1": {
+   "from": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_C1_v3_rr1.wav",
+   "sha256": "232ff6268cdf94f0825fec6cb694c6551c19e0f08028eba43340ee8035b7da61"
+  },
+  "Strings_SoloContrabass_SusNV_BKCtbss_SusNV_E1_v3_rr1": {
+   "from": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E1_v3_rr1.wav",
+   "sha256": "b24bbcbb08749d4b9f162cecda884ddfe0cdf10e8fa0cb70e0f1bd41ab763245"
+  },
+  "Strings_SoloContrabass_SusNV_BKCtbss_SusNV_E2_v3_rr1": {
+   "from": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E2_v3_rr1.wav",
+   "sha256": "816fd7d24859b80874348b3b00c5c9dbc169abf01e5ef71402f960bc66dfe810"
+  },
+  "Strings_ViolaSection_susvib_ViolaEns_susvib_B2_v2_1": {
+   "from": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
+   "sha256": "b894c0aed9952825d1bdf9609e25137e84292ee97e6d4dd005bbabab2422a0b5"
+  },
+  "Strings_ViolaSection_susvib_ViolaEns_susvib_C4_v2_1": {
+   "from": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+   "sha256": "4a5aabf9b59dc5f1ef0d0fb645a219113916bc38a911ebe753efd3e71dc02ce8"
+  },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_C4_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_C4_v2_rr1.wav",
+   "sha256": "e61b38ad10a0d6fc02b148795c0196f2b3d285073f6643c09a0ee738abe3e18d"
+  },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_D3_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_D3_v2_rr1.wav",
+   "sha256": "6dae923b7e0a83e1d107a8a49f9e2915545c2600d9d24ae3263efb8043a42747"
+  },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_E4_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_E4_v2_rr1.wav",
+   "sha256": "dc22343c5512afcb8665b2685bbd3183f3086797c4adcf50a701dd9d1546b91c"
+  },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_Fs3_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_F#3_v2_rr1.wav",
+   "sha256": "05ed8fbee7662b8d13d1ff05cd74406171421c4ad3f23d84673ad6f45a715920"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_A2_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+   "sha256": "40a7e04759f94913d45ade4882f065a04e97dcd50314f5b63d92f96410064604"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_A3_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+   "sha256": "11cb1e4cbecb18c72174c286a39626393f940187b74557bfb62c0029baae494a"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_B2_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+   "sha256": "cfcbfa4aeb9ff3cb582b5267463c2bd5fa7908105e827b2e045714cdb5b13509"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_B4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+   "sha256": "6c1eb91b035b01d1b15c160682a79ee881d55920b60c92d1eec69e3080c3a811"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_C4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+   "sha256": "4bd9a03a090361a5772e4932190e739ff757cf6ae0e5dba903604fa2f9cf2813"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_D5_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+   "sha256": "45f21e5ee1c8079876b374e61cda494835fd88f2a8d4339e73e86cdafff3f914"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_Fs3_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+   "sha256": "3dc9c82f9902928ff6d7ef8f0cf6c2065724d946eb12dd0d3d985a1691b036fb"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_G2_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v2.wav",
+   "sha256": "91447df849c0b49ae979b49d47b6284faabc565d07a7adf991c1b8a5cf05aa9d"
+  },
+  "Strings_ViolinSection_susVib_VlnEns_susVib_G4_v2": {
+   "from": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+   "sha256": "eefbafc96e8e07fa24c4b178262e0b0be6a646ab18e2900d86e097c99d08fec9"
+  }
+ }
+}

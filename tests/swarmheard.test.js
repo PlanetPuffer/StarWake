@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { createArrivalEar } from '../src/audio/arrivals.js';
+import { mergeVolume } from '../src/audio/volume.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -87,7 +88,7 @@ test('the hum is as loud as its nearest drone is near, not its middle', () => {
 });
 
 test('each piece of the hum goes on where the last is in its wave, through a bend as at rest', () => {
-  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} });
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: () => () => {} });
   audio.resume();
   const pieces = [];
   let at = 0.013;
@@ -155,7 +156,7 @@ test('all three down at one blow go dark once, and the fourth still wakes', () =
   t.step(0.1);
   assert.ok(!t.swarm.done && t.swarm.shape === 'dark');
   assert.deepEqual(of(t.sent, 'lightsOut').map((e) => e.last), [true]);
-  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} });
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: () => () => {} });
   audio.resume();
   for (const e of of(t.sent, 'lightsOut')) audio.swarmStops(e.last);
   assert.equal(audio.playing('ships'), 1);
@@ -426,7 +427,7 @@ test('a second Swarm is heard at once, like the first, and one that is done is n
 
 test('ten bursts in eight seconds, and all at once, never pile up; each warning of them is heard', () => {
   for (const apart of [0.8, 0]) {
-    const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} }), most = { warn: 0, blasts: 0 };
+    const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: () => () => {} }), most = { warn: 0, blasts: 0 };
     audio.resume();
     let told = 0;
     for (let i = 0; i < 10; i++) {
@@ -534,7 +535,7 @@ test("an attack on a wingman is no warning of yours: only as loud as it is near"
 });
 
 test('a whole fight at sector 12 in a full squadron keeps every bus within its limit, and all it sends is heard', () => {
-  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} });
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: () => () => {} });
   audio.resume();
   const sim = squadronSim({ number: 12, wing: 4, mates: 4, seed: 6 }), camera = new PerspectiveCamera(), ear = createSwarmEar(audio, createHearing(camera)), unheard = new Set(), most = {};
   sim.invincible = true;
@@ -550,7 +551,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
     camera.quaternion.copy(sim.player.flight.quaternion);
     for (const e of sim.drainEvents()) if (e.type === 'swarm') { if (!HEARD.includes(e.what)) unheard.add(e.what); ear.told(e); }
     ear.listen(sim);
-    for (const bus of Object.keys(BUSES)) if (bus !== 'music') most[bus] = Math.max(most[bus] ?? 0, audio.playing(bus));
+    for (const bus of Object.keys(BUSES)) if (bus !== 'music' && bus !== 'recorded') most[bus] = Math.max(most[bus] ?? 0, audio.playing(bus));
   }
   assert.deepEqual([...unheard], []);
   for (const [bus, n] of Object.entries(most)) assert.ok(n <= BUSES[bus].cap + 2, `${bus}: ${n}`);

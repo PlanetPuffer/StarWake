@@ -5,11 +5,13 @@
 // (and the red blip its blink) as the blips after them come and go. Beside the disc, its legend: a row per side in the
 // sector (see sidemarks.js), its shape and short name in its mark's colour, rewritten only when the sides change; none
 // about, no legend.
+// Jammed by the Compact's destroyer, its disc is snow (see snow()) under the few blips the model leaves it.
 // Under the blips, a pool of RADAR_LINKS faint lines (generator to dome, see radarLinks), clipped at the rim.
 import { RADAR_BLIPS, RADAR_LINKS } from './radarmodel.js';
 import { FRIENDS } from '../sim/starwakecommunion.js';
 import { MARK_ORDER, SIDE_MARKS, legendRows } from './sidemarks.js';
 import { setAttr } from './write.js';
+import { createRng } from '../core/rng.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -64,6 +66,13 @@ const node = (tag, attrs, parent) => {
  * `linkCount` of `links` (radarLinks'), or in the legend's place so many of Communion's friends by name (taken.js); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
  * edges while it is coming, filled once it is there; `front(f)` the line between two armies on the ground (radarFront's; null for none).
  */
+const snowRng = createRng(1).fork('radar snow');
+/** The snow of a jammed radar, in layers that fade into each other (index.template.html `.radar-snow`): small specks all over the disc. */
+const SNOW = Array.from({ length: 4 }, () => Array.from({ length: 170 }, () => {
+  const w = snowRng.range(2, 7).toFixed(1), h = snowRng.range(1.4, 2.6).toFixed(1);
+  return `M${snowRng.range(-RIM, RIM).toFixed(1)} ${snowRng.range(-RIM, RIM).toFixed(1)}h${w}v${h}h-${w}Z`;
+}).join(''));
+
 export function createRadar(parent) {
   const box = document.createElementNS(HTML_NS, 'div');
   box.setAttribute('class', 'radar-box');
@@ -80,6 +89,9 @@ export function createRadar(parent) {
   let frontShown = false;
   const linkGroup = node('g', { 'clip-path': 'url(#radar-rim)' }, root);
   const linkLines = Array.from({ length: RADAR_LINKS }, () => ({ line: node('line', { class: 'radar-link', style: 'display:none' }, linkGroup), shown: false }));
+  const snow = node('g', { class: 'radar-snow', 'clip-path': 'url(#radar-rim)', style: 'display:none' }, root);
+  for (const d of SNOW) node('path', { d }, snow);
+  let snowShown = false;
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
@@ -120,6 +132,12 @@ export function createRadar(parent) {
       setAttr(bandFill, 'd', `M${a}L${b}L${c}L${d}Z`);
       setAttr(bandEdge, 'd', `M${a}L${b}M${d}L${c}`);
       setAttr(band, 'class', `radar-place ${p.kind}${p.lit ? ' lit' : ''}`);
+    },
+    /** Jammed (`on`), or clear. */
+    snow(on) {
+      if (on === snowShown) return;
+      snowShown = on;
+      snow.style.display = on ? '' : 'none';
     },
     front(f) {
       if (Boolean(f) !== frontShown) {

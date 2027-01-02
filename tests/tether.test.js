@@ -40,7 +40,7 @@ const wavesOf = (seed, s, territory) => planWaves(createRng(seed), s, 'belt', { 
 // ---- Who flies it, and where ----
 
 test("the Tether is the Hegemony's alone, as the Aegis is the Compact's", () => {
-  assert.deepEqual({ ...OWN_SIDE }, { aegis: 'compact', reaver: 'rogue', tether: 'hegemony' });
+  assert.deepEqual({ ...OWN_SIDE }, { aegis: 'compact', reaver: 'rogue', tether: 'hegemony', destroyerhegemony: 'hegemony', destroyercompact: 'compact' });
   assert.equal(ownSide('tether'), 'hegemony');
 });
 

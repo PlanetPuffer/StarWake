@@ -10,6 +10,12 @@ import { KITS } from '../src/sim/kits.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { HULL, LEAVES } from '../src/sim/roguecruiser.js';
 import { SHEATH_FROM } from '../src/sim/run.js';
+import { foundLine } from '../src/ui/dockmodel.js';
+import { SNOW } from '../src/sim/destroyercompact.js';
+import { BIG } from '../src/sim/baseraiders.js';
+import { BATTLE_FROM } from '../src/sim/battleroute.js';
+import { DESTROYER_FROM } from '../src/sim/destroyerwaves.js';
+import { RAILGUN } from '../src/sim/hegemonyattacks.js';
 
 const idsOn = (page) => page.sections.flatMap((s) => s.ids);
 const sectionIds = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
@@ -45,8 +51,8 @@ test('every encounter is on a page; a shared type on every side that builds it, 
 test("a side's page keeps the catalogue's kinds and order: its shared ships, then its own, then its machines", () => {
   const sections = (id) => pageOf(id).sections.map((s) => [s.title, s.ids]);
   const shared = sectionIds('Ships').filter((id) => SIDE_ROLES.has(id));
-  assert.deepEqual(sections('compact'), [['Ships', [...shared, 'aegis']], ['Machines', sectionIds('Machines')]]);
-  assert.deepEqual(sections('hegemony'), [['Ships', [...shared, 'tether']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('compact'), [['Ships', [...shared, 'aegis', 'destroyercompact']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('hegemony'), [['Ships', [...shared, 'tether', 'destroyerhegemony']], ['Machines', sectionIds('Machines')]]);
   assert.deepEqual(sections('rogue'), [['Ships', [...shared, 'reaver']], ['Machines', sectionIds('Machines')]]);
   assert.deepEqual(sections('bloom'), [['Creatures', sectionIds('Creatures')]]);
 });
@@ -72,6 +78,23 @@ test('every side in the sim has its copy, from one source: who they are, how the
   assert.match(sideCopy('bloom').counter, /Hegemony/);
   assert.match(sideCopy('rogue').counter, /outside the loop/);
   assert.throws(() => sideCopy('crystal'));
+});
+
+test("each navy's destroyer has every attack on its page, how to answer it, and what can be shot off it", () => {
+  const told = (id) => `${encounterFacts(id).description} ${encounterFacts(id).tip}`;
+  const hegemony = told('destroyerhegemony'), compact = told('destroyercompact');
+  for (const word of ['Railgun', 'lane', 'Seismic charge', 'ring', 'Big missile', 'opens into six', 'friends', 'gun shot off', 'plate', 'engine']) assert.ok(hegemony.includes(word), word);
+  for (const word of ['Eight missiles', 'Penetrating missile', 'past your shield', 'Turned back', 'Jamming', 'snow', 'Drones', 'flares', 'dish shot off', 'rack', 'engine']) assert.ok(compact.includes(word), word);
+  assert.ok(hegemony.includes(`${RAILGUN.hold} seconds`) && hegemony.includes(`${RAILGUN.burn} seconds`) && compact.includes(`within ${SNOW.range}`));
+  // The slug stops on a great body; one rack of two shot off leaves the other sending.
+  assert.ok(hegemony.includes('only planets, moons and great hulls stop its slug') && compact.includes('no more drones come from it'));
+  for (const [id, navy] of [['destroyerhegemony', 'Hegemony'], ['destroyercompact', 'Compact']]) {
+    assert.equal(foundLine(encounterFacts(id)), `From sector ${DESTROYER_FROM}: ${navy} space · Fleet battles and attacks on your base from sector ${BATTLE_FROM}`);
+    assert.equal(BIG.from, BATTLE_FROM, 'the line names one sector for both');
+  }
+  // No page of a destroyer runs longer than the longest there is, the rogues' cruiser's.
+  const long = told('sheath').length;
+  assert.ok(hegemony.length <= long && compact.length <= long, `${hegemony.length}, ${compact.length} of ${long}`);
 });
 
 test("the rogues' cruiser has a cruiser's page: what it is, its stages, its parts and what each gives, how it runs and comes back", () => {
