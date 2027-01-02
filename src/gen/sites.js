@@ -7,6 +7,7 @@
 // tanks, spore pods, masts, silos) and the cover that soaks shots (walls, bunkers, bone spires), and the optional
 // guards: flak guns from sector 4, the other ground defenses from theirs (GUARD_FROM), where the layout puts them.
 import { createRng } from '../core/rng.js';
+import { inOneGo } from '../core/steps.js';
 import { CHAIN_COVER, chainSteps } from './geom.js';
 
 export const PAD_RADIUS = 100; // a courtyard's pad (a base's, a network's, a camp's) is level out to here…
@@ -86,6 +87,7 @@ const ISLAND_WET = 2;          // an island or shelf has liquid at this many of 
 const ISLAND_PROBE = 80;
 const ISLAND_REACH = 380;      // …and stands within this of the first
 const SPOTS_APART = 4;         // two small pads' flat tops keep this apart
+const LOOKED = 40;             // a search through the field's cells stops for its caller after this many
 const CANDIDATES = 4000;       // a layout tries this many places before it gives up (more than the field has cells)
 const LINE_CLEAR = 10;         // the props keep this far off a trench or a network's line
 
@@ -183,13 +185,15 @@ const at = (p, a, d) => ({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d })
  * (`{ x, z, radius, level, relays: [{ x, z, level }] }`, else null). Each target's `approach` is a way it can be shot
  * along. Fewer sites when the ground has no room for more, and then only the roles they have room for (PER_SITE each).
  */
-export function planSites(terrain, seed, { roles, sector, start }) {
+export const planSites = (terrain, seed, siting) => inOneGo(siteSteps(terrain, seed, siting));
+/** The same made in steps, as a leg of the journey is under the clouds (see main.js crossOver): it stops now and then in its search for the ground. */
+export function* siteSteps(terrain, seed, { roles, sector, start }) {
   const count = roles.length <= 4 ? 2 : 3;
   // Where the first plan finds room for too few sites (its first layouts taking the ground the rest would need), the
   // next turns the layouts' order on, from a stream of its own; the first plan with every site, else the one with most.
   let frames = [], ctx = null;
   for (let turn = 0; turn < layoutsOf(terrain.plan.biome).length + 1 && frames.length < count; turn++) {
-    const found = frameSites(terrain, createRng(seed).fork(turn ? `sites ${turn}` : 'sites'), count, start, turn);
+    const found = yield* frameSites(terrain, createRng(seed).fork(turn ? `sites ${turn}` : 'sites'), count, start, turn);
     if (!ctx || found.frames.length > frames.length) ({ frames, ctx } = found);
   }
   const dealt = frames.map(() => []);
@@ -203,7 +207,7 @@ export function planSites(terrain, seed, { roles, sector, start }) {
 }
 
 /** Up to `count` sites' frames from `r`, the biome's layouts in an order of its own turned on `turn`. */
-function frameSites(terrain, r, count, start, turn) {
+function* frameSites(terrain, r, count, start, turn) {
   const biome = terrain.plan.biome;
   const ctx = { terrain, r, start, biome, liquid: terrain.plan.liquid, taken: [], cells: shuffledCells(r), cache: new Map() };
   const order = shuffle(r, layoutsOf(biome));
@@ -212,7 +216,11 @@ function frameSites(terrain, r, count, start, turn) {
   for (let i = 0; i < count; i++) {
     const used = new Set(frames.map((f) => f.kind));
     // Never a layout twice while another fits: the unused first, in the surface's order, then the used.
-    const frame = [...order.filter((k) => !used.has(k)), ...order.filter((k) => used.has(k)), 'camp'].reduce((found, kind) => found ?? PLANNERS[kind](ctx), null);
+    let frame = null;
+    for (const kind of [...order.filter((k) => !used.has(k)), ...order.filter((k) => used.has(k)), 'camp']) {
+      yield;
+      if ((frame = yield* PLANNERS[kind](ctx))) break;
+    }
     if (!frame) break;
     frame.circles = circlesOf(frame);
     ctx.taken.push(...frame.circles);
@@ -297,7 +305,7 @@ function smallPad(ctx, p, size, relief = SMALL_RELIEF, shallows = false) {
 
 /**
  * A courtyard's spots: the cells (in the surface's order) whose ground a pad of PAD_RADIUS levels by `tiers`, clear of
- * the sites so far; sampled coarsely, and finely where the coarse samples pass (both cached for every tier and layout).
+ * the sites so far, and a null after every LOOKED it has looked at, for its caller to stop at; sampled coarsely, and finely where the coarse samples pass (both cached for every tier and layout).
  */
 function* courtSpots(ctx, tiers) {
   const sample = (cell, fine) => {
@@ -306,7 +314,8 @@ function* courtSpots(ctx, tiers) {
     return ctx.cache.get(key);
   };
   for (const { relief, gap = SITE_GAP, shallows = false } of tiers) {
-    for (const cell of ctx.cells) {
+    for (const [i, cell] of ctx.cells.entries()) {
+      if (i % LOOKED === LOOKED - 1) yield null;
       if (!free(ctx, cell, PAD_RADIUS, PAD_RIM, gap)) continue;
       if (padLevel(sample(cell, false), ctx.liquid, relief, shallows) === null) continue;
       const level = padLevel(sample(cell, true), ctx.liquid, relief, shallows);
@@ -434,9 +443,10 @@ const PLANNERS = {
   islands: (ctx) => islandsFrame(ctx),
 };
 
-function courtFrame(ctx, kind, tiers, lopsided) {
+function* courtFrame(ctx, kind, tiers, lopsided) {
   let tried = 0;
   for (const court of courtSpots(ctx, tiers)) {
+    if (!court) { yield; continue; }
     if (++tried > CANDIDATES) return null;
     const approach = lowestWay(ctx.terrain, court.x, court.z);
     // Lopsided: the targets' middle off to one side of the gate's line, so the courtyard opens round them unevenly.
@@ -517,9 +527,10 @@ function roughlyLevel(ctx, p) {
 }
 const dryAt = (ctx, p) => !ctx.liquid || ctx.terrain.heightAt(p.x, p.z) >= ctx.liquid.level + DRY;
 
-/** The first cell (in the surface's order) a feature holds at, in some direction: `{ x, z, axis }`, from the `skip`th on. */
+/** The first cell (in the surface's order) a feature holds at, in some direction: `{ x, z, axis }`, and a null after every LOOKED, as `courtSpots`. */
 function* featureCells(ctx, holds) {
-  for (const cell of ctx.cells) {
+  for (const [i, cell] of ctx.cells.entries()) {
+    if (i % LOOKED === LOOKED - 1) yield null;
     if (!dryAt(ctx, cell) || !free(ctx, cell, 60)) continue;
     for (let k = 0; k < 8; k++) {
       const axis = (k / 8) * Math.PI;
@@ -532,9 +543,10 @@ function* featureCells(ctx, holds) {
  * Guns along a ridgeline or a cliff's edge, on ledges LEDGE_STEP apart: the targets on every other ledge in its middle,
  * open to the low side; the guards on the ledges between and past them; the pieces behind them and at its ends.
  */
-function ridgeFrame(ctx) {
+function* ridgeFrame(ctx) {
   let tried = 0;
   for (const start of featureCells(ctx, onRidge)) {
+    if (!start) { yield; continue; }
     if (++tried > CANDIDATES) return null;
     const ridge = follows(onRidge), chain = walk(ctx, start, start.axis, LEDGE_STEP, (q, axis) => dryAt(ctx, q) && ridge(ctx.terrain, q, axis), (h, best) => h > best);
     if (chain.length < 5) continue;
@@ -561,9 +573,10 @@ function ridgeFrame(ctx) {
  * Targets strung along a canyon's floor (or a dry river bed's), 4 steps apart so a pilot flying down it meets them in
  * turn, each open along it; the guards at its mouths and on its rims, the pieces on its rims.
  */
-function canyonFrame(ctx) {
+function* canyonFrame(ctx) {
   let tried = 0;
   for (const start of featureCells(ctx, inCanyon)) {
+    if (!start) { yield; continue; }
     if (++tried > CANDIDATES) return null;
     const canyon = follows(inCanyon), chain = walk(ctx, start, start.axis, FLOOR_STEP, (q, axis) => dryAt(ctx, q) && canyon(ctx.terrain, q, axis), (h, best) => h < best);
     if (chain.length < 1 + 2 * FLOOR_APART) continue;
@@ -586,10 +599,11 @@ function canyonFrame(ctx) {
  * EMPLACEMENTS small emplacements scattered SPREAD_ACROSS wide, joined by trenches: a target on each of three, open
  * the low way out; the pieces on the rest; the guards each beside a target's emplacement.
  */
-function spreadFrame(ctx) {
+function* spreadFrame(ctx) {
   let tried = 0;
   for (const c of ctx.cells) {
     if (!dryAt(ctx, c) || !free(ctx, c, 120)) continue;
+    yield;
     if (++tried > CANDIDATES) return null;
     const r = spotRng(ctx, 'spread', c);
     const want = r.int(...EMPLACEMENTS), spots = [];
@@ -631,9 +645,10 @@ function spanning(nodes) {
  * then round the dome outside it (never under it, where your fire could not reach them); the pieces in the
  * courtyard's ring. The first courtyard spot (in the surface's order) where it all finds room.
  */
-function networkFrame(ctx) {
+function* networkFrame(ctx) {
   let tried = 0;
   for (const court of courtSpots(ctx, COURT_TIERS.slice(0, 2))) {
+    if (!court) { yield; continue; }
     if (++tried > CANDIDATES) return null;
     const f = networkAt(ctx, court);
     if (f) return f;
@@ -668,7 +683,7 @@ function networkAt(ctx, court) {
  * Targets split across small islands (or rock shelves over lava), each with liquid round it, within ISLAND_REACH of the
  * first; the guards and the pieces on the islands past them, in turn.
  */
-function islandsFrame(ctx) {
+function* islandsFrame(ctx) {
   if (!ctx.liquid) return null;
   const wetAround = (p) => {
     let n = 0;
@@ -682,6 +697,7 @@ function islandsFrame(ctx) {
   let tried = 0;
   for (const c of ctx.islands) {
     if (!free(ctx, c, 60)) continue;
+    yield;
     if (++tried > CANDIDATES) return null;
     const spots = [c];
     for (const o of ctx.islands) {
