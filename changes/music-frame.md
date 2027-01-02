@@ -9,3 +9,4 @@
 
 - **The tunnel's hum makes room for the music.** It swells as the tunnel closes, then sinks to a quiet hum under the map, now in the key of the music, and comes back up as you pick your card. With the music off it does the same. Your own engine is not heard in there any more.
 - **Music changes places on the beat.** From calm flight into hyperspace, out of it and into a fight, each change has a short passage of its own, with no gap and no cut. Enemies that come just after you arrive bring their music at once.
+- Calm music takes turns as you fly: another of the four pieces after every fight, and after about two minutes of one calm. All four come as often, in another order each visit. Each opens on its tune; the ticking comes in later and half as loud.

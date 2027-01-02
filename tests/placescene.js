@@ -60,6 +60,7 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   const shelf = { of: () => null, want() {}, get: () => null };
   ctx.deaf = deaf;
   const audio = createAudio(function Ctx() { return ctx; }, {
+    seed: 1,
     volume: mergeVolume({ music: 1, effects: 0, off: false }), every, later, shelf, unpack,
     packs: { fetch() {}, turn() {}, fights() {}, between() {}, takeOff() {}, landed: () => false, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
   });

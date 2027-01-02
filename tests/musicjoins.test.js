@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHTS, PLACES, createFightTurns } from '../src/audio/turns.js';
+import { CALM, FIGHTS, PLACES, createFightTurns, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
@@ -16,6 +16,7 @@ const CALMLY = { scene: 'sector', stage: 0 }, WAVE = { scene: 'sector', stage: 1
 const PIECE = { duration: 4 * BAR + 0.2, piece: 'calm' }, LOUD = { ...PIECE, piece: 'fight' }, HOLD = { ...PIECE, piece: 'hold' }; // the last is one cello that dies away by itself, under what comes
 const LOUD_SIZES = new Map(FIGHTS.flatMap(({ file }) => Object.entries(readPack(bytesOf(file)).layers)).flatMap(([name, { pieces }]) => pieces.map((p) => [p.byteLength, name])));
 const isFight = (file) => FIGHTS.some((style) => style.file === file), isStyle = (name) => FIGHTS.some((style) => style.name === name);
+const FIRST = [...Array(99).keys()].find((seed) => createTurns(CALM, createRng(seed).fork('music'))() === CALM[0]); // the page whose first calm piece is that one
 const BOSS = { scene: 'iron', stage: 0, theirs: 'hegemony' };
 
 /** What `param` is at `t`, a time gone by: worked out once, for the gains a whole music goes through are asked for by each of its sounds. */
@@ -47,7 +48,7 @@ async function flown(t, { fights = false, early = false, answer = (file) => (fig
   globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return unpack(bytes); } };
   t.after(() => { globalThis.OfflineAudioContext = was; });
   const fake = fakeContext(), timer = fakeTimer(), asked = [];
-  const audio = createAudio(fake.Ctx, { volume: ON, every: timer.every, later: timer.later, packs: createPacks(answer && ((file) => { asked.push(file); return answer(file); })) });
+  const audio = createAudio(fake.Ctx, { seed: FIRST, volume: ON, every: timer.every, later: timer.later, packs: createPacks(answer && ((file) => { asked.push(file); return answer(file); })) });
   if (early) audio.resume(); // the sound is there before any music is
   audio.setMusic(7, 'belt');
   audio.setScene(CALMLY);

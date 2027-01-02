@@ -31,10 +31,10 @@ import { SECTOR, calmly, ordinary, partOf } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { createPlaces } from './places.js';
-import { CALM, LOUD, PLACES, createFightTurns, createTurns } from './turns.js';
+import { CALM, LOUD, PLACES, createCalmTurns, createFightTurns } from './turns.js';
 import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
 import { createWaiting } from './waiting.js';
-import { createRng } from '../core/rng.js';
+import { createRng, randomSeed } from '../core/rng.js';
 
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
@@ -62,12 +62,12 @@ const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'se
  * the game is being played, `setHidden(on)` whether its tab is out of sight. `every(fn, ms)` runs the music's scheduler on
  * a timer and `later(fn, ms)` something once, each returning its cancel (tests pass their own to drive them by hand).
  * `shelf` holds the baked sounds (baked/shelf.js), made from the first time there is sound and kept through its being turned off;
- * `packs` the recorded music (packs.js), and `unpack` what makes its sounds (pack.js unpackSound).
+ * `packs` the recorded music (packs.js), and `unpack` what makes its sounds (pack.js unpackSound); `seed` orders the calm pieces, another on each visit to the page.
  *
  * Each sound of sounds.js is a method: its own arguments, then the place it comes from (hearing.js), or
  * `{ level }`, or nothing for one of yours, here, at full.
  */
-export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolume(null, true), every = repeat, later = once, shelf = createShelf(), packs = createPacks(), unpack = unpackSound } = {}) {
+export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolume(null, true), every = repeat, later = once, shelf = createShelf(), packs = createPacks(), unpack = unpackSound, seed: own = randomSeed() } = {}) {
   let sound = null; // the built sound, while it is on
   let inPlay = false; // between resume() and suspend()
   let paused = false; // from pause() to the next of them
@@ -81,7 +81,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let music = null, scene = QUIET, hurt = false, great = false, heat = 0; // this sector's music, where it stands, your hull, whether something great is near and how hot the fight is: for a sound built mid-sector
   let place = null; // where you are round the fights: a place of turns.js PLACES, or null
   const opening = { due: true, on: false }; // whether the title's piece is still to be played, once a page, before the first run; and whether it plays
-  let draw = null, coming = null; // the calm pieces' turns, from one bag for as long as the page is open; the next sector's piece, drawn ahead so that its pack is there at the jump
+  let calms = null; // the calm pieces' turns, for as long as the page is open
   let fights = null; // and the ordinary fights' turns
   /** The packs wanted are sent for, if there is music to be heard: a sector's, or a place's before there is any. */
   const fetchPack = () => { if ((music || place) && gainsOf(audio.volume).music > 0) packs.fetch(); };
@@ -94,7 +94,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     } catch {
       return null; // refused: silent
     }
-    const built = buildSound(ctx, { every, later, shelf, yours, near, packs: from, unpack, opening });
+    const built = buildSound(ctx, { every, later, shelf, yours, near, packs: from, unpack, opening, seed: own });
     if (music) built.setMusic(music);
     built.setScene(scene);
     if (from) built.setPlace(place); // an example on the settings page is heard wherever you are
@@ -224,12 +224,11 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     /** This sector's music, from its seed and environment, and whether the run can be won in it, kept for a sound built later in the sector. */
     setMusic(seed, environment, winnable = false) {
       if (seed === music?.seed && environment === music.environment) return;
-      draw ??= createTurns(CALM, createRng(seed).fork('music'));
+      calms ??= createCalmTurns(packs, createRng(own).fork('music'));
       fights ??= createFightTurns(packs, createRng(seed).fork('music:fights'));
       fights.end();
-      music = { seed, environment, piece: coming ?? draw(), fights };
-      coming = draw();
-      packs.turn(music.piece, coming, winnable);
+      music = { seed, environment, calms, fights };
+      packs.turn(winnable);
       if (sound) fetchPack();
       sound?.setMusic(music);
       example?.setMusic(music);
@@ -342,7 +341,7 @@ function repeat(fn, ms) {
 const recipesOf = (names) => [...new Set(names.flatMap((name) => USERS[name]?.recipe ?? []))];
 
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
-function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, opening }) {
+function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, opening, seed }) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
   let carried = yours, expected = near, effects = false; // your guns' recipes, the sector's own, and whether a bus a baked sound plays on is turned up: nothing is baked before
   shelf.want([], (ears, rate) => {
@@ -353,7 +352,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
 
   const band = createBand(kit, mix.bus('music'));
   const recorded = (level) => { const g = ctx.createGain(); g.gain.value = level; g.connect(mix.bus('recorded')); return g; };
-  const bars = createBars(), fight = createFight(ctx, recorded(LOUD.fight), bars, unpack), calm = createCalm(ctx, recorded(LOUD.calm), createRng(0).fork('music:phrases'), unpack, bars), places = createPlaces(ctx, recorded(LOUD.calm), bars, unpack);
+  const bars = createBars(), fight = createFight(ctx, recorded(LOUD.fight), bars, unpack), calm = createCalm(ctx, recorded(LOUD.calm), createRng(seed).fork('music:phrases'), unpack, bars), places = createPlaces(ctx, recorded(LOUD.calm), bars, unpack);
   let place = null; // where you are round the fights (setPlace)
   let music = null, asked = null; // whose music it is, and where it stands
   let stretch = null;             // what plays this stretch of calm flight, 'pack' or 'band'; null, not settled yet
@@ -420,8 +419,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       return false;
     } else if (!isQuiet()) places.tell(null, null, clock, packOf('jump') && 'up', packOf('jump'));
     else {
-      const piece = packs.of(music.piece);
-      if (piece ? calm.ready(piece) : !waits(music.piece, clock)) places.tell(null, null, clock, places.now() === 'launch' ? 'out' : 'go');
+      const piece = packs.of(music.calms.now());
+      if (piece ? calm.ready(piece) : !waits(music.calms.now(), clock)) places.tell(null, null, clock, places.now() === 'launch' ? 'out' : 'go');
     }
     if (places.strikes(clock + MUSIC_LOOKAHEAD)) return true;
     return places.now() !== null;
@@ -434,6 +433,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       if (packs) music?.fights.fly(clock - taken);
     }
     taken = clock;
+    if (packs) music?.calms.run(calm.heard(), calm.over());
     if (!quiet) {
       rested = asked ? 0 : Infinity; // you fell, or left: what comes is no breather
       stretch = since = null;
@@ -453,15 +453,16 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     if (fightHasIt(clock)) return;
     fight.tell(null, 0, false, paused, quiet);
     if (quiet && stretch === null) {
-      const piece = packs && music?.piece, pack = piece && packs.of(piece);
+      const piece = packs && music?.calms.now(), pack = piece && packs.of(piece);
       if (pack && asked.stage === SECTOR.calm && rested < REST) return band.set(asked); // only a breath between two waves
       if (pack) stretch = 'pack';
       else if (!piece || !waits(piece, clock)) stretch = 'band';
       else return band.set(band.resting(clock) ? null : asked); // what plays, plays on
     }
-    if (stretch === 'pack' && calm.broken()) {
-      packs.drop(music.piece);
-      stretch = 'band';
+    if (stretch === 'pack' && calm.broken(packs.of(music.calms.now()))) {
+      music.calms.fail();
+      stretch = null; // another, from the next step on
+      return;
     }
     if (stretch === 'pack') band.set(null);
     else band.set(asked, Math.max(fight.left(clock), calm.leave(clock, asked && !quiet ? 240 / partOf(asked).bpm : 0)));
@@ -472,7 +473,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     band.run(clock + MUSIC_LOOKAHEAD, clock);
     fight.run(clock);
     if (fight.holds(clock)) calm.leave(clock, bars.bar);
-    else if (stretch === 'pack' && band.resting(clock)) calm.play(packs.of(music.piece), places.lands());
+    else if (stretch === 'pack' && band.resting(clock)) calm.play(packs.of(music.calms.now()), places.lands());
     calm.run(clock);
     places.run(clock);
     if (packs && place !== 'launch' && !places.holds(packOf('launch')) && packs.landed()) packs.fetch();
@@ -859,7 +860,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       carbine.low(f / 2, 0.05);
       carbine.depth(0.12 * x, 0.05);
     },
-    /** This sector's music, from its first bar: the band's from a seed and environment, and the calm piece whose turn it is. Heard once it is awake (`wake`). */
+    /** This sector's music, from its first bar: the band's from a seed and environment, and the turns of the recorded pieces. Heard once it is awake (`wake`). */
     setMusic(next) {
       waiting.forget();
       music = next;

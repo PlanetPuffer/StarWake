@@ -44,7 +44,7 @@ function flight() {
     }
     throw new Error('a piece of no pack that is kept');
   };
-  const audio = createAudio(fake.Ctx, { volume: mergeVolume({ off: false }), every: timer.every, later: timer.later, packs, unpack });
+  const audio = createAudio(fake.Ctx, { seed: 1, volume: mergeVolume({ off: false }), every: timer.every, later: timer.later, packs, unpack });
   const end = (now) => {
     for (let i = fake.nodes.length - 1; i >= 0; i--) {
       const n = fake.nodes[i], long = n.buffer && !n.loop ? n.buffer.duration - (n.offset ?? 0) : Infinity;

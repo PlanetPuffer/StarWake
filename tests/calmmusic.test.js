@@ -22,11 +22,11 @@ test('each pack is there and whole, and its pieces cover its layers\' bars', () 
   }
 });
 
-test('all four calm pieces come, none twice running, and the Bloom\'s the commonest', () => {
+test('all four calm pieces come, none twice running, each as often', () => {
   const draw = createTurns(CALM, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
   assert.ok(had.every((x, i) => x !== had[i - 1]));
   const times = Object.fromEntries(['bloom-calm', 'synth-calm', 'piano-calm', 'title-calm'].map((name) => [name, had.filter((x) => x === name).length]));
-  assert.deepEqual(times, { 'bloom-calm': 2000, 'synth-calm': 1000, 'piano-calm': 1000, 'title-calm': 1000 });
+  assert.deepEqual(times, { 'bloom-calm': 1250, 'synth-calm': 1250, 'piano-calm': 1250, 'title-calm': 1250 });
 });
 
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
@@ -235,7 +235,8 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
   const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : [FIGHT, PLACES.over, PLACES.jump].some((x) => x.file === file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
   packs.fights([FIGHT]);
-  packs.turn(piece, next);
+  packs.turn();
+    packs.calms(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
   packs.fetch();
@@ -251,7 +252,8 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
     const before = of(piece.file);
     packs.fetch();
     assert.equal(of(piece.file), before, 'a second try in the same sector');
-    packs.turn(piece, next);
+    packs.turn();
+    packs.calms(piece, next);
     answer = bad;
     packs.fetch();
     assert.equal(of(piece.file), before + 1);
@@ -265,7 +267,8 @@ test('a game without its music folder asks once in all; one pack that is not the
   const fly = async (there) => {
     const asked = [], packs = createPacks(async (file) => { asked.push(file); return there(file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : { ok: false, status: 404 }; });
     for (let n = 0; n < 9; n++) {
-      packs.turn(CALM[n % 4], CALM[(n + 1) % 4]);
+      packs.turn();
+      packs.calms(CALM[n % 4], CALM[(n + 1) % 4]);
       packs.fetch();
       for (let i = 0; i < 3; i++) await new Promise((r) => { setImmediate(r); });
       assert.equal(packs.of(CALM[n % 4]) !== null, there(CALM[n % 4].file));
@@ -283,7 +286,7 @@ test('the packs of this sector and of the next are kept, and of no other; one le
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
   packs.fights([FIGHT]);
   const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); for (const { file } of [PLACES.over, PLACES.jump, FIGHT]) { waiting.get(file)?.(); await settled(); } };
-  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
+  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(); packs.calms(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {
     enter(n);
     await come(n);
@@ -305,14 +308,14 @@ test('taking off wants the launch and the first sector\'s piece; the next one\'s
   const asked = [], packs = createPacks(async (piece) => { asked.push(piece); return { ok: true, arrayBuffer: async () => bytesOf({ file: piece }) }; });
   packs.fights([FIGHT]);
   const fetched = async () => { for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise((r) => { setImmediate(r); }); } return CALM.filter((p) => packs.of(p)).map((p) => p.name); };
-  packs.turn(CALM[3], CALM[0]); // the run before
+  packs.calms(CALM[3], CALM[0]); // the run before
   packs.between([PLACES.hangar, PLACES.launch]);
   await fetched();
   packs.takeOff();
   packs.between(null);
   assert.deepEqual(await fetched(), [CALM[0].name], 'the run before\'s piece is done with');
   assert.ok(packs.of(PLACES.launch) && packs.of(PLACES.hangar), 'the hangar plays till its next bar, and once more if you turn back');
-  packs.turn(CALM[0], CALM[1]); // the run begins, under the launch's music
+  packs.calms(CALM[0], CALM[1]); // the run begins, under the launch's music
   assert.deepEqual(await fetched(), [CALM[0].name], 'no room for two calm pieces yet');
   assert.ok(packs.of(PLACES.launch) && !asked.includes(CALM[1].file));
   assert.deepEqual([packs.landed(), packs.landed()], [true, false]);
