@@ -20,6 +20,7 @@ import { BLOOM_FLYER_SOUNDS } from './bloomflyers.js';
 import { BULWARK_SOUNDS } from './bulwark.js';
 import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
+import { DESTROYER_SOUNDS } from './destroyer.js';
 import { DEVILFISH_SOUNDS } from './devilfish.js';
 import { DIGGER_SOUNDS } from './digger.js';
 import { DIVER_SOUNDS } from './diver.js';
@@ -310,6 +311,7 @@ export const SOUNDS = Object.freeze({
   ...BULWARK_SOUNDS,
   ...COMMUNION_SOUNDS,
   ...CRESCENT_SOUNDS,
+  ...DESTROYER_SOUNDS,
   ...DEVILFISH_SOUNDS,
   ...DIGGER_SOUNDS,
   ...DIVER_SOUNDS,

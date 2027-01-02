@@ -112,6 +112,7 @@ export function createOrdnance(max = 160) {
     if (s.leaps === 0) {
       if (s.climb > 0 || off > s.way * at) return false;
       s.leaps = takes;
+      api.onLeap?.(s);
     }
     const on = Math.min((far / takes) * Math.min(dt, s.leaps), off - keeps);
     s.leaps -= dt;
@@ -267,6 +268,7 @@ export function createOrdnance(max = 160) {
     onDown: null,
     /** Told of each missile that opens, as it does (the world's). */
     onOpen: null,
+    onLeap: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a rack's rocket on its way to the ground too).

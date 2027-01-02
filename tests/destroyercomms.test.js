@@ -1,0 +1,70 @@
+// A destroyer's lines in the comms and the events its own sounds are played at (the destroyers' design §9).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { messageFor } from '../src/ui/messages.js';
+import { DT, arena, controls, openSpace } from './simkit.js';
+
+/** A destroyer of `side` in open space, you `far` ahead of it and kept whole; a blow is struck by a shot of yours at `at` in its frame, from `out`. */
+function under(side, far = 850) {
+  const sim = openSpace(arena({ moduleSlots: 0, modules: [] }, {}, 5)), me = sim.player, home = me.flight.position.clone();
+  const ship = sim.spawnEnemy(`destroyer${side}`, home.clone(), new Quaternion(), { side });
+  ship.small.left.fill(Infinity);
+  const at = home.clone().add(new Vector3(0, 0, -far));
+  const s = { sim, ship, events: [],
+    step(seconds) {
+      for (let t = 0; t < seconds - 1e-9; t += DT) {
+        me.flight.position.copy(at); me.flight.velocity.set(0, 0, 0); me.dmg.hull = me.dmg.hullMax;
+        if (ship.alive) { ship.flight.position.copy(home); ship.flight.quaternion.identity(); ship.flight.velocity.set(0, 0, 0); }
+        sim.step(DT, controls(sim, {}));
+        s.events.push(...sim.drainEvents());
+      }
+    },
+    until(what, most = 20) { for (let t = 0; !what() && t < most; t += DT) s.step(DT); assert.ok(what(), `not within ${most} s`); },
+    shoot(point, out, damage) {
+      const to = new Vector3(...point).add(home), from = new Vector3(...out);
+      ship.dmg.shield = 0;
+      sim.projectiles.spawn({ pos: to.clone().addScaledVector(from, 60), vel: from.multiplyScalar(-900), damage, owner: 'player', life: 0.2, radius: 0.6, source: me.id });
+      s.step(0.2);
+    },
+    of: (type) => s.events.filter((e) => e.type === type),
+    said: () => s.events.map((e) => messageFor(e, sim)?.news?.text).filter(Boolean),
+  };
+  return s;
+}
+
+test("an enemy's arrival is told once, your own side's not at all", () => {
+  const theirs = under('compact');
+  theirs.step(5);
+  assert.equal(theirs.said().filter((t) => t === 'DESTROYER ON THE FIELD').length, 1);
+  const ours = under('hegemony');
+  ours.ship.friendly = true;
+  ours.step(5);
+  assert.equal(ours.of('destroyerIn').length, 0);
+});
+
+test('two plates of one side gone: its sides are bare, said once', () => {
+  const s = under('hegemony');
+  for (const plate of s.ship.plates.filter((p) => p.name === 'plate-r2')) plate.off = true;
+  s.shoot([19, 2, 8], [1, 0, 0], 60);
+  assert.equal(s.said().filter((t) => t === 'ITS SIDES ARE BARE').length, 1);
+});
+
+test('its gun and its dish gone are each told, and its end', () => {
+  const heg = under('hegemony');
+  heg.shoot([0, 7.5, -55], [0, 0, -1], heg.ship.dmg.hullMax * 0.3);
+  assert.ok(heg.said().includes('ITS GUN IS OFF · NO MORE RAILGUN'), heg.said().join());
+  const com = under('compact', 1200); // (beyond its jamming's reach)
+  com.shoot([0, 10, -13], [0, 1, 0], com.ship.dmg.hullMax * 0.3);
+  assert.ok(com.said().includes('ITS DISH IS OFF · IT TURNS NOTHING BACK'), com.said().join());
+  com.shoot([0, 0, 0], [0, 1, 0], 1e6);
+  assert.ok(com.said().includes('DESTROYER DOWN'), com.said().join());
+});
+
+test('a missile of its salvo tells of its jump, once', () => {
+  const s = under('compact', 850);
+  s.until(() => s.of('missileLeaps').length >= 1);
+  s.step(6);
+  const salvo = s.of('missile').length;
+  assert.ok(s.of('missileLeaps').length <= 8 && s.of('missileLeaps').length >= 1, `${s.of('missileLeaps').length} of ${salvo}`);
+});
