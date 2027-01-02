@@ -12,7 +12,7 @@ import { createStaying } from './staying.js';
  * hits now and then loses nothing to it and a strong one's blows do. `ship` is a destroyer's whole hull, whose guns and engines come off as that is lost: set as those four are.
  */
 export const PART_HOLDS = { // (open, for a tool's `--unheld`)
-  small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.0006, 0.0115, 3]), ship: Object.freeze([0.02, 0.14, 0.6]),
+  small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.0006, 0.0115, 3]), ship: Object.freeze([0.02, 0.12, 0.6]),
   light: Object.freeze([0.01, 0.4, 0.5]), fitting: Object.freeze([0.01, 0.4, 0.7]), section: Object.freeze([0.01, 0.175, 2]), heart: Object.freeze([0.005, 0.11, 0.6]),
 };
 /** The size of each part that the fleets fight over: a cruiser's, the Crescent's and a capital's, and a destroyer's hull. These harden under your fire alone: what anyone else lands passes whole and heats nothing, so a battle goes as it would without you. */
