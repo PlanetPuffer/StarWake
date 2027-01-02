@@ -102,7 +102,7 @@ export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.
 /** A take-off at `t`, and `long` s after it you are in the first sector, in `scene`. */
 export const away = (t, long, scene = quiet) => [...launch(t), [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
 /** In the hangar from half a minute before `t`. */
-export const home = (t) => [fly(), pause(t - 31), dock(t - 30)];
+export const home = (t) => [fly(), pause(t - 31), dock(t - 30), summary(t - 30)];
 
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {

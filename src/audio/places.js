@@ -9,7 +9,8 @@ const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow
 const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3, 0.016], [3.5, 0]]; // and of the title, the hangar and the run over as you leave them: 6 dB each half second
 const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar: both loops are as long
-const LOUD = { gather: 0.8, run: 0.56, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
+// How loud the layers of each play (tests/places.test.js). Hyperspace, as people read there: its tune no more than 2 dB over the calm flight before it, its bed near it. The launch, no more than 5 over the flight after it.
+const LOUD = { jump: { gather: 0.8, run: 0.56, map: 2.2, go: 0.7, up: 0.7 }, launch: { start: 0.82, go: 0.82, out: 0.82 } };
 const LEADS = { title: 1, over: 0.8 }; // how loud the lead of each into the hangar plays: the piano's between its tune and the hangar, which is 3 dB softer
 const UNDER = [[1, 0.7], [2, 0.45], [3, 0.2], [4, 0]]; // bars, and what is left of a place that calm flight comes in over, where there is no lead out of it
 const RISE = 2;       // bars the hangar's slow pulse comes in over
@@ -46,9 +47,9 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       forgo(takes);
     }
   }
-  /** Lead `name` of `pack`, from the next beat if a bar of it or more is left from there, else whole from the next bar. The bar it starts on, or the part of one, and the bar it leads to. */
-  function run(pack, name, clock) {
-    const beat = Math.ceil(bars.at(clock + NOTICE) * 4) / 4, cut = beat % 1, b = pack.before[name] - cut >= 1 ? beat : Math.ceil(beat), start = Math.floor(b), one = lay(pack, name, start, LOUD[name]);
+  /** Lead `name` of `pack`, `at` loud, from the next beat if a bar of it or more is left from there, else whole from the next bar. The bar it starts on, or the part of one, and the bar it leads to. */
+  function run(pack, name, clock, at = 1) {
+    const beat = Math.ceil(bars.at(clock + NOTICE) * 4) / 4, cut = beat % 1, b = pack.before[name] - cut >= 1 ? beat : Math.ceil(beat), start = Math.floor(b), one = lay(pack, name, start, at);
     if (b > start) one.from = timeOf(b);
     return [b, start + pack.before[name]];
   }
@@ -60,7 +61,7 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       old.out = b + 1;
       const one = lay(pack, comes, b - TURN, 0);
       [one.next, one.from] = [Math.floor((TURN - 1) / pack.piece), timeOf(b - 1)];
-      one.to.go(one.from, [[timeOf(b), LOUD[comes]]]);
+      one.to.go(one.from, [[timeOf(b), LOUD.jump[comes]]]);
     }
   }
   const over = (n) => [[n * bars.bar, 0]];
@@ -91,13 +92,13 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       since = b;
       if (was && by) [begins, since] = run(by, 'lead', clock);
       sink(timeOf(begins), over(2), Boolean(was && by));
-      lay(pack, 'start', since);
-      lay(pack, 'go', since + pack.before.start);
+      lay(pack, 'start', since, LOUD.launch.start);
+      lay(pack, 'go', since + pack.before.start, LOUD.launch.go);
     },
     jump(pack, _, clock) {
-      [begins, since] = run(pack, 'gather', clock);
+      [begins, since] = run(pack, 'gather', clock, LOUD.jump.gather);
       sink(timeOf(begins), over(2), true);
-      lay(pack, 'run', since, LOUD.run);
+      lay(pack, 'run', since, LOUD.jump.run);
       turned = 0;
     },
     won(pack, b) {
@@ -136,10 +137,10 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       const from = by ?? all.at(-1).pack;
       if (how === 'out' && since > b) { // gone before the chase began: this in its place
         for (const { pack, takes: [one] } of all) if (pack === from) forgone(one, timeOf(since));
-        lay(from, how, since);
+        lay(from, how, since, LOUD.launch.out);
         lands = since + from.before[how];
       } else {
-        const [starts, to] = run(from, how, clock);
+        const [starts, to] = run(from, how, clock, (how === 'out' ? LOUD.launch : LOUD.jump)[how]);
         sink(timeOf(starts), over(0.5), true);
         lands = to;
       }

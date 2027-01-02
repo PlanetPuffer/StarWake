@@ -115,6 +115,17 @@ test('in the tunnel: its tune is heard by 6 s, its bed after it and the tune aga
   }
 });
 
+test('the launch is louder than the hangar, and no more than 5 dB over any calm piece of the three peoples', async () => {
+  const mean = (game, a, z) => { const loud = halves(game).slice(a * 10, z * 10); return 10 * Math.log10(loud.reduce((sum, dB) => sum + 10 ** (dB / 10), 0) / loud.length); };
+  const game = await play([...home(40), ...launch(40)], 90), chase = mean(game, 58, 88), hangar = mean(game, 14, 38);
+  assert.ok(chase > hangar + 3, `${chase.toFixed(1)} dB, and the hangar ${hangar.toFixed(1)}`);
+  for (const [seed, name] of [[1, 'piano'], [2, 'synth'], [6, 'title']]) {
+    const flown = await play([fly(SECTORS.calm, seed)], 150, { seed }), calm = mean(flown, 20, 149);
+    assert.equal(flown.said.at(-1)[1], `${name}-calm`);
+    assert.ok(chase <= calm + 5, `${chase.toFixed(1)} dB, and ${name}-calm ${calm.toFixed(1)}`);
+  }
+});
+
 test('in the tunnel a layer that is not heard has no source for longer than two bars', async () => {
   const silent = new Map();
   await play(into(30), 120, { deaf: Infinity, each(now, { ctx }) {
