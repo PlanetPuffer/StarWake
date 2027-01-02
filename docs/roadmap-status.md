@@ -62,7 +62,7 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 
 | What | Key | Spec, state |
 |---|---|---|
-| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; the boss of rogue space, always (`barge-boss`, built in PR #730, in review; before it #707, #711 to #713, #715) |
+| The prison barge, the rogues' boss, the whole fight | Tab+End | `prison-barge`; the boss of rogue space, always (`barge-boss`, built in PR #730; before it #707, #711 to #713, #715) |
 | The rogues' space: wrecks, gangs at work, who fights there | Tab+Home | `rogue-sector` PRs 1, 2 (#718, #719); its route card is `rogue-card`, below |
 | The Breaking Shore under it, the place only | Tab+Home, then L | `rogue-sector` PR 3, first half (#720) |
 | Your satellite over an attack, or over Cairn in the dock | Tab+I; Shift+I in the dock | `satellite` |
@@ -70,14 +70,9 @@ Keys work in flight unless marked; `I` is invincible; `src/input/debugkeys.js` h
 | The last boss, the Gate, and the duel (both met in chapter 5's last sector) | Tab+Right; Tab+PgDn | `starwake-boss` |
 | The Starwake to fly | Tab+W; Shift+W in the dock | `starwake-story` |
 
-## Building now (30 Dec)
+## Building now
 
-Check `gh pr list` and the branches first: these move fast.
-
-| Branch / PR | What | State |
-|---|---|---|
-| `rogue-card`, #728 | rogue space on the route from sector 5, once a run: its card, the sector whole, its words, pay and difficulty measured (`rogue-sector` PR 4) | built; being tested on its way in |
-| `settings-page`, #750 | the settings page: sound, graphics and controls in three tabs, and its corner button (`settings-page` design) | built in PR #750 |
+Check `gh pr list` and the branches: these move too fast to list here.
 
 ## Next
 
