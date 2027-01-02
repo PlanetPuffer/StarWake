@@ -6,6 +6,9 @@ import { CALM, FIGHTS, PLACES } from '../src/audio/turns.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { createOffline } from './offlineaudio.js';
 
+/** The letter that stands for -90 dB in tests/placeloud.json, each after it for one more. */
+export const SILENT = 35;
+
 /** An offline context with the rest of what mix.js and kit.js ask for: what shapes lets all through, and what sounds by itself is silent. */
 function contextOf(rate) {
   const ctx = createOffline(rate), { createGain, createBufferSource } = ctx;
@@ -89,6 +92,7 @@ export const JOINS = {
   'map to jump': { at: 30, seconds: 9, script: (t) => [fly(), place(t - 8, 'map'), place(t, 'jump')] },
   'calm to jump': { at: 30, seconds: 9, script: (t) => [fly(), place(t, 'jump')] },
   'a fight to jump': { at: 30, seconds: 9, script: (t) => [fly(wave), place(t, 'jump')] },
+  'a fight to map': { at: 30, seconds: 14, script: (t) => [fly(wave), place(t, 'map')] },
   'jump to calm': { at: 30, seconds: 16, script: (t) => [fly(), ...jump(t - 9, 9, quiet)] },
   'jump to calm, boosted': { at: 30, seconds: 16, script: (t) => [fly(), place(t - 8, 'map'), ...jump(t, 0.8, quiet)] },
   'jump to calm, of two seconds': { at: 30, seconds: 16, script: (t) => [fly(), ...jump(t, 2, quiet)] },

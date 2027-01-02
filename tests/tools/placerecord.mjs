@@ -1,18 +1,26 @@
 // The joins of the places round the fights as the game plays them, off line, from the real packs by the real players (tests/placescene.js): for each join, started at several moments of a bar, the
 // largest fall in half a second, the quietest half second, and what may be heard of a cut.
 //   node tests/tools/placerecord.mjs [part of a join's name]      needs ffmpeg
-import { mkdtempSync, rmSync } from 'node:fs';
+//   node tests/tools/placerecord.mjs --loud      writes tests/placeloud.json, how loud each piece is by tenths of a second, which tests/places.test.js hears the joins by: after `npm run music`
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { calmPack, halves, largestFall } from '../fightscene.js';
-import { JOINS, playGame } from '../placescene.js';
+import { JOINS, SILENT, playGame } from '../placescene.js';
 import { RATE, unpacked } from './hear.mjs';
 
 const only = process.argv[2] ?? '', MOMENTS = 4, work = mkdtempSync(join(tmpdir(), 'placerecord-'));
 try {
   const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
   const sounds = unpacked(packs, work);
-  for (const [name, { at, script, seconds, fall = 6 }] of Object.entries(JOINS).filter(([name]) => name.includes(only))) {
+  if (only === '--loud') {
+    const tenths = ({ sampleRate, channels }) => Array.from({ length: Math.ceil(channels[0].length * 10 / sampleRate) }, (_, i) => {
+      const of = channels.map((c) => c.subarray(i * sampleRate / 10, (i + 1) * sampleRate / 10)), power = of.reduce((sum, c) => sum + c.reduce((a, v) => a + v * v, 0) / c.length, 0) / of.length;
+      return String.fromCharCode(SILENT + Math.round(Math.max(0, 90 + 10 * Math.log10(power + 1e-12))));
+    }).join('');
+    const pieces = Object.fromEntries([...sounds.values()].map((sound) => [sound.name, tenths(sound)]));
+    writeFileSync(new URL('../placeloud.json', import.meta.url), `${JSON.stringify(pieces, null, 1)}\n`);
+  } else for (const [name, { at, script, seconds, fall = 6 }] of Object.entries(JOINS).filter(([name]) => name.includes(only))) {
     const found = [];
     for (let k = 0; k < MOMENTS; k++) {
       const go = at + k * bar / MOMENTS, made = await playGame({ packs, sounds: (bytes) => sounds.get(bytes), rate: RATE, seconds: go + seconds, script: script(go) });

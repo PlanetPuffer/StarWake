@@ -385,9 +385,10 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       settleBattle(null);
       stretch = since = null;
       rested = Infinity;
-      fight.tell(null);
+      const ended = place === 'over' || place === 'out';
+      fight.tell(null, 0, false, paused, !ended); // under what comes it goes more slowly than under the blow
       band.set(null, 0, true);
-      if (place === 'over' || place === 'out') calm.leave(clock);
+      if (ended) calm.leave(clock);
       else calm.sink(clock);
       return;
     }

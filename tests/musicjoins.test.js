@@ -173,7 +173,7 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   let line = true;
   const { audio, asked, to, calm, band } = await flown(t, { fights: true, answer: (file) => (line ? Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf(file) }) : new Promise(() => {})) });
   await to(20);
-  assert.equal(new Set(asked).size, 5, 'two calm pieces and the three fights');
+  assert.equal(new Set(asked).size, 8, 'two calm pieces, the three fights and the three places');
   line = false; // from here on nothing more comes
   audio.setMusic(8, 'belt');
   await to(40);
