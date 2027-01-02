@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { WILDS } from '../src/gen/terrain.js';
+import { planSites } from '../src/gen/sites.js';
+import { WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { DT, controls, run } from './simkit.js';
@@ -34,6 +35,15 @@ test('a wild surface in a run has 4 to 6 ground targets by sector, on dry, level
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
       for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 40 - 1e-9, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
     }
+  }
+});
+
+test('no layout stands a target nearer the start than 500, whatever room its pad would leave', () => {
+  const roles = ['generator', 'flak', 'hive', 'battery', 'generator'];
+  for (const [biome, seed] of [['lava', 1], ['lava', 24], ['ice', 17], ['desert', 11], ['desert', 39], ['ocean', 20], ['ocean', 32]]) {
+    const sites = planSites(createTerrain(planSurface(seed, biome)), seed, { roles, sector: 6, start: { x: 0, z: 0 } });
+    assert.equal(sites.flatMap((s) => s.targets).length, roles.length, `${biome} seed ${seed}`);
+    for (const s of sites) for (const t of s.targets) assert.ok(Math.hypot(t.x, t.z) >= 500, `${biome} seed ${seed}: a ${s.kind}'s target ${Math.hypot(t.x, t.z).toFixed(0)} from the start`);
   }
 });
 

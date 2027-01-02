@@ -40,7 +40,7 @@ import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
+import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_CLEAR, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
 import { CONVOYS, convoySiteSteps, planConvoyDistricts, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
@@ -749,8 +749,7 @@ const DIVER_HERE = 'Warship out there, one of the diving kind. Leave it or sink 
 const FORT_HERE = 'Sky fortress up there. Not our job today. Good pay if you want it.';
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
-const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
-const TARGET_CLEAR = 500;      // …at least this far from the start…
+const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre, TARGET_CLEAR from the start…
 const TARGET_SPREAD = 350;     // …and from each other…
 const SITE_SPREAD = 200;       // …and this past everything a site keeps clear (see gen/sites.js)…
 const TARGET_LEVEL = 0.85;     // …on dry ground whose normal is at least this near straight up, with a footprint this
