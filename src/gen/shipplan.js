@@ -981,24 +981,14 @@ function leechDesign(r) {
   return { design: lamprey ? 'lamprey' : 'tick', parts, engines: [], guns: [] };
 }
 
-/** How many lumps the Bloom's growth on a wreck has (see growthDesign). */
-export const GROWTH_LUMPS = Object.freeze([4, 6]);
-
 /**
  * The Bloom's growth on a wreck it has claimed (the creature expansion, §1: the world's husk, planned at the wreck's
- * size): a knot of flesh lumps round a core, each lump crossed by a glowing vein. Nothing of a hull: the wreck is its
- * chunks or its hulk.
+ * size): its bud as a plain shape, a long lump crossed by a glowing vein. The bud itself: shipkit/bud.js.
  */
-function growthDesign(rng) {
-  const parts = [part('core', 'sphere', [1.1, 0.8, 1.2], [0, 0, 0], { material: 'flesh' })];
-  for (let n = rng.int(...GROWTH_LUMPS); n > 0; n--) {
-    const a = rng.range(0, Math.PI * 2), y = rng.range(-0.5, 0.5), r = rng.range(0.25, 0.45), out = 1 - r, flat = Math.sqrt(1 - y * y);
-    const at = [Math.cos(a) * out * flat, y * out, Math.sin(a) * out * flat];
-    parts.push(part('flesh', 'sphere', [r * 2, r * 1.4, r * 2.2], at, { material: 'flesh' }));
-    parts.push(part('vein', 'box', [r * 0.14, r * 0.12, r * 2.4], [at[0], at[1] + r * 0.6, at[2]], { rot: [0, rng.range(-1.2, 1.2), 0], material: 'vein' }));
-  }
-  return { design: 'growth', parts, engines: [], guns: [] };
-}
+const growthDesign = () => ({
+  design: 'growth', engines: [], guns: [],
+  parts: [part('core', 'sphere', [1.4, 1.4, 2], [0, 0, 0], { material: 'flesh' }), part('vein', 'box', [0.1, 0.1, 1.2], [0, 0.66, 0], { material: 'vein' })],
+});
 
 /**
  * A rider (the creature expansion, §2): a flat, sprawled body that grips a hull, under a hooded head with one

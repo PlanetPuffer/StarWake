@@ -54,8 +54,7 @@ import { hardness } from '../sim/staying.js';
 import { inOneGo } from '../core/steps.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
-import { HULK_FILL } from '../sim/wreck.js';
-import { HUSK_OVER } from '../sim/wake.js';
+import { WAKE_TIME } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { outpostAt } from '../gen/baseplan.js';
 import { gunsNear } from './base/outpost.js';
@@ -73,6 +72,7 @@ import { brokenSatellite, scorchedIn } from './satellites.js';
 import { brokenLitter } from './rogueview.js';
 import { createWreckage } from './wreckage.js';
 import { createHusks } from './husks.js';
+import { budShapes, createSpentBuds } from './bud.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
@@ -106,8 +106,7 @@ const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burs
 const WALL_SMOKE = 5; // a flak battery's bursts each leave a puff this big, that hangs a moment
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
-const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
-const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
+const BUD_BUDS = 0.3; // s for the Bloom's bud to come out of a wreck to its own size, its plates open
 
 const SPIT_FILLS = 0.5, SPIT_WINDS = 0.6; // a spitter's sac fills over this after it spits, and slackens past this with no more
 const walks = new WeakMap(); // by the mesh of one that crawls or drives, where it last stood and how far it has gone
@@ -239,10 +238,12 @@ const LOOKS = {
   rider(ship, mesh, t) { // a slow, deep throb while it holds a ship, unlike a leech's quick flicker
     mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.05 + 0.05 * Math.sin(t * 3));
   },
-  husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
-    const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
-    mesh.scale.setScalar(ship.claim.hauled ? 1e-4 : from + (1 - from) * creep); // the Crescent's hold on one is drawn with its line (crescentview.js)
-    mesh.userData.setGlow(0.35 + 0.45 * creep + 0.2 * Math.sin(t * (3 + 12 * creep)));
+  husk(ship, mesh) { // the Bloom's bud shuts over a wreck as it creeps, its light beating faster, brightest as it nears rising
+    const { creep } = ship.ai, { userData } = mesh;
+    userData.setShown(!ship.claim.hauled); // the Crescent's hold on one is drawn with its line (crescentview.js)
+    mesh.scale.setScalar(Math.min(1, 0.05 + (creep * WAKE_TIME) / BUD_BUDS));
+    userData.setGrowth(creep);
+    userData.setGlow(0.8 * creep * creep + 0.1 * (1 + Math.sin(WAKE_TIME * creep * (3 + 6 * creep))));
   },
   spore(ship, mesh, t) {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
@@ -472,7 +473,8 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
   const cooks = []; // blasts still to come, { pos, wait }
   const held = new Map(); // by id: a gun a satellite's wreck took, drawn standing till its turn, { wait, events }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
-  const husks = createHusks(group, effects);
+  const husks = createHusks(group, effects), spentBuds = createSpentBuds(group);
+  if (sim.territory?.sides.includes('bloom')) budShapes(); // (some 40 ms: not at the first wreck claimed)
   const freighters = createFreighterLook(effects, wreckage);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -1003,7 +1005,15 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
       case 'stripped': effects.debris(ev.pos, ev.radius); effects.sparks(ev.pos, false); break; // a Reaver tears a wreck's plating off
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
-      case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
+      case 'wakeRise': {
+        const bud = ships.get(ev.husk); // it opens, and the ship comes out of it
+        if (bud) {
+          spentBuds.take(bud.mesh, bud.ship.flight.velocity);
+          ships.delete(ev.husk);
+        }
+        effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5);
+        break;
+      }
       case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else if (ev.targetId === sim.player.id) { effects.pop(ev.pos, YOUR_BLAST); effects.sparks(ev.pos, false); } else effects.explosion(ev.pos, 0.8); break; // (eight of a salvo on your own hull washed the screen white)
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
@@ -1318,6 +1328,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
         for (const ev of gun.events) { handle(ev, quality); events.push(ev); }
       }
       husks.update(dt);
+      spentBuds.update(dt);
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       for (const e of sim.enemies) if (e.alive && e.attacks?.cradle?.phase === 'light') ordnance.lights(e);
       ordnance.sync(sim.ordnance, time);
@@ -1409,6 +1420,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
       thrusters.dispose();
       wreckage.dispose();
       husks.dispose();
+      spentBuds.dispose();
       warships.dispose();
       gate.dispose();
       bargeFire.dispose();

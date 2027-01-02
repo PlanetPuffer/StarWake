@@ -18,6 +18,7 @@ import { restOf } from '../sim/pivots.js';
 import { isKitPlan } from './kitbuild.js';
 import { GROUND_FLOOR } from './groundlook.js';
 import { buildPlayerShip } from './playership.js';
+import { buildBud } from './bud.js';
 import { partGeometries } from './partgeometry.js';
 import { GLOW_BOOST, HARD_GLOW, SEAL_GLOW } from './tells.js';
 
@@ -318,6 +319,7 @@ function wearBeacon(ship, lit, top, radius) {
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host, seed } = {}) {
+  if (plan.role === 'husk') return buildBud(plan.radius, palette);
   if (plan.role === 'mimic' && !own) return buildMimic(plan, palette, { far: far && !ground, seed });
   if (!own && isKitPlan(plan, host)) { // yours, a wingman's, a rival's, a raider's, a boss's or a ground defence
     const ship = buildPlayerShip(plan, palette, { elite, strobe, far: far && !ground, builder, mirrored, host, seed }); // (a defence is built at once: a site is stood whole)
