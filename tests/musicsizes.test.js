@@ -1,5 +1,5 @@
 // How much the recorded music holds over a run, in the game's own sound (src/audio/audio.js) with its real packs (packs.js): packed, unpacked, and made a step.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setFlagsFromString } from 'node:v8';

@@ -1,5 +1,5 @@
 // Which calm piece sounds when, in the game's own sound (src/audio/audio.js) with its real packs, and what each calm opens with.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';

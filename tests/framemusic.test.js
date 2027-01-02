@@ -1,5 +1,5 @@
 // The music of the places round the fights (title, hangar, launch, star map and hyperspace, run over, run won): their packs in music/ against their scores in scripts/music/, and the joins between them.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { MUSIC, calmPack } from './fightscene.js';
