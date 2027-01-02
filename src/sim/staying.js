@@ -8,7 +8,7 @@
 // being FADE × the boss's knee (its role's `knee`, a share of its full hull a second) × its
 // full hull. However hard it is hit, no more than about its knee and its free share a second passes, before the weapon's
 // matchup against the hull. A hull that hardens only in part (its `weight`, 0 to 1: a ship's parts in the early sectors, see
-// parthold.js) takes that share of each hit so, and the rest of it in full.
+// parthold.js) lies that share of the way from none to all in the SHOTS it stands, not in what each does: the damage passes as their harmonic blend.
 //
 // Sealing: nothing takes the hull past the next of its `marks` (the shares its phases change at) below where it stands.
 // It stops there, the world begins its next phase, and for SEAL_TIME the hull takes nothing (its shield and its parts
@@ -36,7 +36,10 @@ export function createStaying(hullMax, knee, marks, free = FREE, keeps = 1) {
 const kneeOf = (s) => FADE * s.knee * s.full;
 
 /** How much of a further point of damage the hull refuses now, 0 (none) to 1. */
-export const hardness = (s) => s.weight * s.heat / (kneeOf(s) + s.heat);
+export const hardness = (s) => {
+  const all = s.heat / (kneeOf(s) + s.heat);
+  return s.weight * all / (1 - (1 - s.weight) * all);
+};
 
 /**
  * `amount` of raw damage on the hull: what of it passes. None of it while sealed; an infinite hit (a crash) is no hit,
@@ -44,13 +47,13 @@ export const hardness = (s) => s.weight * s.heat / (kneeOf(s) + s.heat);
  */
 export function harden(s, amount) {
   if (s.seal > 0) return 0;
-  if (amount === Infinity) return amount;
+  if (amount === Infinity || amount === 0) return amount;
   const free = Math.min(s.spare, amount), past = amount - free, k = kneeOf(s);
   s.spare -= free;
   const passed = free + k * Math.log((k + s.heat + past) / (k + s.heat));
   s.heat += past;
   s.hard = hardness(s) >= (s.hard ? SOFT_AT : HARD_AT);
-  return (1 - s.weight) * amount + s.weight * passed;
+  return passed / (s.weight + (1 - s.weight) * passed / amount);
 }
 
 /** The share of its full hull that damage takes a hull at `hull` points no lower than: its next mark's, 0 past its last. */

@@ -106,6 +106,13 @@ test('up to sector 3 a part stands what its hull is worth, as it did before part
   }
 });
 
+test('the shots a part stands rise evenly from sector 3 to 6, for every ship', () => {
+  for (const size of Object.keys(PARTS)) for (const ship of SHIPS) {
+    const [, from, four, five, whole] = STOOD[size][ship], step = (whole - from) / 3, near = Math.max(1, step / 2);
+    assert.ok(Math.abs(four - from - step) <= near && Math.abs(five - from - 2 * step) <= near, `${size} ${ship}: ${[from, four, five, whole]}`);
+  }
+});
+
 test('a stronger gun is never slower through a part', () => {
   for (const size of Object.keys(PARTS)) for (const [i, s] of SECTORS.entries()) {
     const took = SHIPS.map((ship) => (STOOD[size][ship][i] - 1) * gunOf(ship).period);
@@ -125,13 +132,12 @@ test('parts that harden make nothing anew, hit or cooling', () => {
   assert.ok(madeBy((i) => { for (const s of holds) { if (i % 20 === 0) harden(s, 40); stepStaying(s, DT); } }) < 0.1);
 });
 
-test('what shows is what is so: under the same fire a part reads as hard as the share of each hit it hardens', () => {
-  const read = (sector) => {
+test('what shows is what is so: a part reads as hard as the share of the next point of damage it refuses, in a sector where it hardens in part too', () => {
+  for (const sector of [4, 5, FADES.whole]) {
     const s = partHold('walkerknee', 1000, sector);
     for (let i = 0; i < 50; i++) harden(s, 100);
-    return hardness(s);
-  };
-  const whole = read(FADES.whole);
-  assert.ok(whole > 0.9);
-  for (const s of [4, 5]) assert.ok(Math.abs(read(s) - whole * (s - FADES.none) / (FADES.whole - FADES.none)) < 1e-9, `sector ${s}`);
+    const reads = hardness(s), point = 1e-4, passed = harden({ ...s }, point) / point;
+    assert.ok(Math.abs(1 - passed - reads) < 1e-4, `sector ${sector}: reads ${reads}, refuses ${1 - passed}`);
+    assert.ok(reads > 0.5, `sector ${sector}: ${reads}`);
+  }
 });
