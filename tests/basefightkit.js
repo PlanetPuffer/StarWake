@@ -112,6 +112,12 @@ export function crossed(sim, o, also = () => {}) {
   return simOf(run, o, { quiet: withDefaults(o).quiet });
 }
 
+/** The fight a save opens whose run holds the record `both`, on the ground or `above`. */
+export function savedBoth(both, { above = false } = {}) {
+  const leg = above ? 'space' : 'surface', { seed, sector, by, size, base } = both, o = { seed, sector, by, size, base, kind: 'both' };
+  return simOf({ ...runOf(o, leg), fight: null, leg, both }, o, { quiet: false });
+}
+
 /** How far (x, z) is from the body of bulwark `b` (packs.js), standing or lost: 0 in it. */
 export function offBulwark({ ship: { flight: { position: p } }, yaw }, x, z) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = x - p.x, dz = z - p.z, on = dx * fx + dz * fz, by = Math.abs(dz * fx - dx * fz);

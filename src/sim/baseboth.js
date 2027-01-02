@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { GARAGE } from '../gen/garageplan.js';
 import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty, readyOf, wreckedIn } from './base.js';
-import { LANDS } from './smallforce.js';
+import { LANDS, STALKERS, landingOf } from './smallforce.js';
 import { ABOVE_WORTH, SQUAD, bothDrops, breaks, drawBroken, forceAt, groundGuard, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
@@ -57,7 +57,7 @@ const STOPPED = 0.1;   // a squad that took less of the tower than this, and bro
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
 export function beginBoth({ by, size, base, from = null, posts = null, destroyers }, { seed, sector }) {
   return {
-    seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
+    lands: LANDS, seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
     legs: 0, t: 0, last: lastBegins(), broken: [], tower: 1, called: 0, beacons: [],
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
@@ -66,6 +66,27 @@ export function beginBoth({ by, size, base, from = null, posts = null, destroyer
     ...(bringsDestroyer({ by, destroyers }, sector) && { destroyer: { at: 'due' } }), // (then 'here', as you left it over the planet, destroyerKept, or 'gone')
     ...(by === 'bloom' && { pods: beginPods({ seed, sector, size, base }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
   };
+}
+
+/** A squad of three of full size that a vehicle kept so can have come in: a shield vehicle and who sheltered by it, second, or two tanks and one other (which, tells nothing of the rest). */
+const cameIn = ({ kind, i }) => (kind === 'stalker' ? [kind] : kind === 'tank' ? [kind, kind, 'siegegun'] : kind === 'shield' ? [kind, 'siegegun'] : i === 1 ? ['shield', kind] : ['tank', 'tank', kind]);
+/** What is left of a squad of three of full size, `squad`, as the landing that stands for it now (smallforce.js): together as strong and counted as it was, as far on its way, each in a place of its own. */
+function asLanding(squad) {
+  return [...new Set(squad.map((v) => v.kind))].flatMap((kind) => {
+    const old = squad.filter((v) => v.kind === kind), few = cameIn(old[0]), all = kind === 'stalker' ? Array(STALKERS).fill(kind) : landingOf(few);
+    const places = all.flatMap((k, i) => (k === kind ? [i] : [])), each = places.length / few.filter((k) => k === kind).length, n = Math.ceil(old.length * each), sum = (of) => old.reduce((t, v) => t + v[of], 0);
+    return places.slice(0, n).map((i, k) => {
+      const v = old[k % old.length];
+      return { ...v, i, hull: (sum('hull') * each) / n, counts: sum('counts') / n, legs: v.legs && { ...v.legs, off: [...v.legs.off], took: v.legs.took.map((d) => d / STALKERS) } };
+    });
+  }).sort((a, b) => a.i - b.i);
+}
+/** The record `kept` as this version fights it: one saved before seven drove from a dropship (it has no `lands`) had threes of full size on the ground. Its own copy. */
+export function broughtUp(kept) {
+  const both = structuredClone(kept);
+  if (both.lands) return both;
+  const drops = both.pods ? both.drops : both.drops.map((d) => ({ ...d, squad: d.squad && asLanding(d.squad) }));
+  return { ...both, lands: LANDS, last: both.last ?? lastBegins(), raid: both.raid ?? [], drops };
 }
 
 /** What the attack `both` stands up to now: `base` with all that has broken in it. */

@@ -85,7 +85,7 @@ import { FRONT_PAGE, unitPage } from './warunits.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
-import { beginBoth } from './baseboth.js';
+import { beginBoth, broughtUp } from './baseboth.js';
 import { raidersOf } from './baseroster.js';
 import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
@@ -2991,7 +2991,7 @@ export function createSim({
   /** The record of an attack fought on its ground and over it (see baseboth.js), as you left it or as it begins; null of any other. Its own copy: the fight changes it. */
   function bothOf() {
     if (attack.kind !== 'both') return null;
-    return attack.both ? structuredClone(attack.both) : beginBoth(attack, { seed, sector: curve });
+    return attack.both ? broughtUp(attack.both) : beginBoth(attack, { seed, sector: curve });
   }
 
   /** …fought in space, over it (see basespace.js). */
