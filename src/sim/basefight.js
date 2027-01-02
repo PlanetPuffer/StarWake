@@ -2,13 +2,13 @@
 // and fire, the attacker's ships come at its pace, and what it lands goes for the wall: a navy's dropships and their squads
 // (basedrops.js), the Bloom's pods and the soldiers out of them (basepods.js). What brings it and what is kept of it: baseattack.js, run.js. Won when nothing landed is left, lost as the tower falls.
 // The world stands and flies the ships, and pays (see its clearBase and payForce).
-import { Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, readyOf, thingAt, wreckedIn } from './base.js';
 import { LAST, createLastFliers, lostIfLeft } from './lastfliers.js';
-import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
+import { BY_CLOCK, DROPSHIP_UP, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { asRaider } from './baseraiders.js';
@@ -22,6 +22,7 @@ import { podWavesAt, podsOf, seatsLeft, shipLeft, sideOfWave } from './podsboth.
 import { baseGround } from './basevehicles.js';
 import { afterSquads } from './garagealone.js';
 import { createGarageFight } from './garagefight.js';
+import { fitOut, shedAgain, shieldFails } from './lander.js';
 import { BURNS } from './crescentbeam.js';
 import { createSatelliteFar, satBegins } from './satellite.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
@@ -74,18 +75,26 @@ export function createTelling({ emit, base, broken, towerShare }) {
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });
   };
 }
-/** `raiders` (baseboth.js raiderKept) come after you out of the clouds: from behind you and over you, one by one; `fit(e, r)` makes one of those as it was. */
-export function comeAfter(sim, fly, raiders, fit = null) {
-  const { position: p, quaternion: q } = sim.player.flight, up = new Vector3(0, 1, 0).applyQuaternion(q), out = [];
+/** `raiders` of navy `by` (baseboth.js raiderKept) come after you out of the clouds: from behind you and over you, one by one; `fit(e, r)` makes one of those as it was. */
+export function comeAfter(world, by, raiders, fit = null) {
+  const { sim } = world, { position: p, quaternion: q } = sim.player.flight, up = new Vector3(0, 1, 0).applyQuaternion(q), out = [];
   raiders.forEach((r, i) => {
-    const from = new Vector3((i % 2 ? 1 : -1) * (30 + 24 * i), 0, 420).applyQuaternion(q).addScaledVector(up, 60).add(p), [e] = fly(r.role, 1, { from, to: p.clone() });
+    const from = new Vector3((i % 2 ? 1 : -1) * (30 + 24 * i), 0, 420).applyQuaternion(q).addScaledVector(up, 60).add(p), [e] = r.off ? [dropshipAfter(world, by, from, r.off)] : world.fly(r.role, 1, { from, to: p.clone() });
     if (!e) return;
     Object.assign(e, { fromBelow: !r.above, escortMade: r.escort });
     fit?.(e, r);
     raiderAgain(e, r);
+    if (e.lander) shieldFails(e);
     out.push(e);
   });
   return out;
+}
+/** A dropship at `from` that has nothing left to land, without its parts `off`: it circles you, wherever you fly. */
+function dropshipAfter(world, by, from, off) {
+  const { position } = world.sim.player.flight, e = world.dropship(from, new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, position, new Vector3(0, 1, 0))), DROPSHIP_UP);
+  fitOut(e, by, null);
+  shedAgain(e, off);
+  return Object.assign(e, { bound: position });
 }
 /**
  * The attack of `size` (baseattack.js SIZES) on `base` by navy `by` at `sector`; `from`: the landing grounds its waves' first dropships come down on, in turn; `posts`: the outposts it goes for (baseattack.js drawPosts). `world`: `{ sim, emit, clear, dropship, fly(role, count, far) (a group of theirs, the ships that came; from `far.from` towards `far.to` where given),
@@ -202,7 +211,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   /** The raiders that fought you above come after you. */
   function followed(dt) {
     if (both.raiders.length === 0 || (follow -= dt) > 0) return;
-    lots.join(comeAfter(sim, world.fly, both.raiders.splice(0), (e, { above, escort }) => { if (above) asRaider(e); else if (escort) asEscort(e, sim.difficulty.damage); }));
+    lots.join(comeAfter(world, by, both.raiders.splice(0), (e, { above, escort }) => { if (above) asRaider(e); else if (escort) asEscort(e, sim.difficulty.damage); }));
   }
   /** What has broken of what stands is let go of, a section of wall with the gun on it; `felled` once the tower is among it. */
   function lettingGo() {

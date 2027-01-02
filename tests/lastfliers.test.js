@@ -112,6 +112,34 @@ test('a raid you left below and came back to is one of the last, if it has not c
   assert.equal(owed(down), inRaid(down).length, 'come again, it is counted twice');
 });
 
+test('a dropship with its deck shot off turns to fight, and comes after you wherever you go, as it is', () => {
+  const sim = baseSim({ ...BOTH, above: true }), crosses = (at) => theirs(at).find((e) => e.role === 'dropship');
+  runs(sim, 60, () => crosses(sim));
+  const ship = crosses(sim);
+  ship.lander.off.add('deck').add('gun0');
+  sim.baseFight.spill(ship);
+  ship.dmg.shield = 0;
+  ship.dmg.hull = ship.dmg.hullMax * 0.6;
+  const hull = ship.dmg.hull;
+  let at = sim;
+  for (const place of ['below', 'above', 'below']) {
+    at = crossed(at, BOTH, (both) => { spent(both); both.raiders = both.raiders.filter(({ role }) => role === 'dropship'); both.last.t = 0; });
+    runs(at, 1);
+    assert.equal(at.baseFight.over, null, `${place}: won with it flying`);
+    assert.equal(at.baseFight.flying, 1, place);
+    runs(at, 7, () => crosses(at));
+    const e = crosses(at);
+    assert.ok(e, `${place}: it did not come`);
+    assert.ok(Math.abs(e.dmg.hull - hull) < 1e-6 && e.dmg.shieldMax === 0 && !e.lander.shielded, `${place}: hull ${e.dmg.hull} of ${hull}`);
+    assert.deepEqual([...e.lander.off].slice(0, 2), ['deck', 'gun0'], place); // (and what else they shoot off it)
+    const p = e.flight.position, from = p.clone();
+    runs(at, 20, () => { e.dmg.hull = hull; return false; }); // (your base's ships and guns are at it)
+    assert.ok(e.alive && p.distanceTo(from) > 50 && p.distanceTo(at.player.flight.position) < 700, `${place}: it is ${p.distanceTo(at.player.flight.position).toFixed(0)} off`);
+  }
+  runs(at, LAST.leaves + LAST.gone + 5, () => at.baseFight.over);
+  assert.equal(at.baseFight.over, 'won');
+});
+
 test('their destroyer left above is one of the last below, and gone with their time', () => {
   const o = { ...BOTH, destroyers: true, above: true }, sim = baseSim(o);
   runs(sim, 200, () => theirs(sim).some((e) => isDestroyer(e.role)));

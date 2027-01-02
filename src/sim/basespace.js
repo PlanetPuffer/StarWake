@@ -13,7 +13,7 @@ import { BURNS } from './crescentbeam.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
 import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, podsMore, satBreaks, wavesOf } from './baseattack.js';
 import { createLastFliers, lostIfLeft } from './lastfliers.js';
-import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, destroyerAgain, destroyerKept, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
+import { ALONE, BY_CLOCK, DROPSHIP_UP, FOLLOWS, baseNow, bothWaves, createGroundAlone, destroyerAgain, destroyerKept, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
@@ -48,8 +48,6 @@ const ROCKS = 750;                  // units round the way down and the lanes to
 export const DOWN_TO = Object.freeze({ under: 150, steep: 0.6 });
 const PAIR = 70;                    // units each of two that cross together keeps to its own side
 const PACE = 36;                    // u/s: a dropship's own speed
-/** How tough one is, of one over the ground: you have their raiders to deal with all the while. */
-export const DROPSHIP_UP = 0.55;
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
 /** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair. */
 export const SPACE_PACE = Object.freeze({ raid: { lasts: 40, breath: 20, next: 2 }, assault: { lasts: 45, breath: 30, next: 2 }, siege: { lasts: 42, breath: 28, next: 2 } });
@@ -311,9 +309,15 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     if (big?.at === 'here') raiders.bringBig();
     emit({ type: 'bothCrossed', to: 'space', names: pods ? POD_NAMES : NAVY_NAMES, vehicles: vehiclesDown(both), drops: both.drops.filter((d) => d.at === 'lands').length });
   }
-  /** The raiders that fought you below come after you. */
+  /** The raiders that fought you below come after you, and a dropship that has nothing left to land. */
   function followed(dt) {
-    if (both.raiders.length > 0 && (follow -= dt) <= 0) raiders.join(comeAfter(sim, world.fly, both.raiders.splice(0)));
+    if (both.raiders.length === 0 || (follow -= dt) > 0) return;
+    const ships = comeAfter(world, by, both.raiders.splice(0));
+    raiders.join(ships.filter((e) => !e.lander));
+    for (const ship of ships) if (ship.lander) {
+      lots.push(ship);
+      landings.push({ phase: 'free', out: true, ship, lost: 1, drop: null });
+    }
   }
   /** The cruiser for the record: a shot of its on the way down is still to land. */
   function cruiserAsIs() {
@@ -347,13 +351,13 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function handBack() {
     ships.count();
     for (const { drop: d, ship, phase, gone, long } of landings) {
-      if (d.at !== 'crosses') continue;
+      if (d?.at !== 'crosses') continue;
       if (!ship.alive || phase !== 'crosses') d.at = 'gone';
       else Object.assign(d, asIs(ship), { gone: gone / long });
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
-      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...(sent && cruiser ? [...cruiser.pack.born.map((b) => b.ship), ...cruiser.raiders] : [])].filter((e) => e.alive && !e.leaves && e !== bigShip).map(raiderKept)], ...(bigShip && { destroyer: bigShip.alive ? destroyerKept(bigShip) : { at: 'gone' } }), ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat, last: last.state,
+      cruiser: { ...both.cruiser, ...(comes && !sent && cruiserAsIs()) }, ...(sent && podsAsAre()), raiders: [...both.raiders, ...[...fliers, ...landings.filter((k) => k.phase === 'free').map((k) => k.ship), ...(sent && cruiser ? [...cruiser.pack.born.map((b) => b.ship), ...cruiser.raiders] : [])].filter((e) => e.alive && !e.leaves && e !== bigShip).map(raiderKept)], ...(bigShip && { destroyer: bigShip.alive ? destroyerKept(bigShip) : { at: 'gone' } }), ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat, last: last.state,
     });
   }
 
