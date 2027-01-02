@@ -5186,7 +5186,7 @@ const NEW_LOOKS_SPACE = [
   NEW_LOOK("clear(); window.__fins = sim.spawnGroup('needlefin', stage.clone()); if (!window.__fins?.length) return 'FAIL: no shoal'; step(0.5); look(window.__fins[0].flight.position, 12)"), { shot: 'needlefin-near' },
   NEW_LOOK('look(window.__fins[0].flight.position, 300)'), { shot: 'needlefin-shoal-300' },
   ...['hegemony', 'compact', 'rogue'].flatMap((navy) => [
-    NEW_LOOK(`clear(); const e = sim.spawnEnemy('burner', stage.clone(), f.quaternion.clone(), 7, { side: '${navy}', host: '${navy}' }); if (!e) return 'FAIL: no burner'; step(1 / 30); e.flight.position.copy(stage); look(stage, e.radius * 3.5)`),
+    NEW_LOOK(`clear(); const e = sim.spawnEnemy('burner', stage.clone(), f.quaternion.clone(), 7, { side: '${navy}' }); if (!e) return 'FAIL: no burner'; step(1 / 30); e.flight.position.copy(stage); look(stage, e.radius * 3.5)`),
     { shot: `burner-${navy}` },
   ]),
   NEW_LOOK("clear(); const e = sim.spawnEnemy('gunboat', stage.clone()); if (!e) return 'FAIL: no gunboat'; e.arrival = 0; step(1 / 30); sim.wakeWreck(e); step(1 / 30); const h = sim.enemies.find((x) => x.alive && x.role === 'husk'); if (!h) return 'FAIL: no husk'; window.__husk = h; look(h.flight.position, h.radius * 3.5)"),
