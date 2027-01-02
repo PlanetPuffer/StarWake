@@ -26,21 +26,21 @@ const vec4 T[${TOWERS.length}] = vec4[${TOWERS.length}](${TOWERS.map(([a, d, w, 
 float cloud(vec3 p, bool fine) {
   vec2 bend = vec2(fbm(vec3(p.xz * 0.16, p.y * 0.12 + 1.0)), fbm(vec3(p.xz * 0.16 + 5.0, p.y * 0.12 + 4.0))) - 0.5; float d = 0.5 + 1.9 * (fbm(vec3(p.xz * 0.1, 3.0)) - 0.42) - p.y;
   for (int i = 0; i < ${TOWERS.length}; i++) { vec3 q = vec3((p.xz + bend * 7.0 - T[i].xy) / T[i].z, max(p.y, 0.0) / T[i].w); q.xz *= 1.0 + 0.75 * q.y; d = max(d, (1.0 - length(q)) * T[i].z * 0.8); }
-  if (d < -2.0) return d; float puff = abs(2.0 * n3(p * 0.62) - 1.0) * 1.15 + abs(2.0 * n3(p * 1.37 + 7.0) - 1.0) * 0.62; if (fine) puff += abs(2.0 * n3(p * 3.1 + 3.0) - 1.0) * 0.3 + abs(2.0 * n3(p * 6.7) - 1.0) * 0.15 + 0.2 * fbm(p * 2.6); else puff += 0.32; return d + puff - 1.25;
+  if (d < -2.0) return d; float puff = abs(2.0 * n3(p * 0.62) - 1.0) * 1.15 + abs(2.0 * n3(p * 1.37 + 7.0) - 1.0) * 0.62; if (fine) puff += abs(2.0 * n3(p * 3.1 + 3.0) - 1.0) * 0.3 + abs(2.0 * n3(p * 6.7) - 1.0) * 0.15 + 0.2 * fbm(p * 2.6); else puff += 0.32; return min(d + puff - 1.25, d + 0.3);
 }
 void main() {
   vec3 d = normalize(vDir); float s = max(dot(d, uSunWay), 0.0), up = max(d.y, 0.0), to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz));
   // the last light on one side; on the other the world's own shadow rising, rose above it, then violet
-  vec3 low = mix(vec3(0.33, 0.24, 0.43), vec3(0.72, 0.36, 0.17), smoothstep(0.42, 1.0, to)), belt = mix(vec3(0.6, 0.31, 0.43), vec3(0.64, 0.34, 0.3), smoothstep(0.4, 1.0, to)), mid = mix(vec3(0.27, 0.17, 0.43), vec3(0.34, 0.2, 0.38), to), high = vec3(0.045, 0.036, 0.19);
+  vec3 low = mix(vec3(0.27, 0.17, 0.34), vec3(0.7, 0.33, 0.14), smoothstep(0.42, 1.0, to)), belt = mix(vec3(0.46, 0.2, 0.31), vec3(0.58, 0.27, 0.22), smoothstep(0.4, 1.0, to)), mid = mix(vec3(0.15, 0.085, 0.3), vec3(0.22, 0.11, 0.27), to), high = vec3(0.02, 0.018, 0.115);
   vec3 c = mix(mix(mix(low, belt, smoothstep(0.0, 0.11, up)), mid, smoothstep(0.1, 0.36, up)), high, smoothstep(0.3, 0.9, up));
   vec3 m = vec3(${MOON.toArray().map(f3).join(', ')}), side = normalize(cross(m, vec3(0.0, 1.0, 0.0))); vec2 q = vec2(dot(d, side), dot(d, cross(side, m))) / 0.125; float r = length(q), disc = smoothstep(1.0, 0.985, r) * step(0.0, dot(d, m));
   vec3 g = d * 190.0, i = floor(g), f = fract(g) - 0.5; float k = fract(sin(dot(i, vec3(12.9898, 78.233, 37.719))) * 43758.5453); c += smoothstep(0.34, 0.0, length(f)) * smoothstep(0.972, 1.0, k) * smoothstep(0.2, 0.55, up) * (1.0 - disc) * mix(vec3(0.9, 0.75, 0.7), vec3(0.6, 0.72, 1.0), fract(k * 91.0)) * 0.95;
   // thin high feathers, still alight
   vec2 w = d.xz / (up + 0.14); w = vec2(w.x * 0.8 + w.y * 0.6, w.y * 0.8 - w.x * 0.6); w += (vec2(fbm(vec3(w * 0.5, 1.0)), fbm(vec3(w * 0.5, 5.0))) - 0.5) * 1.8;
-  float comb = fbm(vec3(w.x * 0.42, w.y * 2.3, 2.0)) * 0.6 + 0.4 * fbm(vec3(w.x * 1.3, w.y * 7.0, 7.0)), thin = smoothstep(0.4, 0.74, comb) * smoothstep(0.43, 0.66, fbm(vec3(w * vec2(0.3, 0.55), 9.0))) * smoothstep(0.03, 0.2, up); c = mix(c, mix(vec3(0.62, 0.3, 0.42), vec3(0.74, 0.4, 0.28), to), thin * 0.62 * (1.0 - disc));
+  float comb = fbm(vec3(w.x * 0.42, w.y * 2.3, 2.0)) * 0.6 + 0.4 * fbm(vec3(w.x * 1.3, w.y * 7.0, 7.0)), thin = smoothstep(0.4, 0.74, comb) * smoothstep(0.43, 0.66, fbm(vec3(w * vec2(0.3, 0.55), 9.0))) * smoothstep(0.03, 0.2, up); c = mix(c, mix(vec3(0.48, 0.19, 0.28), vec3(0.66, 0.3, 0.18), to), thin * 0.55 * (1.0 - disc));
   // the moon: seas and bright rays, a soft ring of light about it
   if (disc > 0.0) { vec3 b = vec3(q, sqrt(max(1.0 - r * r, 0.0))); float sea = smoothstep(0.46, 0.56, fbm(b * 1.5 + 2.3) * 0.75 + 0.25 * fbm(b * 5.0)), pit = 0.0; for (int j = 0; j < 14; j++) { float a = float(j) * 2.399, l = 0.2 + 0.74 * fract(float(j) * 0.618), z = 0.035 + 0.09 * fract(float(j) * 0.37); float e = length((q - l * vec2(cos(a), sin(a)))) / z; pit += smoothstep(0.35, 0.0, abs(e - 1.0)) * 0.12 - smoothstep(1.0, 0.7, e) * 0.08 + 0.05 * smoothstep(5.0, 1.0, e) * fbm(vec3(atan(q.y - l * sin(a), q.x - l * cos(a)) * 3.0, 1.0, float(j))); }
-    c = mix(c, mix(vec3(0.66, 0.6, 0.63), vec3(0.45, 0.39, 0.5), sea) * (0.88 + 0.24 * fbm(b * 9.0) + pit) * (0.78 + 0.22 * b.z), disc * 0.96); } else c += vec3(0.16, 0.12, 0.16) * exp(-max(r - 1.0, 0.0) * 2.6) * step(0.0, dot(d, m));
+    c = mix(c, mix(vec3(0.6, 0.5, 0.47), vec3(0.36, 0.28, 0.34), sea) * (0.88 + 0.24 * fbm(b * 9.0) + pit) * (0.78 + 0.22 * b.z), disc * 0.96); } else c += vec3(0.11, 0.075, 0.09) * exp(-max(r - 1.0, 0.0) * 2.6) * step(0.0, dot(d, m));
   c += vec3(1.1, 0.5, 0.2) * (0.16 * pow(s, 14.0) + 0.4 * pow(s, 300.0)); c = mix(c, vec3(3.4, 1.9, 0.9), smoothstep(0.99935, 0.9996, dot(d, uSunWay)));
   // the far towers, walked through once as the sky is baked
   if (d.y > -0.01 && d.y < 0.56) {
@@ -49,7 +49,7 @@ void main() {
       vec3 p = d * t; if (p.y > 11.5) break; float a = cloud(p, true); if (a < 0.0) { t += max(0.09, -a * 0.5); continue; }
       if (first == 0.0) first = t; float deep = 0.0; deep += max(cloud(p + to2 * 0.35, false), 0.0) * 0.5; deep += max(cloud(p + to2 * 0.95, false), 0.0) * 0.8; deep += max(cloud(p + to2 * 2.1, false), 0.0) * 1.1;
       float sun = exp(-deep * 2.3) * smoothstep(0.1, 2.6, p.y), sky = 0.45 + 0.55 * exp(-max(cloud(p + vec3(0.0, 0.7, 0.0), false), 0.0) * 1.3);
-      vec3 lit = mix(vec3(0.19, 0.14, 0.33), vec3(0.33, 0.24, 0.47), clamp(p.y / 7.0, 0.0, 1.0)) * sky + mix(vec3(0.5, 0.16, 0.17), vec3(0.6, 0.35, 0.2), smoothstep(1.0, 7.0, p.y)) * sun; lit += vec3(0.5, 0.2, 0.08) * pow(s, 6.0) * exp(-a * 3.0);
+      vec3 lit = mix(vec3(0.19, 0.14, 0.33), vec3(0.33, 0.24, 0.47), clamp(p.y / 7.0, 0.0, 1.0)) * sky + mix(vec3(0.56, 0.2, 0.14), vec3(0.78, 0.4, 0.17), smoothstep(1.0, 7.0, p.y)) * sun; lit *= vec3(0.88, 0.74, 0.6); lit += vec3(0.5, 0.2, 0.08) * pow(s, 6.0) * exp(-a * 3.0);
       lit = mix(lit, mix(low, belt, 0.4), (1.0 - exp(-t / 75.0)) * (0.55 + 0.45 * exp(-p.y * 0.8))); float step2 = 0.13 + 0.05 * a, o = 1.0 - exp(-min(a * 9.0, 7.0) * step2 * 2.0); sum += through * o * lit; through *= 1.0 - o; t += step2;
     }
     c = c * through + sum;
@@ -57,9 +57,9 @@ void main() {
   c = mix(c, low, smoothstep(0.022, -0.002, d.y) * 0.9); gl_FragColor = vec4(c, 1.0);
 }`;
 const AIR = /* glsl */ `
-vec3 airOf(vec3 w) { return min(textureLod(uSky, normalize(vec3(w.x, 0.03 + max(w.y, 0.0) * 0.5, w.z)), 5.0).rgb, vec3(0.62, 0.36, 0.42)); }
+vec3 airOf(vec3 w) { return min(textureLod(uSky, normalize(vec3(w.x, 0.03 + max(w.y, 0.0) * 0.5, w.z)), 5.0).rgb, vec3(0.5, 0.27, 0.34)); }
 vec3 hazed(vec3 lit, vec3 at) { vec3 w = at - cameraPosition; float l = length(w); w /= l; return mix(lit, airOf(w), (1.0 - exp(-max(l - 250.0, 0.0) * (0.45 + 0.55 * exp(-max(at.y, 0.0) / 240.0)) / 6800.0)) * 0.96); }
-vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(2.9, 1.5, 0.82) * sun + mix(vec3(0.44, 0.3, 0.42), vec3(0.29, 0.25, 0.52), 0.5 + 0.5 * f.y) * (0.85 + 0.25 * dot(f, uSunWay)) + vec3(0.16, 0.15, 0.2) * max(dot(f, vec3(${MOON.toArray().map(f3).join(', ')})), 0.0)); }`;
+vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(2.9, 1.5, 0.82) * sun + mix(vec3(0.34, 0.2, 0.3), vec3(0.2, 0.16, 0.38), 0.5 + 0.5 * f.y) * (0.85 + 0.25 * dot(f, uSunWay)) + vec3(0.16, 0.15, 0.2) * max(dot(f, vec3(${MOON.toArray().map(f3).join(', ')})), 0.0)); }`;
 const HEAD = `varying vec3 vAt, vFace; varying vec4 vOn;\n${PARS}\n${SHADOW_TWO}\n${AIR}\n`;
 /** The flat: dry crust, ridges round cells of salt, and the water between them that gives back `uMirror`. */
 const FLAT = /* glsl */ `
@@ -82,7 +82,7 @@ vec2 drops(vec2 p, float size, float every) {
 void main() {
   vec3 e = vAt - cameraPosition; float l = length(e); e /= l; vec2 p = vAt.xz; float px = max(fwidth(p.x), fwidth(p.y));
   // how high the salt lies: dry in great slow patches, and never before the gate
-  float gate = length((p - vec2(${f3(GATE.x)}, ${f3(GATE.z + 260)})) / vec2(620.0, 560.0)), lie = fbm(vec3(p * 0.0013, 2.0)) + 0.24 * (fbm(vec3(p * 0.007, 5.0)) - 0.5) - 0.2 * exp(-gate * gate), grain = fbm(vec3(p * 0.23, 1.0)), fine = fbm(vec3(p * 1.1, 4.0));
+  float gate = length((p - vec2(${f3(GATE.x)}, ${f3(GATE.z + 700)})) / vec2(540.0, 1250.0)), lie = fbm(vec3(p * 0.0013, 2.0)) + 0.24 * (fbm(vec3(p * 0.007, 5.0)) - 0.5) - 0.3 * exp(-gate * gate * gate * gate), grain = fbm(vec3(p * 0.23, 1.0)), fine = fbm(vec3(p * 1.1, 4.0));
   vec3 cell = cells(p / 27.0 + 0.35 * (vec2(fbm(vec3(p * 0.03, 3.0)), fbm(vec3(p * 0.03, 8.0))) - 0.5)); float wall = cell.x * 27.0, wide = 1.15 + 1.3 * grain + 2.2 * smoothstep(0.5, 0.64, lie), blur = smoothstep(4.0, 22.0, px);
   float rise = smoothstep(wide + px * 0.7, wide * 0.25, wall), there = smoothstep(0.435, 0.475, lie + 0.05 * (grain - 0.5)), crust = smoothstep(0.545, 0.575, lie + 0.1 * (grain - 0.5) + 0.03 * rise), dry = max(mix(rise, 0.2, blur) * there, crust);
   vec2 slope = cell.yz * rise * (1.0 - rise) * 3.4 * (1.0 - blur) * there + (vec2(grain, fbm(vec3(p * 0.23, 6.0))) - 0.5) * 0.9 * smoothstep(9.0, 1.0, px) + (vec2(fine, fbm(vec3(p * 1.1, 9.0))) - 0.5) * 0.8 * smoothstep(2.0, 0.2, px);
@@ -107,7 +107,7 @@ void main() {
 const RING = /* glsl */ `
 ${HEAD}
 void main() {
-  vec3 plain = normalize(vFace), f = plain; if (vOn.w > 1.5) { gl_FragColor = vec4(hazed(vec3(0.86, 1.3, 1.5), vAt), 1.0); ${OUT} return; }
+  vec3 plain = normalize(vFace), f = plain; if (vOn.w > 1.5) { gl_FragColor = vec4(hazed(vec3(0.62, 0.98, 1.15), vAt), 1.0); ${OUT} return; }
   float l = distance(vAt, cameraPosition), near = smoothstep(1100.0, 150.0, l), fine = fbm(vAt * 0.06), grit = fbm(vAt * 0.37), front = smoothstep(0.5, 0.8, abs(plain.z)), round = vOn.x * ${f3(GATE.inner + 60)}; f = normalize(f + 0.45 * (vec3(fine, fbm(vAt * 0.06 + 3.0), fbm(vAt * 0.06 + 7.0)) - 0.5) + near * 0.5 * (vec3(grit, fbm(vAt * 0.37 + 4.0), fbm(vAt * 0.37 + 8.0)) - 0.5));
   vec3 c = mix(vec3(0.5, 0.43, 0.42), vec3(0.68, 0.61, 0.57), smoothstep(0.35, 0.65, fbm(vec3(floor(round / 24.0) * 0.7, floor(vOn.y / 22.0) * 1.3, 2.0)) + 0.5 * (fine - 0.5))) * (0.74 + 0.5 * grit * near + 0.25 * (1.0 - near));
   // courses of cut stone, staggered; then on the front long panels with a field of narrow flutes
@@ -118,7 +118,7 @@ void main() {
   c = mix(c, vec3(0.82, 0.78, 0.8) * (0.75 + 0.4 * grit), smoothstep(34.0, 6.0, vAt.y + 46.0 * (run - 0.5) + 14.0 * (grit - 0.5)) * 0.9);
   float sun = max(dot(f, uSunWay), 0.0); if (sun > 0.0) sun *= sunAt(vAt + plain * 2.5 + uSunWay * 2.0); vec3 lit = lightOn(c, sun, f);
   // what the line of light throws on the stone beside it
-  float off = max(vOn.y - 577.0, 0.0); lit += c * vec3(0.42, 0.78, 0.95) * (exp(-off / 9.0) * 0.75 + 0.1 * exp(-off / 40.0)); gl_FragColor = vec4(held(hazed(lit, vAt)), 1.0); ${OUT}
+  float off = vOn.y < 575.0 ? 3.0 + min(vOn.z, abs(44.0 - vOn.z)) : max(vOn.y - 577.0, 0.0); lit += c * vec3(0.42, 0.78, 0.95) * (exp(-off / 7.0) * 0.5 + 0.07 * exp(-off / 40.0)); gl_FragColor = vec4(held(hazed(lit, vAt)), 1.0); ${OUT}
 }`;
 
 const STONE = 0x9a8c86, PALE = 0xb8aaa2, BRONZE = 0x7a5636, DARK = 0x2a2624, WARM = 0xffb469, PAINTS = [[0x6e3328, 0xa89a88], [0x2f5358, 0xa08f78], [0x8d8375, 0x6a3a2a]];
@@ -134,7 +134,7 @@ function gateOf(r) {
   const inner = [[562, 20], [574, 20], [574, 42], [598, 47], [600, 60], [634, 60]], whole = [[637, 50], [660, 46], [664, 36], [684, 32], [690, 24]], n = 40, gone = new Map([[12, 0], [13, 0], [14, 1], [27, 1], [28, 0], [29, 0], [30, 0], [31, 1], [35, 1]]);
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, left = gone.get(i), by = r.range(-1.6, 1.6); sweep([...inner.map(([q, w]) => [q, w + (q > 590 ? by : 0)]), ...whole.slice(0, left === undefined ? 5 : left ? 2 + Math.floor(r.range(0, 1.9)) : 1)], a + 0.0011, b - 0.0011, 5, 0); }
   for (let i = 0; i <= 10; i++) { const t = Math.min(Math.PI - 0.02, Math.max(0.02, (i / 10) * Math.PI)); sweep([[557, 24], [570, 47], [596, 54], [598, 69], [638, 69], [641, 57], [i === 3 || i === 7 ? 650 : 699, 40]], t - 0.017, t + 0.017, 2, 0); sweep([[556, 12], [566, 50], [594, 57], [596, 73], [643, 73], [645, 50]], t - 0.0055, t + 0.0055, 1, 1); }
-  for (const w of [-1, 1]) sweep([[576, 43.2], [581, 43.2]].map(([q, s]) => [q, s]), 0, Math.PI, 160, 2); sweep([[560.5, 4], [562.5, 4]], 0, Math.PI, 160, 2);
+  for (const w of [-1, 1]) sweep([[576, 43.2], [579.5, 43.2]].map(([q, s]) => [q, s]), 0, Math.PI, 160, 2); sweep([[560.5, 1.6], [562.5, 1.6]], 0, Math.PI, 160, 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('aOn', new THREE.Float32BufferAttribute(on, 4)); g.computeVertexNormals(); return g;
 }
 /** Low islands in one mesh: steep shelves round a worn top. */
