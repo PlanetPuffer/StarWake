@@ -7,7 +7,7 @@ import { KINDS } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
 import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
-import { CALM, createTurns } from '../../src/audio/turns.js';
+import { CALM, createTurns, FIGHTS } from '../../src/audio/turns.js';
 import { createRng } from '../../src/core/rng.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { SOUND_OF } from '../../src/audio/weapons.js';
@@ -231,16 +231,18 @@ const incursionMusic = () => SCENES.incursion.stages.map((_, stage) => {
   const [label, when] = named(STAGES.incursion, stage, 'stage of an incursion');
   return [`Bloom incursion, ${label}`, when, { scene: 'incursion', stage, theirs: 'bloom' }];
 });
-/** The recorded pieces of calm flight by name, and the run's seed that plays each first. */
+/** The recorded pieces of calm flight and the styles of a fight by name, and the run's seed that plays each first: a calm piece and, asked for, a style. */
 const CALM_NAMES = { 'bloom-calm': 'the Bloom', 'synth-calm': 'synthesizers', 'piano-calm': 'the piano', 'title-calm': 'the title’s tune' };
-const seedOf = (piece) => { for (let seed = 1; ; seed++) if (createTurns(CALM, createRng(seed).fork('music'))() === piece) return seed; };
-const recorded = (name, when, calm, cues = [], length = 40) => entry('Music', name, when, length, [[0, 'setMusic', seedOf(calm), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
+const FIGHT_NAMES = { 'orchestra-fight': 'the orchestra', 'chase-fight': 'the chase', 'synth-fight': 'synthesizers' };
+const first = (pieces, seed, label) => createTurns(pieces, createRng(seed).fork(label))();
+const seedOf = (calm, fight) => { for (let seed = 1; ; seed++) if (first(CALM, seed, 'music') === calm && (!fight || first(FIGHTS, seed, 'music:fights') === fight)) return seed; };
+const recorded = (name, when, calm, cues = [], length = 40, fight = null) => entry('Music', name, when, length, [[0, 'setMusic', seedOf(calm, fight), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
 const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
 const music = () => [
   ...CALM.map((calm) => recorded(`Calm flight, ${named(CALM_NAMES, calm.name, 'calm piece')}`, 'No enemy near: one of the four recorded pieces, another each sector (its first 40 seconds)', calm)),
   recorded('Calm flight, near something great', 'The same calm piece opens up near a planet, the dead ship or a giant ship (here from the 15th second to the 30th)', CALM[0], [[15, 'setNear', true], [30, 'setNear', false]]),
-  recorded('An ordinary fight, from calm to calm', 'The recorded fight music, one layer a bar: enemies come (8 s), it grows (11, 17, 23 and 30 s), your hull is nearly gone (42 s) and mended (50 s), the last enemy falls (58 s)', CALM[0], [
-    [8, 'setScene', { scene: 'sector', stage: SECTOR.middle }], ...[[11, 1], [17, 2], [23, 3], [30, 4]].map(([at, level]) => [at, 'setHeat', level]), [42, 'setHurt', true], [50, 'setHurt', false], [58, 'endMusic', true, null], [58, 'setScene', { scene: 'sector', stage: SECTOR.gate }]], 80),
+  ...FIGHTS.map((fight) => recorded(`An ordinary fight, ${named(FIGHT_NAMES, fight.name, 'style of a fight')}`, 'One of the three styles, another each fight, from calm to calm, one layer a bar: enemies come (8 s), it grows (11, 17, 23 and 30 s), your hull is nearly gone (42 s) and mended (50 s), the last enemy falls (58 s)', CALM[0], [
+    [8, 'setScene', { scene: 'sector', stage: SECTOR.middle }], ...[[11, 1], [17, 2], [23, 3], [30, 4]].map(([at, level]) => [at, 'setHeat', level]), [42, 'setHurt', true], [50, 'setHurt', false], [58, 'endMusic', true, null], [58, 'setScene', { scene: 'sector', stage: SECTOR.gate }]], 80, fight)),
   ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
     const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
     return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector, when the music folder is missing (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);

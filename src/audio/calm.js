@@ -6,7 +6,7 @@ import { unpackSound } from './pack.js';
 import { SEAM, SOON, createBars, createRecorded } from './recorded.js';
 
 const WAITS = 11, YOUNG = 7; // bars into a bed: a swell starts over its end; before YOUNG it need not wait for that, the bed falls into its own end
-const QUIET = 0.25;     // how loud what is called away is after 0.4 of a bar (12 dB down), out after one
+const QUIET = 0.25;     // how loud what is called away is after half a bar (12 dB down), out after one
 const ENDS = [[1, 0.7], [2, 0]]; // and a swell called away for a fight, by bars of the fight's: it ends its phrase
 const FALL = 2;         // bars anything leaving falls over
 const BED = 18;         // bars from a swell's start to the next bed, if the pack does not say
@@ -100,7 +100,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   }
   /** `piece` is called away at `t`. A swell sounding, and its horn, go out over two bars of `theirs` s, if there is such; all else within a bar, its beat first. */
   function callAway(piece, t, theirs) {
-    const soon = [[t + 0.4 * bars.bar, QUIET], [t + bars.bar, 0]];
+    const soon = [[t + 0.5 * bars.bar, QUIET], [t + bars.bar, 0]];
     if (!theirs || piece.swell === null || timeOf(piece.swell.start) > t) return leave(piece, t, soon);
     const slow = ENDS.map(([bars, loud]) => [t + bars * theirs, loud]);
     for (const x of piece.takes) {
