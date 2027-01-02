@@ -242,8 +242,8 @@ export function by(sim, out, round = 0, up = 60) {
   return new Vector3(x, sim.terrain.surfaceAt(x, z) + up, z);
 }
 /** One shot of yours, `damage`, on `part` from just off it. */
-export function strike(sim, part, damage) {
+export function strike(sim, part, damage, damageKind = null) {
   const at = part.flight.position, out = at.clone().sub(sim.walker.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new Vector3(0, part.radius * 0.7 + 4, 0)).add(at);
-  sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage, owner: 'player', life: 0.3, radius: 0.6 });
+  sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage, owner: 'player', life: 0.3, radius: 0.6, damageKind });
 }
 export const far = (sim) => { const at = by(sim, 700, 0, 300); return () => at; };

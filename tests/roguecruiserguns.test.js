@@ -358,7 +358,7 @@ test('broken while its lightning still runs over you, it leaves no line and no r
     mends(sim);
     if (at === null && evs.some((e) => e.what === 'shocks')) {
       at = t;
-      sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+      sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: Infinity, owner: 'player', life: 1, radius: 3 });
     }
     if (at === null || t < at + 0.6) return;
     assert.equal(c.alive, false);
@@ -438,7 +438,7 @@ test('a warning that comes to nothing says it stops, once, and no other does: it
   const end = tale({ each({ sim, c }, open) {
     if (broken || !open.size) return;
     broken = [...open.keys()];
-    sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+    sim.projectiles.spawn({ pos: c.flight.position.clone().add(V(0, 300, 0)), vel: V(0, -900, 0), damage: Infinity, owner: 'player', life: 1, radius: 3 });
   } });
   assert.ok(broken && end.open.size === 0, `broken as it warned: ${[...end.open.keys()]}`);
 });
@@ -931,7 +931,8 @@ const CUTS = {
 for (const [how, [cut, on]] of Object.entries(CUTS)) test(`no attack keeps it open for ever: ${how} as it warns, or as it fires`, () => {
   const cuts = {};
   let most = 0, longest = 0;
-  for (const left of [0.9, 0.3]) for (const after of [0.2, 1.2, 2.2]) for (const seed of [1, 2, 3, 4]) {
+  for (const left of [0.9, 0.35]) for (const after of [0.2, 1.2, 2.2]) // (its last stage: its guns and its prow are 0.31 of its hull, and it is to live without them)
+    for (const seed of [1, 2, 3, 4]) {
     let n = -1, t0 = 0, done = false;
     fight({ seed, left, s: 50, each({ sim, c, t }) {
       const { arms } = c;

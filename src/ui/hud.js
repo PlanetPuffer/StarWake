@@ -1103,8 +1103,8 @@ export function bossBar(sim, taken = null) {
     return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   }
   const { walker } = sim;
-  if (!b?.alive && walker?.mode === 'fight') { // a great walker, while it is on you: what is left to get through, marked where its core opens
-    return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [walker.opensAt], fuse: null };
+  if (!b?.alive && walker?.mode === 'fight') { // a great walker, while it is on you: what is left to get through, marked where its core opens (from there on it is the core's hull, and reads hardened as a boss's does)
+    return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: walker.open && walker.core.dmg.staying?.hard === true, sealed: 0, veiled: false, marks: [walker.opensAt], fuse: null };
   }
   if (!b?.alive && sim.fort?.mode === 'fight') return { name: sim.fort.plan.name.toUpperCase(), hull: sim.fort.remains(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [sim.fort.opensAt], fuse: null };
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };

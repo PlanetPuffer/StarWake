@@ -11,6 +11,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors, emitterGlow, hoardSwell, mawHeat, mawRings } = await import('../src/render/actors.js');
+const { SIZES } = await import('../src/sim/parthold.js');
 const { arena, controls, DT } = await import('./simkit.js');
 
 const camera = new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000);
@@ -894,4 +895,53 @@ test("the rogues' cruiser's acid on you splashes five times a second at most, it
     assert.deepEqual(once({ shot, shield: false, plate: true }), ['sparks']);
   }
   assert.deepEqual(once({ shot: 'rogueacid', shield: false, targetId: -1 }), ['hullHit'], 'on another, as any');
+});
+
+/** Sims with a host whose parts harden (sim/parthold.js), at sector `n`, and its parts: the prison barge, the rogues' cruiser, a great walker. */
+const HARD_HOSTS = {
+  async barge(n) {
+    const sim = arena();
+    sim.sector = n;
+    const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -900), 'barge');
+    boss.arrival = 0;
+    return { sim, parts: boss.parts.filter((p) => p.role in SIZES) };
+  },
+  async 'rogue cruiser'(n) {
+    const { createSim } = await import('../src/sim/world.js');
+    const sim = createSim({ seed: 3, sector: { number: n, curve: n, boss: null, stage: 'space', planet: false, hull: null, score: 0, slot: 0 }, environment: 'belt' });
+    sim.callRogueCruiser(n);
+    return { sim, parts: [sim.waveCruiser, ...sim.waveCruiser.parts].filter((p) => p.role in SIZES) }; // (its own hull: no ship of actors.js's)
+  },
+  async walker(n) {
+    const { createSim } = await import('../src/sim/world.js');
+    const sim = createSim({ seed: 1, sector: { number: n, curve: n, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 }, surface: { biome: 'desert', walker: 'keep', airfield: false } }), { walker: w } = sim;
+    return { sim, parts: [w.core, ...w.knees, ...w.guns.filter(Boolean)] };
+  },
+};
+for (const [name, host] of Object.entries(HARD_HOSTS)) test(`the ${name}'s parts, hit, glow as they harden, each by its own hardness; at sector 3 never`, async () => {
+  for (const n of [3, 8]) {
+    const { sim, parts } = await host(n), actors = createActors(sim, new THREE.Group()), emit = emitting(sim), glows = [];
+    actors.effects.hullHit = (p, effect, heat) => glows.push(heat);
+    frame(actors, 0);
+    const hit = (part) => {
+      glows.length = 0;
+      emit({ type: 'hit', targetId: part.id, pos: part.flight.position.clone(), shield: false, effect: null, cls: part.class });
+      frame(actors, sim.time);
+      return glows[0];
+    };
+    assert.ok(parts.length > 0);
+    for (const part of parts) {
+      assert.ok(part === sim.waveCruiser || actors.meshOf(part), part.role);
+      assert.equal(hit(part), 0, `${part.role}: soft`);
+      const s = part.dmg.staying;
+      assert.equal(s !== null, n === 8, part.role);
+      if (!s) continue;
+      s.heat = s.knee * s.full;
+      const some = hit(part);
+      s.heat *= 8;
+      assert.ok(some > 0 && hit(part) > some, part.role);
+      s.heat = 0;
+    }
+    actors.dispose();
+  }
 });

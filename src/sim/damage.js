@@ -6,7 +6,7 @@
 // never dies of one. A `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit
 // (a crash) is no hit. An Organ's sound goes past the shield (`pastShield`): that takes none of it, and is not kept from
 // recharging. A Devilfish's light
-// `clung` to it (seconds left) keeps its shield, and its flesh, from beginning to come back, whatever else mends them. A boss's hull hardens and seals: its `staying` (null for any other ship, see staying.js).
+// `clung` to it (seconds left) keeps its shield, and its flesh, from beginning to come back, whatever else mends them. A boss's hull hardens and seals: its `staying` (null for any other ship but those of parthold.js, see staying.js).
 import { harden, markBelow } from './staying.js';
 
 const NO_MATCHUP = Object.freeze({ shield: 1, flesh: 1, hull: 1 });
