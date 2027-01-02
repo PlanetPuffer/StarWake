@@ -479,6 +479,19 @@ const SWARMED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: n
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy(['striker', 'gunner', 'shutter', 'veilwing', 'leech', 'striker', 'gunner', 'skimmer'][n], f.position.clone(), undefined, 5, { side: 'bloom' }); // (never so many of its heavy ones at once in play)
       const p = fight.packs[0].bells[0].ship.flight.position.clone();
       ${FACE(eye, at)} }`;
+/** Page code: a navy's siege on your full base with all the vehicles it may have on the ground out at once, seen from `away` outside of where most of them are and `up` over it. */
+const LANDED = (away, up) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.vehicles.filter((v) => v.ship.alive);
+      for (let t = 0, most = 0, since = 0; t < 2400 && since < 600; t++, since++) { // (until two minutes and a half bring no more)
+        if (out().length > most) { most = out().length; since = 0; }
+        f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
+        for (const e of [...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship)]) if (e.alive) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
+        for (const { dmg } of [...s.standing, ...fight.guns.guns.map((g) => g.ship)]) dmg.hull = dmg.hullMax; // (nobody is lost)
+      }
+      if (out().length < 5) throw new Error('only ' + out().length + ' vehicles');
+      const at = out().map((v) => v.ship.flight.position), near = (p) => at.filter((q) => q.distanceTo(p) < 150).length, p = at.reduce((a, b) => (near(b) > near(a) ? b : a)).clone(), k = 1 + ${away} / Math.hypot(p.x, p.z);
+      console.log('landed: ' + at.length + ', by it ' + near(p));
+      ${FACE(`{ x: p.x * k, y: p.y + ${up}, z: p.z * k }`, '{ x: p.x, y: p.y, z: p.z }')} }`;
 /** Page code: the Bloom's siege on a full base, two of its bulwarks and their packs out on the ground, from just over one as its flares go up. */
 const BULWARK_NEAR = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', 'bloom', 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, out = () => fight.packs.flatMap((k) => k.bells).filter((b) => b.bulwark && b.ship.alive && b.climbs === 0);
@@ -1218,6 +1231,8 @@ export const SCENES = {
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  baselanded: LANDED(70, 35), // a navy's siege, all its vehicles on the ground, close by…
+  baselandedfar: LANDED(330, 130), // …and from as far off as one turns in on them
   basebloom: SWARMED('{ x: 1.25 * p.x, y: p.y + 30, z: 1.25 * p.z }', '{ x: 0.9 * p.x, y: p.y, z: 0.9 * p.z }'), // the Bloom's raid, a pack close before you
   // The attack fought over your base (sim/basespace.js), its cruiser about to fire and nine things broken: from where a pilot is, all of them before you; and low over the island, its land, cloud and smoke filling the view.
   ...Object.fromEntries([['overcairn', '{ x: 0, y: 60, z: 0 }', 0.55], ['overcairnlow', '{ x: -62, y: -110, z: -68 }', 1]].map(([name, at, down]) => [name, `if (!sw.attackBase('full', 'compact', 'assault', null, 'space')) throw new Error('no attack');
