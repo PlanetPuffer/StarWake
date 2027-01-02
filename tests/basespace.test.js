@@ -380,8 +380,9 @@ test('once no dropship and no cruiser is left or to come, those who guard go out
   const at = () => fight.ships.ships.filter((w) => !w.withYou && w.mind.foe === boat).length;
   go(5, hold);
   assert.equal(at(), 0, 'they guard while there is more to come');
-  go(100, hold);
+  for (let t = 0; t < 100 && fight.flying === 0; t += 1) go(1, hold);
   assert.equal(fight.dropsLeft(), 0);
+  go(15, hold); // (before the last of them turns away, see lastfliers.js)
   assert.ok(at() > 0 && fight.over === null, `${at()}`);
 });
 

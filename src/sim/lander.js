@@ -72,6 +72,12 @@ function limp(ship) {
   lander.pace = pace;
   lander.hang.setFromAxisAngle(NOSE, LIMPS.hangs * side);
 }
+/** `ship`, just fitted out, without the parts `off` of it: one that comes after you from the other place of an attack (basefight.js comeAfter). */
+export function shedAgain(ship, off) {
+  for (const name of off) ship.lander.off.add(name);
+  limp(ship);
+  setAct(ship, ship.lander.act);
+}
 const holdOf = (name) => HOLDS[Object.keys(HOLDS).find((kind) => name.includes(kind))];
 
 /** A hit of `amount` on `ship`'s hull at `pos`: the part it brings off, or null. The hull has taken it whole besides. */

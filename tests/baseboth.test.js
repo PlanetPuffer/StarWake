@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { LAST } from '../src/sim/lastfliers.js';
 import { SIZES, bothDrops, breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
@@ -646,7 +647,7 @@ test('you go down by flying low over the planet and at it, not by passing it low
   assert.equal(sim.phase, 'leaving');
 });
 
-test('with nothing left of the attack in either place its last raiders fight on a while, and it is won with them still there', () => {
+test('with nothing left of the attack in either place its last raiders fight on a while, turn away, and it is won once they are gone', () => {
   const o = { base: BASES.full, seed: 1 }, was = begun({ ...o, above: true });
   fly(was, 12);
   const sim = crossed(crossed(was, o), o, (r) => {
@@ -659,9 +660,14 @@ test('with nothing left of the attack in either place its last raiders fight on 
   fly(sim, FOLLOWS + 1);
   assert.ok(sim.baseFight.fliers.length > 0 && sim.baseFight.over === null);
   const before = sim.time;
-  fly(sim, 60, { until: () => sim.baseFight.over, each: () => { for (const e of sim.baseFight.fliers) e.dmg.hull = e.dmg.hullMax; } });
+  let flew = 0;
+  fly(sim, 120, { until: () => sim.baseFight.over, each() {
+    for (const e of sim.baseFight.fliers) e.dmg.hull = e.dmg.hullMax;
+    if (sim.time - before < LAST.leaves) flew = sim.baseFight.fliers.filter((e) => e.alive).length;
+  } });
   assert.equal(sim.baseFight.over, 'won');
-  assert.ok(sim.baseFight.fliers.length > 0 && sim.time - before > 15, `${sim.time - before}`);
+  assert.ok(flew > 0, 'they left before their time');
+  assert.equal(sim.baseFight.fliers.filter((e) => e.alive).length, 0);
 });
 
 test('the run lets go of the attack\'s record as you warp on, or begin the sector again', () => {

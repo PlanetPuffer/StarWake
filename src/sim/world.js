@@ -341,7 +341,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'garage', 'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'garage', 'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'lastFliers', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -2927,7 +2927,7 @@ export function createSim({
   function placeBaseFight() {
     const { by } = attack, looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, made = bothSides(looks), { theirs, grown } = made, both = bothOf();
     return createBaseFight({
-      sim, emit, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
+      sim, emit, leave, unhand, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
@@ -2995,7 +2995,7 @@ export function createSim({
   function placeBaseSpace() {
     const { by, base, size, quiet } = attack, both = bothOf(), made = bothSides(createRng(seed).fork('base looks'));
     return createBaseSpace({
-      sim, emit, ...made,
+      sim, emit, leave, unhand, ...made,
       /** Their destroyer jumps in at `far`, its nose your way, or stands as it was `kept` (baseboth.js destroyerKept), or about there; null with the field full. */
       destroyer(far, kept = null) {
         const spot = kept ? new Vector3(...kept.place) : far, at = clearAbout(spot) ?? spot, turn = kept ? new Quaternion(...kept.turn) : lookRotation(at, player.flight.position, new Quaternion());
@@ -3019,10 +3019,22 @@ export function createSim({
     }, { seed, sector: curve, by, base, size, quiet, both, destroyer: bringsDestroyer(attack, curve) });
   }
 
+  /** `e` is gone from the fight: nobody broke it, and it pays nobody. */
+  function leave(e) {
+    e.alive = false;
+    letsGo(e);
+    emit({ type: 'despawn', id: e.id });
+  }
+
+  /** `e` breaks off for good (see lastfliers.js): whoever it holds or hangs on is free. */
+  function unhand(e) {
+    if (e.ai?.held) tractorLetGo(e, 'down');
+    if (e.latch) shed(e);
+  }
+
   /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
   function placeGroundWar() {
     const looks = createRng(seed).fork('war looks'), arms = vehicleArms(createRng(seed).fork('war arms'), true);
-    const leave = (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); };
     return createGroundWar({
       sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
       drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) }),
@@ -7766,7 +7778,7 @@ const at = new Vector3(), turn = new Quaternion();
       const { ship } = lane;
       if (ship.alive) {
         const mark = quarry(ship, sim);
-        stepAttacks(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship)); // (with nobody to go for, its mark is only a place)
+        stepAttacks(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !ship.leaves && !arriving(ship)); // (with nobody to go for, its mark is only a place)
       } else if (!stepLeft(ship, dt, railIo)) continue;
       sim.slugLanes[n++] = lane;
     }
@@ -7779,9 +7791,9 @@ const at = new Vector3(), turn = new Quaternion();
       }
       if (ship.role !== 'destroyercompact') continue;
       const mark = quarry(ship, sim);
-      stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship));
-      stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !arriving(ship));
-      stepRacks(ship, dt, railIo, !(ship.stun > 0));
+      stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !ship.leaves && !arriving(ship));
+      stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !ship.leaves && !arriving(ship));
+      stepRacks(ship, dt, railIo, !(ship.stun > 0) && !ship.leaves);
     }
     jams();
   }
@@ -10873,7 +10885,7 @@ const at = new Vector3(), turn = new Quaternion();
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (!e.latch) {
           const host = preyShip(e, sim);
-          if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || !touching(e, host, LATCH_GAP)) continue;
+          if (e.leaves || ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || !touching(e, host, LATCH_GAP)) continue;
           if (leech ? ridersOn(sim.enemies, host, 'leech').length >= LEECH_MAX : !rideable(host, sim, e)) continue;
           latchOn(e, host);
         }
@@ -11586,7 +11598,7 @@ const at = new Vector3(), turn = new Quaternion();
     const f = ship.flight;
     const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || (endsOnSurface && !climbsAway())); // a surface leg is left by its ceiling, but the one that ends its sector
     // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js), and so does one that goes round great pieces past the edge (wreckcourse.js).
-    if (outside && ship !== player && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+    if (outside && ship !== player && !ship.leaves && ship.role !== 'greatgate' && !(greatPieces.length > 0 && ROLE_STATS[ship.role]?.course?.among)) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }

@@ -18,6 +18,7 @@ import { sharesOf } from './baseships.js';
 import { bringsDestroyer } from './baseraiders.js';
 import { piecesAgain, piecesKept } from './pieces.js';
 import { satBegins } from './satellite.js';
+import { lastBegins, lostIfLeft } from './lastfliers.js';
 import { beginPods, podsLeft, shipLeft } from './podsboth.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
@@ -56,11 +57,11 @@ const STOPPED = 0.1;   // a squad that took less of the tower than this, and bro
 export function beginBoth({ by, size, base, from = null, posts = null, destroyers }, { seed, sector }) {
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
-    legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
+    legs: 0, t: 0, last: lastBegins(), broken: [], tower: 1, called: 0, beacons: [],
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
-    raiders: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
+    raiders: [], raid: [], owed: null, roster: null, escorted: -1, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
     ...(bringsDestroyer({ by, destroyers }, sector) && { destroyer: { at: 'due' } }), // (then 'here', as you left it over the planet, destroyerKept, or 'gone')
     ...(by === 'bloom' && { pods: beginPods({ seed, sector, size, base }) }), // (what lands is pods, and their cruiser the Crescent: podsboth.js)
   };
@@ -235,8 +236,10 @@ export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower ==
 /** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null), legs (a stalker's: those `off` it, what each `took`, `by` whom the last came off, and `byCar` if that was one of your Garage's vehicles, or null) }`; `now`: the sim's time; `cars`: those (garagefight.js), or null. */
 export const vehicleKept = (v, now, cars = null) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: wayNumber(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts, legs: v.walker ? { off: [...v.walker.off], took: [...v.walker.took], by: v.walker.by, ...(cars?.has(v.walker.source) && { byCar: true }) } : null });
 
-/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there; `escort`: it flew beside a dropship below, baseroster.js asEscort), and `e` made as it was. */
-export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, escort: Boolean(e.escortMade), ...sharesOf(e) });
+/** A raider for the record (`above`: it came there, as they are over the planet, baseraiders.js asRaider; `fromBelow`: it only followed you there; `escort`: it flew beside a dropship below, baseroster.js asEscort; `off`: the parts shot off a dropship that turned to fight, basespace.js spill), and `e` made as it was. */
+export const raiderKept = (e) => ({ role: e.role, above: Boolean(e.raider) && !e.fromBelow, escort: Boolean(e.escortMade), ...sharesOf(e), ...(e.lander && { off: [...e.lander.off] }) });
+/** How tough a dropship met over the planet is, of one over the ground: you have their raiders to deal with all the while. */
+export const DROPSHIP_UP = 0.55;
 export function raiderAgain(e, { hull, shield }) {
   e.dmg.hull = e.dmg.hullMax * hull;
   e.dmg.shield = e.dmg.shieldMax * shield;
@@ -274,7 +277,7 @@ export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
  */
 export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
-  if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
+  if (over === 'fell' || lostIfLeft(over, Boolean(both.last?.told), both.tower)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, ...wreckedIn(base, now), base: now };
   const left = (of) => (both.pods ? podsLeft(both, of) : bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + of(d), 0)), unmet = left((d) => (d.there ? 0 : loadLeft(d))) * squadsIn(both); // (a pack that has got in has met the vehicles)
   const cruiser = both.pods ? shipLeft(both) : shotsLeft(both) > 0, units = left(loadLeft) + (cruiser && !both.pods ? ABOVE_WORTH : 0), force = forceAt(sector, size);
