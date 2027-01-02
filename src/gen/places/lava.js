@@ -53,7 +53,7 @@ function withCones(cones, n, h, x, z) {
 }
 
 /** A bundle of basalt columns standing by itself: where, how wide, how high, its shoulder's share of the height. */
-const stackOf = (r) => ({ x, z, size }) => ({ x, z, size, high: size * r.range(2.1, 3.9), shoulder: r.range(0.35, 0.7), lean: r.range(0, TAU) });
+const stackOf = (r) => ({ x, z, size }) => ({ x, z, size, high: size * r.range(1.7, 3), shoulder: r.range(0.35, 0.7), lean: r.range(0, TAU) });
 
 function withStacks(stacks, n, h, x, z) {
   for (const s of stacks) {
@@ -67,13 +67,16 @@ function withStacks(stacks, n, h, x, z) {
   return h;
 }
 
-/** A line of lava across the country the way `turn` (radians), `off` to its side of the middle: how far (x, z) is from its middle line, and how wide it is there. */
-function streamOf(n, { turn, off, sway, half, slot, parts = 0 }) {
+/**
+ * A line of lava across the country the way `turn` (radians), `off` to its side of the middle: how far (x, z) is from its middle line, how
+ * wide it is there, and how much of a roof of crust it has (0 to 1): a bridge every `roofed` along it, wide enough for a road.
+ */
+function streamOf(n, { turn, off, sway, half, slot, parts = 0, roofed = 700 }) {
   const c = Math.cos(turn), s = Math.sin(turn);
   return (x, z) => {
     const u = x * c + z * s, v = z * c - x * s - off - sway * n(u, 50 + slot, 0, 620, 2);
     const split = parts * Math.max(0, n(u, 70 + slot, 0, 900, 1) - 0.1); // it parts round an island here and there
-    return { off: Math.abs(Math.abs(v) - split), half: half * (1 + 0.45 * n(u, 60 + slot, 0, 300, 1)) * (split > 0 ? 0.75 : 1) };
+    return { off: Math.abs(Math.abs(v) - split), half: half * (1 + 0.45 * n(u, 60 + slot, 0, 300, 1)) * (split > 0 ? 0.75 : 1), roof: smooth(78, 52, Math.abs(u - Math.round(u / roofed) * roofed + 60 * n(v, 75 + slot, 0, 400, 1))) };
   };
 }
 
@@ -111,7 +114,7 @@ const LAND = {
           const off = Math.abs(dx * bz - dz * bx - sway * n(along, 13, 0, 520, 2) * smooth(size, size + 500, along)), half = wide * (1 + 0.35 * n(along, 15, 0, 260, 1));
           const open = gate + 0.16 * Math.max(0, along - size - shelf);
           if (past < shelf + cliff + slope) h = mix(Math.min(h, 34), h, smooth(open * 0.8, open + 90, off));
-          h = mix(BED, h, smooth(half, half + 26, off));
+          h = mix(BED, h, Math.max(calm, smooth(half, half + 26, off)));
         }
         return h;
       },
@@ -120,21 +123,19 @@ const LAND = {
 
   /** Two to four rivers of lava side by side, parting round islands, and the crust between them broken into plates, heaped here and there into ridges. */
   rivers(r, n) {
-    const turn = r.range(0, TAU), count = r.int(2, 4), first = r.range(330, 470) * (r.next() < 0.5 ? 1 : -1), apart = r.range(620, 820);
-    const streams = Array.from({ length: count }, (_, i) => {
-      const nth = Math.ceil(i / 2) * (i % 2 ? -1 : 1) * Math.sign(first), off = i === 0 ? first : nth * Math.sign(first) < 0 ? -Math.sign(first) * (apart * Math.ceil(i / 2) - Math.abs(first) + 120) : first + Math.sign(first) * apart * (i / 2);
-      return streamOf(n, { turn, off, sway: i === 0 ? 70 : 130, half: r.range(44, 92), slot: i, parts: r.range(150, 330) });
-    });
-    const plate = r.range(130, 210), heaped = r.range(50, 95), cones = scatter(r, r.int(0, 3), [80, 160], 300).map(coneOf(r)), plain = plainOf(n, 0.5), put = createPlates(n, plate);
+    const turn = r.range(0, TAU), count = r.int(2, 4), first = r.range(400, 520) * (r.next() < 0.5 ? 1 : -1), apart = r.range(700, 860);
+    const ways = [first, first + Math.sign(first) * apart, -Math.sign(first) * apart, first + Math.sign(first) * 2 * apart]; // (the nearest keeps to one bed, off the start)
+    const streams = ways.slice(0, count).map((off, slot) => streamOf(n, { turn, off, sway: slot ? 130 : 70, half: r.range(44, 92), slot, parts: slot ? r.range(150, 330) : 0, roofed: r.range(520, 760) }));
+    const plate = r.range(130, 210), heaped = r.range(35, 65), cones = scatter(r, r.int(0, 3), [80, 160], 300).map(coneOf(r)), plain = plainOf(n, 0.5), put = createPlates(n, plate);
     return {
       cones,
       height(x, z, calm) {
         const { high, crack } = put(x, z), ridge = 1 - Math.abs(n(x, 23, z, 520, 2));
-        let h = plain(x, z, calm) + (high * 15 - crack * 9) * (1 - 0.6 * calm) + heaped * smooth(0.86, 0.99, ridge) * (1 - calm);
+        let h = plain(x, z, calm) + (high * 8 - crack * 5) * (1 - 0.6 * calm) + heaped * smooth(0.68, 1, ridge) * (1 - calm);
         h = withCones(cones, n, h, x, z);
         for (const stream of streams) {
-          const { off, half } = stream(x, z);
-          if (off < half + 70) h = mix(BED, h + 11 * smooth(half + 70, half + 26, off), smooth(half, half + 24, off)); // its banks are heaped with what it has thrown up
+          const { off, half, roof } = stream(x, z);
+          if (off < half + 70) h = mix(BED, h + 11 * smooth(half + 70, half + 26, off), Math.max(calm, 0.9 * roof, smooth(half, half + 24, off))); // its banks are heaped with what it has thrown up
         }
         return h;
       },
@@ -152,8 +153,8 @@ const LAND = {
         const u = x * c + z * s, at = Math.max(0, steps * ((u - mid) / long + 0.5) + rough * 1.5 * n(x, 17, z, 560, 2) + 0.1 * n(x, 19, z, 60, 1) * (1 - calm)), tread = Math.min(steps, Math.floor(at));
         const up = tread + (tread < steps ? smooth(0.91, 1, at - tread) : 0);
         let h = mix(plain(x, z, calm), 40 + 3 * n(x, 9, z, 130, 1), Math.min(1, up)) + rise * up;
-        const { off, half } = gorge(x, z);
-        if (off < half + 150) h = mix(BED, mix(Math.min(h, 30), h, smooth(half + 34, half + 34 + Math.min(110, 20 + h * 0.3), off)), smooth(half, half + 20, off));
+        const { off, half, roof } = gorge(x, z);
+        if (off < half + 150) h = mix(BED, mix(Math.min(h, 30), h, smooth(half + 34, half + 34 + Math.min(110, 20 + h * 0.3), off)), Math.max(calm, roof, smooth(half, half + 20, off)));
         return withStacks(stacks, n, withCones(cones, n, h, x, z), x, z);
       },
     };
@@ -173,7 +174,7 @@ const LAND = {
       cones,
       height(x, z, calm) {
         let h = plain(x, z, calm);
-        for (const crack of cracks) { const { off, half } = crack(x, z); if (off < 60) h = mix(BED, h + 9 * smooth(60, 30, off), Math.max(calm, smooth(half * 0.6, half + 14, off), smooth(0, 0.22, n(x, 27, z, 420, 1)))); }
+        for (const crack of cracks) { const { off, half, roof } = crack(x, z); if (off < 60) h = mix(BED, h + 9 * smooth(60, 30, off), Math.max(calm, roof, smooth(half * 0.6, half + 14, off), smooth(0, 0.22, n(x, 27, z, 420, 1)))); }
         return withCones(cones, n, h, x, z);
       },
     };
@@ -191,8 +192,8 @@ function createPlates(n, wide) {
       const s = at(p, q), d = Math.hypot(x - s[0], z - s[1]);
       if (d < near) { next = near; near = d; high = s[2]; } else if (d < next) next = d;
     }
-    out.high = high; out.crack = smooth(26, 6, next - near);
-    if (next - near < 26) out.high = high * smooth(0, 26, next - near); // (level where two meet, so neither's edge is a break)
+    out.high = high; out.crack = smooth(40, 8, next - near);
+    if (next - near < 40) out.high = high * smooth(0, 40, next - near); // (level where two meet, so neither's edge is a break)
     return out;
   };
 }
