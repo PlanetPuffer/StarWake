@@ -21,9 +21,10 @@ test('every shot of a battle has a row of its own, no two alike, and what goes a
 test('what is fired at you is a tracer, what goes along the ground never is', () => {
   const sim = warSim({ seed: 4 }), { armies: [, theirs], field: { at } } = sim.groundFight, kinds = new Set(), low = new Set();
   sim.invincible = true;
-  for (let i = 0; i < 40 / DT; i++) {
-    const x = at.x(1200 - theirs.fore, 0), z = at.z(1200 - theirs.fore, 0);
-    sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z) + 90, z);
+  for (let i = 0; i < 60 / DT; i++) {
+    // Low over their front line, then high out of reach: a light gun with you to shoot at leaves the ground alone, and here that can be all of them.
+    const x = at.x(1200 - theirs.fore, 0), z = at.z(1200 - theirs.fore, 0), over = i < 40 / DT ? 90 : 900;
+    sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z) + over, z);
     sim.player.flight.velocity.set(0, 0, 0);
     sim.step(DT, controls(sim));
     for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.arm) (ev.dir.y > 0.3 ? kinds : low).add(ev.arm);
