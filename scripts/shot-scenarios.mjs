@@ -5187,7 +5187,7 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice|belt|lava|city|bloomworld|twilight; the moon and the twilight strip are new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
+    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice|belt|lava|city|bloomworld|twilight|cloudsea; the moon and those after the Bloom are new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const place = process.env.PLACE ?? 'ring', space = { ring: 'ringed', belt: 'belt' }[place], only = (process.env.ONLY ?? 'today,first,near,third').split(',');
@@ -5195,6 +5195,7 @@ export const SCENARIOS = {
         ring: [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [330, 40, -560], [-420, -60, -600], 'From a third side']],
         canyon: [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [130, 190, 290], [-25, -10, -30], 'At the pumping town'], ['third', [-285, 42, -660], [-255, 86, -260], 'From a third side']],
         twilight: [['first', [-250, 232, 700], [60, 135, -150], 'As you arrive'], ['near', [-330, 150, 130], [40, 165, -330], 'At the city on rails, from its dark side'], ['third', [500, 190, -860], [-120, 160, -400], 'From the burning side']],
+        cloudsea: [['first', [-70, 520, 900], [40, 430, -420], 'As you arrive'], ['near', [-150, 545, -20], [90, 490, -330], 'At the monastery on the cliff'], ['third', [1010, 330, -470], [-300, 420, -590], 'Under the bridges, into the sun']],
         moon: [['first', [-130, 215, 760], [-345, 160, -300], 'As you arrive'], ['near', [222, 70, 232], [-60, 42, -95], 'At the moon base'], ['third', [10, 66, -545], [-395, 190, -1190], 'Up the launch rail']],
         ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
         belt: [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']],
@@ -5209,7 +5210,7 @@ export const SCENARIOS = {
         ...launchRun(side, 6), ...invincible, ...today, { settle: 5 },
         { call: `(() => { const sw = starwake, { sim } = sw; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden'; const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; for (const e of [...sim.enemies]) e.flight.position.set(0, -4000, 0);
           const at = f.position.clone(); ${space ? 'at.y += 12;' : 'at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;'} const to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
-        ...(only.includes('today') && !['moon', 'twilight'].includes(place) ? [{ shot: 'today', say: 'Today' }] : []),
+        ...(only.includes('today') && !['moon', 'twilight', 'cloudsea'].includes(place) ? [{ shot: 'today', say: 'Today' }] : []),
         { call: `(window.__draft = starwake.draft('${place}'), 'ok')` },
         ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name === 'first'}); console.log(said); return said; })()` }, { shot: name, say }]),
       ];
