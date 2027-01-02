@@ -16,7 +16,7 @@ void main() {
   vec3 pale = mix(vec3(0.27, 0.38, 0.47), vec3(0.34, 0.44, 0.38), uMood.y), deep = mix(vec3(0.05, 0.16, 0.27), vec3(0.07, 0.21, 0.25), uMood.y);
   vec3 c = mix(mix(deep, pale, by2), mix(vec3(0.035, 0.12, 0.2), vec3(0.2, 0.42, 0.46), by2), smoothstep(0.0, 0.2, up));
   float bars = many(vec3(d.x * 1.8, d.y * 21.0, d.z * 1.8) + uMood.w); c = mix(c, mix(vec3(0.1, 0.1, 0.15), vec3(0.75, 0.55, 0.42), by2), smoothstep(0.53, 0.68, bars) * smoothstep(0.015, 0.06, up) * 0.75);
-  float a = ash(d), e = 0.035, slope = (ash(normalize(d + vec3(0.0, e, 0.0))) - a) / e, edge = uMood.z + 0.07 * (many(vec3(d.xz * 2.1, 4.0 + uMood.w)) - 0.5) + 0.05 * (a - 0.5), roof = smoothstep(edge - 0.02, edge + 0.07, up + 0.1 * (a - 0.5));
+  float a = ash(d), e = 0.035, slope = (ash(normalize(d + vec3(0.0, e, 0.0))) - a) / e, edge = uMood.z + 0.045 * (many(vec3(d.xz * 2.1, 4.0 + uMood.w)) - 0.5) + 0.03 * (a - 0.5), roof = smoothstep(edge - 0.02, edge + 0.035, up + 0.06 * (a - 0.5));
   float fire = 0.25 + 0.75 * smoothstep(-0.4, 0.9, dot(way, uFire)), lit = smoothstep(0.44, 0.66, a + 0.05 * slope) * (0.3 + 0.7 * smoothstep(0.75, 0.16, up));
   vec3 under = mix(vec3(0.026, 0.022, 0.036), vec3(0.09, 0.075, 0.108), smoothstep(0.4, 0.66, a)) + vec3(0.14, 0.17, 0.19) * by2 * by * smoothstep(0.6, 0.2, up) * smoothstep(0.4, 0.7, a);
   vec3 red = mix(vec3(0.3, 0.07, 0.11), vec3(0.42, 0.08, 0.05), uMood.x), hot = mix(vec3(0.72, 0.22, 0.17), vec3(0.95, 0.34, 0.1), uMood.x);
@@ -48,7 +48,7 @@ uniform sampler2D uGlow, uPlates; uniform float uFine;
 float fireAt(vec2 p) { return texture2D(uGlow, p / ${span.toFixed(1)} + 0.5).r; }
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 w = at - cameraPosition; float l = length(w); w /= l;
-  vec3 air = textureLod(uSky, normalize(vec3(w.x, 0.05 + max(w.y, 0.0) * 0.5, w.z)), 5.0).rgb * 0.7 + vec3(0.02, 0.006, 0.004), c = mix(lit, air, (1.0 - exp(-max(l - 500.0, 0.0) / 6000.0)) * 0.9);
+  vec3 air = textureLod(uSky, normalize(vec3(w.x, 0.05 + max(w.y, 0.0) * 0.5, w.z)), 5.0).rgb * 0.7 + vec3(0.02, 0.006, 0.004), c = mix(lit, air, (1.0 - exp(-max(l - 500.0, 0.0) / 4300.0)) * 0.9);
   // the smoke that hangs over the fire, lit by it
   float far = min(l, 2400.0), sum = 0.0; for (int i = 0; i < 4; i++) { vec3 p = cameraPosition + w * far * (float(i) + 0.5) / 4.0; sum += fireAt(p.xz) * exp(-max(p.y, 0.0) / 105.0); }
   float dusk = sum * far / 4.0 / 1500.0; return c * (1.0 - 0.35 * min(dusk, 1.0)) + vec3(0.2, 0.05, 0.025) * min(dusk, 1.2);
@@ -64,22 +64,31 @@ vec3 heat(float t) { return mix(mix(vec3(0.0), vec3(0.42, 0.035, 0.008), smooths
 vec3 plates(vec2 p) { return texture2D(uPlates, p / 16.0).rgb; }
 `;
 
-/** The ground: old crust in plates with the fire's glow in its cracks, ash and cinders on what is high, and cliffs too far off for columns of their own. */
-export const LAND = (span) => /* glsl */ `${head(span)}
+/**
+ * The ground: old crust in plates with the fire's glow in its cracks, ash and cinders on what is high, flows of dark glass (`uGlass`: what of the
+ * noise is under them, none at 1, and where in it), and cliffs too far off for columns of their own. What is small goes out of it with the way off,
+ * before it is finer than a point of the screen. `vOn` is all 0 on the land; on what lies on it (lavaplain.js): loose cinders, how rusty, how hot.
+ */
+export const LAND = (span) => /* glsl */ `uniform vec3 uGlass;
+${head(span)}
 void main() {
-  vec2 p = vAt.xz; float l = distance(vAt, cameraPosition), mid = fbm(vAt * 0.018), broad = fbm(vec3(p * 0.0042, 3.0)), fine = fbm(vAt * 0.17), near = smoothstep(900.0, 200.0, l), g = fireAt(p);
-  vec3 plain = normalize(vFace), f = plain; float steep = smoothstep(0.84, 0.62, f.y + 0.16 * (mid - 0.5)), crusted = (1.0 - steep) * smoothstep(0.37, 0.45, broad + 0.1 * (mid - 0.5) + 0.35 * g);
-  vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine;
-  f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, fbm(vAt * 0.17 + 9.0)) - 0.48));
+  vec2 p = vAt.xz; float l = distance(vAt, cameraPosition), mid = fbm(vAt * 0.018), broad = fbm(vec3(p * 0.0042, 3.0)), near = smoothstep(900.0, 200.0, l), off = smoothstep(500.0, 2600.0, l), fine = mix(fbm(vAt * 0.17), 0.48, off), g = fireAt(p);
+  vec3 plain = normalize(vFace), f = plain; float steep = smoothstep(0.84, 0.62, f.y + 0.16 * (mid - 0.5)), crusted = (1.0 - steep) * (1.0 - vOn.x) * smoothstep(0.37, 0.45, broad + 0.1 * (mid - 0.5) + 0.35 * g), glass = 0.0;
+  if (uGlass.x < 1.0) glass = smoothstep(0.0, 0.012, fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.07 * (mid - 0.5) + 0.02 * (fine - 0.5) - uGlass.x) * (1.0 - steep) * (1.0 - vOn.x);
+  vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine; crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
+  f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)) - 0.48));
+  float rope = sin(dot(p, vec2(0.34, 0.21)) + 34.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.13 * near * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
-  vec3 c = mix(cinder, crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
+  vec3 c = mix(mix(cinder, vec3(0.15, 0.062, 0.042) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
   c = mix(c, mix(vec3(0.24, 0.15, 0.045), vec3(0.22, 0.2, 0.17), fine), 0.3 * smoothstep(0.64, 0.72, fbm(vec3(p * 0.021, 8.0)) + 0.1 * (fine - 0.5)) * (1.0 - steep)); // sulphur
+  c = mix(c, vec3(0.017, 0.018, 0.026) * (0.7 + 0.6 * fine), glass);
   float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + plain * 3.0);
   vec3 e = normalize(vAt - cameraPosition), back = reflect(e, f); back.y = abs(back.y); float rim = pow(1.0 - clamp(dot(f, -e), 0.0, 1.0), 4.0);
-  vec3 lit = lightOn(c, sun, f) + c * fireOn(vAt, f) * 2.4 + crusted * textureLod(uSky, back, 3.0).rgb * (0.05 + 0.35 * rim) * (0.3 + b.y);
+  vec3 lit = lightOn(c, sun, f) + c * fireOn(vAt, f) * 2.4 + crusted * textureLod(uSky, back, 3.0).rgb * (0.05 + 0.35 * rim) * (0.3 + b.y) * (1.0 - glass);
+  if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.16 + 0.8 * rim) + vec3(0.95, 1.0, 0.9) * 0.9 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));
   lit *= 1.0 - crusted * 0.62 * max(crack, small * 0.5);
   float warm = smoothstep(0.02, 0.32, g + 0.5 * (broad - 0.47) + 0.3 * (mid - 0.47)), bank = smoothstep(17.0, 11.0, vAt.y + 6.0 * (fine - 0.5));
-  vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8;
+  vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8 + heat(vOn.z * (0.55 + 0.9 * fine)) * vOn.z;
   gl_FragColor = vec4(held(hazed(lit, vAt)) + burn * exp(-l / 5200.0), 1.0); ${OUT}
 }`;
 
@@ -107,9 +116,9 @@ uniform vec4 uFeet[6]; uniform vec2 uDrift;
 void main() {
   vec2 p = vAt.xz, q = p - uDrift * uTime; float l = distance(vAt, cameraPosition), shore = texture2D(uGlow, p / ${span.toFixed(1)} + 0.5).g, feet = 0.0;
   for (int i = 0; i < 6; i++) feet = max(feet, uFeet[i].w * exp(-distance(p, uFeet[i].xy) / max(uFeet[i].z, 1.0)));
-  vec2 bend = vec2(fbm(vec3(q * 0.008, 1.0)), fbm(vec3(q * 0.008, 5.0))) - 0.5; float ripple = fbm(vec3(q * 0.09, 0.02 * uTime)), big = fbm(vec3(q * 0.0028, 9.0));
+  vec2 bend = vec2(fbm(vec3(q * 0.008, 1.0)), fbm(vec3(q * 0.008, 5.0))) - 0.5; float off = smoothstep(700.0, 3200.0, l), ripple = mix(fbm(vec3(q * 0.09, 0.02 * uTime)), 0.48, off), big = fbm(vec3(q * 0.0028, 9.0));
   float hot = clamp(0.02 + 1.7 * (big - 0.45) + 0.55 * shore + 1.3 * feet, 0.0, 1.0);
-  vec3 a = plates(q * 0.018 + 2.0 * bend), b = plates(q * 0.075 + 3.0 * bend + 3.0); float gap = mix(0.09, 0.52, hot), crust = smoothstep(gap, gap + 0.07, a.x + 0.16 * (ripple - 0.5)), crumbs = smoothstep(0.2 + 0.5 * hot, 0.3 + 0.5 * hot, b.x) * step(0.45, b.y) * (1.0 - feet), edge = exp(-max(a.x - gap, 0.0) * 9.0);
+  vec3 a = plates(q * 0.018 + 2.0 * bend), b = plates(q * 0.075 + 3.0 * bend + 3.0); float gap = mix(0.09, 0.52, hot), crust = smoothstep(gap - 0.3 * off, gap + 0.07 + 0.3 * off, a.x + 0.16 * (ripple - 0.5)), crumbs = smoothstep(0.2 + 0.5 * hot, 0.3 + 0.5 * hot, b.x) * step(0.45, b.y) * (1.0 - feet) * (1.0 - off), edge = exp(-max(a.x - gap, 0.0) * 9.0);
   crust = max(crust, crumbs) * smoothstep(0.85, 0.5, feet);
   vec3 f = normalize(vec3(0.5 * (ripple - 0.5) + 0.2 * (a.y - 0.5), 1.0, 0.5 * (fbm(vec3(q * 0.09, 7.0)) - 0.5) + 0.2 * (a.z - 0.5))), e = normalize(vAt - cameraPosition), back = reflect(e, f); back.y = abs(back.y);
   float sun = max(dot(f, uSunWay), 0.0); if (crust > 0.01) sun *= sunAt(vAt + vec3(0.0, 2.0, 0.0)); float rim = pow(1.0 - clamp(dot(f, -e), 0.0, 1.0), 4.0);
