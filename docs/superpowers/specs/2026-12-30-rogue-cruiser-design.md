@@ -392,7 +392,7 @@ It comes into a run as section 7 says, with the raid or asleep on the edge, and 
 
 ## Built: its parts and its hull harden
 
-A full ship broke it some 15 seconds after its first hit. Now its parts and its own hull harden under fire as a boss's hull does (`src/sim/staying.js`): the more goes into one at once, the less each shot takes, and it softens again when you let up.
+A full ship broke it some 15 seconds after its first hit. Now its parts and its own hull harden under the player's fire as a boss's hull does (`src/sim/staying.js`): the more goes into one at once, the less each shot takes, and it softens again when you let up.
 
 - **How hard, by size** (`src/sim/parthold.js`): guns and peaks are small, fins, points and engines big; a great walker's and the prison barge's parts go by the same table.
 - **By sector:** none of it up to sector 3, in full from sector 6, and between them the shots it takes rise by even steps.
@@ -412,7 +412,8 @@ A full ship broke it some 15 seconds after its first hit. Now its parts and its 
 
 The same hardening, on cruisers, capital ships, diving warships, sky fortresses and destroyers (a destroyer's whole hull too): four sizes of their own in `src/sim/parthold.js` (`light`, `fitting`, `section`, `heart`) and `ship`.
 
-- **Only the player's fire is held.** Wingmen, fleets and the base hit as they did.
+- **Only the player's fire is held,** on every part that hardens, the walkers', the barge's and the rogues' cruiser's too: his guns, missiles, blasts, drones and rams, each blow once. Wingmen, fleets and the base hit as they did and harden nothing; what burns by itself (a star) is nobody's fire, and an electric pulse takes no hull. `world.js` `hurt` has the rule, in one place; no role is an exception.
+- **An enemy satellite's small guns** are a cruiser's, so they harden; its dishes and its heart do not.
 - **Sizes are settled at sector 8.** A destroyer's hull has a free share of .12.
 - **A destroyer's wave against the wave without it** (`tests/destroyerborders.test.js`) keeps its limit of 1.1, now asked of the ratio of four blocks of seeds, not of one. Beside the Bloom the one block flown read 1.20, over the four 0.98 (0.92 with nothing held), and 1.15 for a destroyer of double harm.
 
@@ -431,7 +432,8 @@ A fully upgraded ship's rail gun, in shots to break a part (from the parts' own 
 | Fortress's gun | 1 | 3 | 4 | 5 | 5 | 5 | 1.6 / 1.7 / 1.9 |
 | Fortress's core | 8 | 13 | 17 | 21 | 22 | 22 | 8.2 / 8.3 / 15.4 |
 
-Whole fights before and now, the same seeds, an average hand (24 fights each, fleet battles 16; before is `--unheld`):
+Whole fights before and now, the same seeds, an average hand (24 fights each; fleet battles 16, 48 or 96; before is the same code with `--unheld`).
+**A half-upgraded ship in the Hegemony's fleet battles wins less often: 11 in 100 fewer** (95% range 1 to 22; 40 to 33 of the first 48, 36 to 32 of the next 48). Not retuned. The sky fortress's rows were flown while a wingman's hits on it were still held:
 
 | Fight | Sector | Ship | Won, before | Won, now | Length, before | Length, now |
 |---|---|---|---|---|---|---|
@@ -442,8 +444,8 @@ Whole fights before and now, the same seeds, an average hand (24 fights each, fl
 | Capital raid, Hive-ark | 8 | half | 24 of 24 | 24 of 24 | 83 s | 99 s |
 | Capital raid, Hive-ark | 8 | full | 24 of 24 | 24 of 24 | 53 s | 81 s |
 | Fleet battle, for the Compact | 8 | half | 9 of 16 | 9 of 16 | 423 s | 419 s |
-| Fleet battle, for the Compact | 8 | full | 13 of 16 | 11 of 16 | 415 s | 407 s |
-| Fleet battle, for the Hegemony | 8 | half | 13 of 16 | 10 of 16 | 445 s | 460 s |
+| Fleet battle, for the Compact | 8 | full | 36 of 48 | 37 of 48 | 427 s | 401 s |
+| Fleet battle, for the Hegemony | 8 | half | 76 of 96 | 65 of 96 | 433 s | 441 s |
 | Fleet battle, for the Hegemony | 8 | full | 16 of 16 | 16 of 16 | 383 s | 422 s |
 | Compact's cruiser | 6 | half | 75% | 75% | 146 s | 105 s |
 | Compact's cruiser | 6 | full | 100% | 96% | 38 s | 39 s |
