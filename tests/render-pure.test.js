@@ -404,7 +404,7 @@ async function biomeProps() {
   const THREE = await import('three');
   const { WILDS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { createProps, fieldChunks } = await import('../src/gen/props.js');
-  return WILDS.map((biome) => {
+  return WILDS.filter((biome) => !planSurface(7, biome).land).map((biome) => { // (nothing is strewn on a land planned by hand, lava's)
     const terrain = createTerrain(planSurface(7, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
     const props = createProps(terrain, 7, []);
     return { biome, colors: { low, high, steep, glow: new THREE.Color(0xff6a20) }, all: fieldChunks(2000).flatMap(([i, j]) => props.chunk(i, j)) };
