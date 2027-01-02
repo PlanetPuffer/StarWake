@@ -81,6 +81,7 @@ whole. Each tool's own header says more.
   `tests/aces.test.js` stays the authority.
 - `node tests/tools/rogueboss.mjs [<boss> ...] [--hands average,good] [--sectors 5,8] [--level 1] [--seeds 12] [--alone] [--wing] [--each] [--set '{"hull":2300}']`: the end of the
   rogues' space flown by scripted hands, the prison barge among the wrecks, beside the usual bosses of that sector number: fights won, how long, what they cost, how near she came to a wreck.
+- `npm run shot -- barge-scrap --gpu --sheet --seed 3` (`BARE=1`: without the HUD): the prison barge's scrap ports (`src/sim/bargeflak.js`, `src/render/bargescrap.js`) hot and throwing, from in her yard, from 300 off, over her roof, one from 40 off, and on Low. `npm run gpuframe -- --scenes bargeyardthrows,bargeyard`: the throw's frame, and the same moment without its scrap and the throats' light.
 - `node tests/tools/bargerun.mjs [--stage 2] [--sector 8] [--seconds 60] [--at x,y,z] [--wing 2]`: what the prison barge does second by second against one who
   circles her or stays at a place in her frame, how often each attack came, and what it did to you: for a place by her where nothing comes.
 - `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:

@@ -261,3 +261,9 @@ what a shot hits, which runs on over her engines' flames (now 887).
 - **How hard**, her hull as it was: `bossfights.mjs barge --sector 4,8 --waves --taken`, 12 seeds, the mean over the eleven full kits, before and after: 66 and 66 s at sector 4, 69 and 69 s at sector 8; harm taken a minute, over all twelve,
   350 and 374, 423 and 388. `rogueboss.mjs`, fights won at both sectors by both hands: 32 and 23 of 160 (seeds 1 to 40), 67 and 64 of 400 (41 to 140), a lost one lasting 82 and 84 s. All of it within chance. She passes the wrecks by 106 at the least, where it was 21.
 
+**Branch `barge-close`**: her blind place is closed. Whoever stays in her yard, close over or under her, or hard by her side is thrown at with scrap out of the ports nearest
+them (`src/sim/bargeflak.js`, `PORTS` in `bargelayout.js`, drawn by `src/render/bargescrap.js`). The ports glow for 1.5 s first, and who leaves then is not hit.
+
+- **How hard**, fights won at sector 8, of 24, before and after. One who sits close above her: full ship 23 and 17, half 20 and 11. The average hand as before; the good hand as before with a full ship, 15 and 12 with a half one.
+- **The chutes** stay rusted steel when hot: the fire is at the bottom of the throat, its light on the throat's walls and the lip's inner edge, with a little in the air before the mouth. Each throat is as deep as her plate behind it allows (`deep`).
+- **The frame**, in her yard as they throw, with the scrap and the throats' light and without (`gpuframe`, best of 9): High 6.6 and 6.6 ms, Low 3.0 and 3.0; four draw calls more.

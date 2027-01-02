@@ -74,13 +74,13 @@ function hotChute(half) {
 }
 /** The light of a hot chute, by where on it a point is (`vAt`, in the units she is drawn in): a grate of dark bars over a fire, its walls redder and darker toward the mouth and ribbed, a lip whose inner edge catches it. */
 const HOT = `
-  float heat = vHot.x, face = vHot.y, in01 = clamp(-vAt.z, 0.0, 1.0), out1 = max(abs(vAt.x), abs(vAt.y));
+  float heat = vHot.x, face = vHot.y, in01 = -vAt.z, out1 = max(abs(vAt.x), abs(vAt.y));
   vec3 lit;
   if (face < 0.5) {
     float bars = smoothstep(0.1, 0.2, abs(fract(vAt.x * 1.7 + 0.5) - 0.5)) * smoothstep(0.05, 0.12, abs(vAt.y));
     lit = mix(vec3(0.5, 0.03, 0.005), vec3(2.5, 0.62, 0.07), heat) * heat * (0.18 + 0.82 * bars) * (1.0 - 0.45 * out1);
   } else if (face < 1.5) {
-    float burns = heat * (0.1 + 0.9 * pow(in01, 1.2)), rib = smoothstep(0.03, 0.09, abs(fract(in01 * 4.0) - 0.5));
+    float burns = heat * (0.1 + 0.9 * pow(clamp(in01, 0.0, 1.0), 1.2)), rib = smoothstep(0.03, 0.09, abs(fract(in01 * 4.0) - 0.5));
     lit = mix(vec3(0.5, 0.035, 0.006), vec3(2.5, 0.68, 0.08), burns) * burns * (0.35 + 0.65 * rib);
   } else if (face < 2.5) lit = vec3(1.5, 0.34, 0.05) * heat * exp(-9.0 * (out1 - ${(PORTS[0].wide).toFixed(2)}));
   else if (face < 3.5) lit = vec3(0.09, 0.02, 0.005) * heat * clamp(1.0 + vAt.z / ${WARM.toFixed(2)}, 0.0, 1.0);

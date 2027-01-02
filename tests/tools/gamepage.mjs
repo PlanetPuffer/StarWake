@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { holdHour, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { CALM, FIGHTS } from '../../src/audio/turns.js';
+import { UNIT as BARGE_UNIT } from '../../src/gen/warships/bargelayout.js';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -69,6 +70,18 @@ const ROGUEBARGE = (x, y, z) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invi
     const out = () => s.enemies.filter((e) => e.alive && e.carrier === b.id && !e.mount).length;
     for (let i = 0; i < 1800; i++) { b.dmg.hull = 0.2 * b.dmg.hullMax; b.phase = 4; stand(); sw.advance(0.05); if (b.ai.storm.mode === 'turns' && out() >= 2 && b.ai.rockets.out?.length !== 0) break; }
     if (b.ai.storm.mode !== 'turns' || out() < 2) throw new Error('no fight: ' + b.ai.storm.mode + ', ' + out() + ' of hers');
+  }`;
+/** Page code: in the prison barge's yard 0.3 s after her scrap ports throw (sim/bargeflak.js), their plates and hot throats (render/bargescrap.js) drawn if `seen`. */
+const BARGEYARD = (seen) => `sw.rogueSpace(3, { leg: 'orbit' }); sw.sim.invincible = true; {
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    for (let i = 0; i < 300 && !(s.boss && s.time > 8); i++) sw.advance(0.05);
+    const b = s.boss, { flak } = b.ai, there = () => flak.blasts.at(-1)?.t >= 0.3;
+    const stand = () => { f.position.set(0, ${5 * BARGE_UNIT}, ${34 * BARGE_UNIT}).applyQuaternion(b.flight.quaternion).add(b.flight.position); f.velocity.copy(b.flight.velocity); f.quaternion.copy(b.flight.quaternion); sw.aim.reset(f.quaternion); };
+    for (let i = 0; i < 2400 && !there(); i++) { b.dmg.hull = b.dmg.hullMax; stand(); sw.advance(1 / 60); }
+    if (!there()) throw new Error('her ports: ' + flak.mode + ', ' + flak.t);
+    let drawn = 0;
+    sw.gfx.scene.traverse((o) => { if (/^barge (scrap|ports)/.test(o.name)) { drawn++; o.material.visible = ${seen}; } });
+    if (!drawn) throw new Error('no scrap to draw');
   }`;
 /** Page code: the Breaking Shore (gen/shore.js) from `eye` to `to` (code; `on(x, z, y)`: off its open hull, x out to the sea, z along it in its lengths), a full wave, your squadron and their shots about you. */
 const SHORE = (eye, to) => `sw.rogueSpace(3, { leg: 'surface', territory: { kind: 'yours', sides: ['compact'] } }); sw.sim.invincible = true; sw.advance(1); {
@@ -726,6 +739,8 @@ export const SCENES = {
   shorelow: SHORE('on(320, 0.7, 60)', 'on(60, -1.2, 60)'),
   shorehull: SHORE('on(0, 0.42, 92)', 'on(0, -0.5, 92)'),
   roguebarge: ROGUEBARGE(520, 240, -420), // the prison barge there, all of her fight on
+  bargeyardthrows: BARGEYARD(true), // …from inside her yard as her ports throw: all their scrap in the air, the throats still hot
+  bargeyard: BARGEYARD(false), // …the same moment without that scrap and the throats' light: what the two differ by is their cost
   rogueafar: ROGUES('new V(760, 430, 1050)', 'new V(0, -40, -560)'),
   hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
   hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view

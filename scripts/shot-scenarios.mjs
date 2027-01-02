@@ -5288,7 +5288,7 @@ export const SCENARIOS = {
     },
   },
   'barge-scrap': {
-    describe: "the prison barge against who sits in her yard (`src/sim/bargeflak.js`): her port chutes glowing and the scrap as it leaves them, from a ship inside the yard, from 300 off outside it, from over her roof, and on Low; `BARE=1`: without the HUD",
+    describe: "the prison barge against who sits in her yard (`src/sim/bargeflak.js`): her port chutes glowing and the scrap as it leaves them, from a ship inside the yard, from 300 off outside it, from over her roof, one chute from 40 off, and on Low; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
       // You sit at `sits` (in the units she is drawn in) till her ports glow, then you are at `from`, looking at `to`; `after`: seconds past the throw, or, under 0, the glow's own clock.
       const look = (sits, from, to, after) => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, b = sim.boss, { flak } = b.ai, unit = ${UNIT}, tilt = new Q(), dir = new V();
