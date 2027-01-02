@@ -5186,6 +5186,28 @@ export const SCENARIOS = {
       ];
     },
   },
+  richer: {
+    describe: 'rough pictures of two richer places beside today (--gpu --sheet; PLACE=ring|canyon): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
+    sheet: { columns: 2, kb: 900 },
+    steps({ side, seed }) {
+      const ring = (process.env.PLACE ?? 'ring') === 'ring', only = (process.env.ONLY ?? 'today,first,near,third').split(',');
+      const views = ring
+        ? [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [470, 95, -640], [-420, -70, -560], 'From a third side']]
+        : [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [170, 95, 250], [-60, 20, -60], 'At the pumping town'], ['third', [-620, 120, -420], [60, 50, 60], 'From a third side']];
+      const today = ring
+        ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('ringed', seed ?? 5) }), "starwake.sim.plan.environment === 'ringed'") }]
+        : [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, 'desert') ? 'ok' : 'FAIL'; })()` }];
+      const face = ring ? 'new V(...sim.plan.planets[0].pos)' : 'at.clone().add(new V(-60, -80, -1100))';
+      return [
+        ...launchRun(side, 6), ...invincible, ...today, { settle: 5 },
+        { call: `(() => { const sw = starwake, { sim } = sw; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden'; const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; for (const e of [...sim.enemies]) e.flight.position.set(0, -4000, 0);
+          const at = f.position.clone(); ${ring ? 'at.y += 12;' : 'at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;'} const to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
+        ...(only.includes('today') ? [{ shot: 'today', say: 'Today' }] : []),
+        { call: `(window.__draft = starwake.draft('${ring ? 'ring' : 'canyon'}'), 'ok')` },
+        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name === 'first'}); console.log(said); return said; })()` }, { shot: name, say }]),
+      ];
+    },
+  },
   'rogue-boss': {
     describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat and turned to her; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
