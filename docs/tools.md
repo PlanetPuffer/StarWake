@@ -101,7 +101,8 @@ whole. Each tool's own header says more.
   to its hull, its rests, its attacks, their choice or what it comes back with. Many seeds: `npm run remote -- roguecruiserfight`.
   Both it and `rogueboss.mjs` take `--gear half|full`, a whole outfit of `tests/gearkit.js` (`full`: a fully upgraded gunship with a rail driver,
   three missiles, a nova shield, flares and a drone, all of it used); `rogueboss.mjs` also hands that hang at one place by the boss and
-  shoot, dodging nothing (`--hands above,under,abeam,behind,ahead`), and `--by`: what hurt you, by attack.
+  shoot, dodging nothing (`--hands above,under,abeam,behind,ahead`), and `--by`: what hurt you, by attack. `--holds '{}'` (both) tries parts that harden
+  as a boss's hull does, before the game has the rule (`tryHolds`, by size of part: `{"small":[knee,free],...}`, `hull` a rogues' cruiser's).
 - `node tests/tools/cruiserruns.mjs [--runs 500] [--sectors 12] [--sides compact,hegemony,bloom,none]`: how many runs in a hundred have met
   the rogues' cruiser by that sector, by who flies, where first, and how it came. 1,200 runs take about a minute. For a change to `SHEATH_*`,
   the raids' odds or what makes a sector an ordinary one.

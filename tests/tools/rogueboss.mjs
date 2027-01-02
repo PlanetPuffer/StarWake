@@ -8,7 +8,7 @@
 // shore under it. `--wing`: a beacon's wing called as she comes. `--set`: her numbers (boss.js BOSS_FORMS) before the source is changed. Many seeds: `npm run remote -- rogueboss`.
 // `--gear`: a whole outfit of tests/gearkit.js instead of `--level`, all of it used (`full`: a fully upgraded gunship with a rail driver), and `--gun` another gun in it. With it `--hands` may
 // also be a place by the boss to hang at and shoot from, dodging nothing: above, under, abeam, behind, ahead (its share of the time there is told). `--by`: what hurt you, by attack, the boss's or its helpers'.
-import { GEARS, PLACES, boltOf, geared, hangs, harmBy, usesAll } from '../gearkit.js';
+import { GEARS, PLACES, boltOf, geared, hangs, harmBy, tryHolds, usesAll } from '../gearkit.js';
 import { HANDS, amongPieces, shooter } from '../handskit.js';
 import { armedAs, clearOfWrecks, rogueEnd } from '../roguebosskit.js';
 import { DT } from '../simkit.js';
@@ -35,7 +35,9 @@ function fight(boss, hands, sector, seed) {
   const bolt = opts.gear && boltOf(opts.gear, opts.gun), hang = PLACES[hands] && hangs(hands, seed, { bolt }), by = opts.by ? harmBy(sim) : {}, hand = hang || shooter(HANDS[hands], seed, { hunts: true, tires: true, ...(bolt && { bolt }) });
   const shoot = opts.gear ? usesAll(hand) : hand, fly = sim.greatPieces.length ? amongPieces(shoot) : shoot, did = {}, { dmg } = sim.player;
   let came = null, lost = 0, was = dmg.hull + dmg.shield, gap = Infinity, n = 0, there = 0;
+  const holds = opts.holds ? tryHolds(sim, JSON.parse(opts.holds)) : () => {};
   while (dmg.hull > 0 && (came === null || sim.time < came + Number(opts.limit))) {
+    holds();
     sim.step(DT, fly(sim));
     for (const e of sim.drainEvents()) if (e.type === 'barge') did[e.what] = (did[e.what] ?? 0) + 1;
     lost += Math.max(0, was - dmg.hull - dmg.shield);
