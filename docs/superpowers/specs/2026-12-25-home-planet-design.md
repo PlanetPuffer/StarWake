@@ -307,7 +307,8 @@ room waits.
 
 *(Built, 2 January 2027, for the three vehicles and the 12 above and the hulls and weapons below:)* vehicles are drawn and solid at
 0.6 of this size, and a dropship sets down **seven** (five when one carries a shield, two stalkers for one), together as strong as the
-three were: `smallforce.js` shares out their hull and harm. At most 28 drive at once, four landings as before. An attack saved with the
+three were: `smallforce.js` shares out their hull and harm, and takes a quarter off the hull (`THINNER`, 0.75; not a shield vehicle's),
+as a smaller mark is missed the more and a siege ran past its length. Your Garage's keep all of theirs. At most 28 drive at once, four landings as before. An attack saved with the
 old squads goes on as the landings they stand for.
 
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
