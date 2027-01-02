@@ -1,17 +1,17 @@
 // What the game's sound costs as it is played, in real time and not aloud: the unpacked sounds in memory through a run of three sectors, and the audio thread's milliseconds a second in a hot fight.
 //
 //   node tests/tools/soundlive.mjs memory [--html build.html] [--each 0.4]      one a while: what is held, piece by piece, at the most of each stage
-//   node tests/tools/soundlive.mjs thread [--html build.html] [--seconds 20] [--parts yes]    the same fight for any build, main's too: run both one after the other, on a quiet machine
+//   node tests/tools/soundlive.mjs thread [--html build.html] [--seconds 20] [--parts yes] [--fight synth-fight]    the same fight for any build, main's too: run both one after the other, on a quiet machine
 //
-// memory: each sector is 6 s of calm flight, a real wave whose music is taken up through its levels, you badly hurt at 3 and at 4, and 16 s of calm again. What no one holds any more is
+// memory: each sector has a seed of its own (so its own calm piece, and its fight a style), and is 6 s of calm flight, a real wave whose music is taken up through its levels, you badly hurt at 3 and at 4, and 16 s of calm again. What no one holds any more is
 // collected before each count, so this is what the game itself keeps: `music`, what was unpacked from a pack; `others`, every other buffer made. thread: the seven ships of a wave about
-// you, which you cannot be shot down by nor shoot, the music of a build that has it recorded held at its top level; the time is the audio thread's own, by Chrome's trace.
+// you, which you cannot be shot down by nor shoot, the music of a build that has it recorded held at its top level; the time is the audio thread's own, by Chrome's trace. --fight: this style in every fight.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { readPack } from '../../src/audio/pack.js';
-import { builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
+import { builtPage, launch, onlyPiece, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 const [what, ...args] = process.argv.slice(2), opt = { each: 0.4, seconds: 20 };
 for (let i = 0; i < args.length; i += 2) opt[args[i].slice(2)] = args[i + 1];
@@ -25,7 +25,7 @@ const COUNTED = `{
   BaseAudioContext.prototype.createBuffer = function (...a) { return know(createBuffer.apply(this, a), 0); };
   globalThis.heldNow = () => made.filter(({ ref }) => ref.deref()).map(({ from, size }) => [from, size]);
 }`;
-const SECTOR = (n) => `if (!sw.jumpToSector(${n}, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;
+const SECTOR = (n) => `if (!sw.jumpToSector(${n}, { sectorSeed: ${n}, boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 } })) throw new Error('no sector'); sw.sim.invincible = true;
   sw.sim.phaseTimer = 1e3;`;
 const WAVE = "sw.sim.phase = 'breather'; sw.sim.waveIndex = sw.sim.waveTotal - 2; sw.sim.phaseTimer = 0;";
 /** Page code: the music's heat and your wounds are the tool's to say. */
@@ -35,7 +35,7 @@ const STAGES = [['calm', 6, 'sw.say?.(0, false);'], ['level 1', 10, `sw.say?.(1,
 
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
 try {
-  const tab = await openPage(browser, opt.html ?? builtPage(), { size: [960, 600], ratio: 1, scripts: [COUNTED] });
+  const tab = await openPage(browser, opt.html ?? builtPage(), { size: [960, 600], ratio: 1, scripts: [COUNTED, ...(opt.fight ? [onlyPiece(opt.fight)] : [])] });
   const cdp = await tab.context().newCDPSession(tab), wait = (s) => tab.waitForTimeout(1000 * s);
   const scene = async (code) => { await setScene(tab, code); await tab.evaluate(() => starwake.loop.setPaused(false)); };
   await toDock(tab);
