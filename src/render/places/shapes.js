@@ -1,4 +1,4 @@
-// the shaping of ground that the rough places share.
+// The shaping of ground that the rough places share.
 import * as THREE from 'three';
 
 export const V = (...a) => new THREE.Vector3(...a);

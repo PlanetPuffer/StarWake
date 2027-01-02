@@ -6,7 +6,7 @@ const NEAR = 2240, STEP = 10;         // the ground a ship can come near, and it
 export const SPAN = 8320;             // how far across the picture of the fire lies: as far as the sheet is kept
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
-const CLIFF = [22, 34];               // ground that falls this far within two of its points stands in columns: a little, all of it
+const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
 const SQUARE = 640;                   // columns and scree are kept by squares of this side, so those behind you are not drawn
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -97,7 +97,7 @@ export function* buildColumns(heightAt, drawnAt, r, material) {
   for (let j = 0, z = 30 - NEAR; z < NEAR - 30; z += ROW, j++) {
     for (let x = 30 - NEAR + (j % 2) * PITCH / 2; x < NEAR - 30; x += PITCH) {
       const h = heightAt(x, z), up = h - drawnAt(x, z);
-      if (up < 2.5) continue;
+      if (up < 5) continue;
       const top = h + (r.next() - 0.5) * Math.min(13, up * 0.4);
       list.push([x, z, new THREE.Matrix4().makeScale(radius, top - h + up + 30, radius).setPosition(x, top, z)]);
     }

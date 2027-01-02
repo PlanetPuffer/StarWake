@@ -1,4 +1,4 @@
-// what the rough places share. A sun's depth picture drawn once, a builder that merges boxes
+// What the rough places share. A sun's depth picture drawn once, a builder that merges boxes
 // and tubes into one painted mesh, and the one paint for what is built.
 import * as THREE from 'three';
 import { SLOTS } from '../../gen/shipkit/kit.js';

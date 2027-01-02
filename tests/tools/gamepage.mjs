@@ -177,6 +177,11 @@ const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
 const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
+/** Page code: on the lava planet's land by seed (`starwake.country`), your ship held over its great place `off` away and `up` over the ground there, looking at it. */
+const COUNTRY = (seed, off, up) => `${DOWN('lava', seedFor('belt', 4242))} sw.country(${seed}); sw.advance(2); sw.sim.invincible = true; {
+  const land = sw.sim.terrain, to = land.plan.country.views[0], g = land.surfaceAt(to.x, to.z), near = Math.hypot(to.x, to.z) || 1, x = to.x - to.x / near * ${off}, z = to.z - to.z / near * ${off}, y = Math.max(g, land.surfaceAt(x, z)) + ${up};
+  ${FACE('{ x, y, z }', '{ x: to.x, y: g + 20, z: to.z }')}
+}`;
 /** Page code: by a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings */
 const AT_SITE = `{
   const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
@@ -1055,6 +1060,9 @@ export const SCENES = {
   stormwall: STORM('storms', '{ x: s.x + c * out, y: mean + 90, z: s.z + n * out }', '{ x: s.x, y: mean + 100, z: s.z }'), // it filling the view
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
+  // the lava planet's land by seed: a caldera with its falls, and the stairs of basalt with the most columns
+  lavacaldera: COUNTRY(1, 900, 200),
+  lavabasalt: COUNTRY(2, 800, 120),
   ocean: SURFACE('ocean', 60),
   gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
   gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…

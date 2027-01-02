@@ -27,7 +27,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const toFire = region.great ? [country.great.lake.x, country.great.lake.z] : [Math.sin(region.toward), -Math.cos(region.toward)], fire = new THREE.Vector2(...toFire).normalize();
   const sky = keep(paintedSky(SKY, {
     uSunWay: { value: sunWay }, uFire: { value: fire }, uPeak: { value: new THREE.Vector4(fire.x, fire.y, region.great ? 0 : 1150 / region.away, region.great ? 0 : 1) },
-    uMood: { value: new THREE.Vector4(r.next(), r.next(), r.range(0.03, 0.08), r.range(0, 40)) },
+    uMood: { value: new THREE.Vector4(r.next(), r.next(), r.range(0.0, 0.035), r.range(0, 40)) },
   }));
   forget.push(gfx.bake(sky.bake));
   root.add(sky.mesh);

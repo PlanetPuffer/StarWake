@@ -5296,7 +5296,7 @@ export const SCENARIOS = {
     },
   },
   'lava-country': {
-    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, drawn by the lava ground of today (--gpu; SEEDS=1,2,3): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
     sheet: { columns: 2, kb: 900 },
     steps({ side }) {
       const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);

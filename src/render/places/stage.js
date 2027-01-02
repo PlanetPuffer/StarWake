@@ -1,4 +1,4 @@
-// what a place under one painted sky is set up with. The sky baked once, two sun pictures, and
+// What a place under one painted sky is set up with. The sky baked once, two sun pictures, and
 // makers of painted ground, repeated things and soft sheets that all share them.
 import * as THREE from 'three';
 import { uNoise } from '../roguenoise.js';
@@ -27,8 +27,8 @@ export function stage({ sky: painted, sun, near: [nearAt, nearHalf], wide: [wide
       const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, vertexShader: PUFF, fragmentShader: `varying vec2 vOn; varying vec3 vAt; varying float vSeed, vNear;\n${PARS}\n${air}\nvoid main() { float d = length(vOn), n = fbm(vec3(vOn * 1.1 + vSeed * 9.0, uTime * 0.04 + vSeed * 7.0)) * 0.65 + 0.35 * fbm(vec3(vOn * 3.6 + 3.0, vSeed * 7.0 - uTime * 0.07)), a = smoothstep(1.0, 0.2, d + 1.3 * (0.5 - n)) * smoothstep(1.0, 0.8, d); vec3 c; ${color} gl_FragColor = vec4(held(c), clamp(a, 0.0, 1.0) * vNear); ${OUT} }` }), list.length);
       list.forEach(([x, y, z, w, h], i) => m.setMatrixAt(i, new THREE.Matrix4().makeScale(w, h, 1).setPosition(x, y, z))); m.renderOrder = 120; return m;
     },
-    /** What index.js asks of a place: `object`, `sun`, `bake`, `update`. */
-    place(object, casts, far) { object.add(dome); object.traverse((o) => { o.frustumCulled = false; }); return { object, sun, bake(renderer) { sky.bake(renderer); near.draw(renderer, casts); wide.draw(renderer, far); }, update(time) { uTime.value = time; } }; },
+    /** What index.js asks of a place: `object`, `sun`, `bake`, `update`, and `dispose` for the sky and the sun's pictures (the meshes are the place's own). */
+    place(object, casts, far) { object.add(dome); object.traverse((o) => { o.frustumCulled = false; }); return { object, sun, dispose() { sky.dispose(); near.dispose(); wide.dispose(); }, bake(renderer) { sky.bake(renderer); near.draw(renderer, casts); wide.draw(renderer, far); }, update(time) { uTime.value = time; } }; },
   };
 }
 /** Shapes merged with `aPart` each its own number, flat faces. */
