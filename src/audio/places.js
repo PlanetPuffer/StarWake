@@ -3,7 +3,7 @@
 import { unpackSound } from './pack.js';
 import { SEAM, createRecorded } from './recorded.js';
 
-const NOTICE = 0.14;  // s from now to the earliest bar: a lead draws breath 0.1 before its own
+const NOTICE = 0.25;  // s from now to the earliest bar: a lead draws breath 0.1 before its own, and is unpacked before that
 const STRUCK = 0.035; // s the D comes in over at the blow,
 const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow

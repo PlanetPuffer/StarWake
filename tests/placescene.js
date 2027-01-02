@@ -46,9 +46,10 @@ function contextOf(rate) {
 /**
  * Plays `seconds` of the game: `script`, what happens, `[t, (audio) => …]` by time. `packs`, by the names of turns.js; one that is not there never comes, and `late`, by name, is when one does.
  * `wait`: the seconds a sound takes to unpack. `each(t, { ctx, audio })` is asked at every step of `step` s.
+ * Nothing is put in the ears till `deaf` s, which is the quicker; all else goes its way.
  * Gives both ears, and `said`: `[t, what is heard]` whenever that changes.
  */
-export async function playGame({ packs, late = {}, sounds, rate, seconds, script, step = 0.025, wait = 0.05, each = null, seed = 1 }) {
+export async function playGame({ packs, late = {}, sounds, rate, seconds, script, step = 0.025, wait = 0.05, each = null, seed = 1, deaf = 0 }) {
   const ctx = contextOf(rate), ticks = new Set(), due = [], waiting = [], broken = new Set();
   const every = (fn) => { ticks.add(fn); return () => ticks.delete(fn); };
   const later = (fn, ms) => { const one = { at: ctx.currentTime + ms / 1000, fn }; due.push(one); return () => { const i = due.indexOf(one); if (i >= 0) due.splice(i, 1); }; };
@@ -56,6 +57,7 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   const names = new Map([...CALM, ...FIGHTS, ...Object.entries(PLACES).map(([name, { file }]) => ({ name: name === 'map' ? 'jump' : name, file }))].map(({ name, file }) => [file, name]));
   const here = ({ file }) => { const name = names.get(file); return !broken.has(file) && ctx.currentTime >= (late[name] ?? 0) ? packs[name] ?? null : null; };
   const shelf = { of: () => null, want() {}, get: () => null };
+  ctx.deaf = deaf;
   const audio = createAudio(function Ctx() { return ctx; }, {
     volume: mergeVolume({ music: 1, effects: 0, off: false }), every, later, shelf, unpack,
     packs: { fetch() {}, turn() {}, fights() {}, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
@@ -84,26 +86,41 @@ const jump = (t, long, scene, seed = 2) => [[t, (audio) => { audio.setPlace('jum
 const fall = (t) => [t, (audio) => { audio.setScene(null); audio.setPlace('over'); }];
 const summary = (t) => [t, (audio) => audio.finish()], dock = (t) => [t, (audio) => audio.setPlace(null)];
 
+const CALMLY = /^[\w-]+-calm$/, MAP = /^map, [\w-]+-calm$/;
+/** What was fought is won at `t`, the gate open; and a new run begins at `t`. */
+const won = (t) => [[t, (audio) => audio.setScene({ scene: 'sector', stage: SECTOR.gate })]];
+const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.resume(); }]];
+
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {
-  'calm flight by itself': { at: 30, seconds: 14, script: () => [fly()] },
-  'calm to map': { at: 30, seconds: 14, script: (t) => [fly(), place(t, 'map')] },
-  'map to calm': { at: 30, seconds: 14, script: (t) => [fly(), place(t - 8, 'map'), place(t, null)] },
-  'map to jump': { at: 30, seconds: 9, script: (t) => [fly(), place(t - 8, 'map'), place(t, 'jump')] },
-  'calm to jump': { at: 30, seconds: 9, script: (t) => [fly(), place(t, 'jump')] },
-  'a fight to jump': { at: 30, seconds: 9, script: (t) => [fly(wave), place(t, 'jump')] },
-  'a fight to map': { at: 30, seconds: 14, script: (t) => [fly(wave), place(t, 'map')] },
-  'jump to calm': { at: 30, seconds: 16, script: (t) => [fly(), ...jump(t - 9, 9, quiet)] },
-  'jump to calm, boosted': { at: 30, seconds: 16, script: (t) => [fly(), place(t - 8, 'map'), ...jump(t, 0.8, quiet)] },
-  'jump to calm, of two seconds': { at: 30, seconds: 16, script: (t) => [fly(), ...jump(t, 2, quiet)] },
-  'jump to a fight': { at: 30, seconds: 14, script: (t) => [fly(), ...jump(t - 9, 9, wave)] },
-  'jump to a fight, boosted': { at: 30, seconds: 14, script: (t) => [fly(), ...jump(t, 0.8, wave)] },
-  'jump to a boss': { at: 30, seconds: 2.5, script: (t) => [fly(), ...jump(t - 9, 9, boss)] },
-  'calm to run over': { at: 30, seconds: 20, script: (t) => [fly(), fall(t), summary(t + 2.5)], fall: 12 },
-  'a fight to run over': { at: 30, seconds: 20, script: (t) => [fly(wave), fall(t), summary(t + 2.5)], fall: 20 },
-  'map to run over': { at: 30, seconds: 20, script: (t) => [fly(), place(t - 8, 'map'), fall(t), summary(t)], fall: 12 },
-  'jump to run over': { at: 30, seconds: 20, script: (t) => [fly(), place(t - 6, 'jump'), fall(t), summary(t)], fall: 20 },
-  'run over to the dock': { at: 40, seconds: 5, script: (t) => [fly(), fall(t - 16), summary(t - 13.5), dock(t)], fall: 99 },
-  'calm to run won': { at: 30, seconds: 32, script: (t) => [fly(), place(t, 'won')] },
-  'run won to map, its page shut': { at: 30, seconds: 14, script: (t) => [fly(), place(t - 12, 'won'), place(t, 'map')] },
+  'calm flight by itself': { ends: CALMLY, at: 30, seconds: 14, script: () => [fly()] },
+  'calm to map': { ends: MAP, at: 30, seconds: 14, script: (t) => [fly(), place(t, 'map')] },
+  'map to calm': { ends: CALMLY, at: 30, seconds: 14, script: (t) => [fly(), place(t - 8, 'map'), place(t, null)] },
+  'map to jump': { ends: /^jump$/, at: 30, seconds: 9, script: (t) => [fly(), place(t - 8, 'map'), place(t, 'jump')] },
+  'calm to jump': { ends: /^jump$/, at: 30, seconds: 9, script: (t) => [fly(), place(t, 'jump')] },
+  'a fight to jump': { ends: /^jump$/, at: 30, seconds: 9, script: (t) => [fly(wave), place(t, 'jump')] },
+  'a fight to map': { ends: /^map, chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(wave), place(t, 'map')] },
+  'jump to calm': { ends: CALMLY, at: 30, seconds: 16, script: (t) => [fly(), ...jump(t - 9, 9, quiet)] },
+  'jump to calm, boosted': { ends: CALMLY, at: 30, seconds: 16, script: (t) => [fly(), place(t - 8, 'map'), ...jump(t, 0.8, quiet)] },
+  'jump to calm, of two seconds': { ends: CALMLY, at: 30, seconds: 16, script: (t) => [fly(), ...jump(t, 2, quiet)] },
+  'jump to a fight': { ends: /^chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(), ...jump(t - 9, 9, wave)] },
+  'jump to a fight, boosted': { ends: /^chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(), ...jump(t, 0.8, wave)] },
+  'jump to a boss': { ends: /^band$/, at: 30, seconds: 2.5, script: (t) => [fly(), ...jump(t - 9, 9, boss)] },
+  'calm to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), fall(t), summary(t + 2.5)], fall: 12 },
+  'a fight to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(wave), fall(t), summary(t + 2.5)], fall: 20 },
+  'map to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 8, 'map'), fall(t), summary(t)], fall: 12 },
+  'jump to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 6, 'jump'), fall(t), summary(t)], fall: 20 },
+  'run over to the dock': { ends: /^$/, at: 40, seconds: 5, script: (t) => [fly(), fall(t - 16), summary(t - 13.5), dock(t)], fall: 99 },
+  'calm to run won': { ends: MAP, at: 30, seconds: 32, script: (t) => [fly(), place(t, 'won')] },
+  'run won to map, its page shut': { ends: MAP, at: 30, seconds: 14, script: (t) => [fly(), place(t - 12, 'won'), place(t, 'map')] },
+  'a boss to map': { ends: /^map, band$/, at: 30, seconds: 14, script: (t) => [fly(boss), place(t, 'map')] },
+  'a boss to jump': { ends: /^jump$/, at: 30, seconds: 9, script: (t) => [fly(boss), ...won(t - 3), place(t, 'jump')] },
+  'a boss to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(boss), fall(t), summary(t + 2.5)] },
+  'a boss to run won': { ends: MAP, at: 30, seconds: 32, script: (t) => [fly(boss), ...won(t - 3), place(t, 'won')] },
+  'a fight to run won': { ends: MAP, at: 30, seconds: 32, script: (t) => [fly(wave), ...won(t - 3), place(t, 'won')] },
+  'map to a fight': { ends: /^chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(wave), place(t - 8, 'map'), place(t, null)] },
+  'run won to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 12, 'won'), fall(t), summary(t)] },
+  'map to the dock, the summary shut at once': { ends: /^$/, at: 30, seconds: 9, script: (t) => [fly(), place(t - 8, 'map'), fall(t), summary(t), dock(t + 0.4)] },
+  'the dock to calm': { ends: CALMLY, at: 40, seconds: 16, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t)] },
+  'the dock to jump': { ends: /^jump$/, at: 40, seconds: 9, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t), place(t + 0.1, 'jump')] },
 };

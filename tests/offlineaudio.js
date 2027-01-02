@@ -36,7 +36,7 @@ function param(ctx, value) {
 }
 
 export function createOffline(rate) {
-  const ctx = { sampleRate: rate, currentTime: 0, cuts: [], starts: [] }, live = new Set();
+  const ctx = { sampleRate: rate, currentTime: 0, cuts: [], starts: [], deaf: 0 }, live = new Set();
   let made = 0, block = 0; // samples and blocks made
 
   function node(make) {
@@ -101,8 +101,12 @@ export function createOffline(rate) {
     const own = node(({ out: [l, r] }) => {
       const t = ctx.currentTime, { sampleRate, channels } = own.buffer ?? {};
       if (own.ended || t + BLOCK / rate <= when) return;
-      own.quiet = false;
       const [a, b = a] = channels, end = a.length - 1;
+      if (t < ctx.deaf) { // only its end is kept
+        own.ended = (t + (BLOCK - 1) / rate - when + from) * sampleRate + 1e-6 >= end;
+        return;
+      }
+      own.quiet = false;
       for (let i = 0; i < BLOCK; i++) {
         const now = t + i / rate - when;
         if (now < 0) continue;
@@ -124,18 +128,21 @@ export function createOffline(rate) {
   /** Every sound that plays now or is to, and how loud it is heard. */
   ctx.playing = () => [...live].map((s) => ({ name: s.buffer.name, buffer: s.buffer, loud: loudness(s) }));
 
-  /** Plays on to `end`, into `left` and `right` from their start; whoever drives it has been asked first. */
+  /** Plays on to `end`, into `left` and `right` from their start, where nothing is put before `ctx.deaf` s; whoever drives it has been asked first. */
   ctx.playTo = (end, left, right) => {
     while ((made + BLOCK) / rate <= end) {
       block++;
-      const { out } = ctx.destination.pull();
-      left.set(out[0].subarray(0, Math.max(0, left.length - made)), Math.min(made, left.length));
-      right?.set(out[1].subarray(0, Math.max(0, right.length - made)), Math.min(made, right.length));
+      const deaf = made / rate < ctx.deaf;
+      if (!deaf) {
+        const { out } = ctx.destination.pull();
+        left.set(out[0].subarray(0, Math.max(0, left.length - made)), Math.min(made, left.length));
+        right?.set(out[1].subarray(0, Math.max(0, right.length - made)), Math.min(made, right.length));
+      }
       made += BLOCK;
       ctx.currentTime = made / rate;
       for (const s of live) {
         if (!s.to) { s.ended = true; } // led nowhere: nobody hears it
-        if (!s.ended) { if (!reaches(s, ctx.destination)) s.pull(); continue; }
+        if (!s.ended) { if (deaf || !reaches(s, ctx.destination)) s.pull(); continue; }
         live.delete(s);
         s.onended?.();
       }
