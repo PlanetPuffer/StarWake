@@ -14,6 +14,8 @@ import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
 import { FREIGHTER_LOOKS } from './shipkit/freighters.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
+import { stationDesign } from './stationplan.js';
+import { burnerOf } from './shipkit/burners.js';
 import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
@@ -979,24 +981,14 @@ function leechDesign(r) {
   return { design: lamprey ? 'lamprey' : 'tick', parts, engines: [], guns: [] };
 }
 
-/** How many lumps the Bloom's growth on a wreck has (see growthDesign). */
-export const GROWTH_LUMPS = Object.freeze([4, 6]);
-
 /**
  * The Bloom's growth on a wreck it has claimed (the creature expansion, §1: the world's husk, planned at the wreck's
- * size): a knot of flesh lumps round a core, each lump crossed by a glowing vein. Nothing of a hull: the wreck is its
- * chunks or its hulk.
+ * size): its bud as a plain shape, a long lump crossed by a glowing vein. The bud itself: shipkit/bud.js.
  */
-function growthDesign(rng) {
-  const parts = [part('core', 'sphere', [1.1, 0.8, 1.2], [0, 0, 0], { material: 'flesh' })];
-  for (let n = rng.int(...GROWTH_LUMPS); n > 0; n--) {
-    const a = rng.range(0, Math.PI * 2), y = rng.range(-0.5, 0.5), r = rng.range(0.25, 0.45), out = 1 - r, flat = Math.sqrt(1 - y * y);
-    const at = [Math.cos(a) * out * flat, y * out, Math.sin(a) * out * flat];
-    parts.push(part('flesh', 'sphere', [r * 2, r * 1.4, r * 2.2], at, { material: 'flesh' }));
-    parts.push(part('vein', 'box', [r * 0.14, r * 0.12, r * 2.4], [at[0], at[1] + r * 0.6, at[2]], { rot: [0, rng.range(-1.2, 1.2), 0], material: 'vein' }));
-  }
-  return { design: 'growth', parts, engines: [], guns: [] };
-}
+const growthDesign = () => ({
+  design: 'growth', engines: [], guns: [],
+  parts: [part('core', 'sphere', [1.4, 1.4, 2], [0, 0, 0], { material: 'flesh' }), part('vein', 'box', [0.1, 0.1, 1.2], [0, 0.66, 0], { material: 'vein' })],
+});
 
 /**
  * A rider (the creature expansion, §2): a flat, sprawled body that grips a hull, under a hooded head with one
@@ -1141,6 +1133,8 @@ const TURNS = { pivot: 0 }, LIFTS = { pivot: 0, elevates: true }; // on its moun
 const beadAt = (y, z, on) => [[0.3, 0.3, 0.3], [0, y, z], 'glow', on, 'eye']; // (the lamp or lens it is drawn with)
 const lampAt = (y, z) => [[0.5, 0.1, 0.1], [-0.88, y, z], 'glow', undefined, 'eye']; // (the slit a vehicle sees by)
 const BULK = Object.freeze({
+  'compact burner': [[[8.2, 2.4, 10.4], [0, 1.3, 0], 'dark'], [[8, 2, 7.6], [0, 3.8, 0.8], 'patch'], [[2.9, 1.4, 2.9], [0, 5.65, -0.8], 'body'], beadAt(5.6, -2.9)],
+  'hegemony burner': [[[6, 1.3, 6], [0, 3.95, 0], 'body'], [[4, 3.3, 4], [0, 6.2, 0], 'patch'], [[1.9, 1.3, 3.4], [0, 1.95, -0.8], 'dark'], beadAt(1.95, 1.3)],
   flak: [[[3.4, 1, 3.4], [0, 0.4, 0], 'dark'], [[2, 1.1, 2.3], [0, 1.45, 0], 'body', TURNS], [[0.8, 0.3, 1.2], [0, 1.62, -1.55], 'dark', LIFTS], beadAt(1.9, -0.9, TURNS)],
   quad: [[[3, 0.6, 3], [0, 0.35, 0], 'dark'], [[1.9, 1.5, 1.7], [0, 1.5, 0], 'body', TURNS], [[1.7, 0.6, 1.6], [0, 1.62, -1.2], 'dark', LIFTS], beadAt(2, -0.8, TURNS)],
   battery: [[[3.4, 0.6, 3.4], [0, 0.3, 0], 'dark'], [[2.8, 1.1, 2.8], [0, 1, 0.3], 'body', TURNS], [[2.3, 0.8, 2.9], [0, 1.9, -0.2], 'dark', LIFTS], beadAt(1.4, -1.3, TURNS)],
@@ -1362,10 +1356,10 @@ function radarDesign(r) {
 }
 
 /**
- * A relay: a dish on a yoke at the head of a long mast, a ring of emitters round the mast's middle and an equipment
- * block at its foot. No guns. The yoke and the dish turn.
+ * A relay of `side`'s as the sim has it and as it breaks: a dish on a yoke at the head of a long mast, a ring of emitters
+ * round the mast's middle and an equipment block at its foot. No guns. It is drawn by shipkit/relays.js.
  */
-function relayDesign(r) {
+function relayDesign(r, _, side = 'hegemony') {
   const dish = r.range(3.2, 3.8);
   const parts = [
     part('mast', 'cylinder', [0.5, 0.5, 5.6], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }),
@@ -1380,7 +1374,7 @@ function relayDesign(r) {
     const a = (k / 6) * Math.PI * 2;
     parts.push(spot(0.42, [Math.cos(a) * 1.3, -0.4, Math.sin(a) * 1.3]));
   }
-  return { design: 'relay', parts, engines: [], guns: [] };
+  return { design: `${side} relay`, parts, engines: [], guns: [] };
 }
 
 /** The old guard's ship, as the sim has it and as it breaks; it is drawn by shipkit/oldguard.js. `form` 2: the living hull has let go of it. */
@@ -1514,168 +1508,16 @@ export function planLander(rng, side, size = 1) {
   }, LANDER_RADIUS * size), cuts: breaks.map((z) => z * size) };
 }
 
-/**
- * A burner: a tracked rig with two fuel drums on its back and a stubby stack, a ring of nozzles low round its hull
- * that its fire leaves by (`sears`, each its place and the way it points), a pilot light glowing in each.
- */
-function burnerDesign(r) {
-  const W = 2.7, L = 3.1, parts = [], sears = [];
-  parts.push(
-    part('track', 'chamfer', [0.75, 0.9, L * 1.12], [W / 2 + 0.1, 0.45, 0], { mirror: true, material: 'dark' }),
-    part('hull', 'chamfer', [W, 1.0, L], [0, 0.95, 0], { taper: [0.8, 0.8] }),
-    part('deck', 'chamfer', [W * 0.72, 0.5, L * 0.5], [0, 1.6, -L * 0.2], { taper: [0.8, 0.8], material: 'accent' }),
-    eye(0.32, [0, 1.65, -L * 0.46]),
-  );
-  const drum = r.range(0.5, 0.6);
-  parts.push(
-    part('drum', 'cylinder', [drum * 2, drum * 2, L * 0.62], [drum + 0.06, 1.75, L * 0.22], { mirror: true, material: 'accent' }),
-    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.08], { mirror: true, material: 'dark' }),
-    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.36], { mirror: true, material: 'dark' }),
-    part('stack', 'cylinder', [0.4, 0.4, 1.4], [0, 2.5, L * 0.02], { rot: UPRIGHT, material: 'dark' }),
-    part('cap', 'ring', [0.56, 0.56, 0.16], [0, 3.15, L * 0.02], { rot: UPRIGHT, material: 'accent' }),
-  );
-  for (let k = 0; k < 6; k++) {
-    const a = ((k + 0.5) / 6) * Math.PI * 2, d = [Math.sin(a), 0, -Math.cos(a)], reach = 1.95;
-    parts.push(part('nozzle', 'cone', [0.62, 0.62, 0.8], [d[0] * reach, 0.8, d[2] * reach], { rot: [0, Math.PI - a, 0], material: 'dark' }));
-    parts.push(part('pilot', 'sphere', [0.26, 0.26, 0.26], [d[0] * (reach + 0.42), 0.8, d[2] * (reach + 0.42)], { material: 'glow' }));
-    sears.push({ at: [d[0] * (reach + 0.45), 0.8, d[2] * (reach + 0.45)], out: d });
-  }
-  const foot = sink(parts, [], 1.1);
-  return { design: 'burner', parts, engines: [], guns: [], foot, sears: sears.map((s) => ({ ...s, at: [s.at[0], s.at[1] - foot, s.at[2]] })) };
+/** `side`'s burner (shipkit/burners.js), the rig a dropship sets down. */
+function burnerDesign(r, _, side = 'hegemony') {
+  r.next(); // (kept: its radius, drawn after it, falls as it always has)
+  return defence(burnerOf(side), burnerOf(side));
 }
 
 // ---------- your side's station (see sim/defend.js) ----------
 
-/**
- * A light turret of a station at `at`, facing out along unit `n`: a dark dome on its mount, a short barrel along `n`
- * and a glowing eye. Pushed onto `parts`; returns its mount (`{ kind: 'turret', pos, up }`), which the world fires from.
- */
-function stationTurret(parts, at, n) {
-  parts.push(part('turret', 'sphere', [0.11, 0.11, 0.11], at, { material: 'dark' }));
-  parts.push(strut('gun', at, at.map((v, i) => v + n[i] * 0.12), 0.025, { material: 'dark' }));
-  parts.push(part('eye', 'sphere', [0.03, 0.03, 0.03], at.map((v, i) => v + n[i] * 0.05), { material: 'glow' }));
-  return { kind: 'turret', pos: at, up: n };
-}
-
-/** The unit vector from `v`. */
-const unit = (v) => {
-  const l = Math.hypot(...v);
-  return v.map((x) => x / l);
-};
-
-/**
- * The Compact's station, in its kit's shape language (long, round and symmetrical, azure stripes, ring emitters): a
- * tall round hub domed top and bottom, a habitat ring about it on four spokes, a docking spine out of each dome with a
- * lit collar, ring emitters on the ring and a pair of solar wings on booms. Its six light turrets sit round the ring,
- * by turns over and under it, each facing out and up or down. Hit by its boxes: the hub, the ring's eight sections,
- * the spokes and the spines (a ship flies through between hub and ring).
- */
-function compactStationDesign(r) {
-  const R = 0.85, tube = r.range(0.06, 0.075), H = r.range(1, 1.15);
-  const parts = [
-    part('hull', 'cylinder', [0.36, 0.36, H], [0, 0, 0], { rot: UPRIGHT, sides: 20 }),
-    part('dome', 'sphere', [0.36, 0.22, 0.36], [0, H / 2, 0]),
-    part('dome', 'sphere', [0.36, 0.22, 0.36], [0, -H / 2, 0]),
-    part('stripe', 'ring', [0.4, 0.4, 0.05], [0, H * 0.18, 0], { rot: UPRIGHT, material: 'accent' }),
-    part('stripe', 'ring', [0.4, 0.4, 0.05], [0, -H * 0.18, 0], { rot: UPRIGHT, material: 'accent' }),
-    part('belt', 'ring', [0.42, 0.42, 0.03], [0, 0, 0], { rot: UPRIGHT, material: 'glow' }),
-    part('ring', 'ring', [2 * R + 2 * tube, 2 * R + 2 * tube, 2 * tube], [0, 0, 0], { rot: UPRIGHT }),
-    part('stripe', 'ring', [2 * R, 2 * R, tube * 0.5], [0, tube * 0.75, 0], { rot: UPRIGHT, material: 'accent' }),
-    part('spoke', 'box', [R - 0.18, 0.05, 0.07], [(R + 0.18) / 2, 0, 0], { mirror: true }),
-    part('spoke', 'box', [0.07, 0.05, R - 0.18], [0, 0, (R + 0.18) / 2]),
-    part('spoke', 'box', [0.07, 0.05, R - 0.18], [0, 0, -(R + 0.18) / 2]),
-  ];
-  const spine = r.range(0.22, 0.3);
-  for (const s of [1, -1]) {
-    const y = s * (H / 2 + 0.08 + spine / 2);
-    parts.push(part('spine', 'cylinder', [0.1, 0.1, spine], [0, y, 0], { rot: UPRIGHT, material: 'dark' }));
-    parts.push(part('collar', 'ring', [0.2, 0.2, 0.04], [0, y + s * spine / 2, 0], { rot: UPRIGHT, material: 'accent' }));
-    parts.push(part('lamp', 'sphere', [0.05, 0.05, 0.05], [0, y + s * (spine / 2 + 0.03), 0], { material: 'glow' }));
-  }
-  for (const a of [Math.PI / 4, (3 * Math.PI) / 4]) { // ring emitters on the ring's diagonals, standing across it
-    for (const s of [1, -1]) parts.push(part('emitter', 'ring', [0.16, 0.16, 0.03], [s * R * Math.cos(a), tube + 0.05, R * Math.sin(a)], { rot: UPRIGHT, material: 'glow' }));
-  }
-  const boom = r.range(0.12, 0.18), wing = r.range(0.26, 0.32), along = r.chance(0.5); // solar wings out past the ring, on one axis
-  const [bx, bz] = along ? [0, 1] : [1, 0];
-  for (const s of [1, -1]) {
-    const root = R + tube, mid = root + boom / 2, tip = root + boom;
-    parts.push(part('boom', 'box', [bx ? boom : 0.03, 0.03, bz ? boom : 0.03], [s * bx * mid, 0, s * bz * mid], { material: 'dark' }));
-    const c = tip + wing / 2, w = wing / 2, d = 0.13;
-    parts.push(plate('panel', bx
-      ? [[s * (c - w), -d], [s * (c + w), -d], [s * (c + w), d], [s * (c - w), d]]
-      : [[-d, s * (c - w)], [d, s * (c - w)], [d, s * (c + w)], [-d, s * (c + w)]], 0.015, 0, { material: 'glass' }));
-  }
-  const mounts = [];
-  for (let k = 0; k < 6; k++) {
-    const a = (k * Math.PI) / 3 + Math.PI / 6, side = k % 2 ? -1 : 1, out = [Math.cos(a), 0, Math.sin(a)];
-    mounts.push(stationTurret(parts, [R * out[0], side * (tube + 0.04), R * out[2]], unit([out[0] * 0.55, side, out[2] * 0.55])));
-  }
-  const boxes = [[0, 0, 0, 0.18, H / 2 + 0.1, 0.18]];
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4;
-    boxes.push([R * Math.cos(a), 0, R * Math.sin(a), R * Math.tan(Math.PI / 8) + 0.02, tube, tube, Math.PI / 2 - a]);
-  }
-  boxes.push([(R + 0.18) / 2, 0, 0, (R - 0.18) / 2, 0.03, 0.04], [-(R + 0.18) / 2, 0, 0, (R - 0.18) / 2, 0.03, 0.04]);
-  boxes.push([0, 0, (R + 0.18) / 2, 0.04, 0.03, (R - 0.18) / 2], [0, 0, -(R + 0.18) / 2, 0.04, 0.03, (R - 0.18) / 2]);
-  for (const s of [1, -1]) boxes.push([0, s * (H / 2 + 0.08 + spine / 2), 0, 0.05, spine / 2 + 0.04, 0.05]);
-  return { design: along ? 'compact-long' : 'compact-wide', parts, engines: [], guns: [], boxes, mounts };
-}
-
-/**
- * The Hegemony's station, in its kit's shape language (angular, layered armour, terraced decks trimmed in its accent,
- * forward prongs): a square armoured keep under two terraced decks, four armoured arms out from it in a cross, each
- * ending in a blockhouse with an accent lip and a square frame emitter, and a spire of prongs on top. Its eight light
- * turrets sit on the blockhouses, over and under each, facing out and up or down. Hit by its boxes: the keep, the decks,
- * the arms and the blockhouses.
- */
-function hegemonyStationDesign(r) {
-  const C = r.range(0.28, 0.32), K = r.range(0.42, 0.5), A = 0.86, T = 0.12;
-  const parts = [
-    part('hull', 'chamfer', [2 * C, 2 * K, 2 * C], [0, 0, 0]),
-    part('deck', 'chamfer', [2 * C + 0.3, 0.14, 2 * C + 0.3], [0, K * 0.45, 0]),
-    part('panel', 'box', [2 * C + 0.32, 0.03, 2 * C + 0.32], [0, K * 0.45 + 0.07, 0], { material: 'accent' }),
-    part('deck', 'chamfer', [2 * C + 0.16, 0.12, 2 * C + 0.16], [0, -K * 0.5, 0]),
-    part('panel', 'box', [2 * C + 0.18, 0.03, 2 * C + 0.18], [0, -K * 0.5 - 0.06, 0], { material: 'accent' }),
-    part('tower', 'chamfer', [C * 1.1, 0.22, C * 1.1], [0, K + 0.11 - SINK, 0], { taper: [0.8, 1] }),
-    part('arm', 'chamfer', [2 * A, T, 0.2], [0, 0, 0]),
-    part('arm', 'chamfer', [0.2, T, 2 * A], [0, 0, 0]),
-    part('armour', 'chamfer', [2 * A - 0.3, T * 0.6, 0.26], [0, T * 0.6, 0], { material: 'dark' }),
-    part('armour', 'chamfer', [0.26, T * 0.6, 2 * A - 0.3], [0, T * 0.6, 0], { material: 'dark' }),
-  ];
-  const prongs = r.int(2, 3), spire = r.range(0.3, 0.42);
-  for (let k = 0; k < prongs; k++) {
-    const a = (k * 2 * Math.PI) / prongs, x = prongs === 1 ? 0 : 0.08 * Math.cos(a), z = 0.08 * Math.sin(a);
-    parts.push(part('prong', 'chamfer', [0.06, spire, 0.06], [x, K + 0.22 + spire / 2, z], { taper: [0.4, 0.4], material: k === 0 ? 'accent' : 'body' }));
-  }
-  const mounts = [], ends = [[A, 0], [-A, 0], [0, A], [0, -A]], B = r.range(0.13, 0.16);
-  for (const [x, z] of ends) {
-    const out = unit([x, 0, z]);
-    parts.push(part('block', 'chamfer', [2 * B, 2.2 * B, 2 * B], [x, 0, z]));
-    parts.push(part('panel', 'box', [2 * B + 0.04, 0.03, 2 * B + 0.04], [x, 1.1 * B, z], { material: 'accent' }));
-    const face = [x + out[0] * (B + 0.005), 0, z + out[2] * (B + 0.005)], d = B * 1.3, bar = 0.025;
-    const across = out[0] !== 0 ? [0.01, d, d] : [d, d, 0.01]; // a square frame emitter on its outer face, lit inside
-    parts.push(part('emitter', 'box', across, face, { material: 'accent' }));
-    parts.push(part('emitter', 'box', across.map((v) => (v === d ? d - 2 * bar : v * 1.5)), face, { material: 'glow' }));
-    for (const s of [1, -1]) mounts.push(stationTurret(parts, [x, s * (1.1 * B + 0.05), z], unit([out[0] * 0.6, s, out[2] * 0.6])));
-  }
-  const boxes = [
-    [0, 0, 0, C, K, C],
-    [0, K * 0.45, 0, C + 0.15, 0.07, C + 0.15], [0, -K * 0.5, 0, C + 0.08, 0.06, C + 0.08],
-    [0, 0, 0, A, T, 0.13], [0, 0, 0, 0.13, T, A],
-    ...ends.map(([x, z]) => [x, 0, z, B, 1.1 * B, B]),
-  ];
-  return { design: prongs === 3 ? 'hegemony-spired' : 'hegemony-twin', parts, engines: [], guns: [], boxes, mounts };
-}
-
 /** Your side's station (see sim/defend.js): `side`'s design (the Compact's or the Hegemony's), sized as a station. */
-export const planStation = (rng, side) => finishPlan(rng, 'station', (side === 'hegemony' ? hegemonyStationDesign : compactStationDesign)(rng));
-
-/** A cylinder part along the line from `a` to `b` ([x, y, z] points), `d` across. */
-function strut(kind, a, b, d, opts) {
-  const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...v);
-  const rot = [Math.atan2(-v[1], v[2]), Math.asin(v[0] / len), 0]; // turns the cylinder's Z onto the line
-  return part(kind, 'cylinder', [d, d, len], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], { ...opts, rot });
-}
+export const planStation = (rng, side) => finishPlan(rng, 'station', stationDesign(side === 'hegemony' ? 'hegemony' : 'compact'));
 
 // ---------- a capital ship's shield emitter ----------
 
@@ -1758,7 +1600,7 @@ function scrapDesign(r) {
   return { design: bent ? 'bent' : 'square', parts, engines: [], guns: [] };
 }
 
-/** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
+/** A needlefin as the sim has it: a slim body, a tall dorsal fin and two swept side fins. It is drawn by shipkit/needlefin.js. */
 function needlefinDesign(r) {
   const L = r.range(2.6, 3.0);
   const parts = [
@@ -2043,7 +1885,7 @@ const DESIGNS = {
   beacontender: [beaconTenderDesign],
   livinghull: [livingHullDesign], oldguard: [oldGuardDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
-  station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
+  station: [() => stationDesign('compact'), () => stationDesign('hegemony')], // a side's own: planStation picks its side's
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
   ironmaw: [() => ironmawPlan()], capacitor: [capacitorDesign], pulser: [pulserDesign], launcher: [() => launcherPlan()], gear: [gearDesign],
@@ -2062,13 +1904,13 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its burst goes out from and its brood leaves); an Ironmaw's, `maw` (the point between its
- * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
+ * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range. `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js).
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js), a relay's and a burner's whose it is.
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {
@@ -2084,7 +1926,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, foot, ground, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
+  const { design, engines, boxes, mounts, slots, emitter, foot, ground, deck, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2137,7 +1979,6 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(foot !== undefined && { foot: foot * s }),
     ...(ground !== undefined && { ground: ground * s }),
     ...(deck !== undefined && { deck: deck * s }),
-    ...(sears && { sears: sears.map(({ at, out }) => ({ at: scale3(at, s), out })) }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
     ...(maw && { maw: scale3(maw, s) }),

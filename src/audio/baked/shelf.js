@@ -47,7 +47,7 @@ export function createShelf({ start = hire, hands = globalThis.navigator?.hardwa
   }
   function arrive(worker, { name, takes, tail, rapid, fault }) {
     if (fault) tell(`${name}, ${fault}`);
-    else {
+    else if (asked.has(name)) { // (not let go of while it was made)
       kept.set(name, { rapid, takes: takes.map((x) => makeBuffer([x], RATE)), tail: makeBuffer(tail, TAIL_RATE), bytes: [...takes, ...tail].reduce((n, x) => n + x.byteLength, 0) });
       clear(name);
     }
@@ -77,6 +77,12 @@ export function createShelf({ start = hire, hands = globalThis.navigator?.hardwa
       else queue.push(...fresh);
       for (const name of fresh) asked.add(name);
       work();
+    },
+    /** Only these, and what is baked for everyone, are kept and waited for: a last sector's own go. One still to be heard is made again. */
+    keep(names) {
+      const stays = (name) => names.includes(name) || always.includes(name);
+      queue = queue.filter(stays);
+      for (const name of [...asked]) if (!stays(name)) { asked.delete(name); kept.delete(name); }
     },
     /** `{ takes, tail, rapid }` of a recipe, its samples audio buffers, or undefined. */
     ready(name) {

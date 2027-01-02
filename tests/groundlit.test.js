@@ -17,7 +17,7 @@ const hsl = (hex) => new THREE.Color(hex).getHSL({}, 'srgb');
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const all = () => Object.keys(DEFENCE_PAINTS).flatMap((side) => ['ice', 'city'].map((biome) => convoyPaint(side, biome)));
 const meshes = (mesh) => { const out = []; mesh.traverse((o) => o.isMesh && out.push(o)); return out; };
-const UNLIT = new Set(['glow', 'engine', 'vein', 'sac', 'droneGlow']); // lights of their own, or drawn unlit
+const UNLIT = new Set(['glow', 'engine', 'vein', 'sac']); // lights of their own, or drawn unlit
 const painted = (mesh) => (mesh.userData.kit ? [] : meshes(mesh).map((o) => o.material).filter((m) => !UNLIT.has(m.name) && !/^pivot\d/.test(m.name)));
 // A defence is drawn from the kit: one material, its paints by slot.
 const uniforms = (mesh) => meshes(mesh)[0].material.userData.u;

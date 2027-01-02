@@ -224,7 +224,7 @@ const ENTRIES = {
     tip: 'A short burst opens one. Fly through what it leaves, but the fight comes first: it pays no score.',
   },
   relay: {
-    name: 'Relay', description: 'A dish on a mast with a ring of emitters, standing outside the waves. While it stands the sector\'s reinforcements come faster: shorter breaks between waves, groups closer together, one more group a wave, and dart packs while the boss fights.',
+    name: 'Relay', description: 'A signal mast on a power pack, standing outside the waves: one great dish on the Compact\'s, a tower of sending lamps on the Hegemony\'s and the rogues\'. While it stands the sector\'s reinforcements come faster: shorter breaks between waves, groups closer together, one more group a wave, and dart packs while the boss fights.',
     tip: 'RELAY ACTIVE shows while one stands. Find it and kill it first: a seeker or the rail from range, flak up close.',
   },
   tender: {

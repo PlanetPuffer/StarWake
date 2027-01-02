@@ -1541,6 +1541,7 @@ export function createSim({
     darkCruiser: null,  // …and the ship itself while it lies dark on the edge: one of `cruisers` that nothing points at, `waveCruiser` once it wakes
     destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [...new Set(planned.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side))], // whose destroyers its fleet battle, its waves or the attack over your base bring, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
+    bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too
@@ -1893,7 +1894,7 @@ export function createSim({
       const grow = required ? TARGET_GROW[where] : guard ? GUARD_GROW[where] : 1;
       const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
-      const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
+      const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : role === 'burner' ? { ...(VEHICLE_PAINTS[raiders] ?? DEFENCE_PAINTS[raiders]) } : Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
       const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, body, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
       if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
@@ -5800,8 +5801,8 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, form?.fit));
-    const paints = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, role === 'relay' || role === 'burner' ? side : form?.fit));
+    const paints = paint ?? (built || role === 'relay' ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
     const { plan: shipPlan, palette } = host ? capture(sidePlan, paints, look) : { plan: sidePlan, palette: paints };
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({

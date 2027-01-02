@@ -57,8 +57,9 @@ export function differ(x, y) {
 }
 /** How much of `what` stands over `rest` while it sounds: the share of its 10 ms in which its clearest third octave is over `rest` there, and how far over, dB, on the middle one. */
 export function over(what, rest, from, until) {
-  const a = thirds(what), b = thirds(rest), top = Math.max(...a.slice(from * 100, until * 100).flat()), best = [];
-  for (let i = Math.round(from * 100); i < Math.min(a.length, until * 100); i++) if (Math.max(...a[i]) > top - 20) best.push(Math.max(...a[i].map((v, k) => (v > top - 30 ? v - b[i][k] : -99))));
+  const lead = Math.max(0, Math.round(from * 100) - 3), cut = (ears) => ears.map((x) => x.subarray(lead * 480, Math.ceil(until * 100 + 3) * 480)); // no more than these moments reach
+  const a = thirds(cut(what)), b = thirds(cut(rest)), top = Math.max(...a.slice(from * 100 - lead, until * 100 - lead).flat()), best = [];
+  for (let i = Math.round(from * 100) - lead; i < Math.min(a.length, until * 100 - lead); i++) if (Math.max(...a[i]) > top - 20) best.push(Math.max(...a[i].map((v, k) => (v > top - 30 ? v - b[i][k] : -99))));
   best.sort((x, y) => x - y);
   return { share: best.filter((v) => v > 0).length / best.length, by: best[best.length >> 1] };
 }

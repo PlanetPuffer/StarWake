@@ -12,8 +12,13 @@ import { handsOff } from '../src/input/input.js';
 import { buildSolids } from '../src/sim/basesolids.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { FLIGHT_DEFAULTS, createFlightState, forwardOf, upOf } from '../src/sim/flight.js';
-import { BELOW, COMING, TAKEOFF, createTakeoff } from '../src/sim/takeoff.js';
+import { BELOW, COMING, SPACE_OVER, TAKEOFF, createTakeoff, spaceOver } from '../src/sim/takeoff.js';
 import { createRng } from '../src/core/rng.js';
+import { createSim } from '../src/sim/world.js';
+import { hullGap } from '../src/sim/boss.js';
+import { SAT_PLANS } from '../src/gen/satplan.js';
+import { BASE_FOV } from '../src/render/camera.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const DT = 1 / 60, UP = new Vector3(0, 1, 0);
 const terrain = createTerrain(BASE_PLAN);
@@ -22,7 +27,7 @@ const solids = Object.fromEntries(['start', 'full', 'broken'].map((name) => [nam
 
 const onStrip = () => createFlightState({ position: new Vector3(285, STANDS, STRIP.z), quaternion: new Quaternion().setFromAxisAngle(UP, -Math.PI / 2) });
 /** A take-off flown: `hand(t, flight, phase)` gives what is held, over hands off, with `steering` when it steers. */
-function start({ ground = solids.full, params = FLIGHT_DEFAULTS } = {}) {
+function start({ ground = solids.full, params = FLIGHT_DEFAULTS, over = null } = {}) {
   let flight = onStrip();
   const take = createTakeoff({ flight, params, solids: () => ground }), log = [];
   let time = 0;
@@ -35,7 +40,7 @@ function start({ ground = solids.full, params = FLIGHT_DEFAULTS } = {}) {
       for (const e of take.step(DT, { ...handsOff(flight), aimUp: UP.clone(), ...held }, Boolean(held.steering))) log.push([e.type, time]);
       if (take.overcast) {
         flight = createFlightState({ params });
-        take.rise(flight);
+        take.rise(flight, over?.solid);
         log.push(['space', time]);
       }
     },
@@ -255,6 +260,73 @@ test('in space the planet is never flown into, nor space left', () => {
   for (let i = 0; i < 60 * 60; i++) { s.step({ steering: true, aimDir: new Vector3(0, 0, -1) }); far = Math.max(far, s.flight.position.length()); }
   assert.ok(far < TAKEOFF.edge[1] + 100);
   assert.equal(upOf(s.flight.quaternion, new Vector3()).length().toFixed(3), '1.000');
+});
+
+// ---------- your satellite, in the space over it ----------
+
+const spaceWith = (sat) => spaceOver(createSim({ seed: SPACE_OVER, tuning: { ...TUNING_DEFAULTS }, bare: { rocks: [] } }), 12, sat).satOver;
+const SATS = [1, 2, 3, 4].map((level) => spaceWith({ level }));
+const inSpace = (s) => { until(s, (x) => x.take.phase === 'space'); return s; };
+/** How near `s` comes to the hull of `over`'s satellite over `n` steps of `hand`, or till it is away; what each step has is given to `each`. */
+function nearest(s, over, n, hand = () => ({}), each = () => {}) {
+  let near = Infinity;
+  for (let i = 0; i < n && !gone(s); i++) { s.step(hand(s)); near = Math.min(near, hullGap(over.body, s.flight.position)); each(s); }
+  return near;
+}
+
+test('the space over your base has your satellite, its level, whole or broken; without one there is none', () => {
+  for (const sat of [{ level: 1 }, { level: 3 }, { level: 4, broken: true }]) {
+    const over = spaceWith(sat);
+    assert.deepEqual(over.sat, sat);
+    assert.equal(over.body.plan, SAT_PLANS[sat.level - 1]);
+    assert.ok(!over.solid.clear(...over.stands.place), 'it is solid');
+  }
+  for (const none of [null, undefined]) assert.equal(spaceWith(none), null);
+});
+
+test('it is the first thing you see: all of it before you to the right, a fifth of the view high at I and a third at IV, upright over Cairn, its front to you', () => {
+  const up = new Vector3(...BELOW.pos).negate().normalize(), half = Math.tan((BASE_FOV * Math.PI) / 360);
+  SATS.forEach(({ stands: { place, up: itsUp, faces } }, n) => {
+    const { radius } = SAT_PLANS[n], deep = -place.z, x = place.x / deep / half, y = place.y / deep / half, r = radius / deep / half;
+    assert.ok(r > [0.2, 0.22, 0.27, 0.3][n] && r < 0.4, `level ${n + 1} is ${r.toFixed(2)} of the view high`);
+    assert.ok(x - r > 0 && x + r < 1.5 && Math.abs(y) + r < 0.8, `level ${n + 1} stands at ${x.toFixed(2)}, ${y.toFixed(2)} of it, all in view`);
+    assert.ok(itsUp.distanceTo(up) < 1e-6);
+    assert.ok(faces.dot(place.clone().negate().normalize()) > 0.75 && Math.abs(faces.dot(up)) < 1e-6);
+  });
+});
+
+test('off by itself, or by Boost held as soon as you are there, you never come near it, and nothing turns you', () => {
+  SATS.forEach((over, n) => {
+    for (const hand of [() => ({}), (s) => ({ boost: s.take.phase === 'space' && s.time > at(s, 'space') + 0.1, aimDir: new Vector3(0, 0, -1) })]) {
+      for (const params of [FLIGHT_DEFAULTS, { ...FLIGHT_DEFAULTS, maxSpeed: 90, boostSpeed: 220 }]) {
+        const s = inSpace(start({ params, over })), bare = inSpace(start({ params })), near = nearest(s, over, 60 * 20, hand);
+        until(bare, gone, hand);
+        assert.ok(gone(s) && near > 35, `level ${n + 1}: ${near.toFixed(0)} off it`);
+        assert.deepEqual(s.flight.position.toArray(), bare.flight.position.toArray(), 'just as without it');
+      }
+    }
+  });
+});
+
+test('flown at, it turns you aside: from every side, at its middle and its edges, boosting too, you are never in it nor held by it', () => {
+  SATS.forEach((over, n) => {
+    const { radius } = SAT_PLANS[n], { place } = over.stands, rng = createRng(7).fork(`sat${n}`), any = () => new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1));
+    for (let k = 0; k < 12; k++) {
+      const s = inSpace(start({ over })), to = k ? any().multiplyScalar(radius * 0.6).add(place) : place;
+      if (k > 1) s.flight.position.copy(any().normalize()).multiplyScalar(radius + 120).add(place);
+      let still = 0, longest = 0;
+      const was = s.flight.position.clone(), on = s.flight.position.clone().sub(to).negate().normalize();
+      // At it for 8 s, then straight on the way you came: past it.
+      const near = nearest(s, over, 60 * 16, (x) => ({ steering: true, aimDir: k % 2 ? on : x.time - at(x, 'space') < 8 ? toward(x, ...to) : on, boost: k % 3 === 2 }), (x) => {
+        still = x.flight.position.distanceTo(was) < 0.02 ? still + 1 : 0;
+        longest = Math.max(longest, still);
+        was.copy(x.flight.position);
+      });
+      assert.ok(near > 5, `level ${n + 1}, ${k}: ${near.toFixed(1)} off its hull`);
+      assert.ok(longest < 60, `level ${n + 1}, ${k}: held for ${longest} steps`);
+      if (k % 2) assert.ok(gone(s) || s.flight.position.clone().sub(place).dot(on) > 0, `level ${n + 1}, ${k}: past it`);
+    }
+  });
 });
 
 // ---------- a visit's way in ----------

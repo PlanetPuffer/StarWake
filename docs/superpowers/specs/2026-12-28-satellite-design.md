@@ -325,3 +325,5 @@ for a target four times a second in the foes' own list, no list made.
   Over by the letter, all by less than chance: sieges with IV by 0.2 to 0.5 in five cells of eight (14.5 the most), assaults with IV by 0.2 on the ground and in both from the ground at sector 8, and 0.2 under there at 12; without one, assaults at 12 are 17.8 and 17.0, and 20.8, 20.5 and 20.2 in three cells of both.
 
   With IV above and below, 48 fights: an average pilot over a full base destroys 29 and 29% of the force from the ground (31 and 26 without one) and 84 and 80 from above; a weak one over the usual base breaks 4.3 and 3.9 things from the ground, 0.4 and 0.3 from above, where skipping breaks 3.8.
+
+**Seen as you take off (the owner, 1 January 2027: "flew up, and didnt see it").** The space over the base after a take-off has the satellite too (`sim/takeoff.js` `satOver`, drawn by `createSatelliteOver`), solid, ahead and to the right at every level. Not at `SAT_STANDS`: a take-off comes out some 690 over Cairn, and from there that place lies under the bow, out of view.

@@ -307,7 +307,8 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers, poseOf);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
-  const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects) : null; // …and yours beside it (broken, the level under it fights)
+  const satellite = cairn && sim.baseFight.satShown ? yield* createSatelliteOver(sim.baseFight.satShown, root, sim.baseFight.sat, effects)
+    : sim.satOver ? yield* createSatelliteOver(sim.satOver.sat, root, null, effects, sim.satOver.stands) : null; // …and yours beside it (broken, the level under it fights), or there as you take off
   const sky = base && sim.baseFight && !cairn ? base.satellite : null; // …or in the sky over the fight on its ground
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship), sky?.group.position) : null; // their cruiser, far over the fight on its ground
   if (sim.satBelow) yield* cruisers.prepare(sim.satBelow.design);
@@ -716,7 +717,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
       streaks.object.removeFromParent();
       streaks.dispose();
       root.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry && !o.isSprite) o.geometry.dispose(); // every sprite there is shares one: the base's, which stays, too
         if (o.material) o.material.dispose();
       });
     },
