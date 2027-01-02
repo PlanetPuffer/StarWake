@@ -29,12 +29,14 @@ test('a hulk is left where each vehicle fell, each that lives has its shadow and
   const view = createWarView(sim, root, new THREE.Vector3(0, 1000, 0), { sheet: null, air: { uSunDir: uniform(), uZenith: uniform(), uHorizon: uniform() } });
   const hulks = root.children.filter((m) => m.name === 'hulks'), lights = root.children.find((m) => m.name === 'war lights'), drawn = root.children.length, old = hulks.map((m) => m.count), fell = new Set();
   const shells = root.children.find((m) => m.material?.uniforms?.uShell).material.uniforms.uShell.value, thrown = () => shells.map((q) => q.toArray());
+  const standing = () => { const { armies, places } = sim.groundFight; return armies.reduce((n, a) => n + a.driven.list.filter((v) => v.ship.alive).length, 0) + places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive).length; };
   let burning = 0, kicked = 0, blown = 0;
   for (let i = 0; i < 200 / DT; i++) {
     for (const a of sim.groundFight.armies) for (const { ship } of a.driven.list) if (!ship.alive) fell.add(ship);
     sim.step(DT, controls(sim));
     for (const ev of sim.drainEvents()) { if (ev.type === 'explode') fell.add(ev.id); if (ev.type === 'shellLands') kicked++; const were = thrown(); view.handle(ev); if (ev.type === 'explode' && ev.role === 'vehicle') { blown++; assert.notDeepEqual(thrown(), were, 'earth goes up with a vehicle'); } }
     view.update(DT, i * DT, 'high', [], () => null);
+    if (i % 60 === 0) assert.equal(lights.geometry.instanceCount, standing(), 'a light under each, however many drive');
     burning = Math.max(burning, root.children.find((m) => m.name === 'wreckfire').geometry.instanceCount);
   }
   const dust = root.children.find((m) => m.name === 'war smoke').geometry.attributes.aAt.array;
@@ -52,7 +54,7 @@ test('a hulk is left where each vehicle fell, each that lives has its shadow and
     const brown = new THREE.Color(hex).r;
     assert.deepEqual(rising(hulks.map((m) => count(m.geometry.attributes.color, (r) => Math.abs(r - brown) < 1e-6))), rising(forms.map((slot) => count(slot, (n) => SLOTS[n] === own || SLOTS[n] === MOUNT[own]))), own);
   }
-  const { armies, places } = sim.groundFight, alive = armies.reduce((n, a) => n + a.driven.list.filter((v) => v.ship.alive).length, 0) + places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive).length;
+  const { armies, places } = sim.groundFight, alive = standing();
   assert.equal(lights.geometry.instanceCount, alive);
   // Whose each is, and as large as what stands in it: a flak tank's the smallest, a heavy one's the largest; a post's is a ring.
   const { aAt, aFoot } = lights.geometry.attributes, under = (p) => { for (let i = 0; i < alive; i++) if (Math.hypot(aAt.getX(i) - p.x, aAt.getZ(i) - p.z) < 0.01) return i; return assert.fail('no light under it'); };
@@ -60,7 +62,7 @@ test('a hulk is left where each vehicle fell, each that lives has its shadow and
   const sizeOf = (kind) => sizes.find(([k]) => k === kind)?.[1], ORDER = ['flaktank', 'tank', 'rack', 'siegegun', 'shield'].filter(sizeOf);
   assert.ok(ORDER.length >= 3);
   for (let i = 1; i < ORDER.length; i++) assert.ok(sizeOf(ORDER[i]) > sizeOf(ORDER[i - 1]), `${ORDER[i]} over ${ORDER[i - 1]}`);
-  for (const e of places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive)) assert.equal(aFoot.getY(under(e.flight.position)), 0);
+  for (const e of places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive)) { const i = under(e.flight.position); assert.ok(aFoot.getX(i) > 5); assert.equal(aFoot.getY(i), 0); }
   // Each lies under its own, on the ground: whatever stands on the hull is over it.
   for (let i = 0; i < alive; i++) assert.ok(Math.abs(aAt.getY(i) - sim.terrain.surfaceAt(aAt.getX(i), aAt.getZ(i))) < 0.01);
 });

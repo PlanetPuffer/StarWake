@@ -8,7 +8,8 @@ import { createRng } from '../core/rng.js';
 import { STRIP } from '../gen/battlefield.js';
 import { ATTACKERS, MOUNT, onField } from '../gen/shipkit/vehicles.js';
 import { block, pipe, stand } from '../gen/shipkit/groundparts.js';
-import { WAR_SIZE } from '../sim/groundwar.js';
+import { ARMY, LARGER, WAR_SIZE } from '../sim/groundwar.js';
+import { warShareOf } from '../sim/smallforce.js';
 import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
@@ -38,7 +39,7 @@ const STREWN = 300;              // pieces of what bars a tank's way, in the clu
 export const FEET = Object.freeze({
   compact: { flaktank: [4.3, 4.9, 0], tank: [5.9, 8.6, 0], rack: [8.3, 8.5, 0], siegegun: [6.8, 13.9, 0], heavy: [8.3, 17, 0], crawler: [20.5, 35.9, 0] },
   hegemony: { flaktank: [3.8, 4.8, -0.7], tank: [5.2, 8.2, -1.4], rack: [7.4, 8.3, -1.1], siegegun: [6.1, 13.2, -1.7], heavy: [7.4, 17, -0.6], crawler: [15, 29.4, -8.4] },
-}), RINGS = Object.freeze({ gun: 6.5, bunker: 11 }), LIGHTS = 40;
+}), RINGS = Object.freeze({ gun: 6.5, bunker: 11 });
 const LIGHT = Object.freeze({ compact: { color: 0x1f6fe0, far: [340, 760], back: 0.78, round: 0.78 }, hegemony: { color: 0xff6a10, far: [320, 640], back: 1.2, round: 0.7 } });
 const GROUND_VERTEX = /* glsl */ `
 attribute vec4 aAt, aLies; // where it stands, and whose it is (1 the Compact's, -1 the Hegemony's); how it is turned
@@ -346,17 +347,18 @@ export function createWarAround(sim, root, { sheet, air }) {
   }
 
   // The shadow and the light under each vehicle, and the ring round each gun and bunker.
-  const marks = quads([[0, 0, 0, 0]]), attribute = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * n), n).setUsage(THREE.DynamicDrawUsage); marks.setAttribute(name, a); return a; };
+  const most = armies.length * ARMY / warShareOf('tank') + 2 * places.length; // (both armies at their fullest, and every gun and bunker)
+  const marks = quads([[0, 0, 0, 0]]), attribute = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n).setUsage(THREE.DynamicDrawUsage); marks.setAttribute(name, a); return a; };
   marks.deleteAttribute('aHow');
   const markAt = attribute('aAt', 4), markLies = attribute('aLies', 4), markFoot = attribute('aFoot', 3);
   add(new THREE.Mesh(marks, new THREE.ShaderMaterial({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, ...over })), 'war lights', -1);
   let lit = 0;
-  function light(ship, side, wide, long, back) {
-    if (lit === LIGHTS) return;
+  function light(ship, side, size, wide, long, back) {
+    if (lit === most) return;
     const { position: p, quaternion: q } = ship.flight, n = lit++;
     markAt.setXYZW(n, p.x, ground(p.x, p.z), p.z, side === 'compact' ? 1 : -1);
     markLies.setXYZW(n, q.x, q.y, q.z, q.w);
-    markFoot.setXYZ(n, wide * ship.sized, long * ship.sized, back * ship.sized);
+    markFoot.setXYZ(n, wide * size, long * size, back * size);
   }
 
   /** One comes down at (x, z), `size` large: the ground goes up, and is left black. */
@@ -388,7 +390,7 @@ export function createWarAround(sim, root, { sheet, air }) {
           const { ship, yaw, kind } = driven[i], p = ship.flight.position;
           if (!ship.alive) continue;
           const [wide, long, back] = FEET[a.side][kind] ?? FEET[a.side].heavy;
-          light(ship, a.side, wide, long, back);
+          light(ship, a.side, ship.sized, wide, long, back);
           let was = known.get(ship);
           if (!was) known.set(ship, (was = { k: k * KINDS.length + KINDS.indexOf(kind), x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
           was.x = p.x; was.z = p.z; was.yaw = yaw;
@@ -398,7 +400,7 @@ export function createWarAround(sim, root, { sheet, air }) {
           was.px = p.x; was.pz = p.z;
         }
       });
-      for (const p of places) for (const post of ['gun', 'bunker']) if (p[post]?.alive) light(p[post], p[post].side, RINGS[post], 0, 0);
+      for (const p of places) for (const post of ['gun', 'bunker']) if (p[post]?.alive) light(p[post], p[post].side, LARGER, RINGS[post], 0, 0);
       marks.instanceCount = lit;
       markAt.needsUpdate = markLies.needsUpdate = markFoot.needsUpdate = true;
       for (const [ship, was] of known) if (!ship.alive) { known.delete(ship); downs.push({ ...was, at: line.time + LEAVES }); }
