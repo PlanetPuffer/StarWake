@@ -24,6 +24,7 @@ const EDGE = { dark: [0.3, 1.2], light: [0.22, 1.2], moored: [0.5, 2.82], boss: 
 // close by; of its own light it gives a little, so its sides keep their shading and its panels still read on the dark one.
 const HARD_FILL = 0.4, HARD_EDGE = [0.08, 0.9];
 const FURNACE = new THREE.Color(0xff5a20).multiplyScalar(2); // what burns in a boss, seen between its plates
+const LINED = [200, 330];               // a light against the colour behind it comes up along its edge between these (playership.js setNight)
 const RISES = [80, 250];                // its edge and lamps rise between these distances…
 const GLOWS = [90, 280];                // …and its engines' glow between these: none of it close by, where you see the hull
 const LAMP = { rest: 0.7, tell: 1.8, far: 2.6, lit: 0.45 }; // its lamps at rest, how much more at its tell's height, how many times that again far off, and the share of a glow set on it
@@ -113,6 +114,8 @@ export function raiderLook(plan, palette, role) {
     /** How far its edge and its lamps have risen, `away` off. */
     risen: (away) => share(away, RISES),
     edge: (risen) => close + (off - close) * risen,
+    /** How far the light against the colour behind it has come up its edge, `away` off: none on what is big enough to be seen without, nor on the Bloom's, whose own edges burn. */
+    lined: (away) => (big ? 0 : share(away, LINED)),
     /** Its lamps, `act` its tell and `lit` the glow set on it (playership.js setGlow: 1 as built, 0 out). */
     lamps: (act, lit, risen) => (LAMP.rest + (role === 'lander' ? 0 : LAMP.tell * act) + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + (big ? 0 : LAMP.far) * risen),
     /** How far its engines' glow has grown, `away` off. */

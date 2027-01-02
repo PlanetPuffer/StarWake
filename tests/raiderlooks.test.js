@@ -253,6 +253,24 @@ test('near, its glow is as its engines burn; far off it stands behind the ship, 
   assert.ok(look.lamps(1, 1, 0) > look.lamps(0, 1, 0) * 2, 'its tell lights its lamps');
 });
 
+test('before gas as warm as its paint a light comes up along a navy raider’s edge, far off only; none on the Bloom’s, nor where nothing asks for it', () => {
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000), edge = new THREE.Color(0.2, 1, 3);
+  const added = (role, side, away, foes) => {
+    const plan = planOf(role, side), mesh = shipOf(plan, pickSidePalette(createRng(1), side, role), { far: true });
+    camera.position.set(0, 0, away);
+    const rim = () => { mesh.userData.lod(camera, 1080); mesh.userData.setEngines(1); return mesh.children[0].children.find((o) => o.visible).children[0].material.userData.u.uRim.value.b; }, own = rim();
+    mesh.userData.setNight(foes);
+    return rim() - own;
+  };
+  for (const fine of [true, false]) get(specOf(planOf('dart', 'hegemony')), fine);
+  const foes = { dark: 0, pale: 0, edge };
+  assert.deepEqual([150, 500].map((away) => added('dart', 'hegemony', away, foes)), [0, 3]);
+  const half = added('dart', 'hegemony', 265, foes);
+  assert.ok(half > 1 && half < 2, `${half}`);
+  assert.equal(added('dart', 'hegemony', 500, { dark: 0, pale: 0 }), 0);
+  assert.equal(raiderLook({ parts: [] }, {}, 'striker').lined, undefined);
+});
+
 /** What `ship` shows after `steps` frames, `each` called before each. */
 function told(ship, sim, { since = Infinity, steps = 1, each = () => {} } = {}) {
   const entry = { ship, own: {}, mesh: { userData: { raider: ship.plan.role } } }, out = {}, kick = (age) => (age >= 0 && age < 0.2 ? 1 - age * 5 : 0);

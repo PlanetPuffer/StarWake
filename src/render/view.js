@@ -160,6 +160,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   yield;
   const far = [clouds, ...(star ? [star] : []), ...planets, ...rings, ...(place?.far ?? [])];
   return {
+    foes: place?.foes, // how an enemy is drawn to stand out from it (actors.js draw)
     /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. In the `tunnel` of the jump the dust, which stands still, is not. */
     hide(hidden, emptied, tunnel) {
       backdrop.object.visible = !hidden;

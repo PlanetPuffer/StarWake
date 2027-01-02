@@ -16,11 +16,11 @@ const SEA_OPEN = 220; // how far the sea stays under the lane
 const VIEW = [1.15, 0.7], GREAT = 0.16, SKY = 0.12; // half the view as you come in (the tangents), and the least of it that is gas, and open sky over the sea
 const ODDS = 1 / 3, TRIES = 80, TAU = Math.PI * 2;
 const DEEP = 400; // how far under the sea a foot is
-/** The gas's colours: the sea and the pillars' feet, their bodies, and the edges the great light catches. */
+/** The gas's colours: the sea and the pillars' feet, their bodies, and the edges the great light catches; `against`: the light along the edge of an enemy far off, before gas as warm as an enemy's paint; `held`: how hard the gas behind a fight is kept from shining. */
 export const COLOURS = Object.freeze([
-  { name: 'teal and violet', sea: 0x1b8f9c, body: 0x7a4bb0, edge: 0xe8b09a },
-  { name: 'blue and rose', sea: 0x2a5cb8, body: 0xb04a78, edge: 0xffc48a },
-  { name: 'green and amber', sea: 0x1f8a68, body: 0xa8663a, edge: 0xffe0a0 },
+  { name: 'teal and violet', sea: 0x1b8f9c, body: 0x7a4bb0, edge: 0xe8b09a, held: 1.6 },
+  { name: 'blue and rose', sea: 0x2a5cb8, body: 0xb04a78, edge: 0xffc48a, held: 1.6, against: 0x66ccff },
+  { name: 'green and amber', sea: 0x1f8a68, body: 0xa8663a, edge: 0xffe0a0, held: 3.2, against: 0x66ccff },
 ].map(Object.freeze));
 const signOf = (r) => (r.chance(0.5) ? 1 : -1);
 const mix = (a, b, t) => a + (b - a) * t;

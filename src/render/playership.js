@@ -83,7 +83,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0, gone = 0; // whether its flak guns are at it, and how fast their barrels go round; how far it had driven a frame ago
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1, clung = 0, hunted = 0;
-  let night = DAY;
+  let night = DAY, lined = 0; // how an enemy is drawn to stand out, and how far that light along its edge has come up
   const stocks = []; // by slot, the rounds its rack holds
   const lost = new Set(); // the names of the moving parts shot off it
   const group = new THREE.Group(), model = new THREE.Group();
@@ -150,6 +150,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     if (clung > 0) u.uRim.value.add(_glow.copy(CLUNG).multiplyScalar(Math.min(1, clung) * (calm() ? 1 : 0.85 + 0.15 * Math.sin(clung * 9)))); // it wavers, and dies away over its last second
     if (hunted > 0) u.uRim.value.add(_glow.copy(HUNTED).multiplyScalar(hunted));
+    if (lined > 0) u.uRim.value.add(_glow.copy(night.edge).multiplyScalar(lined));
     u.uNight.value.set(night.dark, vehicle ? 0.85 * night.dark : night.pale); // on the ground there is no bright sky behind it, nor so much to stand out from
     u.uBrace.value = brace;
     v.pose(state, length, steady);
@@ -352,7 +353,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
-    /** An enemy's, by night: `{ dark, pale }`, 0 to 1 each, how far its dark paint and, in the air, its pale are drawn as at midnight (kitship.js NIGHT). It is kept, and followed. */
+    /** An enemy's, by night: `{ dark, pale }`, 0 to 1 each, how far its dark paint and, in the air, its pale are drawn as at midnight (kitship.js NIGHT); `edge`, where there is one, a light along its edge, far off only, against the colour behind it (places/nebula.js). It is kept, and followed. */
     setNight(to) { night = to; },
     setBeacon() {}, // (ships.js gives one that wears a beacon its own)
     /** Its drawn top over its origin, in the world's units (a defence's: its beacon stands over it). */
@@ -402,6 +403,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       // Far off, its engines' glow stands wider and brighter, so it can still be found.
       const grown = raider ? raider.glows(away) : share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
       if (raider) risen = raider.risen(away);
+      lined = (night.edge && raider?.lined?.(away)) || 0;
       for (const v of Object.values(variants)) v.flame?.userData.glow(1 + (v.built.halo - 1) * grown, raider ? grown : 0);
       if (px < FAR_UNDER && variants.far) show('far');
       else if (px > NEAR_AT && variants.near) show('near');

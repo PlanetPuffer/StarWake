@@ -10,6 +10,7 @@ import { buildGas } from './nebulagas.js';
 const TAU = Math.PI * 2, TURN = 0.13; // the beam's turn, radians a second
 const STRIKE = 5.3, LASTS = 0.42; // seconds from one stroke of a pillar's lightning to its next, and how long it stands
 const DEEP = { lake: 1, stair: 1 }; // the wide open stands, where the great light would lie on all alike: deeper colours, and clouds' shadows on their sea
+const AGAINST = 3.2; // how bright the light along a far enemy's edge is
 const FAR_LAMP = 3.2; // the far lighthouse by the near one's size, for its beam to be seen over the haze
 /** How bright bolt `k` stands at `time`, 0 to 1: a stroke, and a second weaker one on its heels. */
 export const strikeAt = (k, time) => { const t = (time + 1.6 + k * 2.9) % STRIKE; return t > LASTS ? 0 : t < 0.16 ? 1 - t * 2.5 : t < 0.2 ? 0.15 : 0.8 * (1 - (t - 0.2) / (LASTS - 0.2)); };
@@ -101,7 +102,7 @@ export function* buildNebulaPlace(sim, root, gfx) {
   });
   const size = house?.size ?? FAR_LAMP, lamp = new THREE.Vector3(...(house ? house.lamp : [Math.sin(far.toward) * far.away, far.up, -Math.cos(far.toward) * far.away])), beam = (house ?? far).beam, way = new THREE.Vector3();
   const bolts = [0, 1].map(() => new THREE.Vector4()), star = sim.plan.star, uniforms = { uStar: { value: new THREE.Vector4(...star.pos, star.radius) }, uStarTint: { value: new THREE.Color(star.color).lerp(tints[2], 0.5) }, uSky: { value: sky.texture }, uSunWay: { value: glowWay }, uTime: { value: 0 }, uLamp: { value: lamp }, uBeam: { value: way }, uLampSize: { value: size }, uBolts: { value: bolts } };
-  const gas = keep(yield* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep }));
+  const gas = keep(yield* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep, held: colours.held }));
 
   const b = builder(), spot = new THREE.Matrix4();
   if (house) lighthouse(b.on(spot.makeScale(size, size, size).setPosition(lamp)));
@@ -126,6 +127,7 @@ export function* buildNebulaPlace(sim, root, gfx) {
     far: [gas.mesh, ...meshes].map((object) => ({ object })),
     fog: { color: tints[0].clone().multiplyScalar(0.3).lerp(tints[1], 0.12), density: 0.00022 }, // for the ships: they stand out at any fighting distance
     light: { way: glowWay, color: tints[2].clone().lerp(new THREE.Color(0xffffff), 0.45), sky: tints[1].clone().lerp(tints[2], 0.5), ground: tints[0] }, // what the gas gives of its own glow to all that flies in it (view.js)
+    foes: { dark: 0, pale: 0, edge: colours.against ? new THREE.Color(colours.against).multiplyScalar(AGAINST) : null },
     update(camera, quality) {
       const a = beam.way + sim.time * TURN, flat = Math.sqrt(1 - beam.up * beam.up);
       way.set(Math.sin(a) * flat, beam.up, -Math.cos(a) * flat);

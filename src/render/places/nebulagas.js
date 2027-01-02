@@ -66,7 +66,7 @@ void main() {
 const WALK = /* glsl */ `
 layout(location = 0) out vec4 outColor; layout(location = 1) out vec4 outFar;
 varying vec2 vUv; ${BOX}
-uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea, uLake; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps; uniform float uDeep;
+uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea, uLake; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps; uniform float uDeep, uHeld;
 ${PARS}
 ${BILLOW}
 const mat3 ASKEW = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64); // the lobes' noise lies square: turned, no wall of them is seen square on
@@ -117,7 +117,7 @@ void main() {
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
         if (near > 0.0) light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + ASKEW * uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
-        light /= 1.0 + 1.6 * fight * max(max(light.r, light.g), light.b);
+        light /= 1.0 + uHeld * fight * max(max(light.r, light.g), light.b); // the brighter the gas, the more it is held
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
         c += light * took * sheen; glow += lit * took * sheen; far += (met > 0.0 ? met : t) * took; all += took; clear -= took;
@@ -158,7 +158,7 @@ function volume(format) {
  * The gas of `place`, made in steps: `mesh`, laid over what is built; `update(camera, quality)` before each frame, the walk. `tints`: the sea's, the
  * bodies' and the edges' colors; `glowWay`: the great light's; `young`: its new stars, `[x, y, z, strength]`; `deep`: how far clouds shade its sea, 0 to 1; `uniforms`: `uSky`, `uLamp`, `uBeam`, `uLampSize`, `uBolts`.
  */
-export function* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep }) {
+export function* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep, held }) {
   const { level, way, slope, lake, open } = place.sea, low = level - slope * WIDE * 0.6 - 260, forget = [];
   const spine = place.pillars.flatMap((p) => p.spine.map(([x, y, z, w], i) => new THREE.Vector4(x, y, z, i ? w : -w))), points = spine.length;
   if (points > SPINE) throw new Error(`${points} points of gas, room for ${SPINE}`);
@@ -186,7 +186,7 @@ export function* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep })
     }
   }
   const seen = new THREE.WebGLRenderTarget(WALKED, 540, { count: 2, type: THREE.HalfFloatType, depthBuffer: false }), back = { value: new THREE.Matrix4() }, eye = { value: new THREE.Vector3() }, steps = { value: 150 }, view = { value: new THREE.Vector4() };
-  const walk = quad(WALK, { uGas: { value: gas.texture }, uBack: back, uEye: eye, uSteps: steps, uLake: ring(lake), uDeep: { value: deep }, uSeaTint: { value: tints[0] }, uBodyTint: { value: tints[1] }, uEdgeTint: { value: tints[2] } }, { glslVersion: THREE.GLSL3, defines: lake ? { LAKE: 1 } : {} });
+  const walk = quad(WALK, { uGas: { value: gas.texture }, uBack: back, uEye: eye, uSteps: steps, uLake: ring(lake), uDeep: { value: deep }, uHeld: { value: held }, uSeaTint: { value: tints[0] }, uBodyTint: { value: tints[1] }, uEdgeTint: { value: tints[2] } }, { glslVersion: THREE.GLSL3, defines: lake ? { LAKE: 1 } : {} });
   const mesh = full(new THREE.ShaderMaterial({
     vertexShader: FLAT, fragmentShader: LAID, uniforms: { uSeen: { value: seen.textures[0] }, uFar: { value: seen.textures[1] }, uLens: view },
     transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
