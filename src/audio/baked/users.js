@@ -143,11 +143,20 @@ export const USERS = Object.freeze({
   walkerKnee: use('quake', 0.94, 0, { n: 2, gap: 0.55 }), // it gives, and its weight comes down
   podLands: use('quake', 0.88),
   diggerLands: use('quake', 1.25, 0, { n: 2, gap: 0.3, hold: 0.3, fall: 0.7 }), // and bounces
+  rogueGreat: use('greatCharge'), // great guns from here: the rogues' as it is, the Hegemony's the quicker, an organ's the deeper, your satellite's with its own short charge
+  rogueGreatFires: use('greatShot'),
+  destroyerCrack: use('greatShot', 1.25),
+  'soundLeaves.great': use('greatShot', 0.8),
+  greatGun: use('satGun'),
+  destroyerThump: use('wave', 0.85),
+  shockBursts: use('wave', 1.3),
+  pulseGoes: use('wave', 1.1),
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
 const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' || surface === 'creature' ? null : surface === 'shield' ? 'hit.shield' : effect === 'strong' ? 'hit.heavy' : 'hit.light');
 const KINDS = {
+  soundLeaves: (great) => (great ? 'soundLeaves.great' : null), // its small one is a puff, not a gun
   lockWarn: (progress) => `lockWarn.${lockOf(progress)}`,
   hail: (side) => (side === 'hegemony' ? 'hail.hegemony' : 'hail.compact'),
   horn: (yours) => (yours ? 'horn.ours' : 'horn.theirs'),
@@ -165,18 +174,18 @@ const KINDS = {
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
 /** Each fight, by what a sim says of it, that plays what only some sectors bake: its entries of `USERS`, one for a recipe. A new line that plays one is held to this by tests/baked.test.js. */
-const BOSSES = { carrier: ['broadside'], stormfort: ['zapped', 'boltStrike'], devilfish: ['cageShuts', 'rayLance'], ironmaw: ['cageShuts'], prism: ['rayLance'], barge: ['cageShuts', 'rayLance'], droneswarm: ['broadside', 'cageShuts', 'rayLance'] };
+const BOSSES = { carrier: ['broadside'], stormfort: ['pulseGoes', 'zapped', 'boltStrike'], devilfish: ['cageShuts', 'rayLance'], ironmaw: ['cageShuts'], prism: ['rayLance'], barge: ['cageShuts', 'rayLance'], organ: ['soundLeaves.great'], droneswarm: ['shockBursts', 'broadside', 'cageShuts', 'rayLance'] };
 const ROLES = { warden: ['wardenLamps'], striker: ['broadside'], shutter: ['broadside'] };
 const WALKERS = { keep: ['walkerFinds.keep'] };
 const FIGHTS = [
   [(sim) => sim.voyage, ['recording']],
-  [(sim) => sim.baseFight, ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
+  [(sim) => sim.baseFight, ['greatGun', 'townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
   [(sim) => sim.front, ['horn.ours', 'horn.theirs', 'boltStrike']],
   [(sim) => sim.walker, ['broadside', 'walkerStamps']],
   [(sim) => sim.fort, ['walkerFinds.fort', 'broadside']],
   [(sim) => sim.diver || sim.satBelow || sim.cruiserDue, ['broadside']],
   [(sim) => sim.mission?.kind === 'standoff' || sim.mission?.kind === 'starwake', ['broadside']], // (the last duel's window has a Dreadnought)
-  [(sim) => sim.rogueCruiserDue, ['broadside', 'cageShuts', 'zapped', 'boltStrike']],
+  [(sim) => sim.rogueCruiserDue, ['rogueGreat', 'rogueGreatFires', 'broadside', 'cageShuts', 'zapped', 'boltStrike']],
   [(sim) => sim.hazards?.kind === 'lightning', ['boltStrike']],
 ];
 /** The entries of `USERS` that only some sectors can play and these can, sims made or being made: made ahead for them and let go after. Two stand at once in an attack fought in two places. */

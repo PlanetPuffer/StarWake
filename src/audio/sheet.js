@@ -583,6 +583,14 @@ export const BAKED_SHEET = Object.freeze({
   walkerKnee: 0.476,
   podLands: 0.611,
   diggerLands: 0.516,
+  rogueGreat: 0.348,
+  rogueGreatFires: 0.797,
+  destroyerCrack: 0.616,
+  'soundLeaves.great': 0.613,
+  greatGun: 1.38,
+  destroyerThump: 1.47,
+  shockBursts: 0.495,
+  pulseGoes: 0.49,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {

@@ -40,6 +40,24 @@ const blades = (r, at = 88) => {
   return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
 };
 
+/** s: how long a rogue cruiser's great gun takes to lay itself (sim: `GREAT`), and how long your satellite's gun does. */
+export const LAID = 2.8, SAT = 0.62;
+/** A great gun's coils rising for `s` seconds, and its breath held for the last tenth. */
+const charged = (r, s) => {
+  const to = s - 0.1, up = (t) => min(1, t / to), hull = plate(r, 58, { top: 2200, t60: 0.5, most: 50 }), x = blank(s);
+  for (let i = 0, a = 0, b = 0, c = 0; i < x.length; i++) { const u = up(i / RATE), f = 41 * 2 ** (1.25 * u ** 1.6); a += f / RATE; b += (f * 1.506) / RATE; c += (f * 2.013) / RATE; x[i] = (a % 1) + 0.7 * (b % 1) + 0.6 * (c % 1) - 1.15; } // three great coils, beating
+  const coils = even(drive(shape(filter(x, 'low', (t) => 130 + 2600 * up(t) ** 2.6, 1.6), (t) => 0.12 + 0.88 * up(t) ** 1.7), 3, 0.2));
+  const air = shape(filter(noise(s, r), 'band', (t) => 260 + 3000 * up(t) ** 2.4, 1.3), (t) => up(t) ** 2.6);
+  const body = mix(s, [coils, 0.75], [times(even(air), boil(s, r, 45, 0.6)), 0.5], [groan(r, s, (t) => 7 + 46 * up(t) ** 2, hull, (t) => 0.35 + 0.65 * up(t)), 0.55], [even(ring(s, strike(0.004, r), hull)), 0.5]);
+  return dense(shape(body, (t) => min(1, t / 0.05) * (t < to ? 1 : dies(0.06)(t - to))), 0.3, 3, 1.4, 0.15); // and holds its breath
+};
+/** A great gun let go. */
+const great = (r) => {
+  const s = 2.2, barrel = even(drive(even(ring(s, strike(0.006, r, 0.8), [...tube(47, 0.9), ...plate(r, 88, { top: 2400, t60: 0.7, most: 50 })])), 4));
+  const wire = even(drive(even(cable(s, strike(0.002, r, 0.9), { trip: 0.16, stiff: 130, back: 0.55, trips: 4, air: 4200, low: 50 })), 5, 0.2));
+  return dense(mix(s, [crack(r, { t: 0.013, bright: 3200, n: 10, spread: 0.02 }), 1.1], [wire, 0.6], [barrel, 0.6], [fire(r, s, { from: 7500, to: 140, close: 0.28, t60: 1.5, hard: 5, boils: 17 }), 1], [sub(s, 82, 29, 0.25, 1.6), 1.2]), 0.17, 4.5, 2, 0.2);
+};
+
 /**
  * Each: `takes`; `room` and how loud it answers (`wet`, dB beside the dry sound); `low` the share of its power under 110 Hz, `air` that over 1 kHz; `tail` seconds of that kept;
  * `rapid`: its tail is one for the whole burst, drawn back at each shot, never one a shot.
@@ -172,6 +190,15 @@ export const RECIPES = {
   quake: { takes: 3, room: 'open', wet: -8, low: 0.5, air: 0.02, tail: 1.8, make(r) { // the blow, the ground under it rolling away, and nothing small in it
     const s = 1.5, earth = times(even(filter(noise(s, r), 'low', falls(620, 90, 0.5), 0.8)), boil(s, r, 14, 0.7));
     return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
+  } },
+  // The great ones: a gun's charge and its shot as the owner approved them, and a wall of air.
+  greatCharge: { takes: 3, room: 'hall', wet: -11, low: 0.35, air: 0.08, tail: 0.9, make: (r) => charged(r, LAID) },
+  greatShot: { takes: 3, room: 'open', wet: -7, low: 0.45, air: 0.14, tail: 2.6, make: (r) => great(r) },
+  satGun: { takes: 2, room: 'open', wet: -7, low: 0.45, air: 0.1, tail: 2.6, make: (r) => mix(SAT + 2.2, [charged(r, SAT), 0.4], [great(r), 1, SAT]) },
+  wave: { takes: 2, room: 'open', wet: -6, low: 0.48, air: 0.04, tail: 2.4, make(r) { // the air drawn in, the front of it through you, and what it drags behind
+    const s = 1.7, hit = 0.07, drawn = even(shape(filter(noise(s, r), 'low', (t) => 200 + 9000 * t, 0.7), swell(hit, 2)));
+    const front = even(drive(even(times(shape(filter(filter(noise(s, r), 'low', falls(1700, 110, 0.5), 0.8), 'high', 34), soft(0.012, 1.3)), boil(s, r, 9, 0.5))), 3));
+    return dense(filter(mix(s, [drawn, 0.3], [filter(put(blank(0.2), shock(0.018), 1), 'low', 1400), 1, hit], [front, 0.95, hit], [sub(s, 66, 23, 0.45, 1.5, 2), 1.15, hit]), 'low', 2100), 0.25, 3, 1.5, 0.2);
   } },
   ...MESSAGES,
 };
