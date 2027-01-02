@@ -1113,6 +1113,8 @@ export function createSim({
   ];
   /** What a great hull keeps clear of: the bodies, and in the rogues' space every great piece of its litter, and a nebula's lighthouse, by the ball round it. */
   const bulks = terrain || !greatPieces.length ? bodies : [...bodies, ...greatPieces.map((p) => ({ kind: 'wreck', pos: p.pos, radius: p.reach, harm: p.reach, clear: p.reach }))];
+  /** …and what the way of a convoy or a courier, and a capital ship where it stands or comes in, keep clear of: those, and a nebula's buoys. */
+  const marked = terrain || bare || !plan.place ? null : [...bulks, ...plan.place.buoys.map(({ pos, radius }) => ({ kind: 'wreck', pos: new Vector3(...pos), radius, harm: radius, clear: radius }))];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /**
@@ -1731,7 +1733,7 @@ export function createSim({
      * clearBroadside): `{ position, quaternion }`, for warpCapital.
      */
     capitalSpot(distance, design = 'meridian') {
-      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks)[0];
+      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], marked ?? bulks)[0];
     },
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
@@ -5679,14 +5681,14 @@ export function createSim({
 
   /**
    * A route `length` long (a convoy's unless given, see escort.js routeAt) at `heading`, turned by ROUTE_TURN in turn
-   * until its line keeps ROUTE_CLEAR of every body's heat, else the clearest of ROUTE_TRIES. Draws nothing.
+   * until its line keeps ROUTE_CLEAR of every body's heat, and of a nebula's lighthouse and buoys, else the clearest of ROUTE_TRIES. Draws nothing.
    */
   function clearRoute(heading, length) {
     let best = null, bestGap = -Infinity;
     for (let k = 0; k < ROUTE_TRIES; k++) {
       const r = routeAt(heading + k * ROUTE_TURN, length);
       let gap = Infinity;
-      for (const b of bodies) {
+      for (const b of marked ?? bodies) {
         const t = clamp(_v.copy(b.pos).sub(r.start).dot(r.dir), 0, r.length);
         gap = Math.min(gap, _w.copy(r.start).addScaledVector(r.dir, t).distanceTo(b.pos) - b.clear);
       }
@@ -8299,7 +8301,7 @@ const at = new Vector3(), turn = new Quaternion();
    */
   function openRaid(design, side) {
     if (raid) return null;
-    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bulks);
+    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], marked ?? bulks);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
     const has = meetShip(sim.foeShip = cap, sector?.foes);
@@ -8497,7 +8499,7 @@ const at = new Vector3(), turn = new Quaternion();
     const [a, b] = clearBroadside(f, [ // one frame for both, clear of the bodies
       { distance: -BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(side)]) },
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
-    ], bulks);
+    ], marked ?? bulks);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
