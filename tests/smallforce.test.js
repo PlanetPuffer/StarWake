@@ -6,7 +6,8 @@ import { LANDS, SMALLER, THINNER, landedOf, landingOf, partOf, shareOf, sharedOf
 import { LANDINGS } from '../src/gen/baseplan.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { Vector3 } from 'three';
-import { DT, controls } from './simkit.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { DT, arena, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 import { outlineOf, overlap } from './vehiclekit.js';
 
@@ -91,4 +92,28 @@ test('a whole landing shot down gives the score, the combo and the chance of pic
   assert.equal(sim.combo, 3);
   const rolls = squad.reduce((n, v) => n + partOf(v.ship), 0);
   assert.ok(Math.abs(rolls - 3) < 1e-9, `rolls for ${rolls}`);
+});
+
+/** A dart that is `share` of one, killed by your bolt this step, boost held from half full: `{ drops, boost }`, what it left and what is in the tank after. */
+function shareKill(sim, share) {
+  const f = sim.player.flight, dir = forwardOf(f.quaternion, new Vector3()), e = sim.spawnEnemy('dart', f.position.clone().addScaledVector(dir, 80));
+  Object.assign(e, { stun: 100, landedShare: share });
+  e.flight.velocity.set(0, 0, 0);
+  sim.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(dir, -4), vel: dir.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  f.boost = sim.player.params.boostMax / 2;
+  sim.step(DT, controls(sim, { boost: true }));
+  assert.equal(e.alive, false);
+  const left = sim.pickups.filter((p) => p.alive && (p.kind === 'hull' || p.kind === 'credits'));
+  for (const p of left) p.alive = false;
+  return { drops: left.length, boost: f.boost };
+}
+
+test('a kill of a share of one has that share of the chance of a pickup, and refunds that share of Slipstream', () => {
+  const drops = (share) => { const sim = arena(); let n = 0; for (let i = 0; i < 600; i++) n += shareKill(sim, share).drops; return n; };
+  const share = 3 / LANDS, whole = drops(1), part = drops(share);
+  assert.ok(whole > 100, `${whole} of 600`);
+  assert.ok(Math.abs(part / whole - share) < 0.1, `${part} against ${whole}`);
+  const refund = (of) => { const sim = arena(); sim.ship = { ...sim.ship, slipstream: 0.2 }; return { got: shareKill(sim, of).boost, max: sim.player.params.boostMax }; };
+  const one = refund(1), some = refund(share);
+  assert.ok(Math.abs(one.got - some.got - 0.2 * (1 - share) * one.max) < 1e-9, `${one.got} and ${some.got}`);
 });

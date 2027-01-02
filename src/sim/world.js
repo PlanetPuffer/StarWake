@@ -2622,11 +2622,12 @@ export function createSim({
    * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, the ability's, a Nightjar's dark, a running
    * overcharge and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, ability = null, dark = null, overcharge, scan, wing = [], beacon = null }) {
+  function takeCarry({ shield, boost, combo, comboTimer, comboPart = 1, flawless, novaArmed, secondaries, modules, ability = null, dark = null, overcharge, scan, wing = [], beacon = null }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
     sim.comboTimer = comboTimer;
+    sim.comboPart = comboPart;
     sim.flawless = flawless;
     player.novaArmed = novaArmed;
     player.overcharge = overcharge;
@@ -7362,7 +7363,7 @@ const at = new Vector3(), turn = new Quaternion();
   /** A rogue's bounty is paid, whoever of yours downed it: a Reaver's and their cruiser's are their own. */
   function rogueBounty(ship, by) {
     const base = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain);
-    const credits = Math.round(onTheirGround(ship) * partOf(ship) * (ship.back ? bountyOf(base, ship.back) : base));
+    const credits = Math.round(onTheirGround(ship) * (ship.back ? bountyOf(base, ship.back) : base));
     sim.bounty += credits;
     emit({ type: 'bounty', name: null, credits, by });
   }
