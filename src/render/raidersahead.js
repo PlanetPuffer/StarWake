@@ -19,7 +19,7 @@ export function raidersAhead(sim, opened) {
   if (sim.fort) for (const role of sim.fort.brings) groups.push({ role, side: sim.fort.side }); // a sky fortress's launches
   if (sim.home) groups.push({ role: 'courier', side: sim.ship.side }); // your capital's rescue shuttle
   if (sim.distress) groups.push({ role: 'freighter' }); // a distress call's (a convoy's are there as the sector opens)
-  if (sim.landing) groups.push({ role: 'dropship' });
+  if (sim.landing) groups.push({ role: 'dropship' }, { role: 'burner', side: sim.raiders });
   if (sim.groundFight) for (const what of sim.groundFight.brings) groups.push({ side: sim.groundFight.by, ...what });
   for (const ev of opened) {
     if (ev.type === 'battleOpen') {

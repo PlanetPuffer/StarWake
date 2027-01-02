@@ -2,8 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { TONGUES, burnerRoar, createBurnerFlames, tongueGeometry } from '../src/render/burners.js';
+import { TONGUES, burnerRoar, burnerYaw, createBurnerFlames, tongueGeometry } from '../src/render/burners.js';
 import { groundDetail } from '../src/render/grounddetail.js';
+import { createRng } from '../src/core/rng.js';
+import { GROUND } from '../src/gen/shipkit/ground.js';
+import { planShip } from '../src/gen/shipplan.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { groundSim } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -14,12 +17,12 @@ function withBurner() {
   return { sim, burner: sim.enemies.find((e) => e.role === 'burner') };
 }
 
-test('each nozzle of a standing burner throws its tongues, in one draw; none once it is down', () => {
+test('a standing burner throws its tongues from its head, in one draw; none once it is down', () => {
   const { sim, burner } = withBurner();
   const root = new THREE.Group(), flames = createBurnerFlames(sim, root, 1);
   assert.equal(root.children.length, 1);
   flames.update(1);
-  assert.equal(root.children[0].count, burner.plan.sears.length * TONGUES);
+  assert.equal(root.children[0].count, GROUND[burner.plan.design].flame.mouths.length * TONGUES);
   assert.ok(burnerRoar(sim, burner.flight.position) > 0.99);
   assert.equal(burnerRoar(sim, burner.flight.position.clone().setY(9999)), 0);
   burner.alive = false;
@@ -29,9 +32,55 @@ test('each nozzle of a standing burner throws its tongues, in one draw; none onc
   flames.dispose();
 });
 
-test('a tongue fades to nothing at its tip, since it is added to what is behind it', () => {
-  const { position, color } = tongueGeometry().attributes;
+/** A burner of `side`'s alone on level ground with what else stands there. */
+const alone = (side, ...others) => {
+  const plan = planShip(createRng(3), 'burner', null, null, 1, side);
+  const burner = { id: 1, role: 'burner', alive: true, plan, flight: { position: new THREE.Vector3(0, plan.foot, 0), quaternion: new THREE.Quaternion() } };
+  return { burner, sim: { enemies: [burner, ...others] } };
+};
+const nestAt = (x, z) => ({ nest: true, alive: true, plan: { radius: 5 }, flight: { position: new THREE.Vector3(x, 0, z) } });
+
+test('its head turns smoothly to the nearest living nest, then to the next, and its fire goes that way, down to the ground', () => {
+  for (const side of ['hegemony', 'compact']) {
+    const near = nestAt(60, 10), next = nestAt(-90, 40), { burner, sim } = alone(side, next, near), root = new THREE.Group();
+    const shown = createBurnerFlames(sim, root, 1), m = new THREE.Matrix4();
+    let time = 0;
+    const turnTo = (nest) => {
+      for (let i = 0; i < 60 * 9; i++) {
+        const was = burnerYaw(burner);
+        shown.update(time += 1 / 60);
+        assert.ok(Math.abs(burnerYaw(burner) - was) < 0.02, `${side}: its head jumps`);
+      }
+      const ahead = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), burnerYaw(burner)), to = nest.flight.position.clone().setY(0).normalize();
+      assert.ok(ahead.dot(to) > 0.995, `${side}: its head is off its nest`);
+      root.children[0].getMatrixAt(0, m);
+      const mouth = new THREE.Vector3().applyMatrix4(m), tip = new THREE.Vector3(0, 0, 1).applyMatrix4(m);
+      assert.ok(mouth.y > 0.5 && tip.y < 0, `${side}: from ${mouth.y} to ${tip.y}`);
+      assert.ok(tip.sub(mouth).setY(0).normalize().dot(to) > 0.995, `${side}: its fire is not as its head`);
+    };
+    turnTo(near);
+    near.alive = false;
+    turnTo(next);
+    next.alive = false;
+    const at = burnerYaw(burner);
+    for (let i = 0; i < 120; i++) shown.update(time += 1 / 60);
+    assert.notEqual(burnerYaw(burner), at, `${side}: it stands still with no nest left`);
+    shown.dispose();
+  }
+});
+
+test('a tongue is no wider than its mouth where it leaves, widens after, and fades to nothing at its tip', () => {
+  const { position, color } = tongueGeometry().attributes, across = (z) => Math.max(...Array.from({ length: position.count }, (_, i) => (Math.abs(position.getZ(i) - z) < 0.01 ? Math.hypot(position.getX(i), position.getY(i)) : 0)));
+  assert.ok(across(0) > 0 && across(0) * 3 < across(0.5));
   for (let i = 0; i < position.count; i++) if (position.getZ(i) > 0.99) assert.ok(color.getX(i) < 1e-3);
+  for (const side of ['hegemony', 'compact']) {
+    const { burner, sim } = alone(side), root = new THREE.Group(), flames = createBurnerFlames(sim, root, 1), m = new THREE.Matrix4(), size = new THREE.Vector3();
+    flames.update(1);
+    root.children[0].getMatrixAt(0, m);
+    const { flame, reach } = GROUND[burner.plan.design];
+    assert.ok(size.setFromMatrixScale(m).x * 2 * across(0) <= flame.wide * burner.plan.radius / reach * 1.001, side);
+    flames.dispose();
+  }
 });
 
 test('only ground that can burn has the fires in its shader, on a program of its own', () => {

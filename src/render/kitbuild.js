@@ -16,6 +16,7 @@ import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
+import { burnerOf } from '../gen/shipkit/burners.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
 import { drawBolted } from '../gen/shipkit/boltplates.js';
@@ -373,8 +374,8 @@ export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true
 export function wantRaiders(groups, holder) {
   for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
   for (const { role, side } of groups) {
-    const ground = role === 'relay' || role === 'station' ? `${side} ${role}` : role;
-    if (GROUND[ground]?.afloat) for (const fine of [false, true]) want({ ground }, fine);
+    const ground = role === 'burner' ? burnerOf(side) : role === 'relay' || role === 'station' ? `${side} ${role}` : role;
+    if (role === 'burner' || GROUND[ground]?.afloat) for (const fine of [false, true]) want({ ground }, fine);
   }
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;

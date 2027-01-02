@@ -15,6 +15,7 @@ import { DROPSHIPS } from './shipkit/dropships.js';
 import { FREIGHTER_LOOKS } from './shipkit/freighters.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { stationDesign } from './stationplan.js';
+import { burnerOf } from './shipkit/burners.js';
 import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
@@ -1142,6 +1143,8 @@ const TURNS = { pivot: 0 }, LIFTS = { pivot: 0, elevates: true }; // on its moun
 const beadAt = (y, z, on) => [[0.3, 0.3, 0.3], [0, y, z], 'glow', on, 'eye']; // (the lamp or lens it is drawn with)
 const lampAt = (y, z) => [[0.5, 0.1, 0.1], [-0.88, y, z], 'glow', undefined, 'eye']; // (the slit a vehicle sees by)
 const BULK = Object.freeze({
+  'compact burner': [[[8.2, 2.4, 10.4], [0, 1.3, 0], 'dark'], [[8, 2, 7.6], [0, 3.8, 0.8], 'patch'], [[2.9, 1.4, 2.9], [0, 5.65, -0.8], 'body'], beadAt(5.6, -2.9)],
+  'hegemony burner': [[[6, 1.3, 6], [0, 3.95, 0], 'body'], [[4, 3.3, 4], [0, 6.2, 0], 'patch'], [[1.9, 1.3, 3.4], [0, 1.95, -0.8], 'dark'], beadAt(1.95, 1.3)],
   flak: [[[3.4, 1, 3.4], [0, 0.4, 0], 'dark'], [[2, 1.1, 2.3], [0, 1.45, 0], 'body', TURNS], [[0.8, 0.3, 1.2], [0, 1.62, -1.55], 'dark', LIFTS], beadAt(1.9, -0.9, TURNS)],
   quad: [[[3, 0.6, 3], [0, 0.35, 0], 'dark'], [[1.9, 1.5, 1.7], [0, 1.5, 0], 'body', TURNS], [[1.7, 0.6, 1.6], [0, 1.62, -1.2], 'dark', LIFTS], beadAt(2, -0.8, TURNS)],
   battery: [[[3.4, 0.6, 3.4], [0, 0.3, 0], 'dark'], [[2.8, 1.1, 2.8], [0, 1, 0.3], 'body', TURNS], [[2.3, 0.8, 2.9], [0, 1.9, -0.2], 'dark', LIFTS], beadAt(1.4, -1.3, TURNS)],
@@ -1515,34 +1518,10 @@ export function planLander(rng, side, size = 1) {
   }, LANDER_RADIUS * size), cuts: breaks.map((z) => z * size) };
 }
 
-/**
- * A burner: a tracked rig with two fuel drums on its back and a stubby stack, a ring of nozzles low round its hull
- * that its fire leaves by (`sears`, each its place and the way it points), a pilot light glowing in each.
- */
-function burnerDesign(r) {
-  const W = 2.7, L = 3.1, parts = [], sears = [];
-  parts.push(
-    part('track', 'chamfer', [0.75, 0.9, L * 1.12], [W / 2 + 0.1, 0.45, 0], { mirror: true, material: 'dark' }),
-    part('hull', 'chamfer', [W, 1.0, L], [0, 0.95, 0], { taper: [0.8, 0.8] }),
-    part('deck', 'chamfer', [W * 0.72, 0.5, L * 0.5], [0, 1.6, -L * 0.2], { taper: [0.8, 0.8], material: 'accent' }),
-    eye(0.32, [0, 1.65, -L * 0.46]),
-  );
-  const drum = r.range(0.5, 0.6);
-  parts.push(
-    part('drum', 'cylinder', [drum * 2, drum * 2, L * 0.62], [drum + 0.06, 1.75, L * 0.22], { mirror: true, material: 'accent' }),
-    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.08], { mirror: true, material: 'dark' }),
-    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.36], { mirror: true, material: 'dark' }),
-    part('stack', 'cylinder', [0.4, 0.4, 1.4], [0, 2.5, L * 0.02], { rot: UPRIGHT, material: 'dark' }),
-    part('cap', 'ring', [0.56, 0.56, 0.16], [0, 3.15, L * 0.02], { rot: UPRIGHT, material: 'accent' }),
-  );
-  for (let k = 0; k < 6; k++) {
-    const a = ((k + 0.5) / 6) * Math.PI * 2, d = [Math.sin(a), 0, -Math.cos(a)], reach = 1.95;
-    parts.push(part('nozzle', 'cone', [0.62, 0.62, 0.8], [d[0] * reach, 0.8, d[2] * reach], { rot: [0, Math.PI - a, 0], material: 'dark' }));
-    parts.push(part('pilot', 'sphere', [0.26, 0.26, 0.26], [d[0] * (reach + 0.42), 0.8, d[2] * (reach + 0.42)], { material: 'glow' }));
-    sears.push({ at: [d[0] * (reach + 0.45), 0.8, d[2] * (reach + 0.45)], out: d });
-  }
-  const foot = sink(parts, [], 1.1);
-  return { design: 'burner', parts, engines: [], guns: [], foot, sears: sears.map((s) => ({ ...s, at: [s.at[0], s.at[1] - foot, s.at[2]] })) };
+/** `side`'s burner (shipkit/burners.js), the rig a dropship sets down. */
+function burnerDesign(r, _, side = 'hegemony') {
+  r.next(); // (kept: its radius, drawn after it, falls as it always has)
+  return defence(burnerOf(side), burnerOf(side));
 }
 
 // ---------- your side's station (see sim/defend.js) ----------
@@ -1935,13 +1914,13 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its burst goes out from and its brood leaves); an Ironmaw's, `maw` (the point between its
- * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
+ * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range. `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js), a relay's whose it is.
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js), a relay's and a burner's whose it is.
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {
@@ -1957,7 +1936,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, foot, ground, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
+  const { design, engines, boxes, mounts, slots, emitter, foot, ground, deck, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2010,7 +1989,6 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(foot !== undefined && { foot: foot * s }),
     ...(ground !== undefined && { ground: ground * s }),
     ...(deck !== undefined && { deck: deck * s }),
-    ...(sears && { sears: sears.map(({ at, out }) => ({ at: scale3(at, s), out })) }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
     ...(maw && { maw: scale3(maw, s) }),

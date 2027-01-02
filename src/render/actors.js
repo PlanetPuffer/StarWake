@@ -5,6 +5,7 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createSlugTrails } from './slugtrails.js';
+import { burnerYaw } from './burners.js';
 import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
 import { commandDroneMesh, createDroneSwarmView } from './droneswarmview.js';
@@ -306,6 +307,7 @@ const LOOKS = {
   engine: heave,
   burner(ship, mesh, t) {
     mesh.userData.setGlow(0.7 + 0.3 * Math.sin(t * 17 + ship.id)); // its pilot lights gutter
+    mesh.userData.setTurn(burnerYaw(ship)); // what throws its fire turns with the fire
   },
   vehicle(ship, mesh, t, now) {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;

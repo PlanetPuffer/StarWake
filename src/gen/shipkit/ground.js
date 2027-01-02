@@ -9,6 +9,7 @@ import { FIELD_UNIT, drawFalls, drawField } from './airfield.js';
 import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
 import { ATTACKERS } from './vehicles.js';
+import { BURNERS } from './burners.js';
 import { greatDish, signalTower } from './relays.js';
 import { greatGate, wheelPort } from './stations.js';
 import { STATIONS } from '../stationplan.js';
@@ -488,6 +489,7 @@ export const GROUND = Object.freeze({
     } },
   ...VEHICLES,
   ...ATTACKERS,
+  ...BURNERS,
   'hegemony relay': relay(signalTower), 'compact relay': relay(greatDish), 'rogue relay': relay(signalTower), // (the rogues' is one they took)
   'hegemony station': station('hegemony', greatGate), 'compact station': station('compact', wheelPort),
   ...Object.fromEntries(['hegemony', 'compact', 'rogue'].flatMap((side) => [[`${side} airfield`, field(drawField(side))], [`${side} airfield falls`, field(drawFalls(side))]])),
@@ -495,7 +497,7 @@ export const GROUND = Object.freeze({
 
 /** Which of GROUND `plan` is, or null for any other plan. */
 export function groundOf({ role, design }) {
-  if (role === 'airfield' || role === 'relay' || role === 'station' || role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
+  if (role === 'airfield' || role === 'relay' || role === 'station' || role === 'burner' || role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
   if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';

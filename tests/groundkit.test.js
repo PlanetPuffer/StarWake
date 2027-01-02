@@ -24,6 +24,7 @@ const PLANS = (() => {
   }
   for (const side of DESIGNS_OF_AIRFIELD) for (const falls of [false, true]) { const plan = planAirfieldFor(side, falls); found[plan.design] = plan; }
   for (const side of ['hegemony', 'compact', 'rogue']) { const plan = planShip(createRng(1), 'relay', null, null, 1, side); found[groundOf(plan)] = plan; }
+  for (const side of ['hegemony', 'compact']) { const plan = planShip(createRng(1), 'burner', null, null, 1, side); found[groundOf(plan)] = plan; }
   for (const side of ['hegemony', 'compact']) { const plan = planStation(createRng(1), side); found[groundOf(plan)] = plan; }
   for (const id of Object.keys(ATTACKERS)) { const [side, kind] = id.split(' '); found[id] = planVehicle(createRng(1), side, kind); }
   return found;
@@ -145,6 +146,20 @@ test("each navy's relay is its own, on the same parts, inside its reach; its hea
     assert.ok(moved(at, stood(mesh)) > 0 && moved(at, stood(mesh)) < at.length, `${id}: its head turns, its mast does not`);
     const { uLamp } = hull(mesh).material.userData.u, lit = (level) => { mesh.userData.setGlow(level); mesh.userData.setEngines(0); return uLamp.value; };
     assert.ok(lit(1) > lit(0.25) * 2, `${id}: it does not flash as it calls`);
+  }
+});
+
+test("each navy's burner stands on the ground; what throws its fire turns all the way round clear of the ground and of the rest", () => {
+  for (const id of ['hegemony burner', 'compact burner']) {
+    const plan = PLANS[id], mesh = build(id), at = stood(mesh), scale = plan.radius / GROUND[id].reach;
+    assert.ok(Math.abs(new THREE.Box3().setFromPoints(at).min.y + plan.foot) < 0.2, `${id}: off the ground`);
+    mesh.userData.setTurn(1);
+    const turned = stood(mesh), head = at.filter((p, i) => p.distanceTo(turned[i]) > 1e-4), rest = at.filter((p, i) => p.distanceTo(turned[i]) <= 1e-4);
+    assert.ok(head.length > 0 && head.length < at.length, `${id}: its head turns, the rest does not`);
+    assert.ok(Math.min(...head.map((p) => p.y)) + plan.foot > 0.5 * scale, `${id}: its head is in the ground`);
+    if (id !== 'hegemony burner') continue;
+    const out = (p) => Math.hypot(p.x, p.z), tip = Math.max(...head.map(out)), top = Math.max(...head.map((p) => p.y));
+    for (const p of rest) assert.ok(p.y >= top - 0.03 * scale || out(p) > tip, `${id}: a leg at ${out(p) / scale}, ${(p.y + plan.foot) / scale} is in its way`);
   }
 });
 
