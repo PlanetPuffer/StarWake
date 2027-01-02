@@ -2,7 +2,7 @@ import { test } from 'node:test';
 // The nebula laid out by seed (src/gen/places/nebula.js): its lane, its solids, and room for all that a sector holds.
 import assert from 'node:assert/strict';
 import { planSector, seedFor } from '../src/gen/scene.js';
-import { LANE_HALF, START_OPEN, asNebula, nebulaFaults, offLane, pillarAt, planNebula, seaAt } from '../src/gen/places/nebula.js';
+import { LANE_HALF, START_OPEN, asNebula, nebulaFaults, offGas, offLane, planNebula, seaAt, viewOf } from '../src/gen/places/nebula.js';
 import { createSim } from '../src/sim/world.js';
 
 const SEEDS = 200;
@@ -15,7 +15,7 @@ test('the lane is clear from where you come in to the edge, of solids, rocks and
     for (const o of [...place.solids, ...asteroids, ...satellites]) assert.ok(offLane(o.pos, place.lane) - o.radius >= LANE_HALF - 1e-6, `seed ${seed}`);
     assert.ok(Math.hypot(...place.lane.points.at(-1)) > 1400, 'to the edge');
     for (const q of place.lane.points) {
-      for (const p of place.pillars) { const c = pillarAt(p, q[1]); assert.ok(Math.hypot(c.x - q[0], c.z - q[2]) > c.wide + LANE_HALF); }
+      for (const p of place.pillars) assert.ok(offGas(q, p) > LANE_HALF);
       assert.ok(q[1] - seaAt(place.sea, q[0], q[2]) > 200, `seed ${seed}: over the sea`);
     }
   }
@@ -43,9 +43,27 @@ test('a station, a great hull, a boss and the gate find room, and the planet is 
   }
 });
 
+test('six stands, in about equal share, each something great ahead of you with sky over the sea beside it', () => {
+  const had = {};
+  for (const { seed, place } of plans) {
+    had[place.stand] = (had[place.stand] ?? 0) + 1;
+    const { gas, sky } = viewOf(place);
+    assert.ok(gas > 0.15 && sky > 0.1, `seed ${seed}, ${place.stand}: ${gas} gas, ${sky} sky`);
+    assert.ok(place.pillars.length >= 3 && place.pillars.length <= 12, `seed ${seed}: ${place.pillars.length} pillars`);
+  }
+  assert.equal(Object.keys(had).length, 6);
+  for (const [stand, n] of Object.entries(had)) assert.ok(n > SEEDS * 0.09 && n < SEEDS * 0.26, `${stand}: ${n} of ${SEEDS}`);
+});
+
+test('a pillar is as wide as its spine says', () => {
+  const p = { spine: [[0, 0, 0, 100], [0, 400, 0, 200]] };
+  assert.equal(offGas([500, 200, 0], p), 350);
+  assert.equal(offGas([0, 700, 0], p), 100);
+  assert.ok(offGas([0, 100, 0], p) < 0);
+});
+
 test('two sectors differ, and one seed twice is the same', () => {
   assert.equal(new Set(plans.map(({ place }) => JSON.stringify(place.pillars))).size, SEEDS);
-  assert.equal(new Set(plans.map(({ place }) => place.stand)).size, 4);
   for (const p of plans.slice(0, 20)) assert.deepEqual(planNebula(planSector(p.seed, 'nebula', { descent: p.seed % 2 === 1 })), p.place);
 });
 
