@@ -149,8 +149,11 @@ const warmTests = (changed, read) => {
   return changed.some((f) => makers.has(f)) ? ['tests/warmup.test.js'] : [];
 };
 
-/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, the kit's and the view's warm-up. */
-export const alwaysRun = (changed, read) => [...GUARDS, ...kitTests(changed), ...warmTests(changed, read)];
+/** The checks that read files as text, so no import leads to them: of the test files (cilib) and of the renderer's shaders. */
+const READERS = [[/^tests\//, 'tests/cilib.test.js'], [/^src\/render\/.*\.js$/, 'tests/shadernan.test.js']];
+const readerTests = (changed) => READERS.filter(([of]) => changed.some((f) => of.test(f))).map(([, test]) => test);
+/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, the kit's, the view's warm-up and the READERS. */
+export const alwaysRun = (changed, read) => [...GUARDS, ...kitTests(changed), ...warmTests(changed, read), ...readerTests(changed)];
 
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
 const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;

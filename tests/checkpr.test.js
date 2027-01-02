@@ -240,10 +240,17 @@ test('a change to the ship kit runs the tests that have every kit ship drawn, ho
   assert.deepEqual(got, { run: [...kit, 'tests/near.test.js'], slow: [] });
 });
 
+test('a changed or added test runs the suite’s sharing test, a changed renderer the shader one', () => {
+  const run = (file) => alwaysRun([file], () => '').filter((f) => /cilib|shadernan/.test(f));
+  assert.deepEqual(['tests/new.test.js', 'tests/kit.js', 'tests/tools/a.mjs'].map(run), Array(3).fill(['tests/cilib.test.js']));
+  assert.deepEqual(['src/render/a.js', 'src/render/deep/b.js'].map(run), Array(2).fill(['tests/shadernan.test.js']));
+  assert.deepEqual(['src/sim/a.js', 'docs/a.md', 'scripts/a.mjs'].map(run), Array(3).fill([]));
+});
+
 test('the import and run tests are run for any change, the kit’s with them for the kit', () => {
   const none = () => '';
   assert.deepEqual(alwaysRun(['docs/a.md'], none), ['tests/imports.test.js', 'tests/run.test.js']);
-  assert.deepEqual(alwaysRun(['src/render/kitship.js'], none), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js']);
+  assert.deepEqual(alwaysRun(['src/render/kitship.js'], none), ['tests/imports.test.js', 'tests/run.test.js', 'tests/kitgame.test.js', 'tests/kitgpu.test.js', 'tests/shadernan.test.js']);
 });
 
 test('a change to what buildView calls, or to what that draws with, runs the warm-up test (#689)', () => {
