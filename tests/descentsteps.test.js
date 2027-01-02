@@ -10,6 +10,8 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildSurfaceWorld } = await import('../src/render/surface.js');
+const { readyGasWorks } = await import('../src/render/gasgiant/works.js');
+const { readyRelic } = await import('../src/render/relics.js');
 
 const CHUNK_POINTS = 33 * 33; // of a chunk's ground (see tests/surfaceview.test.js)
 const IDLE = { aimDir: new THREE.Vector3(0, 0, -1), aimUp: new THREE.Vector3(0, 1, 0), throttle: 0, fire: false };
@@ -47,4 +49,13 @@ test('the ground in view is built a chunk a step, and is all there at the end', 
     assert.ok(last > 20, `${biome}: ${last} chunks`);
     assert.ok(world.whole, biome);
   }
+});
+
+test('the great shapes of a gas giant\'s works and of a city\'s relic are made in steps, and kept', () => {
+  const gas = createSim(ground('gas')), works = () => taken(readyGasWorks(gas.terrain.plan.seed, gas.afloat)).n;
+  assert.ok(works() > 20, 'in steps');
+  assert.equal(works(), 0, 'kept: none is made again');
+  const { relic } = createSim(ground('city')).landmark, first = taken(readyRelic(relic)).n;
+  assert.ok(first > relic.pieces.length, 'in steps');
+  assert.equal(taken(readyRelic(relic)).n, relic.pieces.length, 'kept');
 });

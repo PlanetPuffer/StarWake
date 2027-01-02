@@ -1,16 +1,20 @@
 // The gas a gas giant's works and floats let off: vapour, flames and their glow, quads that go by the time alone, in one material and one
 // draw a cloud of them; and the kept shapes of all that floats there.
 import * as THREE from 'three';
+import { inOneGo } from '../../core/steps.js';
 import { UNIT } from '../../gen/gasworks.js';
 import { createKit } from '../../gen/shipkit/kit.js';
 import { WEAR_GLSL } from '../glsl.js';
 
 const shapes = new Map(); // by name, kept: every gas giant's are the same
-export function shapeOf(name, draw) {
+export const shapeOf = (name, draw) => inOneGo(shapeSteps(name, draw));
+/** The same made in steps (see core/steps.js), where it is not kept yet. */
+export function* shapeSteps(name, draw) {
   if (!shapes.has(name)) {
     const k = createKit();
     draw(k);
-    const g = k.finish();
+    yield;
+    const g = yield* k.finishSteps();
     g.computeBoundingSphere();
     shapes.set(name, g);
   }

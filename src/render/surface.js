@@ -406,8 +406,8 @@ export function* buildSurfaceWorld(sim, root, scene, bake) {
   want(start.x, start.z);
   litter?.update(start, AT_FIRST);
   yield;
-  if (wood) wild.settle(start.x, start.z); // (or the trees where people live would go before your eyes, as those are found)
-  wood?.update(start, 0, 'high', { limit: Infinity, settled: wild.settled });
+  if (wood) yield* wild.settle(start.x, start.z); // (or the trees where people live would go before your eyes, as those are found)
+  if (wood) while (wood.update(start, 0, 'high', { settled: wild.settled })) yield;
   yield;
   const whole = () => wanted.every(([i, j]) => chunks.has(chunkKey(i, j)));
   while (!whole()) { // the ground in view is there from the first frame

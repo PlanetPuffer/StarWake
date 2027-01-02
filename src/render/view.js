@@ -59,6 +59,7 @@ import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { buildSurfaceWorld, sunDirection } from './surface.js';
+import { readyGasWorks } from './gasgiant/works.js';
 import { createGasWorld } from './gasgiant/world.js';
 import { buildShoreWorld } from './shore/world.js';
 import { GAS, SHORE } from '../gen/terrain.js';
@@ -234,6 +235,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const root = new THREE.Group();
   scene.add(root);
 
+  if (sim.terrain?.plan.biome === GAS) yield* readyGasWorks(sim.terrain.plan.seed, sim.afloat);
   const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? yield* buildSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   if (sim.landmark?.relic) yield* readyRelic(sim.landmark.relic);
