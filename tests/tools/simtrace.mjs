@@ -7,6 +7,13 @@
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
+//   node tests/tools/simtrace.mjs --save <file> [name filter] [--seeds n] [--seconds s]
+// --save: flies this checkout alone and writes a hash of all that would be compared, every 10 s of each fight and at its
+// end, to <file>. Save before a change and again after it: `diff` of the two is empty where nothing changed, and its first
+// line says which fight parted and by when. For traces kept across several changes, with no second checkout.
+// The front lines and the Bloom's attacks on Cairn end when the fight does.
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { TRACED, fullAttack, nextFilling, tracedAttack } from '../baseattackkit.js';
@@ -24,18 +31,22 @@ const flag = (name, otherwise) => {
 const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
 const ignoreAt = args.indexOf('--ignore');
 const ignored = new Set(ignoreAt < 0 ? [] : args.splice(ignoreAt, 2)[1].split(','));
+const saveAt = args.indexOf('--save');
+const save = saveAt < 0 ? null : args.splice(saveAt, 2)[1];
+if (save === undefined) throw new Error('--save takes a file');
+if (save) args.unshift(null); // no other checkout
 const [other, filter = ''] = args;
-if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]');
+if (!other && !save) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]');
 
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
   const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { OUTPOSTS, SPOTS, LEVEL }, forts] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m)), war = await m('tests/groundwarkit.js');
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m)), war = await m('tests/groundwarkit.js'), warpilots = await m('tests/warpilots.js');
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, war, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
+  return { battlekit, pilots, war, warpilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
 }
 
 /**
@@ -191,6 +202,21 @@ for (const [by, words] of [['navy', "a navy's on a Garage"], ['bloom', "the Bloo
   sim.benchPilot = hands;
   return sim;
 }, WHOLE);
+// A navy's front line to its end, as tests/frontbands.js flies it (warpilots.js): both roles, for both navies.
+for (const role of ['attack', 'push']) for (const side of ['compact', 'hegemony']) for (const sector of [3, 5, 8, 12]) add(`front line ${role} ${side} ${sector}`, (k, seed) => {
+  const hands = k.attack.HANDS.average, { warrior } = k.warpilots;
+  const sim = k.war.warSim({ seed, sector, side, role, walker: sector >= 5, forces: null, ...k.war.fitted(hands.level) });
+  sim.benchPilot = warrior(hands, seed);
+  return sim;
+}, WHOLE);
+// The Bloom's siege of Cairn to its end, on the ground, above, and both (from below and from above), the walls worn so that some fall.
+for (const [words, kind, above] of [['ground', 'ground', false], ['space', 'space', false], ['both from below', 'both', false], ['both from above', 'both', true]]) for (const sector of [5, 8, 12]) add(`bloom on Cairn ${words} ${sector}`, (k, seed) => {
+  const { HANDS, baseSim, usualAt, defender, skyDefender } = k.attack, side = sector === 8 ? 'hegemony' : 'compact';
+  const sim = baseSim({ seed, sector, side, by: 'bloom', size: 'siege', kind, above, base: usualAt(sector) }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
+  for (const { stand, dmg: d } of sim.standing) if (stand.kind === 'wall') d.hull /= 4;
+  sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
+  return sim;
+}, WHOLE);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
@@ -318,16 +344,18 @@ function written(value, depth = 0) {
 }
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const [here, there] = await Promise.all([load(root), load(resolve(other))]);
+const [here, there] = await Promise.all([load(root), other && load(resolve(other))]);
+const saved = []; // --save's lines
 let differing = 0, flown = 0;
 const roles = new Set(); // every kind of ship that was in a fight, to read the coverage by
 for (const [name, make, least] of SCENARIOS) {
   if (!name.includes(filter)) continue;
   let landed = 0, different = null, steps = 0, events = 0, most = 0;
   for (let seed = 1; seed <= SEEDS && !different; seed++) {
-    const kits = [here, there];
+    const kits = save ? [here] : [here, there], hash = createHash('sha256'), mark = (at) => saved.push(`${name} seed ${seed} ${at} ${hash.copy().digest('hex').slice(0, 16)}`);
     const sims = kits.map((k) => make(k, seed));
-    if (!sims[1]) { different = `seed ${seed}: this attack never fills in the other checkout`; break; }
+    if (!sims.every(Boolean)) { different = `seed ${seed}: this attack never fills`; break; }
+    const ends = name.startsWith('front line') || name.startsWith('bloom on Cairn'), flownBefore = steps;
     // Every other seed you can be hurt and shot down.
     for (const sim of sims) sim.invincible = seed % 2 === 1;
     for (let i = 0; i < Math.max(SECONDS, least) / here.simkit.DT; i++) {
@@ -341,19 +369,29 @@ for (const [name, make, least] of SCENARIOS) {
       steps++;
       most = Math.max(most, sims[0].enemies.length + sims[0].wing.length);
       for (const e of sims[0].enemies) roles.add(e.role);
+      const done = ends && (sims[0].groundFight?.over || sims[0].baseFight?.over || !sims[0].player.alive);
+      if (save) {
+        hash.update(`${a.join('\n')}\n`);
+        if ((i + 1) % 600 === 0) mark(`step ${i + 1}`);
+        if (done) break;
+        continue;
+      }
       let at = a.findIndex((line, n) => line !== b[n]);
       if (at < 0 && b.length > a.length) at = a.length;
       if (at >= 0) {
         different = `seed ${seed}, step ${i}\n  here  ${a[at]}\n  there ${b[at]}`;
         break;
       }
+      if (done) break;
     }
+    if (save) mark(`end ${steps - flownBefore} steps, ${sims[0].groundFight?.over ?? sims[0].baseFight?.over ?? '-'}`);
   }
   flown++;
   if (name.startsWith('landing') && !landed) throw new Error(`${name}: nobody landed`);
   if (different) differing++;
-  console.log(different ? `DIFFERS ${name}: ${different}` : `same    ${name}: ${steps} steps, ${events} events, up to ${most} ships${landed ? `, ${landed / 2} landings` : ''}`);
+  console.log(different ? `DIFFERS ${name}: ${different}` : `${save ? 'saved  ' : 'same   '} ${name}: ${steps} steps, ${events} events, up to ${most} ships${landed ? `, ${landed / 2} landings` : ''}`);
 }
 console.log(`ships seen: ${[...roles].sort().join(' ')}`);
-console.log(`${flown - differing} of ${flown} scenarios the same`);
+if (save) writeFileSync(save, `${saved.join('\n')}\n`);
+console.log(`${flown - differing} of ${flown} scenarios ${save ? 'saved' : 'the same'}`);
 process.exit(differing || !flown ? 1 : 0);

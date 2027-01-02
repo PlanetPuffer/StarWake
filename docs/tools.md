@@ -599,6 +599,9 @@ whole. Each tool's own header says more.
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege] [--kind both|space] [--way above] [--sat 4] [--hands average]` whole attacks on your base, in seconds a fight (without `--against`: what they go on); `--loops`: the functions compiled and thrown out over and over, which no profile shows (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
+- `node tests/tools/simtrace.mjs <other checkout> [name filter]`, or `--save <file> [name filter]`: proof that a change to the sim changes nothing that
+  happens in it: the same fights compared step for step with another checkout, or their hashes saved before the change and after it and `diff`ed
+  (among them the navies' front lines and the Bloom's attacks on Cairn, flown to their end; see that file).
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.
 - `scripts/lists.sh` (part of `land.sh` and `merge-pr.sh`): a list in `.gitattributes` with `merge=union`
