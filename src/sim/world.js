@@ -5734,10 +5734,10 @@ export function* simSteps({
     deliver(f.supply, 'freighter');
   }
 
-  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js), on a satellite not at all. Every part's hull is set here. */
+  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js), unless its host says none of its parts does (`hardens` false: a satellite, a jump trap). Every part's hull is set here. */
   function partHull(part, hull) {
     part.dmg.hull = part.dmg.hullMax = hull;
-    part.dmg.staying = part.mount?.host.sat ? null : partHold(part.role, hull, sim.sector ?? 1);
+    part.dmg.staying = part.mount?.host.hardens === false ? null : partHold(part.role, hull, sim.sector ?? 1);
   }
 
   /**

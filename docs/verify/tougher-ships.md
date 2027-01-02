@@ -9,7 +9,7 @@ In a run at sector 6 or later, where they harden in full (none of it up to secto
 - [ ] A destroyer: its hull glows under steady fire, and its guns and engines still come off one by one as it is lost.
 - [ ] Your strongest missile at each of these: a small gun should not go in one.
 - [ ] With a half-upgraded ship, one cruiser's fight: it should not feel much longer than it did.
-- [ ] An enemy satellite over a planet: its small guns and its dish go as they always did.
+- [ ] An enemy satellite over a planet: its small guns and its dish go as they always did; so do a jump trap's claws.
 - [ ] A fleet battle: wingmen and your fleet break parts as fast as they ever did. The same on a great walker, the barge and the rogues' cruiser.
 - [ ] The encounters list, at each of these ships: one line says that their parts harden from sector 4 (the destroyer's: its hull too).
 

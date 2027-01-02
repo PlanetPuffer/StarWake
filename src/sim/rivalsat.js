@@ -91,7 +91,7 @@ export function createRivalSat(world, plan, stand) {
   const c = makeCruiser(world, plan, {
     side: plan.side, palette: world.palette, arrival: 0, flagship: null, battle: false, leads: true, sat: true, wave: null, payScale: 0,
     ai: {}, harm: new Map(), dmg: createDamageable({ hull }), role: 'rivalsat', class: ROLE_STATS.rivalsat.class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
-    wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity, gunReach: SAT_GUNS.reach,
+    hardens: false, wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity, gunReach: SAT_GUNS.reach,
     unspoken: true,  // it has not called yet, nor lost its dish: till then your wing and your capital leave it to you (ai.js leftToYou)
     calls: false,    // it has called, and its dish stands: the breathers are a relay's
     silenced: false, // its dish was broken before it called: the first wave comes late and lighter

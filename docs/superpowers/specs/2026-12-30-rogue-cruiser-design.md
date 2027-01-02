@@ -413,7 +413,7 @@ A full ship broke it some 15 seconds after its first hit. Now its parts and its 
 The same hardening, on cruisers, capital ships, diving warships, sky fortresses and destroyers (a destroyer's whole hull too): four sizes of their own in `src/sim/parthold.js` (`light`, `fitting`, `section`, `heart`) and `ship`.
 
 - **Only the player's fire is held,** on every part that hardens, the walkers', the barge's and the rogues' cruiser's too: his guns, missiles, blasts, drones and rams, each blow once. Wingmen, fleets and the base hit as they did and harden nothing; what burns by itself (a star) is nobody's fire, and an electric pulse takes no hull. `world.js` `hurt` has the rule, in one place; no role is an exception.
-- **An enemy satellite does not harden,** though its small guns are a cruiser's: what it takes to break one was settled with the levels of your own.
+- **An enemy satellite and a jump trap do not harden,** though the one's small guns are a cruiser's and the other's joints a capital's: what it takes to break them was settled by itself (a host says so, `hardens: false`).
 - **Sizes are settled at sector 8.** A destroyer's hull has a free share of .12.
 - **A destroyer's wave against the wave without it** (`tests/destroyerborders.test.js`) keeps its limit of 1.1, now asked of the ratio of four blocks of seeds, not of one. Beside the Bloom the one block flown read 1.20, over the four 0.98 (0.92 with nothing held), and 1.15 for a destroyer of double harm.
 
@@ -456,4 +456,4 @@ Whole fights before and now, the same seeds, an average hand (24 fights each; fl
 | Sky fortress | 10 | half | 100% | 100% | 149 s | 145 s |
 | Sky fortress | 10 | full | 100% | 100% | 55 s | 72 s |
 
-A half-upgraded ship wins as often, within chance, and no whole fight of its grows by more than a quarter. A full ship's fights are longer, up to half as long again.
+A half-upgraded ship wins these as often, within chance (the fleet battles are below), and no whole fight of its grows by more than a quarter. A full ship's fights are longer, up to half as long again.

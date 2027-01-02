@@ -824,7 +824,6 @@ test('a jump trap is drawn, its joints on a machine that is no planned ship, fro
     for (const joint of snare.parts) assert.ok(actors.meshOf(joint), 'a joint not drawn');
     for (const joint of snare.parts) { // each shot off from the open air outside it
       const out = joint.mount.normal.clone().applyQuaternion(snare.flight.quaternion);
-      joint.dmg.staying = null; // broken by hand (parthold.js)
       sim.projectiles.spawn({ pos: joint.flight.position.clone().addScaledVector(out, joint.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
       frames(30);
       assert.ok(!joint.alive, 'a joint stood');
