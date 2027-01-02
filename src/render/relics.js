@@ -8,6 +8,7 @@ import { rockAt } from '../gen/relics.js';
 import { SPILL, flowAt, flowEdge } from '../gen/relicsland.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createRng } from '../core/rng.js';
+import { inOneGo } from '../core/steps.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { RELIC_SHAPES } from '../gen/shipkit/relics.js';
 import { radialFog } from './fog.js';
@@ -40,19 +41,22 @@ const civic = (look, body) => ({ body, accent: mixed(look.accents[0], look.roof,
 const CIVIC = { arcology: (look) => civic(look, look.clad.downtown[0]), bowl: (look) => civic(look, look.clad.downtown[1]), split: (look) => civic(look, look.clad.downtown[0]) };
 
 const shapes = new Map(); // by name, kept: every planet's are the same
-function shapeOf(name) {
+function* shapeSteps(name) {
   if (!shapes.has(name)) {
     const k = createKit();
     RELIC_SHAPES[name](k);
-    shapes.set(name, k.finish());
+    yield;
+    shapes.set(name, yield* k.finishSteps());
   }
   return shapes.get(name);
 }
+/** The shapes of `relic` made ready, in steps (see core/steps.js): createRelic makes what is not. */
+export function* readyRelic({ pieces }) { for (const { shape } of pieces) { yield* shapeSteps(shape); yield; } }
 
 const _m = new THREE.Matrix4();
 /** All of `relic`'s shapes where they stand, as one geometry in the kit's units. */
 export function relicGeometry({ pieces }) {
-  const parts = pieces.map(({ shape, at, turn: [a, b, c] }) => shapeOf(shape).clone().applyMatrix4(_m.set(...a, at[0] / UNIT, ...b, at[1] / UNIT, ...c, at[2] / UNIT, 0, 0, 0, 1)));
+  const parts = pieces.map(({ shape, at, turn: [a, b, c] }) => inOneGo(shapeSteps(shape)).clone().applyMatrix4(_m.set(...a, at[0] / UNIT, ...b, at[1] / UNIT, ...c, at[2] / UNIT, 0, 0, 0, 1)));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   return merged;

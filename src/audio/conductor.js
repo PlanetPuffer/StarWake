@@ -49,7 +49,6 @@ export function createConductor(audio) {
     stand: null,                 // the boss making its last stand, by id
     act: 0, mood: 'even',        // a battle's; an act never goes back
     raided: null,                // the capital raided
-    sides: new Map(),            // whose every ship seen was, by id: one may be gone as what it dealt lands
   });
   let of = null, m = fresh(), heat = createHeat(), level = 0, hurt = false, near = false; // `of`: the sim followed
 
@@ -102,11 +101,9 @@ export function createConductor(audio) {
     const stage = sectorStage(sim), base = Boolean(sim.baseFight);
     return state?.scene === 'sector' && state.stage === stage && Boolean(state.base) === base ? state : { scene: 'sector', stage, ...(base && { base }) };
   }
-  /** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
-  const winner = (sim, was) => was.theirs ?? m.sides.get(sim.hurtYou.by) ?? null;
   /** How the fight `was` ended, if it has: true, won; false, lost; undefined, not yet, or neither. */
   function wonOf(sim, was) {
-    if (!sim.player.alive) return false;
+    if (!sim.player.alive) return undefined; // the run is over, and has its own music
     switch (was.scene) {
       case 'march': return sim.battleOver && !m.over ? sim.battleOver === 'won' : undefined;
       case 'raid': return sim.phase !== 'raid' && sim.finisher?.over === 'finished' ? true : undefined; // one that jumps away gives you no chords for it
@@ -123,9 +120,8 @@ export function createConductor(audio) {
       else if (ev.type === 'waveClear' || ev.type === 'reservesOut' || ev.type === 'extraWave') audio.drumFill();
     }
     const was = m.state;
-    for (const e of sim.enemies) m.sides.set(e.id, e.side);
     const won = fought(was, m.phase) ? wonOf(sim, was) : undefined;
-    if (won !== undefined) audio.endMusic(won, won ? null : winner(sim, was));
+    if (won !== undefined) audio.endMusic(won, won ? null : was.theirs ?? null);
     m.state = sim.player.alive ? stateOf(sim) : null;
     m.phase = sim.phase;
     m.cleared = sim.cleared;

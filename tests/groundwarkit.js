@@ -108,3 +108,9 @@ export function alone(kind, a = 1, { n = 3, sector = 8, side = 'compact' } = {})
   };
   return { sim, it, foes, before, run, stay: (at) => { you = at; } };
 }
+
+/** The sky of battle `g` cleared: every ship and dropship of theirs in the air is down. A battle won on the ground is over only then (src/sim/lastfliers.js). */
+export function clearSky(g) {
+  for (const e of g.air.theirs) e.alive = false;
+  for (const { ship } of g.landings) if (ship.side === g.theirs) ship.alive = false;
+}

@@ -16,6 +16,7 @@ import { drawnGround } from '../src/render/planetlife/land.js';
 import { TIMBER, TIMBER_BODIES, loopOf, truckAt } from '../src/render/planetlife/timber.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { warSim } from './groundwarkit.js';
+import { inOneGo } from '../src/core/steps.js';
 import { controls } from './simkit.js';
 import { surfaceSim } from './surfacekit.js';
 import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody } from './lifekit.js';
@@ -165,7 +166,7 @@ test('no tree in sight is cut for a home found after you land: those near are kn
   for (const seed of [1, 3, 4, 8]) {
     const sim = landed('forest', seed), { terrain } = sim, woods = planWoods(terrain, seed, { open: sim.clearings, ground: drawnGround(terrain).at }), wood = createWood(woods, 'forest', 0), eye = { x: 0, y: terrain.mean + 60, z: 0 };
     const life = createPlanetLife(sim, new THREE.Group(), { ground: [], sun: new THREE.DirectionalLight(), clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, props: null, cut: null, wood });
-    life.settle(0, 0);
+    inOneGo(life.settle(0, 0));
     assert.ok(life.settled.length > 5);
     wood.update(eye, 0, 'high', { limit: Infinity, settled: life.settled });
     const a = wood.mesh.geometry.attributes.stands.data, ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3(120, 0, 0) }, near = () => { const out = new Set(); for (let i = 0; i < wood.mesh.geometry.instanceCount; i++) { const o = i * a.stride; if (Math.hypot(a.array[o] - eye.x, a.array[o + 2] - eye.z) < 800) out.add(`${a.array[o]},${a.array[o + 2]}`); } return out; };

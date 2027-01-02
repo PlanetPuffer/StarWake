@@ -126,6 +126,8 @@ the Pulsar. Offered and not taken: the Foundry, the Claw, the Siege Gun, the Ram
   later with its scars, and carries guns of three navies.
 - "Yes exactly as pictured", refined: jets aligned, no shot across its own nose. Its nose fires the Storm Fort's lightning: harm as it
   connects, then a bleed. Later stages use the attacks oftener and together; the last stage only combined ones (spec, section 4).
+- **Tougher parts, built** (`tougher-rogues`): its parts and hull, the prison barge's and the great walkers' parts harden under fire from sector 4, in full from 6. Its fight
+  with a half-upgraded ship may last a quarter longer at most; with a full one 40 s or more from the first hit.
 
 **The Bloom's attack on Cairn**
 - Pods drill in instead of drop ships. In assaults and sieges the Crescent carries them inside its horns; it can be attacked

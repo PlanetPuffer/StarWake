@@ -40,12 +40,12 @@ import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
-import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
+import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, siteSteps, structureSpheres } from '../gen/sites.js';
+import { CONVOYS, convoySiteSteps, planConvoyDistricts, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
 import { GRAZER, pairUp } from './grazer.js';
-import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
+import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, fieldSiteSteps, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { plateShare } from './bulwark.js';
@@ -58,6 +58,7 @@ import { hasDiver, planLoop } from '../gen/diverloop.js';
 import { createFortFight } from './fortfight.js';
 import { builderOf, hasFort, planFortLoop } from '../gen/fortloop.js';
 import { spheresOf } from '../gen/formations.js';
+import { inOneGo } from '../core/steps.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
@@ -75,6 +76,7 @@ import { createFall, fallHulks, piecePose, rideHulk, stepFall } from './breakup.
 import { createDeck, parkCraft, stepDeck } from './carrierfight.js';
 import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
+import { partHold } from './parthold.js';
 import { TARGET_RANGE, closedBy, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, OWN_SIDE, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
@@ -917,7 +919,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * parts and adds, an objective, a surface's fliers, a relay's call; the creatures are always the Bloom's): the holder,
  * the territory's first side, or the rogues' in no one's space and in the Bloom's (see territory.js raiderSide).
  */
-export function createSim({
+export const createSim = (options) => inOneGo(simSteps(options));
+
+/** createSim in steps, for where frames are drawn meanwhile: a generator that returns the sim. */
+export function* simSteps({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null, place = false,
   raiders: given = raiderSide(sector?.territory ?? null),
 }) {
@@ -958,11 +963,13 @@ export function createSim({
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
   const districts = city?.districts ?? [];
   const siting = ground ? { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } } : null;
+  yield;
   // An airfield in place of one of its generators (see gen/airfieldplan.js); `surface.airfield`: one wherever it fits (true) or none (false), for the tests and tools.
   const fielded = !ground || home || surface.airfield === false || !AIRFIELD_BIOMES.includes(surface.biome) || bloomHeld(sector.territory ?? null) ? null
-    : planFieldSites(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
+    : yield* fieldSiteSteps(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
+  yield;
   const open = fielded ?? (!ground || districts.length || overCloud || overShore ? null
-    : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting));
+    : home ? { sites: yield* siteSteps(createTerrain(surfacePlan), seed, siting), convoy: null } : yield* convoySiteSteps(createTerrain(surfacePlan), seed, siting));
   const shown = surface && bare && surface.airfield ? planAirfield(createTerrain(surfacePlan), seed, { sites: [], start: { x: 0, z: 0 } }) : null; // (the encounters show asks for one on a bare ground)
   const sites = open?.sites ?? (shown ? [shown] : []);
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
@@ -971,6 +978,7 @@ export function createSim({
   ];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
+  yield;
   // What is built on a country of its own (gen/places/foundry.js): the foundry, and the few things left about it that are in no target's way.
   const taken = surfacePlan?.country && !bare ? [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? []), ...(field ? fieldClearings(field, curve >= CRAWLER.from) : [])] : [];
   const countryWorks = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, taken, levelled.heightAt) : [];
@@ -978,6 +986,7 @@ export function createSim({
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? []), ...countryWorks.map((w) => w.clear)],
   }) : null;
+  yield;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
   const ruins = levelled && !bare && !front && surfacePlan.overlay?.kind === 'ruins'
@@ -2449,7 +2458,8 @@ export function createSim({
   if (holdsMini) placeDiver();
   if (terrain && !bare && !attack && !front) placeHazards();
   if (holdsMini) placeWalker();
-  if (terrain && !bare && !attack && !gasWorks && !shore && !terrain.plan.country) placeProps(); // (a lava country is drawn with nothing strewn on it)
+  yield;
+  if (terrain && !bare && !attack && !gasWorks && !shore && !terrain.plan.country) yield* placeProps(); // (a lava country is drawn with nothing strewn on it)
   if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = onBase ? placeBaseFight() : placeBaseSpace();
@@ -2548,7 +2558,7 @@ export function createSim({
     sim.snare = snare;
     for (const p of bossParts({ partMounts: SNARE_MOUNTS, radius: snare.radius }, capitalLookRng.int(0, 0xffffffff))) {
       const part = addPart(snare, p.plan, mountOn(p.mount, snare.parts), { paid: true });
-      part.dmg.hull = part.dmg.hullMax = CLAW_HULL * sim.difficulty.hull;
+      partHull(part, CLAW_HULL * sim.difficulty.hull);
     }
     sim.solidHulls.push(snare);
     startWave(0);
@@ -3068,10 +3078,11 @@ export function createSim({
         e.ai.power = DROPSHIP_FIRE * (mine ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
         return e;
       },
-      arms, lob: arms.lob, open: isClearSpawn, leave, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
+      arms, lob: arms.lob, open: isClearSpawn, leave, unhand, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
-        part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
+        part.dmg = createDamageable({ hull: 1 });
+        partHull(part, hull * sim.difficulty.hull);
         part.radius = radius;
         return part;
       },
@@ -3386,6 +3397,7 @@ export function createSim({
       part(role, radius) {
         const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, ...(partSide && { side: partSide }), body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
         e.flight.velocity.set(0, 0, 0);
+        partHull(e, e.dmg.hullMax);
         return Object.assign(e, { grounded: true, up: UP.clone() });
       },
       seen: () => visible(sim, core()),
@@ -3436,9 +3448,12 @@ export function createSim({
    * A surface's big props, from the seed and kept out of its clearings (so placed after the ground spots), each
    * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
    */
-  function placeProps() {
+  function* placeProps() {
     const scatter = createProps(terrain, seed, sim.clearings, city?.rails);
-    for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
+    for (const [i, j] of fieldChunks(SURFACE.half)) {
+      sim.props.push(...scatter.big(i, j));
+      yield;
+    }
     for (const p of sim.props) {
       for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: p });
     }
@@ -5194,7 +5209,7 @@ export function createSim({
 
   /** The battle's cruisers (see cruiser.js), and what they need of the world. */
   const cruisers = createCruisers({
-    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart,
+    sim, seed, emit, bodies, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart,
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     defeat: (design) => defeat(design), answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
@@ -5230,14 +5245,14 @@ export function createSim({
       needs: () => sim.enemies.filter((e) => e.alive && e.objective),
       room: (at, radius) => (_near.length = 0, obstacleGrid.query(at, radius + 8, _near), !_near.some((o) => o.alive && o.pos.distanceTo(at) < o.radius + radius + 8)) && !sim.clearings.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + radius),
       army: () => (front ? sim.enemies.filter((e) => e.role === 'vehicle' && e.friendly) : null),
-      done: () => !player.alive || Boolean(front ? sim.groundFight.over : sim.objective?.done),
+      done: () => !player.alive || Boolean(front ? sim.groundFight.ended : sim.objective?.done),
     }, left, createRng(seed).fork('satellite below'));
   }
 
   /** Their satellite over the planet you attack takes its place (see rivalsat.js), in their capital's paint. */
   function standRivalSat(satPlan, stand) {
     return createRivalSat({
-      sim, seed, emit, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), defeat: (id) => defeat(id),
+      sim, seed, emit, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), defeat: (id) => defeat(id),
       palette: { ...CAPITAL_PLANS[battleDesign(satPlan.side)].partColors, ...RAIDER_FINISH },
       blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
       pay(points, pos, by) {
@@ -5260,7 +5275,7 @@ export function createSim({
 
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
-    sim, seed, emit, bodies, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
+    sim, seed, emit, bodies, clearOf: inTheirWay, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     sees: (c) => visible(sim, c), wards: (e) => ROLE_STATS[e.role].ward !== undefined,
     shell: (e, harm, met, source) => { if (e !== player || !unhit()) shellOn(e, harm, met, source); },
@@ -5270,7 +5285,7 @@ export function createSim({
 
   /** The rogues' cruiser (see roguecruiser.js), and what it needs of the world. */
   const rogueCruisers = createRogueCruisers({
-    sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
+    sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
     destroy: (part, by) => destroy(part, by), bounty: (c, by) => rogueBounty(c, by),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     foes: (each) => forRogue(each), shock: (who, harm, c) => hurt(who, harm * damageScale(c), null, null, null, null, c.id),
@@ -5309,7 +5324,7 @@ export function createSim({
 
   /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
   const crescents = createCrescents({
-    sim, seed, emit, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
+    sim, seed, emit, clearOf: inTheirWay, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     claim(w) {
       const h = growOn({ ...w, hulk: null, pos: w.pos.clone(), quaternion: w.quaternion.clone() });
@@ -5732,6 +5747,12 @@ export function createSim({
     deliver(f.supply, 'freighter');
   }
 
+  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js). Every part's hull is set here. */
+  function partHull(part, hull) {
+    part.dmg.hull = part.dmg.hullMax = hull;
+    part.dmg.staying = partHold(part.role, hull, sim.sector ?? 1);
+  }
+
   /**
    * A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery, in `place` (whether
    * its share of its boss's pay is paid, see pointsOf): a new one, or its socket's last part's when it is rebuilt.
@@ -5741,6 +5762,7 @@ export function createSim({
     const dmg = createDamageable({ hull: (staged?.hull ?? stats.hull) * tough, shield: stats.shield * tough });
     // its host's side, and fenced with it
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, dmg, new Vector3(), new Quaternion(), { side: host.side, class: stats.class, fenced: host.fenced });
+    partHull(part, dmg.hullMax);
     part.wave = null;
     part.place = place;
     part.mount = createMount(host, mount);
@@ -6969,7 +6991,7 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     const { groundFight } = sim;
-    if ((groundFight?.over === 'won' || groundFight?.over === 'lost') && groundFight.holds(ship)) return; // it is held, or a battle on the ground is over: nothing of it breaks any more
+    if ((front ? groundFight?.ended : groundFight?.over === 'won') && groundFight.holds(ship)) return; // it is held, or a battle on the ground is decided: nothing of it breaks any more
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
@@ -14761,6 +14783,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (starFight) stepBreach(player.breach, dt);
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
+      if (e.dmg.staying?.part) stepStaying(e.dmg.staying, dt);
       stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
       if (e.jam > 0) e.jam = Math.max(0, e.jam - dt);

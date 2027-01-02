@@ -26,14 +26,14 @@ import { ROMAN } from './ui/basemodel.js';
 import { createCityView } from './ui/cityview.js';
 import { CITY, SKY_ROUND, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
-import { warmUp, workOn } from './render/warmup.js';
+import { UNSEEN_AT_A_TIME, warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
-import { createSim } from './sim/world.js';
+import { createSim, simSteps } from './sim/world.js';
 import { createTitleScene } from './render/titlescene.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
@@ -52,7 +52,7 @@ import { buyOwn, fixCapital, foesOf, homeAfter, improveCapital, shipIn } from '.
 import { underHour } from './sim/basespace.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, crossLeg, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { bankVoyage, endOf, endsStory, giveShip, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
+import { bankVoyage, endOf, endsStory, giveShip, lastOfStory, storyWon, voyageAfter, voyageFor } from './sim/voyage.js';
 import { boards } from './sim/voyageend.js';
 import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -235,7 +235,22 @@ function setMode(m) {
   document.body.dataset.mode = m;
   document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
+  audio.setPlace(placeNow());
 }
+
+/** Where you are round the fights, for the music (audio.js setPlace): told by setMode, and by each frame, as you may fall or shut the story's last page between two modes. */
+function placeNow() {
+  if (takeoff?.space && (mode === 'takeoff' || mode === 'jump' || mode === 'paused')) return 'launch'; // off your base till the first sector; the way in has no space over it
+  if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
+  if (mode === 'jump' || (mode === 'docked' && defence)) return 'jump'; // and the build map before your base is defended
+  if (mode === 'title') return 'title';
+  if (mode === 'sides' || mode === 'hangar' || mode === 'cityview' || mode === 'docked') return 'hangar';
+  return mode === 'summary' || ((mode === 'playing' || mode === 'paused') && !sim.player.alive) ? 'over' : null;
+}
+
+const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
+
+audio.wakenBy(globalThis);
 
 const liveRun = () => run !== null && !run.over;
 
@@ -314,7 +329,7 @@ function show(next, made = null, place = null, other = null) {
   audio.expect(sectorSounds(...[sim, other?.sim].filter(Boolean))); // (one shown at once, or again after the other place of an attack)
   carried();
   timers = [];
-  passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
+  passage = null; // a new sector ends a passage; only the leg swap carries one on (see crossOver)
   aim.reset(sim.player.flight.quaternion);
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
@@ -324,7 +339,7 @@ function show(next, made = null, place = null, other = null) {
   spare = other;
   if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
-  if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
+  if (mode !== 'takeoff' && !visit) setMusic(sim);
 }
 
 let spare = null; // in an attack on your base fought in two places, the sim and the view of the one you are not in, the view for the GPU to keep what that is drawn with
@@ -344,7 +359,7 @@ function dropCrossing() {
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
-const CROSS_MS = 8; // ms of a frame that the next leg of a planet sector, or the other place of an attack on your base, takes to make, nothing else being drawn but cloud
+const CROSS_MS = 13; // ms of a frame that the next leg of a planet sector, or the other place of an attack on your base, takes to make, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
@@ -452,27 +467,22 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * `walker` puts that great walker on it, and `airfield` an airfield (debug). `country`: its ground, filled beforehand (see countryOf).
+ * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker, airfield, country } = {}) {
+const sectorSim = (r, options) => inOneGo(sectorSteps(r, options));
+
+/** sectorSim in steps (see world.js simSteps). */
+function* sectorSteps(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  if (country) options.surface = { ...options.surface, country };
+  if (options.surface?.biome === 'lava') {
+    const country = planLava(options.seed);
+    yield* country.sheet.fill();
+    options.surface = { ...options.surface, country };
+  }
   if (r.place && r.leg !== 'surface') options.place = true;
   const own = runShip(r), { front } = options.sector;
-  const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const made = yield* simSteps({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
-}
-
-/**
- * The land of `r`'s sector if it is down on a lava planet (gen/places/lava.js), its heights worked out a square at a time, for the sim
- * to be made on; else null. A sim made without it (a fight restarted) plans the same land and works its heights out as they are asked.
- */
-function* countryOf(r) {
-  if (r.leg !== 'surface' || sectorOptions(r).surface?.biome !== 'lava') return null;
-  if (!r.both) audio.setMusic(r.sectorSeed, r.environment); // before the fill: the sound starts with the click
-  const country = planLava(r.sectorSeed);
-  for (const _ of country.sheet.fill()) yield;
-  return country;
 }
 
 /** Build the run's current sector and show it at once. */
@@ -519,10 +529,10 @@ function announceSector() {
  * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
  * sim, made already, its music to come later. `beside`: the sim of an attack's other place, while this one is made. An attack on your base fought in two places has a view of the `other` with it, to be kept as `spare`: the first way over is then as smooth as the next.
  */
-function* makeSector(r, known = null, beside = null) {
-  const next = known ?? sectorSim(r, { country: yield* countryOf(r) });
+function* makeSector(r, { known = null, beside = null, atATime } = {}) {
+  const next = known ?? (yield* sectorSteps(r));
   audio.expect(sectorSounds(...[next, beside].filter(Boolean))); // the jump covers their making
-  if (!known && !r.both) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
+  if (!known && !r.both) setMusic(next); // from here, for the sound starts with the click
   yield;
   if (onBase(r)) {
     yield* base.showing({ ...(r.both && !r.fight ? standsNow(r.both) : sceneOf(r.both ? standsNow(r.both) : r.base)), sat: next.baseFight.satShown, fight: true }); // (the debug key's base is drawn as it is)
@@ -532,8 +542,8 @@ function* makeSector(r, known = null, beside = null) {
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
-  yield* warmUp(gfx, made);
-  const other = r.fight?.kind === 'both' && !r.both ? otherPlace(yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'), null, next)) : null;
+  yield* warmUp(gfx, made, atATime);
+  const other = r.fight?.kind === 'both' && !r.both ? otherPlace(yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'), { beside: next })) : null;
   return { run: r, sim: next, view: made, other };
 }
 
@@ -896,8 +906,8 @@ function route(ev, cleared, arrivals) {
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
         crossing = sim.baseFight // …made a part of a frame at a time, all of it standing still until the clouds clear over it (see crossOver)
-          ? makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), null, sim) // over your base in an attack fought above and below at once
-          : makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'orbit'));
+          ? makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), { beside: sim, atATime: UNSEEN_AT_A_TIME }) // over your base in an attack fought above and below at once
+          : makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'orbit'), { atATime: UNSEEN_AT_A_TIME });
       });
       break;
     case 'gateOpen': audio.gateChime(); break;
@@ -1070,7 +1080,7 @@ function frame(dt, alpha, interval = null) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
-  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
+  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting, 1 - cover);
   audio.setChord(p.alive && sim.trail && cover < 0.5 ? speedShare(p.flight.velocity.length(), sim.playerParams) : null, boosting);
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   const line = lineNear(sim);
@@ -1094,6 +1104,7 @@ function frame(dt, alpha, interval = null) {
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   conduct(events, sim);
+  audio.setPlace(placeNow());
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
@@ -1402,6 +1413,7 @@ function openHangar(tab = 'shop') {
 /** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
 function leaveRunOver(tab) {
   storage.set('lastRun', null);
+  setMode('hangar');
   showBackdrop();
   openHangar(tab);
 }
@@ -1510,7 +1522,7 @@ function stepTakeoff(dt) {
   jump.gather(flown.gathered);
 }
 
-const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.next, takeoff.first)) : makeNext(null, null));
+const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.next, { known: takeoff.first })) : makeNext(null, null));
 
 const TAKEOFF_EVENTS = {
   dash: makeFirst, // Boost held on the strip: straight to the first sector, or back to the warp
@@ -1540,9 +1552,9 @@ function enterSpace() {
 function startRun() {
   if (takeoff.making !== 'sector') scrapAhead();
   const { next, first, steps } = takeoff;
-  audio.setMusic(first.seed, first.plan.environment);
+  setMusic(first);
   view.setWarp();
-  jumpTo(next, 'through', steps ?? makeSector(next, first));
+  jumpTo(next, 'through', steps ?? makeSector(next, { known: first }));
 }
 
 /** Give up what is being made: a view half made is made whole, to be freed. */
@@ -1576,7 +1588,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'paused' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
+  const flown = ['playing', 'paused', 'aboard', 'route', 'jump', 'takeoff', 'docked'].includes(mode);
   jump.drop((made) => { made.view.dispose(); made.other?.dispose(); }); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   endingPage.hide(); // …and on the story's last page before it
@@ -1587,6 +1599,7 @@ function finishRun() {
   dock.close();
   bay.close();
   setMode('summary');
+  if (flown) stopPlaying(audio.finish); // the mode has told the music that the run is over: it is heard out
   screens.showSummary(r.summary);
   soundGains(audio, r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1597,17 +1610,17 @@ function finishRun() {
  * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
 function enterRoute(more = []) {
+  const left = behind(), ends = endsStory(left);
+  if (ends) endingPage.show(endOf(run.side), showRoute); // before the mode, which tells the music where you are
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
   deal(left, more);
-  if (endsStory(left)) endingPage.show(endOf(run.side), showRoute);
-  else showRoute();
+  if (!ends) showRoute();
 }
 
 /** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */
@@ -2021,7 +2034,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
     base.settle(FIGHT_START);
   }
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
-  if (kind === 'both') spare = otherPlace(workOn(makeSector(crossLeg(run, made, 'space'), null, made), 0, { hurry: true }).value); // (the way up is as smooth the first time)
+  if (kind === 'both') spare = otherPlace(workOn(makeSector(crossLeg(run, made, 'space'), { beside: made }), 0, { hurry: true }).value); // (the way up is as smooth the first time)
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2079,9 +2092,7 @@ function debugRogueSpace(seed = randomSeed(), changes = {}) {
 /** Debug (`npm run shot -- lava-country`): down on the lava country `seed` lands on (gen/places/lava.js). */
 function debugCountry(seed) {
   run = { ...foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null, front: null }, behind(), 'surface'), sectorSeed: seed };
-  const country = planLava(seed);
-  inOneGo(country.sheet.fill());
-  buildSector({ biome: 'lava', country });
+  buildSector({ biome: 'lava' });
   return sim.terrain.plan.country.region.kind;
 }
 

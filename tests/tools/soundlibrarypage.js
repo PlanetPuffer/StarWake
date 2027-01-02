@@ -20,7 +20,7 @@ export function install(entries, music) {
     let now = null;
     const unpack = ctx.decodeAudioData.bind(ctx);
     ctx.decodeAudioData = (bytes) => { const piece = unpack(bytes); unpacking.push(piece); return piece; };
-    return { now: (withPacks) => (now ??= createNow(ctx, destination, withPacks ? { packs } : {})) };
+    return { now: (seed) => (now ??= createNow(ctx, destination, seed ? { packs, seed } : {})) }; // `seed`: of the calm pieces' order, for recorded music
   });
   const sounds = [];
   globalThis.soundLibrary = {

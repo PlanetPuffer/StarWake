@@ -1,4 +1,4 @@
-// How a battle on the ground ends (the ground war design, §3): what each thing of theirs is worth of their whole force, who broke it,
+// How a battle ends on the ground (the ground war design, §3; the last of theirs in the air are lastfliers.js): what each thing of theirs is worth of their whole force, who broke it,
 // and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and the
 // world pays by its sums.
 import { SQUAD } from './warforces.js';

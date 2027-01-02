@@ -116,10 +116,10 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
     get parts() { return parts; },
     /** Where people live and work and herds graze, of what is known so far ({ x, z, r, glade? }): a wood stands off it. */
     settled,
-    /** Finds at once every home that a wood stands off, within SETTLED of (x, z): for a planet whose wood is planted as it loads. */
-    settle(x, z) {
+    /** Finds every home that a wood stands off, within SETTLED of (x, z), in steps (see core/steps.js): for a planet whose wood is planted as it loads. */
+    *settle(x, z) {
       if (!parts) make();
-      for (const homes of cleared) { const steps = homes.around(x, z, SETTLED); while (!steps.next().done) asked = false; }
+      for (const homes of cleared) { const steps = homes.around(x, z, SETTLED); while (!steps.next().done) { asked = false; yield; } }
     },
     update(time, { position: p, velocity: v }, quality) {
       const on = quality !== 'low', dt = last === null ? 0 : Math.min(0.1, Math.max(0, time - last)), first = on && !begun;

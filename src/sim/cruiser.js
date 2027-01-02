@@ -106,7 +106,7 @@ export function armCruiser(world, c, rng, { paid = false, cone } = {}) {
     part.arrival = c.arrival;
     part.idle = role !== TURRET;
     part.mending = false;
-    part.dmg.hull = part.dmg.hullMax = p.hull * world.sim.difficulty.hull;
+    world.partHull(part, p.hull * world.sim.difficulty.hull);
     part.of = p.name; // which of its plan's it is, for its view
     if (p.vital) c.vital.push(part);
     if (p.kind === 'lamp') c.lamps.push({ part, wait: 0, lit: 0, shot: null, serial: 0 });

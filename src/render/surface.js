@@ -14,6 +14,7 @@ import { BUILDING_SHAPES } from '../gen/formations.js';
 import { warEarth } from './warland.js';
 import { createWater } from './water.js';
 import { createCityLife } from './citylife.js';
+import { planLife } from './citylayout.js';
 import { FIXED_DT } from '../platform/loop.js';
 import { createCityLiners } from './cityliners.js';
 import { filmed, radialFog } from './fog.js';
@@ -32,6 +33,7 @@ import { createMist } from './forest/mist.js';
 import { createNeedles } from './forest/needles.js';
 import { createWood } from './forest/wood.js';
 import { SPOT_CLEAR } from '../sim/world.js';
+import { inOneGo } from '../core/steps.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
@@ -235,7 +237,10 @@ const SKY_FRAGMENT = /* glsl */ `
  * `bake` (gfx.bake, see renderer.js). `sky` and `sun` are its dome and its sunlight, for a world that draws the one itself
  * or has the other cast shadows (see base.js).
  */
-export function createSurfaceWorld(sim, root, scene, bake) {
+export const createSurfaceWorld = (sim, root, scene, bake) => inOneGo(buildSurfaceWorld(sim, root, scene, bake));
+
+/** createSurfaceWorld in steps, for where frames are drawn meanwhile: a generator that returns the world. */
+export function* buildSurfaceWorld(sim, root, scene, bake) {
   const { terrain } = sim;
   const { plan } = terrain;
   const colors = groundColors(plan);
@@ -283,10 +288,16 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const standsOf = () => buildingsGeometry(sim.stands, { look, detail: false }); // no detail nor light on a stand: its target's beacon is the only one
   const stands = sim.stands?.length ? new THREE.Mesh(standsOf(), buildingMaterial) : null;
   if (stands) root.add(stands);
-  let life = look ? createCityLife(sim, look) : null;
+  yield;
+  if (look) { void sim.traffic.plan; yield; } // (the flights are laid when first asked for)
+  const layout = look ? planLife(sim) : null;
+  yield;
+  let life = look ? createCityLife(sim, look, layout) : null;
+  yield;
   const liners = life ? createCityLiners(sim, sun) : null;
   if (life) root.add(life.object, liners.object);
   detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
+  yield;
   const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null;
   /** A small prop (nothing hits one) on the ground as `cut` draws it. */
   const onDrawn = (p) => {
@@ -296,13 +307,16 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   };
   // A forest world's trees and the mist in its valleys (see forest/).
   const forest = plan.biome === 'forest', woods = forest ? planWoods(terrain, sim.seed, { open: sim.clearings, cut, ground: drawnGround(terrain).at }) : null;
+  yield;
   // Off the small clearings: a vent's, a buried creature's, a road's, where a craft lands. A site's wide one is kept off by its pads.
   const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut, woods?.glade);
   if (litter) root.add(litter.group);
+  yield;
   const wood = woods && createWood(woods, plan.biome, plan.wind), lowMist = forest ? createMist(terrain, sunDir, sunColor, horizon) : null;
   const needles = wood && createNeedles(sunColor);
   if (wood) root.add(wood.mesh, needles.points);
   for (const material of lowMist ? [ground, wood.material, ...litter.group.children.map((m) => m.material)] : []) lowMist.wear(material);
+  yield;
   // Its shadows (groundshade.js), on the wild grounds light enough to show them: a city's towers have their own way, and so has a land planned by hand.
   const mood = RELIEF[plan.biome]?.shade;
   const shade = mood ? createGroundShade(terrain, sunDir, { open: openSky(open.color.clone().multiplyScalar(open.intensity), sunColor.clone().multiplyScalar(sun.intensity), plan.sunElevation, mood[0]), lift: mood[1] }) : null;
@@ -313,6 +327,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     if (wood) shade.wear(wood.material);
     if (ruins) shade.cast(ruins);
   }
+  yield;
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any; and `lift`, what takes its shadow away
   let wanted = [], thrown = null; // (`thrown`: when needles last flew, or could have)
 
@@ -381,15 +396,23 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   }
   paintClouds();
 
+  yield;
   // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
   const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(wood ? [wood.material] : []), ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water, wood });
 
+  yield;
   const start = sim.player.flight.position;
   want(start.x, start.z);
   litter?.update(start, AT_FIRST);
-  if (wood) wild.settle(start.x, start.z); // (or the trees where people live would go before your eyes, as those are found)
-  wood?.update(start, 0, 'high', { limit: Infinity, settled: wild.settled });
-  build(Infinity); // the ground in view is there from the first frame
+  yield;
+  if (wood) yield* wild.settle(start.x, start.z); // (or the trees where people live would go before your eyes, as those are found)
+  if (wood) while (wood.update(start, 0, 'high', { settled: wild.settled })) yield;
+  yield;
+  const whole = () => wanted.every(([i, j]) => chunks.has(chunkKey(i, j)));
+  while (!whole()) { // the ground in view is there from the first frame
+    build(1);
+    yield;
+  }
 
   return {
     sky, sun, shade,
@@ -424,7 +447,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       }
     },
     /** Whether every chunk in reach of the camera is built (`update` builds a few a frame). */
-    get whole() { return wanted.every(([i, j]) => chunks.has(chunkKey(i, j))); },
+    get whole() { return whole(); },
     nextLook() {
       if (!look) return null;
       worn = (worn + 1) % LOOKS.length;

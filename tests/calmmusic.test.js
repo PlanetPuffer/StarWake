@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHTS, createTurns } from '../src/audio/turns.js';
+import { CALM, FIGHTS, PLACES, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -22,11 +22,11 @@ test('each pack is there and whole, and its pieces cover its layers\' bars', () 
   }
 });
 
-test('all four calm pieces come, none twice running, and the Bloom\'s the commonest', () => {
+test('all four calm pieces come, none twice running, each as often', () => {
   const draw = createTurns(CALM, createRng(3)), had = Array.from({ length: 5000 }, () => draw().name);
   assert.ok(had.every((x, i) => x !== had[i - 1]));
   const times = Object.fromEntries(['bloom-calm', 'synth-calm', 'piano-calm', 'title-calm'].map((name) => [name, had.filter((x) => x === name).length]));
-  assert.deepEqual(times, { 'bloom-calm': 2000, 'synth-calm': 1000, 'piano-calm': 1000, 'title-calm': 1000 });
+  assert.deepEqual(times, { 'bloom-calm': 1250, 'synth-calm': 1250, 'piano-calm': 1250, 'title-calm': 1250 });
 });
 
 /** A player on a made-up clock: `to(t)` runs it there; `starts`, the clock time each source started at. */
@@ -70,39 +70,48 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('bed'), [swell + 18]);
 });
 
-/** A player in bar `at` of a piece when something great is near: what is laid out then, the time each source started at, and the bar's seconds. */
+test('however long something great is near, a piece has one swell; another once it was away and is near again, or in the next piece', async () => {
+  const { calm, pack, to } = await player(), had = new Set(), { bar } = pack;
+  const till = async (from, end) => { for (let b = from; b < end; b++) { await to(b * bar); for (const [name, at] of calm.laid()) if (name === 'swell') had.add(at); } return had.size; };
+  calm.play(pack);
+  calm.near(true);
+  assert.equal(await till(1, 120), 1);
+  calm.near(false);
+  await till(120, 122);
+  calm.near(true);
+  assert.equal(await till(122, 200), 2);
+  calm.play(readPack(bytesOf(CALM[3])));
+  assert.equal(await till(200, 300), 3);
+});
+
+/** A player in bar `at` of its clock when something great is near: what is laid out then, the bar each source started in since, the bar's seconds, and how far into its bed the piece is there. */
 async function nearAt(at, pack) {
   const { calm, pack: bloom, starts, to } = await player(), { bar } = pack ?? bloom;
   calm.play(pack ?? bloom);
   await to((at - 1.5) * bar);
-  const before = starts.length;
+  const before = starts.length, age = at - Math.max(...calm.laid().filter(([n]) => n === 'bed').map(([, b]) => b));
   calm.near(true);
   await to((at - 0.5) * bar);
-  return { calm, to, bar, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
+  return { calm, to, bar, age, laid: calm.laid(), late: () => starts.slice(before).map((t) => Math.round((t - starts[0]) / bar)) };
 }
 
-test('a swell opens over a bed\'s last bars, whenever it comes', async () => {
-  for (const [at, swell] of [[3, 5], [12, 12]]) {
-    const { laid, to, bar, late } = await nearAt(at), beds = laid.filter(([n]) => n === 'bed').map(([, b]) => b);
-    assert.deepEqual(laid.find(([n]) => n === 'swell'), ['swell', swell]);
-    assert.deepEqual(beds, [0, swell - 11], `near in bar ${at}`);
-    await to((swell + 1.5) * bar);
-    assert.ok(late().includes(at), `the bed's end is heard from bar ${at}: ${late()}`);
-  }
-  const { laid } = await nearAt(11);
-  assert.deepEqual(laid.filter(([n]) => n === 'bed'), [['bed', 0]], 'the bed under it is its own, where it should be');
-});
-
-test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening', async () => {
+test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie under its opening and are heard', async () => {
   for (const piece of CALM) {
     const pack = readPack(bytesOf(piece)), { bed, swell, horn } = pack.layers;
-    for (let at = 1; at <= bed.every; at++) {
-      const { laid } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
-      if (at >= 7 && at < 11) assert.equal(s, undefined, `${piece.name}: near in bar ${at}, it waits for the bed's end`);
-      else {
-        assert.equal(s, at < 7 ? at + 2 : at, `${piece.name}: near in bar ${at}`);
-        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, `${piece.name}: near in bar ${at}`);
+    for (let at = 2; at <= bed.every + 1; at++) { // the clock's bar: the first bed began before it, so that its bars and the second's are both gone through
+      const { calm, laid, to, bar, age, late } = await nearAt(at, pack), had = (name) => laid.filter(([n]) => n === name).map(([, b]) => b), [s] = had('swell');
+      const what = `${piece.name}: near in bar ${at}, bar ${age} of the bed`;
+      if (age >= 7 && age < 11) {
+        assert.equal(s, undefined, `${what}, it waits for the bed's end`);
+        await to((at - age + 11.5) * bar);
+        assert.deepEqual(calm.laid().filter(([n]) => n === 'swell' || n === 'bed').map(([n, b]) => [n, b]), [['bed', at - age], ['swell', at - age + 11]], `${what}: it comes there, before any other bed`);
+      } else {
+        assert.equal(s, age < 7 ? at + 2 : at, what);
+        assert.ok(had('bed').includes(s - 11) && s - 11 + bed.bars >= s + 3, what);
         assert.deepEqual(had('horn'), [s + horn.from - swell.from]);
+        await to((s + 1.5) * bar);
+        if (age === 11) assert.equal(had('bed').filter((b) => b <= at).length, 1, `${what}: the bed under it is its own, where it should be`);
+        else assert.ok(late().includes(at), `${what}: the bed's end is heard from there: ${late()}`);
       }
     }
   }
@@ -111,10 +120,10 @@ test('from whatever bar of whichever bed a swell comes, a bed\'s last bars lie u
 test('a piece whose tick lies in its bed plays, its horn and its next bed where its own swell has them', async () => {
   const pack = readPack(bytesOf(CALM.find(({ name }) => name === 'synth-calm')));
   assert.ok(!pack.layers.tick);
-  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from;
-  assert.deepEqual(laid.filter(([n]) => n === 'swell' || n === 'horn'), [['swell', 11], ['horn', 11 + from('horn') - from('swell')]]);
-  await to(26.5 * bar);
-  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', 11 + pack.layers.swell.bed]]);
+  const { laid, calm, to, bar } = await nearAt(11, pack), from = (name) => pack.layers[name].from, [, s] = laid.find(([n]) => n === 'swell');
+  assert.deepEqual(laid.filter(([n]) => n === 'horn'), [['horn', s + from('horn') - from('swell')]]);
+  await to((s + 15.5) * bar);
+  assert.deepEqual(calm.laid().filter(([n]) => n === 'bed'), [['bed', s + pack.layers.swell.bed]]);
 });
 
 const PACKS = CALM.map((piece) => readPack(bytesOf(piece)));
@@ -216,6 +225,20 @@ test('a swell left early is not unpacked to its end, for nobody would hear it', 
   assert.ok(had > 0 && had < swell.pieces.length - 2, `${had} of ${swell.pieces.length}`);
 });
 
+test('of a piece called away nothing more is unpacked, for what would start after its fall nobody would hear; and while it plays only what runs on is kept', async () => {
+  for (let bars = 3; bars < 13; bars += 0.5) {
+    let asked = 0;
+    const { calm, to } = await player(async () => { asked++; return {}; }), { bar, layers: { air, tick } } = PACKS[0];
+    calm.play(PACKS[0]);
+    await to(bars * bar);
+    assert.ok(calm.count(PACKS[0]) <= air.pieces.length + tick.pieces.length, `${calm.count(PACKS[0])} kept after ${bars} bars`);
+    const before = asked;
+    calm.leave(bars * bar, bar);
+    await to((bars + 6) * bar);
+    assert.equal(asked - before, 0, `called away after ${bars} bars`);
+  }
+});
+
 test('a sound that is over is let go, not held until its layer ends', async () => {
   const ended = [], sources = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
   const calm = createCalm({ createGain: node, createBufferSource: () => { const s = { ...node(), start() {}, stop() { ended.push(s); } }; sources.push(s); return s; } }, {}, createRng(5), async () => ({}));
@@ -233,25 +256,27 @@ test('a sound that is over is let go, not held until its layer ends', async () =
 test('a pack is fetched once, when it is wanted; a broken one not again before the next sector, and nothing is said', async () => {
   const [piece, next] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
-  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : file === FIGHT.file ? { ok: true, arrayBuffer: async () => bytesOf(FIGHT) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
+  const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : [FIGHT, PLACES.over, PLACES.jump].some((x) => x.file === file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
   packs.fights([FIGHT]);
-  packs.turn(piece, next);
+  packs.turn();
+  packs.calms(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
   packs.fetch();
   packs.fetch();
   assert.ok(packs.coming(piece) && packs.of(piece) === null, 'heard of before it has come');
   assert.deepEqual(asked, [piece.file], 'the next one asked for beside it');
-  await settled();
+  for (let i = 0; i < 4; i++) await settled();
   assert.ok(packs.of(piece).layers.swell && !packs.coming(piece));
   assert.ok(packs.of(FIGHT).levels.length, "the fight's pack was not there by itself");
-  assert.deepEqual(asked, [piece.file, FIGHT.file, next.file]);
+  assert.deepEqual(asked, [piece.file, PLACES.over.file, PLACES.jump.file, FIGHT.file, next.file]);
   packs.drop(piece);
   for (const bad of [async () => ({ ok: false }), async () => { throw new TypeError('no line'); }, async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece).slice(0, 5000) })]) {
     const before = of(piece.file);
     packs.fetch();
     assert.equal(of(piece.file), before, 'a second try in the same sector');
-    packs.turn(piece, next);
+    packs.turn();
+    packs.calms(piece, next);
     answer = bad;
     packs.fetch();
     assert.equal(of(piece.file), before + 1);
@@ -261,11 +286,40 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   assert.equal(of(next.file), 1);
 });
 
+test('a request that hangs is given up after a minute, and what waited behind it is fetched; one no longer wanted, at once', async () => {
+  const sent = new Map(), due = new Set(), settled = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => { setImmediate(r); }); };
+  let hangs = CALM[0].file;
+  const packs = createPacks((file, signal) => {
+    sent.set(file, signal);
+    return file === hangs ? new Promise((_, lost) => { signal.addEventListener('abort', () => lost(signal.reason)); }) : Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf({ file }) });
+  }, (fn, ms) => { const own = { fn, ms }; due.add(own); return () => due.delete(own); });
+  packs.fights([FIGHT]);
+  packs.calms(CALM[0], CALM[1]);
+  packs.fetch();
+  await settled();
+  assert.ok(packs.coming(CALM[0]) && packs.of(FIGHT) === null);
+  assert.deepEqual([...due].map(({ ms }) => ms), [60000]);
+  for (const { fn } of due) fn();
+  await settled();
+  assert.ok(sent.get(CALM[0].file).aborted && packs.broken(CALM[0]), 'still waited for');
+  assert.ok([FIGHT, PLACES.over, PLACES.jump, CALM[1]].every((piece) => packs.of(piece)), 'nothing else came');
+  assert.equal(due.size, 0, 'the time of a pack that came runs on');
+  hangs = CALM[2].file;
+  packs.calms(CALM[1], CALM[2]);
+  packs.fetch();
+  await settled();
+  assert.ok(!sent.get(hangs).aborted);
+  packs.calms(CALM[1], CALM[3]);
+  await settled();
+  assert.ok(sent.get(hangs).aborted && due.size === 0, 'still on its way, for a card no longer wanted');
+});
+
 test('a game without its music folder asks once in all; one pack that is not there is not asked for again, the others are', async () => {
   const fly = async (there) => {
     const asked = [], packs = createPacks(async (file) => { asked.push(file); return there(file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : { ok: false, status: 404 }; });
     for (let n = 0; n < 9; n++) {
-      packs.turn(CALM[n % 4], CALM[(n + 1) % 4]);
+      packs.turn();
+      packs.calms(CALM[n % 4], CALM[(n + 1) % 4]);
       packs.fetch();
       for (let i = 0; i < 3; i++) await new Promise((r) => { setImmediate(r); });
       assert.equal(packs.of(CALM[n % 4]) !== null, there(CALM[n % 4].file));
@@ -278,18 +332,18 @@ test('a game without its music folder asks once in all; one pack that is not the
   assert.equal(asked.filter((file) => file === lacks).length, 1);
 });
 
-test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
+test('the packs of this sector and of the next are kept, and of no other; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
   packs.fights([FIGHT]);
-  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); waiting.get(FIGHT.file)?.(); await settled(); };
-  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
+  const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); for (const { file } of [PLACES.over, PLACES.jump, FIGHT]) { waiting.get(file)?.(); await settled(); } };
+  const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(); packs.calms(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {
     enter(n);
     await come(n);
     assert.ok(packs.of(CALM[n]));
     await come((n + 1) % 4);
-    assert.ok(packs.of(CALM[(n + 1) % 4]) && packs.of(FIGHT) && kept().length <= 3, kept().join(' '));
+    assert.ok(packs.of(CALM[(n + 1) % 4]) && packs.of(FIGHT) && packs.of(PLACES.over) && packs.of(PLACES.jump) && kept().length <= 2, kept().join(' '));
   }
   enter(2, 3); // and on, before it has come
   enter(3, 0);
@@ -299,4 +353,23 @@ test('the packs of this sector, of the one before and of the next are kept, no o
   assert.ok(!packs.of(CALM[2]), 'kept, though two sectors back');
   enter(1, 2);
   assert.ok(packs.coming(CALM[1]), 'not asked for again');
+});
+
+test('taking off wants the launch and the first sector\'s piece; the next one\'s waits till the launch\'s music is over, which is told once', async () => {
+  const asked = [], packs = createPacks(async (piece) => { asked.push(piece); return { ok: true, arrayBuffer: async () => bytesOf({ file: piece }) }; });
+  packs.fights([FIGHT]);
+  const fetched = async () => { for (let i = 0; i < 20; i++) { packs.fetch(); await new Promise((r) => { setImmediate(r); }); } return CALM.filter((p) => packs.of(p)).map((p) => p.name); };
+  packs.calms(CALM[0], CALM[3]); // the run before's has gone, and the next card's turn is to come
+  packs.between([PLACES.hangar, PLACES.launch]);
+  await fetched();
+  packs.takeOff();
+  packs.between(null);
+  assert.deepEqual(await fetched(), [CALM[0].name], 'the run before\'s piece is done with');
+  assert.ok(packs.of(PLACES.launch) && packs.of(PLACES.hangar), 'the hangar plays till its next bar, and once more if you turn back');
+  packs.calms(CALM[0], CALM[1]); // the run begins, under the launch's music
+  assert.deepEqual(await fetched(), [CALM[0].name], 'no room for two calm pieces yet');
+  assert.ok(packs.of(PLACES.launch) && !asked.includes(CALM[1].file));
+  assert.deepEqual([packs.landed(), packs.landed()], [true, false]);
+  assert.deepEqual(await fetched(), [CALM[0].name, CALM[1].name]);
+  assert.ok(packs.of(PLACES.launch) === null && packs.of(PLACES.hangar) === null, 'the launch is over, and is held still');
 });

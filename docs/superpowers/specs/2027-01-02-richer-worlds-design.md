@@ -42,7 +42,7 @@ Each is used by every place after it. They go in with the first place that needs
 4. **The picture's kit**, `src/render/places/kit.js`. What else a place needs is taken from the drafts on `richer-worlds` as it goes in (`kit.js`'s `gasWalk`, `shapes.js`, `stage.js`). Changed on the way: every bake and sun picture is a step that yields; everything has a `dispose`; `uFine` for Low.
 5. **The light on what the game puts there**, in `src/render/places/light.js`: ships, guns, tanks and walkers take the place's sun and sky colours, and throw a shadow on its ground. `world.shade` (`src/render/groundshade.js`) is where today's ground does this; how well it goes on a draft's shader is not known.
 6. **One way to draw gas.** `gasWalk` (the drafts' `kit.js`) walks a picture made beforehand; `cloudpass.js` walks the cloud itself and draws all solids a second time. Both lay a half-size picture over the frame. Keep `gasWalk`, and move the cloud sea to it when that place is built.
-7. **The checks**, `tests/places.test.js`: over 200 seeds, the start is clear; no layout blocks a fight; every kind of mission finds its sites; no ball stands out past what is drawn by more than the shore's test allows; the great place comes in 28 to 38 of a hundred landings.
+7. **The checks**, `tests/lavaplaces.test.js`: over 200 seeds, the start is clear; no layout blocks a fight; every kind of mission finds its sites; no ball stands out past what is drawn by more than the shore's test allows; the great place comes in 28 to 38 of a hundred landings.
 
 Each place is built from its draft on `richer-worlds`; no draft lands on `main`.
 
@@ -55,7 +55,7 @@ Chosen because it is among the best liked, its heights are already one function,
 
 | Step | What | Measured after it |
 |---|---|---|
-| L1, the land in the sim | `regions.js`, `heights.js`, `src/gen/places/lava.js`: four regions as heights, behind a debug key, drawn by today's ground. Missions laid on it. | `tests/places.test.js`; the sim's loading and a step (`stepcost`, `groundwarperf`); mission sites over 200 seeds, each kind |
+| L1, the land in the sim | `regions.js`, `heights.js`, `src/gen/places/lava.js`: four regions as heights, behind a debug key, drawn by today's ground. Missions laid on it. | `tests/lavaplaces.test.js`; the sim's loading and a step (`stepcost`, `groundwarperf`); mission sites over 200 seeds, each kind |
 | L2, its picture | The kit moved; sky, ground, columns and lake by seed from L1's grid, in steps; the horizon's smoke; Low; `dispose`. | `gpuframe` High and Low with a full wave; `jumpframes --descent lava`; memory after ten landings against one |
 | L3, the foundry, and what stands on the land | `parts.js`; the foundry's solids; `light.js`; guns, convoys, the walker and a battle on the new land. **Then the sheet of six landings goes to the owner.** | `modelcheck`; `groundlit`; flights through and round the foundry; `surfacefight --biomes lava,desert`, new beside old |
 | L4, into play | After the owner's yes: every lava landing uses it. Today's lava shape, and what only it used, is deleted, and the draft with it. | The whole suite; `tests/curve.test.js`; `planetload` old against new; a `heat` run |
