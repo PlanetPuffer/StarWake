@@ -67,6 +67,7 @@ const NEAREST = 24;        // no tank drives nearer than this along its way to a
 const OPENS = 2 * AHEAD;   // …and it fires at it from so much further off, as it drives up or waits behind who stands before it
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
+const TOGETHER = 4;        // places ahead at which two lanes that run into one are seen to (see `runsIn`)
 const TURNS = Object.freeze({ on: 40, by: 15 }); // a tank turns to another way in only with nobody within `by` of the first `on` units of it: else it swings into the one beside it
 /** The siege gun or flak tank that comes with a shield vehicle over ground that has no squads of its own mind (your base) keeps so far behind it (units), and fires from there. */
 const FOLLOWS = 30, IN_LEE = 12, NEAR_BY = 10; // …once it is no further than this to either side of straight behind it, and so much further back at the most
@@ -77,7 +78,7 @@ const ONWARD = 3;          // …or, driven out of a dropship, so many places pa
 const FOOT = 2;            // of the places one drives out of a dropship by, the ramp's end
 const CLEAR = 13;          // units past its ramp's end one's middle is before the dropship may shut behind it
 const DROPS = 22, TIPS = 2.5; // how fast one falls to the ground whose ramp is gone from under it (units a second), and how fast it noses down one (radians a second)
-const LIGHT_HULL = Object.freeze({ long: 8.4, wide: 6 }), SWUNG = 1; // units: half a tank's hull; and a long one stops turning where it stands with an end of it this near to another
+const LIGHT_HULL = Object.freeze({ long: 8.4, wide: 6 }), NOSE = 10.5, SWUNG = 1; // units: half a tank's hull, and its ram ahead of its middle; and a long one stops turning where it stands with an end of it this near to another
 const ROOM = 1.7;          // units a long vehicle leaves before its own hull and behind it (its `long`), where there are such: AHEAD goes by the length of both
 const NEARLY = 0.3;        // radians off its way at which one drives on all the same
 const TURN = 1.4, STRIDES_ROUND = 1.1; // radians a second; a stalker, on its legs
@@ -104,6 +105,8 @@ const GATHERS = 1.1;       // s: a tank's coils light over the last of its reloa
 
 const BREACH_UP = 4;       // units up a wall a tank shoots it where its way goes through…
 const ALONG = [0, 12, -12, 24, -24]; // …or, with that hidden from where it stands, the first of these places that is not, so far to one side of it or the other
+/** How much further to the side a hull that stands `by` radians across reaches with its corner than one that stands along: ASKEW at the most, as the lanes leave it (PASSED). */
+const askew = (by) => Math.min(ASKEW, NOSE * Math.abs(Math.sin(by)) - LIGHT_HULL.wide * (1 - Math.abs(Math.cos(by))));
 /** What is still to drive from each of a lane's `points`. */
 export function leftOf(points) {
   const left = new Array(points.length).fill(0);
@@ -259,7 +262,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /**
    * Dropship `ship` is shot down with `cargo` aboard: each stalker gets out of it as it breaks, and comes down by its own jets before a wall that stands or on a way in (see stalkers.js BAIL), the nearest it has a
-   * clear fall to, and goes on from there. Gives those that do: vehicles are lost, and a stalker too low or too far off to brake.
+   * clear fall to that none beside it comes down at, and goes on from there. Gives those that do: vehicles are lost, and a stalker too low or too far off to brake.
    */
   function bailOut(ship, { n, all }) {
     if (all[0].kind !== 'stalker') return [];
@@ -271,16 +274,20 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       for (let i = JOINS; left[i] - left[breach] > BAIL.out; i++) places.push({ lane, i: i + 1, to: points[i], d: hypot2(points[i].x - x, points[i].z - z), springs: false });
     });
     places.sort((a, b) => a.d - b.d);
-    return all.flatMap((one, k) => {
-      for (const { lane, i, to, springs } of places) {
-        const fall = walkers.fallTo(ship, to, one.plan, springs);
-        if (!fall) continue;
-        const v = made(one, joined([to], lane, i), { n, i: k });
-        walkers.bail(v, ship, fall);
-        list.push(v);
-        return [v];
-      }
-      return [];
+    const { side, size: of } = ship.lander, [[mx, , mz]] = placesIn(side, 1, true), taken = [];
+    const from = placesIn(side, all.length, true).map(([sx, , sz]) => new Vector3((sx - mx) * of, 0, (sz - mz) * of).applyQuaternion(ship.flight.quaternion).add(p));
+    const fall = (k, place) => place && walkers.fallTo(ship, place.to, all[k].plan, place.springs, from[k]), far = (k, { to }) => (to.x - from[k].x) ** 2 + (to.z - from[k].z) ** 2;
+    let falls = all.map((_, k) => { const place = places.find((o) => taken.every(({ to }) => hypot2(to.x - o.to.x, to.z - o.to.z) >= BAIL.apart) && fall(k, o)); if (place) taken.push(place); return { place, by: fall(k, place) }; });
+    if (taken.length === 2 && far(0, taken[1]) + far(1, taken[0]) < far(0, taken[0]) + far(1, taken[1])) { // (each to the other's: the way they were flying carries both alike, and so they only draw apart)
+      const other = [1, 0].map((o, k) => ({ place: taken[o], by: fall(k, taken[o]) }));
+      if (other.every((f) => f.by)) falls = other;
+    }
+    return falls.flatMap(({ place, by }, k) => {
+      if (!by) return [];
+      const v = made(all[k], joined([place.to], place.lane, place.i), { n, i: k });
+      walkers.bail(v, ship, by, from[k]);
+      list.push(v);
+      return [v];
     });
   }
   /** Whether `v` is still in the dropship that brought it, or so near its ramp that it may not shut. */
@@ -316,6 +323,16 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Whether `o`, that has stood a while, lies (dx, dz) off, `on` of it ahead and `aside` beside the way, is so near already that going there brings them no nearer: between two armies (`pace`) that is never barred, or who once stood too near could go nowhere. */
   const parts = (o, dx, dz, on, aside) => { const near = hypot2(dx, dz); return o.stood > STOOD && near < (beside + ASKEW) * size && (on <= 0 || aside > near * PARTS); };
 
+  /** Whether within the next few places the lane of `v` runs into that of `o`, or into `o` itself at its journey's end: whoever is behind lets the other in before it while there is still room beside it. */
+  function runsIn(v, o) {
+    const a = v.lane.points, b = o.lane.points, there = arrived(o);
+    for (let k = 1; k <= TOGETHER; k++) {
+      const q = there ? o.ship.flight.position : b[o.next + k];
+      for (let i = v.next + k - 1; q && i <= v.next + k + 2 && i < a.length; i++) if (hypot2(a[i].x - q.x, a[i].z - q.z) < beside * size) return true;
+    }
+    return false;
+  }
+
   /** Who of those with less of their way still to go than `v`, or who leave their dropship before it, is in its way to (x, z), or null: of any two only one ever waits. */
   function held(v, x, z) {
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker || v.st.heavy;
@@ -325,7 +342,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || o.st.heavy || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
       if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
-      if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + (mates ? ASKEW * less : ASKEW * less * Math.abs(Math.sin(o.yaw - v.yaw)))) continue;
+      if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size) continue;
+      const off = Math.abs(dx * wz - dz * wx) / long, aside = beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + less * (mates ? ASKEW : askew(o.yaw - v.yaw));
+      if (off > aside && (pace || mates || off > 2 * beside * size || !runsIn(v, o))) continue;
       const left = mates ? 0 : leftFor(o, o.lane.rank);
       if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return o;
     }

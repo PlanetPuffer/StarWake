@@ -7,7 +7,8 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { shipHit } from '../src/sim/boss.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { openCloud } from '../src/sim/smoke.js';
-import { JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
+import { AFTER_LONG, JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
+import { SELDOM } from '../src/sim/smallforce.js';
 import { VEHICLES, squadOf } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
@@ -80,7 +81,7 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
         const p = v.ship.flight.position, d = Math.hypot(p.x, p.z);
         if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75 || queues(v), `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
         // (the second of a squad's others stops three places behind the first)
-        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130 + (v.i === 6 ? 18 : 0), `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
+        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130 + (v.i === 6 ? AFTER_LONG : 0), `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
         assert.ok(Math.abs(p.y - v.high - sim.terrain.surfaceAt(p.x, p.z)) < 0.5, 'on the ground');
       }
     }
@@ -117,7 +118,7 @@ test('before a wall that stands a tank stops well short of it, on every way in, 
     tanks.forEach((v, i) => {
       assert.equal(v.ship.flight.velocity.length(), 0, `${name}: it stands`);
       assert.equal(v.aim?.e, own, `${name}: it is laid on the section its way goes through`);
-      assert.ok(v.ship.ai.shots - shots[i] >= 2, `${name}: and fires`);
+      assert.ok(v.ship.ai.shots - shots[i] >= 3 / SELDOM, `${name}: and fires`);
     });
     offs.push(tanks.map(nearest));
     own.alive = false;
@@ -244,9 +245,9 @@ test("a tank at the end of its way, at the tower's foot, fires on the tower what
   const { sim, squads } = field({ from: ['east', 'north', 'west'] }), tanks = squads.flatMap((squad) => squad.filter((v) => v.kind === 'tank')), there = (v) => !v.lane.points[v.next];
   sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax = 1e6;
   assert.deepEqual([...new Set(tanks.map((v) => v.job[0]))], ['tower', 'gun', 'building']);
-  run(sim, 200, { until: () => tanks.every((v) => there(v) || v.i === 5) });
+  run(sim, 200, { until: () => tanks.every((v) => there(v) || (v.i >= 3 && queues(v))) });
   run(sim, 5);
-  for (const v of tanks) assert.deepEqual([there(v) || (v.i === 5 && there(v.by)), v.aim?.kind], [true, 'tower'], v.job[0]); // (the fifth of them behind the four that are abreast)
+  for (const v of tanks) assert.deepEqual([there(v) || (v.i >= 3 && queues(v)), v.aim?.kind], [true, 'tower'], v.job[0]); // (the second row may stand behind the first, there)
 });
 
 test('a gun in smoke is not shot at, and the tower is too big for smoke to hide', () => {

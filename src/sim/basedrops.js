@@ -69,7 +69,7 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: its stalkers get out (see vehicles.js bailOut). How many vehicles' worth went with it. */
   function unload(k) {
     const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
-    Object.assign(lander, { cargo: null, freed: got.length > 0 }); // (`freed`: for the view, nothing of its load falls with it)
+    Object.assign(lander, { cargo: null, freed: new Set(got.map((v) => v.i)) }); // (`freed`: for the view, which of its load do not fall with it)
     Object.assign(k, { out: true, squad: got });
     return got.reduce((n, v) => n - v.counts, SQUAD);
   }

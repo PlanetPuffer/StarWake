@@ -51,9 +51,8 @@ export const landerLook = {
   /** Its deck shot off it, or all of it shot down: what still rode in it falls away by itself, each `falls(mesh)`, whose mesh it is then. */
   spill(entry, falls) {
     const { ship, mesh, own } = entry;
-    if (ship.lander.freed) return this.drop(entry); // stalkers that got out are drawn as themselves
     if (!own.load) return;
-    for (const m of own.load.userData.meshes) falls(m);
+    own.load.userData.meshes.forEach((m, i) => (ship.lander.freed?.has(i) ? m.userData.dispose() : falls(m))); // (a stalker that got out is drawn as itself)
     mesh.remove(own.load);
     own.load = null;
   },
