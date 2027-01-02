@@ -69,8 +69,8 @@ const SLOW = 0.5;          // of its speed, while a tank past the wall has what 
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
 const TOGETHER = 4;        // places ahead at which two lanes that run into one are seen to (see `runsIn`)
 const TURNS = Object.freeze({ on: 40, by: 15 }); // a tank turns to another way in only with nobody within `by` of the first `on` units of it: else it swings into the one beside it
-/** The siege gun or flak tank that comes with a shield vehicle over ground that has no squads of its own mind (your base) keeps so far behind it (units), and fires from there. */
-const FOLLOWS = 30, IN_LEE = 12, NEAR_BY = 10; // …once it is no further than this to either side of straight behind it, and so much further back at the most
+/** The siege gun or flak tank that comes with a shield vehicle over ground that has no squads of its own mind (your base) keeps so far behind it (units), and fires from there: with what it drives to one side (basevehicles.js `LEE`), no further off than half the wall is wide, so that whichever way that turns it is not bare. */
+const FOLLOWS = 27, IN_LEE = 12, NEAR_BY = 10; // …once it is no further than this to either side of straight behind it, and so much further back at the most
 const COVERS = 0.6; // radians to either side of where its wall faces from which nothing gets round it at who is behind
 const SHORT_OF = 5;       // …and so many places short of a wall that stands one left on its way is found again at most
 export const JOINS = 6;    // the place on its lane where one just set down joins it…
@@ -347,7 +347,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker || v.st.heavy;
     for (let i = 0; i < list.length; i++) { // (asked of each, each step: nothing is made here)
       const o = list[i];
-      if (o === v || !o.ship.alive || o.lead === v) continue; // (who shelters behind it waits for it, never it for them)
+      if (o === v || !o.ship.alive || o.lead === v || (o === v.lead && !leaving(v))) continue; // (who shelters behind it waits for it, never it for them; and once off the ramp at their place behind it, no sooner: see `drive`)
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || o.st.heavy || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
       if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
@@ -401,17 +401,17 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.tip = Math.abs(tip - v.tip) <= TIPS * dt ? tip : v.tip + Math.sign(tip - v.tip) * TIPS * dt;
   }
 
-  /** Whether `v` is behind the shield vehicle it goes with, or needs none: that is at its place, or lost. */
+  /** Whether `v` is behind the shield vehicle it goes with, or needs no more: both are at their places, or that is lost. */
   function inLee(v) {
     const { lead, ship: { flight: { position: p } } } = v;
-    if (!lead?.ship.alive || arrived(lead)) return true;
+    if (!lead?.ship.alive || (arrived(lead) && (v.queues || upWith(v)))) return true;
     const q = lead.ship.flight.position;
     return besideLead(v) && Math.abs((p.x - q.x) * Math.cos(lead.yaw) - (p.z - q.z) * Math.sin(lead.yaw)) < IN_LEE * less;
   }
   /** Whether shield vehicle `v` stands on its way for whom it covers: while one fires, or until the first has come up behind it with nobody else in its way (the other comes after that one). */
   const guards = ({ covers }) => covers.some((o) => o.ship.alive && (planted(o) || (!leaving(o) && !o.waits && !covers.some((c) => c.ship.alive && upWith(c, NEAR_BY)))));
-  /** Whether siege gun `v` has come as far as it ever will, and stays dug in: to its own place, or behind a shield vehicle that is at its. */
-  const settled = ({ next, lane, lead }) => next > lane.hold || Boolean(lead?.ship.alive && lead.next > lead.lane.hold);
+  /** Whether siege gun `v` has come as far as it ever will, and stays dug in: to its own place, or up behind a shield vehicle that is at its. */
+  const settled = (v) => v.next > v.lane.hold || Boolean(v.lead?.ship.alive && v.lead.next > v.lead.lane.hold && upWith(v));
   /** Whether another siege gun behind the same shield vehicle still loads: they dig in together, or that would stand twice as long for the two as for one. */
   const loads = (v) => Boolean(v.lead) && v.lead.covers.some((o) => o !== v && o.kind === 'siegegun' && o.ship.alive && o.aim && o.wait > 0);
   /** Whether `v` stands to fire, or folds up after. */
@@ -659,7 +659,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     }
     return best;
   }
-  /** The way (a yaw) from shield vehicle `v` that its wall would keep the most of the other army's guns off whoever is behind it; with none in reach, to where its way goes through your wall. */
+  /** The way (a yaw) from shield vehicle `v` that its wall would keep the most of the other army's guns off whoever is behind it; with none in reach, to where its way goes through your wall; and no further round than who has come up behind it stays behind: never past square across to them. */
   function mostGuns(v) {
     const p = v.ship.flight.position, { x, z } = v.lane.points[v.lane.breach], ways = [];
     for (const { e, kind } of marks) if (ARMED.has(kind) && e.alive && !e.hidden && e.flight.position.distanceTo(p) < v.st.turnsTo) ways.push(Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z));
@@ -667,6 +667,10 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     for (const way of ways) {
       const n = ways.filter((o) => Math.abs(wrap(o - way)) < COVERS).length;
       if (n > most) [best, most] = [way, n];
+    }
+    for (const o of v.covers) if (o.ship.alive && besideLead(o)) {
+      const { x: ox, z: oz } = o.ship.flight.position, from = Math.atan2(ox - p.x, oz - p.z); // (the way it would face with `o` straight behind it)
+      best = from + Math.min(Math.PI / 2, Math.max(-Math.PI / 2, wrap(best - from)));
     }
     return best;
   }
