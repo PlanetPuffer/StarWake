@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
+import { createOcean } from './ocean.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars, wrecks: createWrecks };
+const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, wrecks: createWrecks };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {

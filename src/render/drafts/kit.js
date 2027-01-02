@@ -1,7 +1,9 @@
 // Drafts only (see index.js): what both rough places share. A sun's depth picture drawn once, a builder that merges boxes
 // and tubes into one painted mesh, and the one paint for what is built.
 import * as THREE from 'three';
+import { SLOTS } from '../../gen/shipkit/kit.js';
 import { createCubeBake } from '../cubebake.js';
+import { paintsOf } from '../kitship.js';
 import { HELD_GLSL, VOLUME_GLSL, uNoise } from '../roguenoise.js';
 
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -77,6 +79,25 @@ export function builder() {
       for (let k = 0; k < 4; k++) {
         self.beam(corner(0, k), corner(n, k), r, color, { square: true });
         for (let i = 0; i < n; i++) { self.beam(corner(i, k), corner(i, (k + 1) % 4), r * 0.7, color, { square: true }); self.beam(corner(i, k), corner(i + 1, (k + 1) % 4), r * 0.6, color, { square: true }); }
+      }
+      return self;
+    },
+    /** One of the game's own ships (`group`, from buildShipMesh), its middle at the frame's, `size` times as large, its parts stood at `act` (1: landed, its legs out). */
+    ship(group, palette, size = 1, act = 0) {
+      group.userData.setAct(act);
+      group.userData.setEngines(0);
+      const worn = paintsOf(palette), paints = SLOTS.map((slot) => worn[slot] ?? new THREE.Color(0x888888)), whole = new THREE.Matrix4().makeScale(size, size, size), one = new THREE.Matrix4(), stood = new Map();
+      group.updateMatrixWorld(true);
+      const hull = []; group.traverse((o) => { if (!hull.length && o.isMesh && o.geometry.attributes.slot) hull.push(o); });
+      const { attributes: { position: p, normal: n, slot, part, lit } } = hull[0].geometry;
+      for (let i = 0; i < p.count; i++) {
+        const k = part.getX(i);
+        if (!stood.has(k)) { const at = k < 0 ? one.identity() : hull[0].userData.standing(k, one); const m = new THREE.Matrix4().multiplyMatrices(frame, whole).multiply(hull[0].matrixWorld).multiply(at ?? one.identity()); stood.set(k, [m, new THREE.Matrix3().getNormalMatrix(m)]); }
+        const [m, turned] = stood.get(k), color = paints[slot.getX(i)], name = SLOTS[slot.getX(i)];
+        position.push(...v.fromBufferAttribute(p, i).applyMatrix4(m).toArray());
+        normal.push(...v.fromBufferAttribute(n, i).applyMatrix3(turned).normalize().toArray());
+        const shade = name === 'lamp' ? 1 : lit?.getX(i) ?? 1;
+        paint.push(color.r * shade, color.g * shade, color.b * shade, name === 'lamp' ? 0.9 : 0);
       }
       return self;
     },
