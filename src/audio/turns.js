@@ -14,9 +14,8 @@ export const FIGHTS = Object.freeze([
   { name: 'chase-fight', file: 'chase-fight.772107b7.pack', cards: 1 },
   { name: 'synth-fight', file: 'synth-fight.d62ef47a.pack', cards: 1 },
 ]);
-/** The places round the fights (places.js); the map's pack is hyperspace's too. */
-const JUMP = { name: 'jump', file: 'jump.8ccf366e.pack' };
-export const PLACES = Object.freeze({ map: JUMP, jump: JUMP, over: { name: 'over', file: 'over.39bc11ed.pack' }, won: { name: 'won', file: 'won.e8857274.pack' } });
+/** The places round the fights (places.js); the star map hangs in hyperspace. */
+export const PLACES = Object.freeze({ jump: { name: 'jump', file: 'jump.8ccf366e.pack' }, over: { name: 'over', file: 'over.39bc11ed.pack' }, won: { name: 'won', file: 'won.e8857274.pack' } });
 
 /** Enemies back within so many bars of the last are the same fight, in its style. */
 const SAME = 8;

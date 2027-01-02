@@ -219,7 +219,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       scene = state;
       sound?.setScene(state);
     },
-    /** Where you are round the fights, as often as wanted: 'map', 'jump', 'over', 'won' (turns.js PLACES), or null. Out of a run that is over its music sinks, and nothing comes after it till you fly. */
+    /** Where you are round the fights, as often as wanted: 'jump', the star map's tunnel too, 'over', 'won' (turns.js PLACES), or null. Out of a run that is over its music sinks, and nothing comes after it till you fly. */
     setPlace(next) {
       if (next === place || (next === null && place === 'out' && !inPlay)) return;
       place = next === null && place === 'over' && !inPlay ? 'out' : next;
@@ -354,7 +354,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       rested = Infinity;
       return false;
     }
-    if (fight.level() !== null || band.ending(clock) <= UNDER) fight.tell(packs.of(music.fights.now()), heat, hurt, paused, over);
+    if (fight.level() !== null || band.ending(clock) <= UNDER) fight.tell(packs.of(music.fights.now()), fight.level() === null && places.arriving() ? Math.max(heat, 1) : heat, hurt, paused, over); // just after a jump there is no time for its lead-in
     band.set(null, 0, true);
     return true;
   }
@@ -362,8 +362,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
   /** Whether a place round the fights is all that is heard. Hyperspace plays on till what it leads to can start. */
   function placeHasIt(clock) {
     places.ready(packOf('over'));
-    const at = place === 'won' && places.done(clock) ? 'map' : place === 'won' && places.now() === 'map' ? 'map' : place, pack = packOf(at);
-    calm.rest(at === 'map');
+    const at = place === 'won' && (places.done(clock) || places.now() === 'jump') ? 'jump' : place, pack = packOf(at);
     if (pack) places.tell(at, pack, clock);
     else if (places.now() !== 'jump' || place === 'out' || !asked) places.tell(null, null, clock);
     else if (ordinary(asked) && battle !== 'band') { // its own lead comes over the run
@@ -374,8 +373,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       const piece = packs.of(music.piece);
       if (piece ? calm.ready(piece) : !packs.coming(music.piece)) places.tell(null, null, clock, 'go');
     }
-    if (places.now() === null && !isQuiet() && places.lands() && bars.timeOf(places.lands()) > clock + MUSIC_LOOKAHEAD) return true; // the run up to what strikes
-    return place === 'out' || (place === 'over' && !pack) || (places.now() !== null && places.now() !== 'map');
+    if (places.strikes(clock + MUSIC_LOOKAHEAD)) return true;
+    return place === 'out' || (place === 'over' && !pack) || places.now() !== null;
   }
   /** Who plays what is asked for: recorded music in calm flight and in an ordinary fight, the band all else, each once the other is out of the way. */
   function take(clock) {
@@ -400,6 +399,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       else calm.sink(places.begins());
       return;
     }
+    if (!quiet && (battle === 'pack' ? fight.holds(clock) : battle === 'band' || !ordinary(asked))) places.yield(clock);
     if (fightHasIt(clock)) return;
     fight.tell(null, 0, false, paused, quiet);
     if (quiet && stretch === null) {

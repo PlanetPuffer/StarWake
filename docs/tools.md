@@ -345,6 +345,8 @@ whole. Each tool's own header says more.
   battle of them costs, baked sounds and all (`--against plain`: beside the plain ones they stand in for); the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
+- `node tests/tools/placerecord.mjs [part of a join's name]`: every join of the music round the fights (`tests/placescene.js`), off line, from the real packs: its largest fall, its quietest half
+  second and what may be heard of a cut. `--loud` writes `tests/placeloud.json`, how loud each piece is, which `tests/places.test.js` hears by: after `npm run music`. Needs ffmpeg.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,calm,calmflight,calmturns,fightmusic,fightturns,fightboss,bossmusic,battlemusic,raid,duel,incursion,swarm,places,organ,organloose,organguards,organrun] [--seconds 25] [--samples] [--html before=x.html,after=y.html]
   [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--fight synth-fight] [--page 3] [--balance [all,rest]]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the others are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says

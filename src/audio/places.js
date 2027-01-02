@@ -1,5 +1,5 @@
-// The player of the places round the fights (the music design, §6): star map, hyperspace, run over and run won, each a pack (pack.js) of loops and of leads that are played once, on the clock of
-// bars all recorded music shares (recorded.js). What comes, comes on a bar; only the run's end does not wait for one: its high D is there at the blow. What goes, falls.
+// The player of the places round the fights (the music design, §6): hyperspace, where the star map hangs, run over and run won, each a pack (pack.js) of loops and of leads that are played once, on the clock of
+// bars all recorded music shares (recorded.js). What comes, comes on a bar, its lead on a beat if a bar of it is left; only the run's end does not wait for one: its high D is there at the blow. What goes, falls.
 import { unpackSound } from './pack.js';
 import { LET_GO, SEAM, createRecorded } from './recorded.js';
 
@@ -8,19 +8,20 @@ const STRUCK = 0.035; // s the D comes in over at the blow,
 const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow
 const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3, 0.016], [3.5, 0]]; // and of the run over as you leave it: 6 dB each half second
+const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar
+const LOUD = { gather: 0.8, run: 0.4, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
 const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, a tick of the music's timer late
 
 /** The player on `ctx`, out to `out`, on the clock `bars`. `unpack(bytes, rate)` gives a promise of a piece's sound. */
 export function createPlaces(ctx, out, bars, unpack = unpackSound) {
   const { soundOf, take, feed, forgo, held, count } = createRecorded(ctx, bars, unpack, (name) => name === 'note', true);
   const all = []; // what is laid: `{ pack, name, takes }`, one take each
-  let now = null, begins = 0, since = 0, lands = 0; // the place playing, the bar its first sound is for, the bar its own music begins on, and the bar the last lead out of it leads to
+  let now = null, begins = 0, since = 0, lands = 0, lead = null, turned = 0; // the place playing, the bar its first sound is for, the bar its own music begins on; the bar the last lead out of hyperspace leads to, and its name; and the turns of its tune and bed laid out
   const timeOf = (b) => bars.timeOf(b);
 
-  /** Layer `name` of `pack` from bar `b`, over `rise` bars, if any. */
-  function lay(pack, name, b, rise = 0) {
-    const one = take(pack, name, b, out, rise ? 0 : 1, Boolean(pack.layers[name].loop));
-    if (rise) one.to.go(timeOf(b), [[timeOf(b + rise), 1]]);
+  /** Layer `name` of `pack` from bar `b`, `at` loud. */
+  function lay(pack, name, b, at = 1) {
+    const one = take(pack, name, b, out, at, Boolean(pack.layers[name].loop));
     all.push({ pack, name, takes: [one] });
     return one;
   }
@@ -34,19 +35,29 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       forgo(takes);
     }
   }
+  /** Lead `name` of `pack`, from the next beat if a bar of it or more is left from there, else whole from the next bar. The bar it starts on, or the part of one, and the bar it leads to. */
+  function run(pack, name, clock) {
+    const beat = Math.ceil(bars.at(clock + NOTICE) * 4) / 4, cut = beat % 1, b = pack.before[name] - cut >= 1 ? beat : Math.ceil(beat), start = Math.floor(b), one = lay(pack, name, start, LOUD[name]);
+    if (b > start) one.from = timeOf(b);
+    return [b, start + pack.before[name]];
+  }
+  /** Hyperspace's tune and its bed go round together, and take turns at being heard. */
+  function takeTurns(clock) {
+    while (now === 'jump' && bars.at(clock) > since + (turned + 1) * TURN - 2) {
+      const b = since + ++turned * TURN, [comes, goes] = turned % 2 ? ['map', 'run'] : ['run', 'map'], to = (name) => all.findLast((x) => x.name === name).takes[0].to;
+      to(comes).go(timeOf(b - 1), [[timeOf(b), LOUD[comes]]]);
+      to(goes).go(timeOf(b), [[timeOf(b + 1), 0]]);
+    }
+  }
   const over = (n) => [[n * bars.bar, 0]];
 
   const ENTER = {
-    map(pack, b) {
-      sink(timeOf(b), over(2));
-      lay(pack, 'map', b, 1);
-      since = b;
-    },
-    jump(pack, b) {
-      sink(timeOf(b), over(2));
-      lay(pack, 'gather', b);
-      since = b + pack.before.gather;
-      lay(pack, 'run', since);
+    jump(pack, _, clock) {
+      [begins, since] = run(pack, 'gather', clock);
+      sink(timeOf(begins), over(2), ['gather']);
+      lay(pack, 'run', since, LOUD.run);
+      lay(pack, 'map', since, 0);
+      turned = 0;
     },
     won(pack, b) {
       sink(timeOf(b), over(1));
@@ -75,16 +86,22 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
       const b = Math.ceil(bars.at(clock + NOTICE)), was = now;
       now = place;
       if (place !== null) {
-        [begins, lands] = [b, 0];
+        [begins, lands, lead] = [b, 0, null];
         return ENTER[place](pack, b, clock);
       }
       if (was === 'over') return sink(clock + SEAM, GONE);
       const own = all.findLast(({ name }) => name === 'run')?.pack;
-      if (was !== 'jump' || !how) return sink(timeOf(b), over(1));
-      sink(timeOf(b), over(0.5));
-      lay(own, how, b);
-      lands = b + own.before[how];
+      if (was !== 'jump' || !how) return sink(clock + SEAM, over(1)); // what comes is there
+      const [from, to] = run(own, how, clock);
+      sink(timeOf(from), over(0.5), [how]);
+      [lands, lead] = [to, how];
     },
+    /** Whether all else waits for the run up to what strikes. */
+    strikes: (clock) => now === null && lead === 'up' && timeOf(lands) > clock,
+    /** Whether the lead into calm flight is still heard: you have only just arrived. */
+    arriving: () => now === null && all.some(({ name }) => name === 'go'),
+    /** That lead goes, under a fight. */
+    yield(clock) { if (lead === 'go') sink(clock + SEAM, over(1)); },
     /** The place playing, by name. */
     now: () => now,
     /** The bar the last place to come began on. */
@@ -98,6 +115,7 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     /** Starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
       if (bars.origin === null) return;
+      takeTurns(clock);
       for (const { pack, takes } of all) feed(takes, pack, clock);
       for (let i = all.length - 1; i >= 0; i--) if (!all[i].takes.length) all.splice(i, 1);
     },

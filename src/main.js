@@ -238,7 +238,7 @@ function setMode(m) {
 
 /** Where you are round the fights, for the music (audio.js setPlace). */
 function placeNow() {
-  if (mode === 'route') return endingPage.shown ? 'won' : 'map';
+  if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
   if (mode === 'jump') return 'jump';
   return mode === 'summary' || (mode === 'playing' && !sim.player.alive) ? 'over' : null;
 }
