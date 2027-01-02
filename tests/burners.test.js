@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { TONGUES, burnerRoar, burnerYaw, createBurnerFlames, tongueGeometry } from '../src/render/burners.js';
+import { JET, burnerRoar, burnerYaw, createBurnerFlames } from '../src/render/burners.js';
 import { groundDetail } from '../src/render/grounddetail.js';
 import { createRng } from '../src/core/rng.js';
 import { GROUND } from '../src/gen/shipkit/ground.js';
@@ -17,12 +17,12 @@ function withBurner() {
   return { sim, burner: sim.enemies.find((e) => e.role === 'burner') };
 }
 
-test('a standing burner throws its tongues from its head, in one draw; none once it is down', () => {
+test('a standing burner throws a jet from each mouth of its head, in one draw; none once it is down', () => {
   const { sim, burner } = withBurner();
   const root = new THREE.Group(), flames = createBurnerFlames(sim, root, 1);
   assert.equal(root.children.length, 1);
   flames.update(1);
-  assert.equal(root.children[0].count, GROUND[burner.plan.design].flame.mouths.length * TONGUES);
+  assert.equal(root.children[0].count, GROUND[burner.plan.design].flame.mouths.length);
   assert.ok(burnerRoar(sim, burner.flight.position) > 0.99);
   assert.equal(burnerRoar(sim, burner.flight.position.clone().setY(9999)), 0);
   burner.alive = false;
@@ -69,18 +69,37 @@ test('its head turns smoothly to the nearest living nest, then to the next, and 
   }
 });
 
-test('a tongue is no wider than its mouth where it leaves, widens after, and fades to nothing at its tip', () => {
-  const { position, color } = tongueGeometry().attributes, across = (z) => Math.max(...Array.from({ length: position.count }, (_, i) => (Math.abs(position.getZ(i) - z) < 0.01 ? Math.hypot(position.getX(i), position.getY(i)) : 0)));
-  assert.ok(across(0) > 0 && across(0) * 3 < across(0.5));
-  for (let i = 0; i < position.count; i++) if (position.getZ(i) > 0.99) assert.ok(color.getX(i) < 1e-3);
+test('a jet is as wide as its mouth where it leaves, a few times that at its end, and lies as the ground under it does', () => {
   for (const side of ['hegemony', 'compact']) {
-    const { burner, sim } = alone(side), root = new THREE.Group(), flames = createBurnerFlames(sim, root, 1), m = new THREE.Matrix4(), size = new THREE.Vector3();
+    const { burner, sim } = alone(side), root = new THREE.Group(), m = new THREE.Matrix4(), size = new THREE.Vector3();
+    const slope = (x, z) => -3 - 0.1 * z + 0.002 * z * z;
+    sim.terrain = { surfaceAt: slope };
+    const flames = createBurnerFlames(sim, root, 1), jets = root.children[0];
     flames.update(1);
-    root.children[0].getMatrixAt(0, m);
+    jets.getMatrixAt(0, m);
+    size.setFromMatrixScale(m);
     const { flame, reach } = GROUND[burner.plan.design];
-    assert.ok(size.setFromMatrixScale(m).x * 2 * across(0) <= flame.wide * burner.plan.radius / reach * 1.001, side);
+    assert.ok(Math.abs(size.x * 2 - flame.wide * burner.plan.radius / reach) < 1e-6, side);
+    assert.ok(1 + JET.spread * size.z / size.x < 5.5, `${side}: ${1 + JET.spread * size.z / size.x} times its mouth`);
+    const [near, by, bend] = jets.geometry.attributes.aFloor.array, mouth = new THREE.Vector3().setFromMatrixPosition(m), at = new THREE.Vector3();
+    for (const s of [0, 0.25, 0.5, 0.8, 1]) {
+      at.set(0, 0, s).applyMatrix4(m);
+      assert.ok(Math.abs(mouth.y + near + (by + bend * s) * s - slope(at.x, at.z)) < 1e-3, `${side}: at ${s}`);
+    }
     flames.dispose();
   }
+});
+
+test('the fire moves on with the time, and stands still with it', () => {
+  const { sim } = alone('compact'), root = new THREE.Group(), flames = createBurnerFlames(sim, root, 1), { uBeat, uTime } = root.children[0].material.uniforms;
+  flames.update(100);
+  const was = uBeat.value.clone();
+  flames.update(100);
+  assert.ok(uBeat.value.equals(was));
+  flames.update(100 + JET.lasts / JET.puffs);
+  assert.ok(Math.abs(uBeat.value.x + uBeat.value.y - was.x - was.y - 1) < 1e-6); // a puff more
+  assert.ok(uTime.value > 100);
+  flames.dispose();
 });
 
 test('only ground that can burn has the fires in its shader, on a program of its own', () => {
