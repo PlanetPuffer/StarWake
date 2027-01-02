@@ -240,7 +240,7 @@ export function fallTo(from, way, speed, to) {
  * onto `broken`.
  */
 export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broken, tower }) {
-  const guns = [];
+  const guns = [], roles = new Map(); // (roles: of every gun there has been, by its ship's id: a shell lands after its gun is gone)
   for (const spot of SPOTS) {
     const thing = base.spots[spot.id], section = spot.zone === 'wall' ? base.walls[spot.id.slice(1)] : null;
     if (!thing || thing.broken || (spot.zone === 'wall' && (!section || section.broken))) continue;
@@ -249,6 +249,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * (GUNS[thing.id]?.fire ?? 1) * growth.damage, quick: LEVEL_FIRE[i] });
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
+    roles.set(ship.id, ship.role);
   }
   let due = 0, turn = 0, down = 0;
   /** The Gunnery school makes them all fire so much faster (`haste`: the world runs their minds and barrels so), till it breaks. */
@@ -271,6 +272,8 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
 
   return {
     guns,
+    /** What gun of the base's ship `id` is, or was. */
+    roleOf: (id) => roles.get(id),
     /** Those destroyed since the last step are let go of. */
     count() { for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at); },
     step(dt) {

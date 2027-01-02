@@ -121,7 +121,7 @@ test('a kill of a share of one has that share of the chance of a pickup, and ref
 test('a gun of your base is worth as much less on one of many as its hull is thinner, a siege mortar\'s shell, which reaches most of them, under half of that; one you have marked is had as it is', () => {
   const sim = baseSim({ base: BASES.full, size: 'assault', seed: 101, sector: 8 }), { baseFight: fight } = sim;
   for (let t = 0; t < 120 && !fight.vehicles.some((v) => v.kind === 'tank'); t += DT) sim.step(DT, controls(sim));
-  const { ship } = fight.vehicles.find((v) => v.kind === 'tank'), by = (role) => fight.takes(ship, sim.enemies.concat(sim.wing, sim.standing).find((e) => e.role === role).id), all = () => ['fieldgun', 'mortar'].map(by);
+  const { ship } = fight.vehicles.find((v) => v.kind === 'tank'), gun = (role) => sim.enemies.concat(sim.wing, sim.standing).find((e) => e.role === role), by = (role) => fight.takes(ship, gun(role).id), all = () => ['fieldgun', 'mortar'].map(by);
   ship.spottedAt = undefined;
   const many = all(), { landedShare } = ship;
   ship.spottedAt = sim.time;
@@ -131,5 +131,10 @@ test('a gun of your base is worth as much less on one of many as its hull is thi
   ship.spottedAt = undefined;
   const one = all();
   ship.landedShare = landedShare;
+  const mortar = gun('mortar');
+  mortar.alive = false;
+  for (let t = 0; t < 1; t += DT) sim.step(DT, controls(sim));
+  ship.spottedAt = undefined;
+  assert.ok(gun('mortar') !== mortar && fight.takes(ship, mortar.id) === many[1], 'its last shell, in the air when it is destroyed');
   assert.ok(Math.abs(many[0] / one[0] - THINNER) < 1e-9 && many[1] / one[1] < THINNER / 2, `${many} of ${one}`);
 });
