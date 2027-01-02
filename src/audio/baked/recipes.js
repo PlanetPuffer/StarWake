@@ -42,15 +42,18 @@ const blades = (r, at = 88) => {
 
 /** s: how long a rogue cruiser's great gun takes to lay itself (sim: `GREAT`), and how long your satellite's gun does. */
 export const LAID = 2.8, SAT = 0.62;
+const LOCK = 1.9; // s into it: its aim is laid (sim: `GREAT.follow`)
 /** A great gun's coils rising for `s` seconds, and its breath held for the last tenth. */
-const charged = (r, s) => {
+const charged = (r, s, loud = () => 1) => {
   const to = s - 0.1, up = (t) => min(1, t / to), hull = plate(r, 58, { top: 2200, t60: 0.5, most: 50 }), x = blank(s);
   for (let i = 0, a = 0, b = 0, c = 0; i < x.length; i++) { const u = up(i / RATE), f = 41 * 2 ** (1.25 * u ** 1.6); a += f / RATE; b += (f * 1.506) / RATE; c += (f * 2.013) / RATE; x[i] = (a % 1) + 0.7 * (b % 1) + 0.6 * (c % 1) - 1.15; } // three great coils, beating
   const coils = even(drive(shape(filter(x, 'low', (t) => 130 + 2600 * up(t) ** 2.6, 1.6), (t) => 0.12 + 0.88 * up(t) ** 1.7), 3, 0.2));
   const air = shape(filter(noise(s, r), 'band', (t) => 260 + 3000 * up(t) ** 2.4, 1.3), (t) => up(t) ** 2.6);
   const body = mix(s, [coils, 0.75], [times(even(air), boil(s, r, 45, 0.6)), 0.5], [groan(r, s, (t) => 7 + 46 * up(t) ** 2, hull, (t) => 0.35 + 0.65 * up(t)), 0.55], [even(ring(s, strike(0.004, r), hull)), 0.5]);
-  return dense(shape(body, (t) => min(1, t / 0.05) * (t < to ? 1 : dies(0.06)(t - to))), 0.3, 3, 1.4, 0.15); // and holds its breath
+  return shape(dense(shape(body, (t) => min(1, t / 0.05) * (t < to ? 1 : dies(0.06)(t - to))), 0.3, 3, 1.4, 0.15), loud); // and holds its breath
 };
+/** A cruiser's breath from its lock on: it steps back, so that the lock is heard as the moment to move, and is gone before the shot: the ring stands alone. */
+const stepsBack = (t) => (t < LOCK ? 1 : (0.14 + 0.86 * exp(-(t - LOCK) / 0.09)) * min(1, max(0, (LAID - 0.25 - t) / 0.3)));
 /** A great gun let go. */
 const great = (r) => {
   const s = 2.2, barrel = even(drive(even(ring(s, strike(0.006, r, 0.8), [...tube(47, 0.9), ...plate(r, 88, { top: 2400, t60: 0.7, most: 50 })])), 4));
@@ -192,7 +195,7 @@ export const RECIPES = {
     return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
   } },
   // The great ones: a gun's charge and its shot as the owner approved them, and a wall of air.
-  greatCharge: { takes: 3, room: 'hall', wet: -11, low: 0.35, air: 0.08, tail: 0.9, make: (r) => charged(r, LAID) },
+  greatCharge: { takes: 3, room: 'hall', wet: -11, low: 0.35, air: 0.08, tail: 0.9, marks: [520, 640, 780, 900], make: (r) => charged(r, LAID, stepsBack) }, // (its ticks, lock and ring are played over it: rogueguns.js),
   greatShot: { takes: 3, room: 'open', wet: -7, low: 0.45, air: 0.14, tail: 2.6, make: (r) => great(r) },
   satGun: { takes: 2, room: 'open', wet: -7, low: 0.45, air: 0.1, tail: 2.6, make: (r) => mix(SAT + 2.2, [charged(r, SAT), 0.4], [great(r), 1, SAT]) },
   // A navy's great gun: shut iron, its crack short and its breech running home behind it. The Bloom's: no iron in it, a skin that gives and what it held thrown out.

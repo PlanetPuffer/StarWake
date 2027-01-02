@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { bake } from '../src/audio/baked/bake.js';
-import { loudest, peakOf } from '../src/audio/baked/dsp.js';
+import { RATE, filter, loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
 import { FINDS, ORDER, USERS, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
@@ -466,7 +466,7 @@ const PICKED = {
 
 // The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
 // (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
-// (greatShot too, from docs/mockups/soundweight; greatCharge is that one's maths over the 2.8 s the gun takes, not the sample's 2.)
+// (greatShot too, from docs/mockups/soundweight; greatCharge is that one's maths over the 2.8 s the gun takes, its breath out of the way of its ticks and stepping back from its lock.)
 // The others from foeCannon on they have not heard: the prints hold what was measured.
 test("the hits, the blasts and others' guns sound as the samples the owner approved", () => {
   const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
@@ -490,7 +490,7 @@ const HITS = {
   jaws: ['5c363893ab38', '82fd7a5684b2', '25fca240113b', '858aa621c886', 'b9f6d70c00df'],
   berth: ['fa9c4095aeb6', '1ea18603cc56', 'b35baed29112', '364db5ca8848', 'aaeb28c8ae7a'],
   foeLance: ['e5b56d478578', '5e6ba290e514', '79e9c57796cf', '4a0150d05190', '72cf2f722222'],
-  greatCharge: ['77a9bfc60e8f', '0889d41f3001', 'b625b192b147', '223ddf0df8cc', 'bce477f5aff0'],
+  greatCharge: ['8cc5dac0eaf7', 'ac34b77675c7', 'c5fef22ea51f', '44506744b239', 'fd72e9f4edf7'],
   greatShot: ['45c9589c940b', '95534029c46a', '0c632f20e158', '5161f1a9142d', '3aff025527ba'],
   shipGun: ['622c5d8d11bf', 'e170c8f620dc', '9d808c2313fe', '753f76f4ed3b', 'e12d7bb03960'],
   bloomGun: ['84f1e9c51de0', '124555ec09b4', 'fd32f58880ec', '89494c1ebcd2', '48b307e509ee'],
@@ -518,4 +518,12 @@ test("a berth's motor runs for half a second and then its jaws meet, at the same
 test("a gun asked for with no level of weapon plays as at level 1: the settings page's example", () => {
   const voices = createVoices({}, {}, {}, () => 0.5);
   assert.equal(voices.rate({ rate: 1.1, sink: 0.08 }), 1.1);
+});
+
+test("a cruiser's charge leaves its marks their place, and steps back at its lock: gone before the shot", () => {
+  const x = bake('greatCharge').takes[0], dB = (y, a, b) => 10 * Math.log10(y.slice(a * RATE, b * RATE).reduce((n, v) => n + v * v, 1e-12) / (b - a));
+  const marks = filter(filter(x, 'band', 640, 4), 'band', 640, 4), under = filter(filter(x, 'band', 250, 4), 'band', 250, 4);
+  assert.ok(dB(under, 1.2, 1.9) - dB(marks, 1.2, 1.9) > 12, 'its ticks are played in a place of their own');
+  assert.ok(dB(x, 1.7, 1.9) - dB(x, 2.1, 2.3) > 10, 'it steps back from the lock on');
+  assert.ok(dB(x, 1.7, 1.9) - dB(x, 2.6, 2.8) > 50, 'and the ring stands alone before the shot');
 });
