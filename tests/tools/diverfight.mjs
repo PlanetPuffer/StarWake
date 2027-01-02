@@ -5,12 +5,14 @@
 //     [--guns pulse,rail] [--launchers seeker,lance] [--plan guns,vents] [--seconds 400] [--by] [--hits 1.4] [--wing] [--jobs 4] [--set spout.damage=30,missiles.rest=4]
 //   node tests/tools/diverfight.mjs --spots [--sectors 5] [--gone 1]
 //
+// `--gear half|full`: a whole outfit of tests/gearkit.js in place of `--ships`, `--guns` and `--launchers`; `--unheld`: its parts as if none hardened, for the fight before.
 // As tools/walkerfight.mjs: the first flies scripted pilots at it (tests/diverkit.js) and prints, a line for each kind of pilot, plan, ship, gun and
 // sector, the share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
 // `--plan`: `guns`, its gun houses between its open vents, or `vents`, nothing but those. `--set`: numbers of its attacks tried in place of the table's (its flinch's too: flinch.share=0.3); `--jobs`: over so many processes; `--hits`: its damage's scale.
 // `--by`: what a fight cost them by the warship and by crashes. `--spots`: what a ship circling at each of 28 places loses in a minute, going with it, in whole
 // shields and hulls; `--gone`: with so many of its gun houses shot out. Long sets go on GitHub (scripts/remote.mjs).
 import { spawn } from 'node:child_process';
+import { unheld } from '../gearkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 import { ATTACKS } from '../../src/sim/diverattacks.js';
 import { FLINCH } from '../../src/sim/diverfight.js';
@@ -23,6 +25,7 @@ for (const [, attack, what, to] of opt('set', '').matchAll(/(\w+)\.(\w+)=([\d.]+
   if (table?.[what] === undefined) throw new Error(`no ${attack}.${what}`);
   table[what] = Number(to);
 }
+if (has('unheld')) unheld(); // (in each of the processes)
 const list = (name, fallback) => opt(name, fallback).split(',');
 const middle = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; }, mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const pc = (x) => `${Math.round(100 * x)}%`.padStart(5);
@@ -53,8 +56,8 @@ else if (has('spots')) {
   const fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
   console.log('pilot    plan   ship         gun          sector   won  died  open   lowest  seconds');
   for (const who of list('who', 'never,average,good')) for (const plan of list('plan', 'guns')) for (const ship of list('ships', 'wayfarer')) for (const primary of list('guns', 'pulse')) for (const sector of list('sectors', '5,8,12').map(Number)) {
-    const runs = await flown(Array.from({ length: fights }, (_, k) => from + k).map((i) => ({ who, sector, seed: SEAS[i % SEAS.length], turn: i, ship, primary, launchers: list('launchers', 'seeker'), seconds: Number(opt('seconds', 400)), hits: Number(opt('hits', 0)), wing: has('wing'), plan })));
+    const runs = await flown(Array.from({ length: fights }, (_, k) => from + k).map((i) => ({ who, sector, seed: SEAS[i % SEAS.length], turn: i, ship, primary, launchers: list('launchers', 'seeker'), seconds: Number(opt('seconds', 400)), hits: Number(opt('hits', 0)), wing: has('wing'), plan, gear: opt('gear', null) })));
     const won = runs.filter((r) => r.won);
-    console.log(`${who.padEnd(8)} ${plan.padEnd(6)} ${ship.padEnd(12)} ${primary.padEnd(12)} ${String(sector).padStart(6)} ${pc(won.length / runs.length)} ${pc(runs.filter((r) => r.died).length / runs.length)} ${pc(runs.filter((r) => !r.won && !r.died).length / runs.length)}   ${pc(middle(won.map((r) => r.low)))}   ${middle(runs.map((r) => r.time)).toFixed(0).padStart(5)}   (${runs.length} fights)${has('by') ? `  ${JSON.stringify(Object.fromEntries(['warship', 'crash'].map((k) => [k, Math.round(mean(runs.map((r) => r.by[k] ?? 0)))])))}` : ''}`);
+    console.log(`${who.padEnd(8)} ${plan.padEnd(6)} ${opt('gear', ship).padEnd(12)} ${(has('gear') ? 'its own' : primary).padEnd(12)} ${String(sector).padStart(6)} ${pc(won.length / runs.length)} ${pc(runs.filter((r) => r.died).length / runs.length)} ${pc(runs.filter((r) => !r.won && !r.died).length / runs.length)}   ${pc(middle(won.map((r) => r.low)))}   ${middle(runs.map((r) => r.time)).toFixed(0).padStart(5)}   (${runs.length} fights)${has('by') ? ` harm ${Math.round(middle(runs.map((r) => Object.values(r.by).reduce((a, b) => a + b, 0))))}` : ''}${has('by') ? `  ${JSON.stringify(Object.fromEntries(['warship', 'crash'].map((k) => [k, Math.round(mean(runs.map((r) => r.by[k] ?? 0)))])))}` : ''}`);
   }
 }
