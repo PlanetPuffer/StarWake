@@ -5,6 +5,7 @@
 import { blank, boil, cable, dies, drive, even, falls, filter, flyby, mix, noise, plate, press, put, RATE, ring, shape, shock, strike, sub, times, tube } from './dsp.js';
 import { bolt, crack, debris, dense, fire, groan, motor, puff } from './layers.js';
 import { MESSAGES } from './messages.js';
+import { ratchet } from './rates.js';
 
 const { exp, max, min, PI, sin } = Math;
 
@@ -43,6 +44,9 @@ const blades = (r, at = 88) => {
 /** s: how long a rogue cruiser's great gun takes to lay itself (sim: `GREAT`), and how long your satellite's gun does. */
 export const LAID = 2.8, SAT = 0.62;
 const LOCK = 1.9; // s into it: its aim is laid (sim: `GREAT.follow`)
+const CLICKS = ratchet(LOCK).map((at, i) => ({ at, to: 0.34 * (1 - i / 9.2) ** 1.4 })), CATCH = { before: 0.03, for: 0.075, back: 0.04 };
+/** The strain lets go as each click takes the weight, further each time, down `to` a share of itself, and comes on again behind it: what is heard there is the click. */
+const catches = (t) => CLICKS.reduce((least, { at, to }) => min(least, 1 - (1 - to) * (t < at ? max(0, 1 - (at - t) / CATCH.before) : exp(-max(0, t - at - CATCH.for) / CATCH.back))), 1);
 /** A great gun's coils rising for `s` seconds, and its breath held for the last tenth. */
 const charged = (r, s, loud = () => 1) => {
   const to = s - 0.1, up = (t) => min(1, t / to), hull = plate(r, 58, { top: 2200, t60: 0.5, most: 50 }), x = blank(s);
@@ -53,7 +57,7 @@ const charged = (r, s, loud = () => 1) => {
   return shape(dense(shape(body, (t) => min(1, t / 0.05) * (t < to ? 1 : dies(0.06)(t - to))), 0.3, 3, 1.4, 0.15), loud); // and holds its breath
 };
 /** A cruiser's breath from its lock on: it steps back, so that the lock is heard as the moment to move, and is gone before the shot: the ring stands alone. */
-const stepsBack = (t) => (t < LOCK ? 1 : (0.14 + 0.86 * exp(-(t - LOCK) / 0.09)) * min(1, max(0, (LAID - 0.25 - t) / 0.3)));
+const stepsBack = (t) => catches(t) * (t < LOCK ? 1 : (0.14 + 0.86 * exp(-(t - LOCK) / 0.09)) * min(1, max(0, (LAID - 0.25 - t) / 0.3)));
 /** A great gun let go. */
 const great = (r) => {
   const s = 2.2, barrel = even(drive(even(ring(s, strike(0.006, r, 0.8), [...tube(47, 0.9), ...plate(r, 88, { top: 2400, t60: 0.7, most: 50 })])), 4));
@@ -220,7 +224,7 @@ export const RECIPES = {
     return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
   } },
   // The great ones: a gun's charge and its shot as the owner approved them, and a wall of air.
-  greatCharge: { takes: 3, room: 'hall', wet: -11, low: 0.35, air: 0.08, tail: 0.9, marks: [520, 640, 780, 900], make: (r) => charged(r, LAID, stepsBack) }, // (its ticks, lock and ring are played over it: rogueguns.js),
+  greatCharge: { takes: 3, room: 'hall', wet: -17, low: 0.35, air: 0.08, tail: 0.9, marks: [430, 520, 640, 780], make: (r) => charged(r, LAID, stepsBack) }, // (its ticks, lock and ring are played over it: rogueguns.js),
   greatShot: { takes: 3, room: 'open', wet: -7, low: 0.45, air: 0.14, tail: 2.6, make: (r) => great(r) },
   satGun: { takes: 2, room: 'open', wet: -7, low: 0.45, air: 0.1, tail: 2.6, make: (r) => mix(SAT + 2.2, [charged(r, SAT), 0.4], [great(r), 1, SAT]) },
   // A navy's great gun: shut iron, its crack short and its breech running home behind it. The Bloom's: no iron in it, a skin that gives and what it held thrown out.

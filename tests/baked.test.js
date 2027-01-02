@@ -506,7 +506,7 @@ const PICKED = {
 
 // The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
 // (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
-// (greatShot too, from docs/mockups/soundweight; greatCharge is that one's maths over the 2.8 s the gun takes, its breath out of the way of its ticks and stepping back from its lock.)
+// (greatShot too, from docs/mockups/soundweight; greatCharge is that one's maths over the 2.8 s the gun takes, its breath out of the way of its ticks, letting go at each, and stepping back from its lock.)
 // The others from foeCannon on they have not heard: the prints hold what was measured.
 test("the hits, the blasts and others' guns sound as the samples the owner approved", () => {
   const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
@@ -530,7 +530,7 @@ const HITS = {
   jaws: ['5c363893ab38', '82fd7a5684b2', '25fca240113b', '858aa621c886', 'b9f6d70c00df'],
   berth: ['fa9c4095aeb6', '1ea18603cc56', 'b35baed29112', '364db5ca8848', 'aaeb28c8ae7a'],
   foeLance: ['e5b56d478578', '5e6ba290e514', '79e9c57796cf', '4a0150d05190', '72cf2f722222'],
-  greatCharge: ['8cc5dac0eaf7', 'ac34b77675c7', 'c5fef22ea51f', '44506744b239', 'fd72e9f4edf7'],
+  greatCharge: ['42f5928e23d8', 'b4329cc8f26f', 'dde8368e90bf', '920b5635f692', 'd36778a714db'],
   greatShot: ['45c9589c940b', '95534029c46a', '0c632f20e158', '5161f1a9142d', '3aff025527ba'],
   shipGun: ['622c5d8d11bf', 'e170c8f620dc', '9d808c2313fe', '753f76f4ed3b', 'e12d7bb03960'],
   bloomGun: ['84f1e9c51de0', '124555ec09b4', 'fd32f58880ec', '89494c1ebcd2', '48b307e509ee'],

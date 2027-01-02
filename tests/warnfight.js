@@ -47,13 +47,15 @@ function plainKit(to, r) {
   };
 }
 const long = ({ dur }, args) => (typeof dur === 'function' ? dur(...args) : dur);
-/** The game's plain sound `name`, at its level. */
-export function plain(name, args) {
-  const x = blank(long(SOUNDS[name], args) + 0.6);
-  SOUNDS[name].play(plainKit(x, dice(7)), 0, null, ...args);
-  const level = levelOf(name, ...args);
+const made = (name, args, by) => {
+  const x = blank(long(SOUNDS[name], args) + 0.6), level = levelOf(name, ...args);
+  SOUNDS[name][by](plainKit(x, dice(7)), 0, null, ...args);
   return x.map((v) => v * level);
-}
+};
+/** The game's plain sound `name`, at its level. */
+export const plain = (name, args) => made(name, args, 'play');
+/** What of it plays over the baked one. */
+export const beside = (name, args) => made(name, args, 'over');
 const kept = {};
 /** Recipe `of`, made once. */
 export const baked = (of) => (kept[of] ??= bake(of, 1, { ...HEAVY, ...MESSAGES }));

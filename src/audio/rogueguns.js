@@ -1,6 +1,7 @@
 // The voices of the guns on the rogues' cruiser: entries of sounds.js. They are stolen, so each is kin to its first
 // owner's, lower and rougher, as bolted on by rogues. When each is heard is sheathear.js's.
 import { GREAT, SHOCK } from '../sim/roguecruiserguns.js';
+import { ratchet } from './baked/rates.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { growl, swallow } from './fight.js';
 import { STORM_SOUNDS } from './storm.js';
@@ -33,11 +34,10 @@ const warning = (play) => ({ bus: 'warn', takes: 1, dur: (seconds) => seconds, d
 /** What tells a great gun's time, over its charge, plain or baked: a ratchet that quickens as it lays itself, the lock home, and a ring till it fires. */
 const counts = (k, t, out, seconds) => {
   const laid = seconds - GREAT.hold;
-  for (let i = 0; i < 10; i++) {
-    const at = t + laid * (i / 10) ** 1.5;
-    k.burst(at, 0.07, 0.2, 'bandpass', 900, 500, out, { q: 5 });
-    k.tone('square', 74, 66, at, 0.09, 0.09, out);
-  }
+  ratchet(laid).forEach((at, i) => { // each harder than the last: the weight on it grows
+    k.burst(t + at, 0.07, 0.2 * 1.08 ** i, 'bandpass', 900, 500, out, { q: 5 });
+    k.tone('square', 74, 66, t + at, 0.09, 0.09, out);
+  });
   k.tone('thump', 130, 52, t + laid, 0.2, 0.4, out);
   k.clang(330, t + laid, 0.4, 0.09, out);
   for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + laid, seconds - laid - 0.05, v, out, { a: 0.12, rel: 0.05 });
