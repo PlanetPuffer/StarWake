@@ -12,9 +12,9 @@ export const SHAPES = Object.freeze({
   line: [[0, -36], [7, 2], [-4, 39]],
   steps: [[0, 0], [25, 29], [48, 57]],
 });
-const PAIRS = [25, 34];                            // two that share one of those places stand so far from one another, whichever way
-/** …and a shield vehicle's: its tanks close behind its wall. */
-const BEHIND_WALL = [[0, 0], [30, 10], [54, -9]], ALONE = 40;  // (with no tank left to shelter it stays this far behind the foremost of anyone's)
+const PAIRS = Object.freeze({ aside: [10, 13], back: 8, wide: 4 / 3 }); // two that share one of those places go abreast, each so far to its own side of it and up to so much before or behind it, the shape so much wider for it: in file the second would stand behind the first as that stops, out of reach
+/** …and a shield vehicle's: its tanks close behind its wall, abreast too. */
+const BEHIND_WALL = [[0, 0], [37, 13], [43, -13]], ALONE = 40;  // (with no tank left to shelter it stays this far behind the foremost of anyone's)
 const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
 const TRAILS = Object.freeze({ flaktank: 35, rack: 65, greatrockets: 85, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
@@ -79,9 +79,9 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     return { flank, wish: (u) => go(on(a, u)) };
   }
 
-  /** The way of `war`'s vehicle from (along, v) on, as a lane of vehicles.js, or null, with the points it `came` by before that; and the scrapes on it. */
-  function wayOn(a, war, along, v, others, came = []) {
-    const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others);
+  /** The way of `war`'s vehicle from (along, v) on, as a lane of vehicles.js, or null, with the points it `came` by before that, aside of the lanes of its `mates`; and the scrapes on it. */
+  function wayOn(a, war, along, v, others, mates, came = []) {
+    const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others, mates.map((lane) => lane.points));
     if (!points) return null;
     war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
     points.unshift(...came); // (behind it: what scrapes lie there it has left)
@@ -89,22 +89,22 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - last)) };
   }
 
+  const matesOf = (v) => v.war.squad.all.filter((o) => o !== v && o.ship.alive).map((o) => o.lane);
+
   /** The shape a squad of `kinds` keeps: how far `back` from its foremost each stands, and how far to one `side`. */
   function shaped(kinds) {
     const shape = kinds[0] === 'shield' ? BEHIND_WALL : SHAPES[rng.pick(Object.keys(SHAPES))], turned = rng.chance(0.5) ? 1 : -1, loose = rng.range(...LOOSE);
-    const spots = kinds.slice(0, 3).map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: turned * shape[i][1] * loose + rng.range(-OFF, OFF) }));
-    return kinds.map((kind, i) => {
-      if (i < 3) return spots[i];
-      const { back, side } = spots[i - 3], way = rng.range(0, 2 * Math.PI), far = rng.range(...PAIRS);
-      return { back: back + far * Math.cos(way), side: side + far * Math.sin(way) };
-    });
+    const pairs = kinds.length > 3, wide = turned * loose * (pairs ? PAIRS.wide : 1);
+    const spots = kinds.slice(0, 3).map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: shape[i][1] * wide + rng.range(-OFF, OFF) }));
+    return pairs ? kinds.map((kind, i) => { const { back, side } = spots[i % 3]; return { back: back + rng.range(-PAIRS.back, PAIRS.back), side: side + (i < 3 ? -1 : 1) * rng.range(...PAIRS.aside) }; }) : spots;
   }
-  /** A squad of `a` that starts at `starts`, `[[along, v]]`, its foremost `lead` along, for its place `v0` across, to fight about `across` (`goes`: wishOf's), round what `lies` about: `{ squad, wars }`, the ways of each in `a.paths`; null where one has none. */
+  /** A squad of `a` that starts at `starts`, `[[along, v]]`, its foremost `lead` along, for its place `v0` across, to fight about `across` (`goes`: wishOf's), round what `lies` about, each aside of the last ones' ways (null: with neither minded): `{ squad, wars }`, the ways of each in `a.paths`; null where one has none. */
   function formed(a, { lead, v0, across, spots, starts, goes = null }, lies = fallen) {
     const squad = { a, all: null, across, shelter: null, order: 'drive', left: 0, stuck: 0, came: -Infinity, turns: null, tries: 0, lead, exchange: null, rests: rng.range(0, 3), ...(goes ?? wishOf(a, lead, v0, across)) };
     const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: 0, asked: false, hurt: false, bars: 0, barU: 0, barV: 0, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0, near: null, stops: false }));
-    a.paths = wars.map((war, i) => wayOn(a, war, ...starts[i], lies));
-    return a.paths.includes(null) ? null : { squad, wars };
+    a.paths = [];
+    for (let i = 0; i < wars.length; i++) { const lane = wayOn(a, wars[i], ...starts[i], lies, lies ? a.paths : []); if (!lane) return null; a.paths.push(lane); }
+    return { squad, wars };
   }
   /** `all`, just made, are the vehicles of the squad `formed`. */
   function joins(a, { squad, wars }, all) {
@@ -139,7 +139,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       const its = formed(a, { lead, v0, across: apart(a), spots: shaped(kinds), starts });
       if (its) return its;
     }
-    return formed(a, { lead, v0, across: inward(v0), spots: ends.map(({ v }) => ({ back: 0, side: inward(v) - inward(v0) })), starts, goes: { flank: null, wish: () => inward(v0) } }, null); // (what fell about it shuts it in: over that)
+    return formed(a, { lead, v0, across: inward(v0), spots: ends.map(({ v }) => ({ back: 0, side: inward(v) - inward(v0) })), starts, goes: { flank: null, wish: () => inward(v0) } }, null); // (what fell about it shuts it in: over that, each the way it `finds`)
   }
 
   /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes on as it was, and is barred once more if they are still there. */
@@ -147,13 +147,13 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     stands.length = 0;
     stands.push(...fallen);
     for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
-    const came = v.lane.points.slice(Math.max(v.exits, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
+    const came = v.lane.points.slice(Math.max(v.exits, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, matesOf(v), came);
     if (lane) sets(v, lane, came);
   }
 
   /** …and a way back for `far` units from where it stands, whichever it came by. */
   function wayBack(a, v, far) {
-    const back = ways.path(-a.way, uAt(a, v.war.u), v.war.v, () => inward(v.war.v), fallen)?.slice(1, 2 + Math.ceil(far / (2 * WAY))).reverse(), lane = back && wayOn(a, v.war, v.war.u, v.war.v, fallen, back);
+    const back = ways.path(-a.way, uAt(a, v.war.u), v.war.v, () => inward(v.war.v), fallen)?.slice(1, 2 + Math.ceil(far / (2 * WAY))).reverse(), lane = back && wayOn(a, v.war, v.war.u, v.war.v, fallen, matesOf(v), back);
     if (lane) sets(v, lane, back);
   }
   /** `v` is on `lane` from now on, where it stands, with `came` behind it. */

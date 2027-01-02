@@ -1,6 +1,7 @@
 // Who fires in a battle on the ground, and when (the ground war design, §10): not everyone at once, but in exchanges, one squad and whoever it
 // shoots at for some seconds, at two or three places along the front, with a lull after each; the rest of the line is quiet. Of each army one great shell at a time is on its way, one pair of great rockets, and one rack fires, in its squad's exchange.
 // What flies is another matter: whoever has you in reach fires as anywhere (groundwar.js, vehicles.js).
+import { SELDOM } from './smallforce.js';
 import { VEHICLES } from './vehicles.js';
 
 /** A light gun that `rakes` the ground too, and one that fires half as often for twice as much. */
@@ -72,7 +73,7 @@ export function createExchanges({ armies, rng, now }) {
     begins(v, takes) {
       const { squad } = v.war, turns = busy.get(squad.a), turn = turns[v.kind], on = turn?.till > now();
       if (on && (turn.squad !== squad || turn.went.includes(v))) return false;
-      const till = now() + takes + DOWN[v.kind];
+      const till = now() + (takes + DOWN[v.kind]) * (v.st.every ? SELDOM : 1); // (a siege gun's shell is the harder for coming as seldom: two in a turn of the old length would do half as much again)
       turns[v.kind] = on ? { squad, till: Math.max(till, turn.till), went: [...turn.went, v] } : { squad, till, went: [v] };
       return true;
     },
