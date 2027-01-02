@@ -5187,7 +5187,7 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu; PLACE=harvest|pillars|wrecks|ocean): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
+    describe: 'rough pictures of richer places beside today (--gpu; PLACE=harvest|pillars|wrecks|ocean|forest): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const place = process.env.PLACE ?? 'harvest', only = (process.env.ONLY ?? 'today,first,near,within').split(',');
@@ -5197,6 +5197,7 @@ export const SCENARIOS = {
         pillars: ['nebula', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [-120, -150, -420], [300, 70, -760], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']], 'near'],
         wrecks: ['wrecks', 'new V(0, 0, -1000)', [['first', [90, 130, 1000], [30, 70, 0], 'As you arrive'], ['near', [225, 25, 375], [10, 0, 0], 'At the wound'], ['within', [-640, -190, 330], [90, 120, -90], 'From a third side']], 'near'],
         ocean: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [60, 112, 530], [55, 128, -100], 'As you arrive'], ['near', [120, 62, 190], [-30, 92, -90], 'At the harbour'], ['within', [735, 88, -388], [300, 122, -211], 'Through the arch']]],
+        forest: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [14, 168, 215], [0, 128, -430], 'As you arrive'], ['near', [-112, 74, -150], [34, 92, -430], 'At the broken dam'], ['within', [96, 46, -215], [-120, 118, 330], 'Under the crowns, back down the valley']]],
       }[place];
       const today = env ? { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(env, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) }
         : { call: `(() => { starwake.jumpToSector(6, { sectorSeed: 5 }); for (let i = 0; i < 12; i++) { for (const on of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(on, { code: 'KeyL' })); if (starwake.sim.terrain?.plan.biome === '${place}') return 'ok'; } return 'FAIL'; })()` };

@@ -2,12 +2,13 @@
 // `npm run shot -- richer` asks for one, through `starwake.draft(name)`; it covers the sector on screen with the draft.
 import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
+import { createForest } from './forest.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
 import { createOcean } from './ocean.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, wrecks: createWrecks };
+const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {
@@ -44,7 +45,7 @@ export function showDraft(gfx, name, ship) {
       for (const o of yours) { o.visible = seat; o.position.set(0, -3.4, -15).applyQuaternion(camera.quaternion).add(camera.position); o.quaternion.copy(camera.quaternion); }
       place.update(time, camera, renderer);
       let calls = 0, triangles = 0;
-      place.object.traverse((o) => { if (o.isMesh) { calls++; triangles += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.isInstancedMesh ? o.count : 1); } });
+      place.object.traverse((o) => { if (o.isMesh) { calls++; triangles += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.isInstancedMesh ? o.count : o.userData.count ?? 1); } });
       gfx.render();
       return `ok ${calls} draws, ${Math.round(triangles)} triangles, ship of ${yours.length}`;
     },
