@@ -1,10 +1,11 @@
-// When a prison barge is heard, by its events: its holding beam's line, the beam, being held and coming loose, its scrap guns, and its
-// rocket drums: a rocket gone, a drum empty, one spinning up for a corkscrew, its line laid; her riot line and her elites: the alarm as her hatch opens, each row
+// When a prison barge is heard, by its events: its holding beam's line, the beam, being held and coming loose, its scrap guns, the
+// ports that throw scrap at who stays by it, and its rocket drums: a rocket gone, a drum empty, one spinning up for a corkscrew, its line laid; her riot line and her elites: the alarm as her hatch opens, each row
 // away, the plates closing up, a plate broken off, the line broken up; her broadside: her windows lighting, a tap as it is laid, its shots; her fire
 // drums: the rack, and each one gone. (One going off is the world's own burst); a cell block tearing off her, and each arm of the storm it makes as it comes at you. Its sounds are ones the game has.
 import { BREAKS } from '../sim/bargebreak.js';
 import { BROADSIDE } from '../sim/bargebroadside.js';
 import { HOLD_BEAM, SCRAP } from '../sim/bargefight.js';
+import { FLAK } from '../sim/bargeflak.js';
 import { STORM } from '../sim/bargestorm.js';
 import { CORKSCREW } from '../sim/bargerockets.js';
 
@@ -26,6 +27,8 @@ export function createBargeEar(audio, heard) {
     laid: (ev) => audio.boostTell(CORKSCREW.stands, mine(ev)),
     winds: (ev) => audio.boostTell(SCRAP.tell, mine(ev)),
     scrap: (ev) => { audio.explosion(14, heard(ev.pos, YOURS)); audio.doorsJam(heard(ev.pos)); },
+    ports: (ev) => audio.boostTell(FLAK.tell, mine(ev)), // as her scrap guns heat
+    flak: (ev) => { audio.explosion(8, mine(ev)); audio.bladeClack(mine(ev)); },
     riot: (ev) => audio.siren(mine(ev)),
     elites: (ev) => audio.siren(mine(ev)),
     launch: (ev) => audio.foe('explosive', heard(ev.pos)),

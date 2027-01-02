@@ -36,7 +36,7 @@ function held(at = [200, 200, -620], roll = 0) {
   assert.ok(grip.held === sim.player, 'she holds you');
   Object.assign(scrap, { tell: DT, who: sim.player });
   on(0.2);
-  return { sim, scene, actors, boss, on, events, plates: () => scene.getObjectByName('barge scrap'), lines: () => scene.getObjectByName('lines').count };
+  return { sim, scene, actors, boss, on, events, plates: () => ({ visible: [0, 1, 2].some((i) => scene.getObjectByName(`barge scrap ${i}`).visible) }), lines: () => scene.getObjectByName('lines').count };
 }
 
 test('the beam that holds you is drawn from her emitter\'s mouth all the way to your ship, thin there and never gone, wherever you are and however she lies', () => {

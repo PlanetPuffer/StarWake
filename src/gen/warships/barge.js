@@ -4,7 +4,7 @@
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
 import { fuel } from './bargesmall.js';
-import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LENGTH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LENGTH, LIES, PORTS, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
@@ -53,10 +53,10 @@ function tower(k) {
   flood(k, [3.6, 32.4, z - 5], [0.1, -0.4, -1], 0.8); smallGun(k, [4.6, 22.4, z - 6.6], [0, 1, 0], { r: 1.2, yaw: 0.4 });
 }
 /** One of her two cell blocks, `s` -1 or 1, with the guns on its roof and the prow before it. */
-function* block(k, s) {
+function* block(k, rig, s) {
   const x = s * 25; armoured(k, [[-40, cutBox(8, 9, 1.8, x, 0)], [46, cutBox(8, 9, 1.8, x, 0)]], { of: GREY, salt: 7 + s, across: 3, long: 4.6, faces: [0, 1, 7, 3, 4, 5], ends: ['dark', 'dark'], rise: 0.26 });
   yield;
-  placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, CELLS.decks, CELLS.across, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, 2, 24, 9 + s));
+  placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, rig, CELLS.decks, CELLS.across, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, rig, 2, 24, 9 + s));
   yield;
   for (const [i, z] of RIBS.entries()) { beam(k, [x + s * 9.8, 8.4, z], [x + s * 9.8, -8.6, z], 1.5, 2.2, { up: [0, 0, 1], of: i % 2 ? BLACK : GREY, salt: i, small: 0.3 }); beam(k, [x + s * 9.6, 8.6, z], [x + s * 2, 11, z], 1.2, 2, { up: [0, 0, 1], of: BLACK, salt: i + 9 }); for (const y of [7, -7]) box(k, [3.6, 1.8, 5], [x + s * 10, y, z], 'dark', { cut: 0.3 }); }
   // Her two prows, blunt and burnt black, that hold the yard's mouth between them.
@@ -168,11 +168,16 @@ function chute(k, long) {
   box(k, [4.8, 0.3, 4.8], [0, 1.6, 0], 'soot', { cut: 0 });
   box(k, [4.6, 3.2, 0.3], [0, -1.2, 3.1], 'primer', { cut: 0.1, rot: [0.18, 0, 0] });
 }
+/** One of her ports, its mouth toward -z at the origin, `half` its opening and `deep` its throat: a short square chute of rusted plate with a worn lip, its throat black. */
+function portChute(k, half, deep) {
+  const at = (z, out, paint) => [z, (half + out) * Math.SQRT2, (half + out) * Math.SQRT2, paint]; // (four-sided, by its corners)
+  rolled(k, [0, 0, 0], TAU / 8, () => k.drum([0, 0], [[deep, 0.01, 0.01, 'soot'], at(deep, 0, 'soot'), at(0, 0, 'bar'), at(0, 0.5, 'bar'), at(0.8, 0.3, 'dark'), at(5, 0.3, 'dark')], { seg: 4, both: false }));
+}
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];
 
 function* draw(k, rig) {
-  for (const s of [-1, 1]) { yield* block(k, s); yield; }
+  for (const s of [-1, 1]) { yield* block(k, rig, s); yield; }
   yield* middle(k);
   yield;
   for (let i = 0; i < FUEL; i++) { const [x, y, z] = fuelAt(i); k.turned(([a, b, c]) => [a + x, b + y, c + z], () => fuel(k)); if (i % 16 === 15) yield; }
@@ -187,6 +192,8 @@ function* draw(k, rig) {
   yield;
   rack(k);
   for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k, out ? 9 : 4)); // (turned to look out along its `way`)
+  yield;
+  for (const { at: [x, y, z], way: [out, up], wide, deep } of PORTS) k.turned(([a, b, c]) => (out ? [x - out * c, y + b, z + out * a] : [x + a, y - up * c, z + up * b]), () => portChute(k, wide, deep)); // (turned to look out along its `way`)
   yield;
   hatch(k, rig);
   yield;
@@ -219,7 +226,7 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 export const BARGE = freeze({
   id: 'barge', name: 'Prison barge', unit: UNIT, length: LENGTH, fittings: FITTINGS, scars: SCARS, cuts: CUTS, pieces: 9, sheds: BLOCKS, pieceOf, draw,
   look: {
-    paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, lamp: 0xff7a22, fire: 0xff6a18 },
+    paints: { body: 0xaab3be, patch: 0x626874, dark: 0x30343c, metal: 0x9a968c, accent: 0xe2a01c, mark: 0xb06a38, primer: 0xb04a24, bar: 0x5c3a2a, iron: 0xd2dde6, keen: 0xd8dade, soot: 0x0b0b0d, glass: 0x101820, vein: 0xffcf96, fibre: 0xa5855f, lamp: 0xff7a22, fire: 0xff6a18 },
     fill: 0.55, window: 0.9, lamp: 2.4, flame: { color: 0xff8a3a, long: 37.1 * UNIT, radius: 12.9 * UNIT, burn: 0.7 },
   },
 });
