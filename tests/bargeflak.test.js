@@ -14,8 +14,8 @@ const close = (at, more = {}) => meet(at, { stage: 1, wants: ['flak'], ...more }
 
 for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60), 'in her yard': V(0, 78, 10), 'on her right': V(330, 0, 40), 'on her left': V(-330, 20, 0) })) test(`who stays ${where}: a glow at the ports nearest, then scrap, again and again, each burst once at the most`, () => {
   const m = close(at);
-  const stays = { over: 6, yard: 4, null: 5 }[blindTo(m.boss, m.sim.player.flight.position)];
-  assert.equal(stays, where === 'in her yard' ? 4 : where.startsWith('on her') ? 5 : 6, where);
+  const stays = { over: 7, yard: 4, null: 5 }[blindTo(m.boss, m.sim.player.flight.position)];
+  assert.equal(stays, where === 'in her yard' ? 4 : where.startsWith('on her') ? 5 : 7, where);
   assert.ok(!on(m, stays - 0.1, () => said(m, 'ports').length > 0), 'not before they have stayed');
   assert.ok(on(m, 0.3, () => said(m, 'ports').length > 0), 'then it glows');
   assert.ok(m.ai.flak.ports.length > 0 && m.ai.flak.ports.length <= FLAK.ports);
@@ -80,7 +80,7 @@ test('a squadmate who stays by her is thrown at as well, and it says so', () => 
 
 test('a moment out of it does not wipe out how long one has stayed: it runs back at a third of the rate', () => {
   const m = close(ABOVE);
-  on(m, 5);
+  on(m, 6);
   m.at.copy(FAR);
   on(m, 1.5);
   m.at.copy(ABOVE);

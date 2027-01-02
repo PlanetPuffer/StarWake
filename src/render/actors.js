@@ -467,7 +467,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
   if (sim.gateWreck) gate.want('greatgate'); // (the last duel, laid in what is left of one)
   if (sim.starwake?.waits) want(specOf(sim.starwake.foe.plan), false); // (it comes out of the Gate you fight)
   let late = 0; // how far behind the sim this frame is drawn (s)
-  const bargeFire = createBargeFire(group); // a prison barge's beam and scrap
+  const bargeFire = createBargeFire(group, effects); // a prison barge's beam and scrap
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }

@@ -1,13 +1,13 @@
 // How the prison barge is drawn in a fight, by what the sim says of her (sim/bargefight.js): her lamps by her stage of an attack, her
-// holding beam's line and light out of the emitter's mouth as it is drawn, the ice about whoever it holds, and the torn plates her
-// scrap guns throw. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
-// you, has soft edges (softlines.js), one draw call, with her windows lit for a broadside; the torn plates are another. Her riot line's plates and her fire drums: bargewave.js.
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+// holding beam's line and light out of the emitter's mouth as it is drawn, and the ice about whoever it holds. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
+// you, has soft edges (softlines.js), one draw call, with her windows lit for a broadside. What she throws: bargescrap.js. Her riot line's plates and her fire drums: bargewave.js.
+import { Color, Vector3 } from 'three';
 import { CATCH, DRUM, FLANK, UNIT, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
 import { BREAKS, blockPose } from '../sim/bargebreak.js';
 import { BROADSIDE, LIGHTS } from '../sim/bargebroadside.js';
 import { CORKSCREW, lastOf, openAt } from '../sim/bargerockets.js';
+import { SPARK_LINES, createBargeScrap } from './bargescrap.js';
 import { STORM_ENDS, createBargeStorm } from './bargestorm.js';
 import { createBargeWave } from './bargewave.js';
 import { createSoftLines } from './softlines.js';
@@ -24,8 +24,7 @@ const HAIR = [[0.013, 0.3], [0.004, 1]], FINDS = HAIR.map(([hair, share]) => ({ 
 /** The beam's light as it dies: it ends softly where the one it lets go was, or, fired at nobody, runs on past you, so nearer your eye than `near` it thins away. */
 const DYING = LAYERS.map(([wide, tip, color, share]) => ({ wide, tip, color, share, near: 22, tail: 6 }));
 const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever it holds, in their radii, one within another
-const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
-const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust
+const DARK = 0.12, GLOWS = 0.3; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after
 
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty; how far her hatch is open, its lamps lit. */
 export function poseBarge(fittings, rows, { ai }) {
@@ -49,30 +48,12 @@ export function rockBarge(object, { ai: { block } }, time, still) {
   object.position.set(strong * Math.sin(time * 53), strong * Math.sin(time * 41 + 1), 0);
 }
 
-const MOST = SCRAP.each * 3 * 2, AFTER = 1.2; // two blasts in the air; once she is dead they fly on so long, burning down to nothing
-const _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _m = new Matrix4(), _c = new Color(), _from = new Vector3(), _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
+const AFTER = 1.2; // once she is dead what she threw flies on so long, burning down to nothing
+const _c = new Color(), _from = new Vector3(), _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
 
-const TEETH = [0.5, 0.36, 0.47, 0.3, 0.44, 0.5, 0.33, 0.46, 0.38]; // how far out its torn edge is, round it
-/** A torn plate, one across, bent along its middle: a jagged round, front and back, and its edge. */
-function tornPlate() {
-  const n = TEETH.length, at = [], bend = (x, y) => 5 * x * x + 2.4 * x * y - 0.6;
-  const rim = (i, z) => { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * TEETH[i % n], y = Math.sin(a) * TEETH[i % n]; return [x, y, bend(x, y) + z]; }, mid = (z) => [0, 0, bend(0, 0) + z];
-  for (let i = 0; i < n; i++) at.push(mid(0.5), rim(i, 0.5), rim(i + 1, 0.5), mid(-0.5), rim(i + 1, -0.5), rim(i, -0.5), rim(i, -0.5), rim(i + 1, -0.5), rim(i + 1, 0.5), rim(i, -0.5), rim(i + 1, 0.5), rim(i, 0.5));
-  const plate = new BufferGeometry();
-  plate.setAttribute('position', new Float32BufferAttribute(at.flat(), 3));
-  plate.computeVertexNormals();
-  return plate;
-}
-
-export function createBargeFire(group) {
-  const mesh = new InstancedMesh(tornPlate(), new MeshStandardMaterial({ color: 0x9a968f, roughness: 0.65, metalness: 0.45 }), MOST);
-  mesh.name = 'barge scrap';
-  mesh.frustumCulled = false;
-  mesh.count = 0;
-  mesh.visible = false;
-  mesh.setColorAt(0, HOT);
-  group.add(mesh);
-  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS + 2 * LIGHTS[1].length + RIOTERS, 'barge light'), wave = createBargeWave(group), storm = createBargeStorm(group);
+/** All of it, under `group`; the smoke at her ports by `effects`. */
+export function createBargeFire(group, effects) {
+  const light = createSoftLines(group, LAYERS.length + STRANDS * STEPS + 2 * LIGHTS[1].length + RIOTERS + SPARK_LINES, 'barge light'), scrap = createBargeScrap(group, effects), wave = createBargeWave(group), storm = createBargeStorm(group);
   light.up = new Vector3(0, 1, 0);
   let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
@@ -81,42 +62,23 @@ export function createBargeFire(group) {
       const barge = sim.boss?.role === 'barge' ? sim.boss : null;
       if (barge) [last, ended] = [barge, time];
       const after = time - ended, left = 1 - after / AFTER;
-      let n = 0;
       if (last && after > STORM_ENDS && !last.ai.line.ships.some((s) => s.alive)) last = null; // (her riot line goes a ship at a time)
-      if (last && left > 0) {
-        for (const { t: flown, pieces, serial } of last.ai.scrap.blasts) for (const p of pieces) {
-          if (p.gone || n >= MOST) continue;
-          const wide = 2 * p.r * left, t = flown + after, heat = Math.max(0, 1 - t / COOLS) ** 1.5;
-          _spin.set(Math.sin(p.salt * 7.1), Math.sin(p.salt * 3.7 + serial), Math.cos(p.salt * 5.3)).normalize();
-          _m.compose(_a.copy(p.at).addScaledVector(p.vel, after), _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.set(wide, wide * (0.5 + 0.1 * (p.salt % 5)), wide * 0.09));
-          mesh.setMatrixAt(n, _m);
-          mesh.setColorAt(n++, _c.copy(STEELS[p.salt % STEELS.length]).lerp(HOT, heat).multiplyScalar(1 + 1.6 * heat));
-        }
-      }
       light.begin();
       if (barge) {
         beam(barge, time, poseOf, lines, light);
         unwinds(barge.ai.rockets.screw, light);
         windows(barge.ai.broadside, poseOf(barge), light);
       }
+      scrap.sync(last, barge !== null, after, left, time, poseOf, light);
       wave.sync(last, barge !== null, Math.max(0, left), barge ? 0 : after, time, poseOf, light);
       storm.sync(last, barge ? 0 : after, time, poseOf, sim.player.flight.position);
       light.end(time);
-      mesh.count = n;
-      mesh.visible = n > 0;
-      if (n > 0) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
     },
     dispose() {
       light.dispose();
       wave.dispose();
       storm.dispose();
-      group.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      mesh.dispose();
+      scrap.dispose();
     },
   };
 }

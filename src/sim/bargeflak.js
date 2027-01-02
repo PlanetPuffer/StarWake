@@ -12,7 +12,7 @@ import { hullGap, shipHit } from './boss.js';
  * (half, radians) about where they will be, each `speed` and `wide` (half its size), out to `reach` from her hull or to what it meets of her, none that would go less than `least`; again `every` so often while anyone stays. A burst takes `damage`, before the sector's scale, once off whom it hits.
  * A port bears no lower over her side than `low` (a cosine off the way it looks).
  */
-export const FLAK = Object.freeze({ near: 170, stays: Object.freeze({ over: 6, yard: 4 }), steep: 34 * Math.PI / 180, back: 1 / 3, beside: Object.freeze({ near: 120, stays: 5 }), tell: 1.5, every: 7, each: 4, ports: 10, plates: 12, cone: 26 * Math.PI / 180, speed: Object.freeze([190, 260]), wide: Object.freeze([2.5, 4.5]), reach: 170, least: 30, low: 0.25, damage: 36 });
+export const FLAK = Object.freeze({ near: 170, stays: Object.freeze({ over: 7, yard: 4 }), steep: 34 * Math.PI / 180, back: 1 / 3, beside: Object.freeze({ near: 120, stays: 5 }), tell: 1.5, every: 7, each: 4, ports: 10, plates: 12, cone: 26 * Math.PI / 180, speed: Object.freeze([190, 260]), wide: Object.freeze([2.5, 4.5]), reach: 170, least: 30, low: 0.25, damage: 36 });
 
 /** `mode` rest or glows, `t` seconds into it, `wait` till it may glow again; `stayed` and `beside`, how long each has been in her blind place and at her sides, by id; `warned`, who has been told of it since they came; `ports` that glow, `blasts` in the air (bargeplates.js). */
 export const createFlak = () => ({ mode: 'rest', t: 0, wait: 0, stayed: new Map(), beside: new Map(), warned: new Set(), ports: [], blasts: [], serial: 0 });

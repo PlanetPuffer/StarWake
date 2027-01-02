@@ -4,7 +4,7 @@
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
 import { fuel } from './bargesmall.js';
-import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LENGTH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { BANKS, BARRELS, BELLS, BLOCKS, BOARDS, CATCH, CELLS, CHUTES, CUTS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LENGTH, LIES, PORTS, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
@@ -168,6 +168,17 @@ function chute(k, long) {
   box(k, [4.8, 0.3, 4.8], [0, 1.6, 0], 'soot', { cut: 0 });
   box(k, [4.6, 3.2, 0.3], [0, -1.2, 3.1], 'primer', { cut: 0.1, rot: [0.18, 0, 0] });
 }
+/** One of her ports, its mouth toward -y at the origin, `half` its opening: a short square chute of rusted plate with a worn lip, its throat black. */
+function portChute(k, half) {
+  const w = half + 0.16, long = 5;
+  for (const s of [-1, 1]) {
+    box(k, [0.32, long, 2 * w + 0.32], [s * w, 0.2 + long / 2, 0], 'primer', { cut: 0 });
+    box(k, [2 * w - 0.32, long, 0.32], [0, 0.2 + long / 2, s * w], 'mark', { cut: 0 });
+    box(k, [0.5, 0.44, 2 * w + 0.7], [s * (w + 0.1), 0.22, 0], 'metal', { cut: 0.1 });
+    box(k, [2 * w - 0.3, 0.44, 0.5], [0, 0.22, s * (w + 0.1)], 'dark', { cut: 0.1 });
+  }
+  box(k, [2 * half, 0.3, 2 * half], [0, 1.8, 0], 'soot', { cut: 0 });
+}
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];
 
@@ -187,6 +198,8 @@ function* draw(k, rig) {
   yield;
   rack(k);
   for (const { at: [x, y, z], way: [out] } of CHUTES) k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x + a, y + b, z + c]), () => chute(k, out ? 9 : 4)); // (turned to look out along its `way`)
+  yield;
+  for (const [i, { at: [x, y, z], way: [out, up], wide }] of PORTS.entries()) { k.turned(([a, b, c]) => (out ? [x - out * b, y + out * a, z + c] : [x - up * a, y - up * b, z + c]), () => portChute(k, wide)); if (i % 4 === 3) yield; }
   yield;
   hatch(k, rig);
   yield;
