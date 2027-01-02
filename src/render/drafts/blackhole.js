@@ -5,7 +5,7 @@ import { createRng } from '../../core/rng.js';
 import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
 import { OUT, PARS, STAND, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, boulder, ease } from './shapes.js';
+import { V, boulder, ease, noise } from './shapes.js';
 
 const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`;
 /** The way to the hole, and the ring's own three ways: NORMAL its axis, tipped a little toward you and to one side. */
@@ -16,7 +16,7 @@ const ACROSS = V().crossVectors(NORMAL, HOLE).normalize(), ALONG = V().crossVect
 const SUN = HOLE.clone().multiplyScalar(0.55).addScaledVector(ACROSS, 0.62).addScaledVector(over, 0.55).normalize();
 
 /** Where the station stands: the middle of its wheel's tear, and its three ways: to the side, its axle, and to the hole. */
-const TORN = V(-230, -165, -860), WHEEL = 230, TUBE = 27, AXLE = over.clone().multiplyScalar(Math.cos(0.34)).addScaledVector(level, Math.sin(0.34)), SIDE = V().crossVectors(HOLE, AXLE).normalize();
+const TORN = V(-560, -185, -820), WHEEL = 230, TUBE = 27, AXLE = over.clone().multiplyScalar(Math.cos(0.34)).addScaledVector(level, Math.sin(0.34)), SIDE = V().crossVectors(HOLE, AXLE).normalize();
 const WHITE = 0xd9d4c8, PALE = 0xa9a9a6, STEEL = 0x6f767f, DARK = 0x2b3038, OCHRE = 0xb9822e, CELLS = 0x17305e, WARM = 0xffbe6a, COOL = 0xa8dcff, RED = 0xff4a22;
 
 // Light's way past the hole, lengths in the hole's own radius, you OFF from it: where it crosses the ring's plane (the first and the second time, `hit`), how near it came, whether it got away.
@@ -44,7 +44,7 @@ vec3 heaven(vec3 d) {
   vec3 pole = normalize(${glsl(over)} * 0.8 + ${glsl(level)} * -0.62 + ${glsl(HOLE)} * 0.12); float w = many(d * 1.6 + 3.0), river = dot(d, pole) + 0.34 * (w - 0.5), milk = exp(-river * river * 15.0), fine = many(d * 4.2 + 1.5 * w), lane = smoothstep(0.47, 0.6, many(d * 3.1 + 9.0 + w)) * exp(-river * river * 60.0);
   vec3 c = vec3(0.006, 0.01, 0.026) + vec3(0.014, 0.03, 0.075) * smoothstep(0.35, 0.75, w);
   c += milk * smoothstep(0.28, 0.72, fine) * mix(vec3(0.06, 0.16, 0.4), vec3(0.66, 0.44, 0.24), smoothstep(0.44, 0.7, many(d * 2.3 + 20.0))) * 0.36;
-  c += vec3(0.03, 0.12, 0.3) * pow(smoothstep(0.42, 0.8, many(d * 1.9 + 31.0)), 2.0) * (0.4 + fine);
+  c += vec3(0.03, 0.12, 0.3) * pow(max(smoothstep(0.42, 0.8, many(d * 1.9 + 31.0)), 0.0), 2.0) * (0.4 + fine);
   c *= 1.0 - 0.85 * lane;
   float dim = 1.0 - 0.8 * lane;
   return c + (stars(d, 38.0, 0.16, 1.0) * 1.3 + stars(d, 95.0, 0.16 + 0.3 * milk, 5.0) * 0.6 + stars(d, 190.0, 0.14 + 0.4 * milk, 11.0) * 0.3) * dim;
@@ -61,14 +61,14 @@ const HITS = `varying vec3 vDir;\n${BEND}\nvoid main() { vec3 d = normalize(vDir
 const RING = /* glsl */ `
 varying vec3 vDir; uniform samplerCube uHits;
 ${PARS}
-float lanes(vec2 p, float r, float t) { float a = -t * 1.9 / pow(max(r, 1.0), 1.5), s = sin(a), c = cos(a); vec2 q = mat2(c, s, -s, c) * p / r; return 0.62 * fbm(vec3(q * 1.3, r * 1.7)) + 0.26 * fbm(vec3(q * 3.1 + 5.0, r * 5.5)) + 0.12 * fbm(vec3(q * 7.0 + 9.0, r * 17.0)); }
+float lanes(vec2 p, float r, float t) { float a = -t * 1.9 / pow(max(r, 1.0), 1.5), s = sin(a), c = cos(a); vec2 q = mat2(c, s, -s, c) * p / r; return 0.62 * fbm(vec3(q * 1.3, r * 1.7)) + 0.3 * fbm(vec3(q * 2.2 + 5.0, r * 7.5)) + 0.2 * fbm(vec3(q * 4.0 + 9.0, r * 23.0)); }
 vec4 burning(vec2 p) {
   float r = length(p), body = smoothstep(2.05, 2.75, r) * (1.0 - smoothstep(3.6, 7.2, r)); if (body <= 0.0) return vec4(0.0);
-  float t = uTime * 0.25, k = fract(t / 9.0), gas = mix(lanes(p, r, k * 9.0 + 9.0), lanes(p, r, k * 9.0), k), thick = smoothstep(0.26, 0.66, gas + 0.24 * (1.0 - smoothstep(2.6, 4.4, r)) - 0.1);
+  float t = uTime * 0.25, k = fract(t / 9.0), gas = mix(lanes(p, r, k * 9.0 + 9.0), lanes(p, r, k * 9.0), k), thick = smoothstep(0.34, 0.66, gas * 0.9 + 0.24 * (1.0 - smoothstep(2.6, 4.4, r)) - 0.1);
   float speed = sqrt(0.5 / max(r - 1.0, 0.6)), to = dot(normalize(vec2(p.y, -p.x)), normalize(vec2(0.0, ${(-OFF).toFixed(1)}) - p)), shift = sqrt(1.0 - speed * speed * 0.9) / (1.0 - speed * to * 0.8);
-  float heat = pow(2.7 / r, 1.5) * shift, bright = pow(2.7 / r, 1.3) * pow(shift, 2.0);
-  vec3 c = mix(vec3(0.75, 0.2, 0.05), vec3(1.0, 0.62, 0.24), smoothstep(0.18, 0.5, heat)); c = mix(c, vec3(1.0, 0.9, 0.72), smoothstep(0.45, 0.85, heat)); c = mix(c, vec3(0.62, 0.83, 1.0), smoothstep(0.95, 1.55, heat));
-  return vec4(held(c * bright * (0.1 + 0.95 * thick * thick)) * 1.25, 1.0) * (body * (0.35 + 0.65 * thick));
+  float heat = pow(max(2.7 / r, 0.0), 1.5) * shift, bright = pow(max(2.7 / r, 0.0), 1.3) * pow(max(shift, 0.0), 2.0);
+  vec3 c = mix(vec3(0.75, 0.2, 0.05), vec3(1.0, 0.62, 0.24), smoothstep(0.18, 0.5, heat)); c = mix(c, vec3(1.0, 0.9, 0.72), smoothstep(0.45, 0.85, heat)); c = mix(c, vec3(0.62, 0.83, 1.0), smoothstep(0.85, 1.35, heat));
+  return vec4(held(c * bright * (0.04 + 1.1 * thick * thick)) * 1.25, 1.0) * (body * (0.35 + 0.65 * thick));
 }
 void main() {
   vec4 hit = textureCube(uHits, normalize(vDir)), near = burning(hit.xy), far = burning(hit.zw);
@@ -104,9 +104,9 @@ function drawnOut(b, cuts, r, paint) {
   const mesh = b.mesh(paint), g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal, v = V(), c = V(), turn = new THREE.Quaternion(), tip = V();
   cuts.forEach((from, k) => {
     const to = cuts[k + 1] ?? p.count; c.set(0, 0, 0); for (let i = from; i < to; i++) c.add(v.fromBufferAttribute(p, i)); c.divideScalar(to - from);
-    const s = -c.z, t = past(s), long = Math.min(1 + (pull(s) - 1) * 0.5, 60), thin = slim(s) ** 0.8, l = reach(s) + (t > 0.6 ? r.range(-0.4, 0.4) * pull(s) * 9 : 0), ahead = t ? heading(l) : HOLE, side = V().crossVectors(ahead, AXLE).normalize(), up = V().crossVectors(side, ahead), loose = Math.min(1, t * 0.5) * 9;
-    const mid = course(l).addScaledVector(side, c.x * slim(s) + r.range(-loose, loose)).addScaledVector(up, c.y * slim(s) + r.range(-loose, loose));
-    turn.setFromAxisAngle(tip.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), Math.min(0.9, 0.25 * t) * r.next());
+    const s = -c.z, t = past(s), drift = (k) => (noise(c.x / 17 + k, c.z / 15 + c.y / 21) - 0.5) * Math.min(1, t * 0.6), long = Math.min(1 + (pull(s) - 1) * 0.78, 70), thin = slim(s) ** 0.8, l = reach(s) + drift(3) * pull(s) * 16, ahead = t ? heading(l) : HOLE, side = V().crossVectors(ahead, AXLE).normalize(), up = V().crossVectors(side, ahead);
+    const mid = course(l).addScaledVector(side, c.x * slim(s) + drift(40) * 26).addScaledVector(up, c.y * slim(s) + drift(80) * 26);
+    turn.setFromAxisAngle(tip.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), Math.min(0.5, 0.12 * t) * r.next());
     for (let i = from; i < to; i++) {
       v.fromBufferAttribute(p, i).sub(c).applyQuaternion(turn); p.setXYZ(i, ...tip.copy(mid).addScaledVector(side, v.x * thin).addScaledVector(up, v.y * thin).addScaledVector(ahead, -v.z * long).toArray());
       v.fromBufferAttribute(n, i).applyQuaternion(turn); n.setXYZ(i, ...tip.set(0, 0, 0).addScaledVector(side, v.x / thin).addScaledVector(up, v.y / thin).addScaledVector(ahead, -v.z / long).normalize().toArray());
@@ -146,7 +146,7 @@ function station(r) {
     }
   }
   for (let i = 0; i < 44; i++) { const a = r.next() * 6.283, y = TUBE + 3; r.next() > 0.5 ? plate(a, WHEEL + r.range(-9, 9), y + 2, 0, [r.range(8, 22), r.range(4, 10), r.range(7, 14)], r.next() > 0.5 ? STEEL : PALE) : b.at(...on(a, WHEEL + r.range(-8, 8), y)).drum([0, 3, 0], r.range(3, 7), r.range(6, 12), PALE).at(0, 0, 0); }
-  for (let i = 0; i < 7; i++) { const a = -1.15 + i * 0.38, [x, y, z] = on(a, WHEEL - 4, TUBE); b.beam([x, y, z], [x, y + 46 + (i % 3) * 18, z], 0.8, PALE, { square: true }).ball([x, y + 47 + (i % 3) * 18, z], 2, RED, 1); }
+  for (let i = 2; i < 7; i++) { const a = -1.15 + i * 0.38, [x, y, z] = on(a, WHEEL - 4, TUBE); b.beam([x, y, z], [x, y + 46 + (i % 3) * 18, z], 0.8, PALE, { square: true }).ball([x, y + 47 + (i % 3) * 18, z], 2, RED, 1); }
   // the hub, its axle up and down
   b.at(0, 0, AT); b.drum([0, 0, 0], 44, 38, PALE).drum([0, 22, 0], 36, 12, WHITE).drum([0, -22, 0], 36, 12, STEEL).drum([0, 40, 0], 24, 30, WHITE).drum([0, -44, 0], 24, 34, PALE).drum([0, 96, 0], 9, 90, STEEL).drum([0, -110, 0], 10, 110, STEEL);
   for (const y of [-13, -4, 5, 14]) for (let i = 0; i < 36; i++) if (r.next() < 0.72) { const a = i * 0.1745; b.box([Math.sin(a) * 44.3, y, Math.cos(a) * 44.3], [3.6, 3, 3.6], WARM, 0.9); }
@@ -179,11 +179,13 @@ function strands(lines, uniforms) {
 function glows(list) {
   const g = new THREE.BufferGeometry(), c = new THREE.Color();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([p]) => p.toArray()), 3)); g.setAttribute('aSize', new THREE.Float32BufferAttribute(list.map(([, s]) => s), 1)); g.setAttribute('aTint', new THREE.Float32BufferAttribute(list.flatMap(([, , color]) => c.set(color).toArray()), 3));
-  const mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float aSize; attribute vec3 aTint; varying vec3 vTint; void main() { vTint = aTint; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * 640.0 / gl_Position.w, 5.0, 220.0); }', fragmentShader: `varying vec3 vTint; void main() { float l = length(gl_PointCoord - 0.5) * 2.0, a = max(1.0 - l, 0.0); gl_FragColor = vec4(vTint * (0.3 * a * a + 1.1 * pow(a, 9.0)), 1.0); ${OUT} }` }));
+  const mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float aSize; attribute vec3 aTint; varying vec3 vTint; void main() { vTint = aTint; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * 640.0 / gl_Position.w, 5.0, 220.0); }', fragmentShader: `varying vec3 vTint; void main() { float l = length(gl_PointCoord - 0.5) * 2.0, a = max(1.0 - l, 0.0); gl_FragColor = vec4(vTint * (0.3 * a * a + 1.1 * pow(max(a, 0.0), 9.0)), 1.0); ${OUT} }` }));
   mesh.frustumCulled = false;
   return mesh;
 }
 
+/** How far a place on a lane stands clear of the black itself, 0 to 1: nothing is seen against it but the station's own stream. */
+const clear = (p) => ease(0.4, 0.52, p.clone().cross(HOLE).length() / Math.max(1, p.length()));
 /** A way past you and in to the hole, `l` metres along it: `wide` off its middle, `turn` round it. */
 const lane = (wide, turn, l, out = V()) => { const k = Math.max(0, l), a = turn + (2.6 * l) / (Math.abs(l) + 5200), w = wide / (1 + (k / 7000) ** 1.4); return out.set(0, -60, 0).addScaledVector(HOLE, l).addScaledVector(level, Math.cos(a) * w).addScaledVector(over, Math.sin(a) * w * 0.7); };
 
@@ -197,9 +199,9 @@ export function createBlackhole() {
   const paint = builtPaint(AIR, uniforms, [0.34, 0.31, 0.27], { stain: 'c = mix(c, c * vec3(0.55, 0.42, 0.33), smoothstep(0.48, 0.7, streak * 0.6 + wear * 0.5) * 0.7);' });
   const torn = drawnOut(...station(r), r, paint), lines = [], lamps = [];
   // what is finest of it goes first: threads of light all down the stream
-  for (let i = 0; i < 260; i++) { const from = r.range(0, 1) ** 2.2 * 9000, long = r.range(300, 1500) * (1 + from / 1800), a = r.next() * 6.283, wide = (16 + 120 * r.next()) / (1 + from / 900) + 5; lines.push({ points: Array.from({ length: 14 }, (_, k) => { const l = from + (k / 13) * long; return course(l).addScaledVector(SIDE, Math.cos(a) * wide * (1 - k / 30)).addScaledVector(AXLE, Math.sin(a) * wide * (1 - k / 30)); }), wide: r.range(0.5, 2.4) * (1 + from / 5000), color: r.pick([0xffd9a0, 0xffb860, 0xbfe0ff, 0xfff2dc]), strength: r.range(0.08, 0.34) }); }
+  for (let i = 0; i < 170; i++) { const from = r.range(0, 1) ** 2.2 * 9000, long = r.range(300, 1500) * (1 + from / 1800), a = r.next() * 6.283, wide = (16 + 120 * r.next()) / (1 + from / 900) + 5; lines.push({ points: Array.from({ length: 14 }, (_, k) => { const l = from + (k / 13) * long; return course(l).addScaledVector(SIDE, Math.cos(a) * wide * (1 - k / 30)).addScaledVector(AXLE, Math.sin(a) * wide * (1 - k / 30)); }), wide: r.range(0.25, 1.1) * (1 + from / 2500), color: r.pick([0xffd9a0, 0xffb860, 0xbfe0ff, 0xfff2dc]), strength: r.range(0.08, 0.34) }); }
   const ARMS = 3, arm = () => Math.floor(r.next() * ARMS) * (6.283 / ARMS) + 0.5 + (r.next() + r.next() - 1) * 0.75;
-  for (let i = 0; i < 900; i++) { const from = r.range(-1800, 15000), long = r.range(500, 2200), a = arm(), wide = r.range(620, 2800); lines.push({ points: Array.from({ length: 12 }, (_, k) => lane(wide, a, from + (k / 11) * long)), wide: r.range(0.8, 5) * (1 + Math.max(0, from) / 5000), color: r.pick([0xffcf96, 0x8fbfff, 0xe8c8a0, 0xbfd8ff]), strength: r.range(0.03, 0.14) }); }
+  for (let i = 0; i < 620; i++) { const from = r.range(-1800, 6000), long = r.range(500, 2200), a = arm(), wide = r.range(620, 2800); if (clear(lane(wide, a, from + long)) < 0.5) continue; lines.push({ points: Array.from({ length: 12 }, (_, k) => lane(wide, a, from + (k / 11) * long)), wide: r.range(1.5, 11) * (1 + Math.max(0, from) / 5000), color: r.pick([0xffcf96, 0x8fbfff, 0xe8c8a0, 0xbfd8ff]), strength: r.range(0.02, 0.085) }); }
   // the beacons, a string of them right across on your side of the station
   const buoys = builder(), posts = []; for (let i = -13; i <= 13; i++) { const u = i * 215 + 60; posts.push(TORN.clone().addScaledVector(HOLE, -400 - (u * u) / 9000).addScaledVector(level, u).addScaledVector(over, 26 + (u * u) / 15000 + 14 * Math.sin(i * 1.7))); }
   for (const p of posts) { buoys.at(p.x, p.y, p.z, p.x * 0.01); buoys.drum([0, -7, 0], 3.2, 12, WHITE).drum([0, -7, 0], 3.5, 3, OCHRE).drum([0, 0.5, 0], 4.6, 2, STEEL).drum([0, -14, 0], 2, 3, DARK).beam([0, 1, 0], [0, 12, 0], 0.5, STEEL).ball([0, 13.4, 0], 2.3, RED, 1).rim([0, 5, 0], 4, RED, 1); for (let k = 0; k < 3; k++) { const a = k * 2.094; buoys.beam([Math.sin(a) * 2, -9, Math.cos(a) * 2], [Math.sin(a) * 11, -17, Math.cos(a) * 11], 0.5, STEEL, { square: true }).box([Math.sin(a) * 9, -6, Math.cos(a) * 9], [5, 0.4, 5], CELLS); } lamps.push([p.clone().add(V(0, 13.4, 0)), 62, RED]); }
@@ -207,14 +209,14 @@ export function createBlackhole() {
   for (let i = 0; i < 46; i++) { const l = 60 + 5200 * r.next() ** 2.4; lamps.push([course(l).addScaledVector(SIDE, r.range(-90, 90) / (1 + l / 500)).addScaledVector(AXLE, r.range(-30, 30) / (1 + l / 500)), 16 + l * 0.012, r.pick([WARM, WARM, COOL])]); }
 
   const rocks = [1, 2, 3].map((k) => { const mesh = new THREE.InstancedMesh(boulder(k, 4), new THREE.ShaderMaterial({ uniforms, vertexShader: STAND, fragmentShader: ROCK }), 230); mesh.frustumCulled = false; mesh.userData.each = Array.from({ length: mesh.count }, () => ({ wide: r.range(640, 2600), turn: arm(), from: r.next(), size: 5 + 62 * r.next() ** 5, spin: r.range(-0.2, 0.2), way: V(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), flat: r.range(0.55, 1) })); return mesh; });
-  const DEEP = 17000, m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = V(), size = V();
+  const DEEP = 9000, m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = V(), size = V();
   object.add(sky.mesh, ring, torn, buoys.mesh(paint), ...rocks, strands(lines, uniforms), glows(lamps));
   return {
     object, sun: SUN,
     bake(renderer) { sky.bake(renderer); hits.bake(renderer); sun.draw(renderer, [torn]); },
     update(time) {
       uniforms.uTime.value = time;
-      for (const mesh of rocks) { mesh.userData.each.forEach((o, i) => { const k = (o.from + time * 0.004) % 1, s = o.size * ease(0, 0.06, k) * ease(1, 0.85, k); mesh.setMatrixAt(i, m.compose(lane(o.wide, o.turn, -2200 + DEEP * k, at), q.setFromAxisAngle(o.way, o.from * 9 + o.spin * time), size.set(s, s * o.flat, s))); }); mesh.instanceMatrix.needsUpdate = true; }
+      for (const mesh of rocks) { mesh.userData.each.forEach((o, i) => { const k = (o.from + time * 0.004) % 1, s = o.size * ease(0, 0.06, k) * ease(1, 0.85, k) * clear(lane(o.wide, o.turn, -2200 + DEEP * k, at)); mesh.setMatrixAt(i, m.compose(at, q.setFromAxisAngle(o.way, o.from * 9 + o.spin * time), size.set(s, s * o.flat, s))); }); mesh.instanceMatrix.needsUpdate = true; }
     },
   };
 }
