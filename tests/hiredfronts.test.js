@@ -12,7 +12,7 @@ import { TUNING_DEFAULTS as tuning } from '../src/sim/tuning.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { symbolOf } from '../src/ui/mapsymbols.js';
 import { flyFront } from './warpilots.js';
-import { warSim } from './groundwarkit.js';
+import { clearSky, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const NAVIES = ['compact', 'hegemony'];
@@ -105,6 +105,7 @@ test('the sector settles: the ground battles and the sector count, and no side, 
     const fly = () => { for (let i = 0; i < 20; i++) { sim.player.flight.position.y = 900; sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); } };
     fly();
     for (const p of sim.groundFight.places) p.side = hold;
+    clearSky(sim.groundFight); // (won, it is over only once nobody of theirs flies)
     fly();
     assert.equal(sim.groundFight.over, won ? 'won' : 'lost');
     const { summary, progress: after } = endRun(run, sim, progress);

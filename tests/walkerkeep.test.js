@@ -54,7 +54,7 @@ test('a gun shot out pays nothing itself and goes up with its store: half of eac
   out(4);
   const quiet = told(hold(sim, 20, () => by(sim, 420, 1, 110)), 'guns');
   assert.equal(quiet.length, 0, 'no guns, no bursts');
-  strike(sim, w.core, 1e5);
+  strike(sim, w.core, 1e9); // (far past what its core, hardening, lets through of one blow)
   hold(sim, 0.4, at);
   assert.equal(w.mode, 'dead');
   assert.equal(sim.score - score, 10 * walkerPay(8));

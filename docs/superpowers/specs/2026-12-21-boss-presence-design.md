@@ -134,7 +134,7 @@ minutes. What must be limited is the burst. So, on all eight and **with no hull 
    maelstrom, 4% leviathan, 4.2% Ironmaw, 8% ringfort (*measure*). A full Lance on a breached, armoured carrier at
    sector 1, its shield down, takes about 185 of its 1,200 hull instead of about 845: still a bite. *(Ruling)* It is
    worked out **before** the weapon matchup, so a kinetic gun keeps its whole 1.25 on armour and acid its 0.75: that
-   keeps loadouts different. It counts every source, your wing's too. A boss's parts and a prism's shards do not harden.
+   keeps loadouts different. It counts every source, your wing's too. A boss's parts and a prism's shards do not harden, but for the prison barge's parts (`src/sim/parthold.js`).
 2. **A phase seals** *(Proposal)*. Nothing takes the hull past a phase mark (60%, 30%). It stops there, and for 5 s the
    hull takes nothing while the boss makes its phase's move: the carrier turns and scrambles, the dreadnought swings its
    flank to you. **The parts it has left can still be hurt**, and its fighters; a boss stripped bare gives you those 5 s
