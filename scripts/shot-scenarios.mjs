@@ -5187,7 +5187,7 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu; PLACE=harvest|pillars|wrecks|ocean|forest|rocky|blackhole|comet): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
+    describe: 'rough pictures of richer places beside today (--gpu; PLACE=harvest|pillars|wrecks|ocean|forest|rocky|blackhole|comet|twins): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const place = process.env.PLACE ?? 'harvest', only = (process.env.ONLY ?? 'today,first,near,within').split(',');
@@ -5200,6 +5200,7 @@ export const SCENARIOS = {
         forest: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [14, 168, 215], [0, 128, -430], 'As you arrive'], ['near', [-112, 74, -150], [34, 92, -430], 'At the broken dam'], ['within', [96, 46, -215], [-120, 118, 330], 'Under the crowns, back down the valley']]],
         rocky: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-170, 262, 470], [-10, 125, -420], 'As you arrive'], ['near', [-385, 132, -200], [40, 128, -560], 'At the hung dish'], ['within', [-420, 40, -90], [60, 130, 430], 'What they all listen to']]],
         comet: ['corona', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [75, 75, -1000], 'As you arrive'], ['near', [430, 470, -1010], [-20, 640, -1700], 'At the hunters'], ['within', [480, 125, -825], [0, 480, -1700], 'Out of a shell of ice']], 'within'],
+        twins: ['corona', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [-330, -110, -2700], 'As you arrive'], ['near', [-620, 330, -1900], [60, -20, -2760], 'At the ring'], ['within', [560, 720, -2760], [-500, -230, -2500], 'Down the rope to the sea']]],
         blackhole: ['corona', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [-210, 5, -1000], 'As you arrive'], ['near', [-748, -51, -663], [-509, -140, -1021], 'Where it was torn'], ['within', [-310, -81, -1114], [-366, -31, -1794], 'Along the stream']]],
       }[place];
       const today = env ? { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(env, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) }

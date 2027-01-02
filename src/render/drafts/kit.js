@@ -134,26 +134,26 @@ export function builder() {
   return self;
 }
 
-/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own; `stain` (GLSL on `c`) its wear, `lamps` the light its lamps throw, `vec3 lampOn(vec3 at, vec3 face)`. */
+/** What is built: plates, streaks and wear by noise, `air` (GLSL: `vec3 hazed(vec3, vec3)` and `vec3 lightOn(vec3 paint, float sun, vec3 face)`) the place's own; `stain` (GLSL on `c`) its wear (drawn smaller by `size`), `lamps` the light its lamps throw, `vec3 lampOn(vec3 at, vec3 face)`. */
 const RUST = 'c = mix(c, c * vec3(0.5, 0.36, 0.3) + vec3(0.07, 0.025, 0.01), smoothstep(0.5, 0.68, streak * 0.6 + wear * 0.5) * 0.75);', NO_LAMPS = 'vec3 lampOn(vec3 at, vec3 f) { return vec3(0.0); }';
-export const builtPaint = (air, uniforms, dust, { stain = RUST, lamps = NO_LAMPS, shadow = SHADOW } = {}) => new THREE.ShaderMaterial({
+export const builtPaint = (air, uniforms, dust, { stain = RUST, lamps = NO_LAMPS, shadow = SHADOW, size = 1 } = {}) => new THREE.ShaderMaterial({
   uniforms: { uNoise, ...uniforms },
-  vertexShader: 'attribute vec4 aPaint; varying vec4 vPaint; varying vec3 vAt, vFace; void main() { vPaint = aPaint; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',
+  vertexShader: 'attribute vec4 aPaint; varying vec4 vPaint; varying vec3 vAt, vFace, vOwn, vOwnFace; void main() { vPaint = aPaint; vOwn = position; vOwnFace = normal; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',
   fragmentShader: /* glsl */ `
-varying vec4 vPaint; varying vec3 vAt, vFace;
+varying vec4 vPaint; varying vec3 vAt, vFace, vOwn, vOwnFace; // its plates and wear lie in its own ways, so that what moves keeps them
 ${PARS}
 ${shadow}
 ${air}
 ${lamps}
 void main() {
   vec3 f = normalize(vFace), c = vPaint.rgb;
-  vec2 on = abs(f.y) > 0.7 ? vAt.xz : vec2(dot(vAt, normalize(vec3(f.z, 0.0, -f.x) + 1e-4)), vAt.y);
+  vec3 o = normalize(vOwnFace), p = vOwn * ${size.toFixed(4)}; vec2 on = abs(o.y) > 0.7 ? p.xz : vec2(dot(p, normalize(vec3(o.z, 0.0, -o.x) + 1e-4)), p.y);
   vec2 cell = on / vec2(5.2, 3.4), line = abs(fract(cell) - 0.5), w = fwidth(cell) * 1.2;
   float seam = max(smoothstep(0.5 - w.x - 0.02, 0.5, line.x), smoothstep(0.5 - w.y - 0.02, 0.5, line.y)) * smoothstep(0.35, 0.05, max(w.x, w.y)), plate = n3(vec3(floor(cell), 3.0));
-  float wear = fbm(vAt * 0.21), streak = fbm(vec3(vAt.xz * 0.9, vAt.y * 0.09)), up = smoothstep(0.35, 0.9, f.y);
+  float wear = fbm(p * 0.21), streak = fbm(vec3(p.xz * 0.9, p.y * 0.09)), up = smoothstep(0.35, 0.9, o.y);
   c *= 0.72 + 0.34 * plate + 0.3 * (wear - 0.5);
   ${stain}
-  c = mix(c * (1.0 - 0.45 * seam), vec3(${dust.join(',')}), up * smoothstep(0.35, 0.6, wear) * 0.8);
+  c *= 1.0 - 0.45 * seam; ${dust ? `c = mix(c, vec3(${dust.join(',')}), up * smoothstep(0.35, 0.6, wear) * 0.8);` : ''}
   float sun = max(dot(f, uSunWay), 0.0);
   if (sun > 0.0) sun *= sunAt(vAt + f * 0.8);
   vec3 lit = held(hazed(lightOn(c, sun, f) + c * lampOn(vAt, f), vAt));
