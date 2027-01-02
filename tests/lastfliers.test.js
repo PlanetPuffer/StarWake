@@ -182,6 +182,22 @@ test('their destroyer left above is one of the last below, and gone with their t
   assert.equal(down.baseFight.handBack().destroyer.at, 'gone');
 });
 
+test('their destroyer over the planet with no room for it as you come up is waited for, and there as soon as there is some', () => {
+  const o = { ...BOTH, destroyers: true, above: true }, sim = baseSim(o), big = (at) => theirs(at).find((e) => isDestroyer(e.role));
+  runs(sim, 200, () => big(sim));
+  const up = crossed(crossed(sim, o, (both) => { spent(both); both.raiders = []; both.destroyer.hull = 0.5; }), o, (both) => { both.raid = []; });
+  let full = [], more;
+  do full.push(...(more = up.spawnGroup('strafer', new Vector3(0, 900, 2000), 1))); while (more.length > 0);
+  runs(up, 2);
+  assert.ok(full.length > 0 && !big(up), 'there was room for it');
+  assert.deepEqual([up.baseFight.over, up.baseFight.flying], [null, 1]);
+  for (const e of full) e.alive = false;
+  runs(up, 0.6);
+  assert.ok(big(up), 'it does not come');
+  assert.ok(Math.abs(big(up).dmg.hull / big(up).dmg.hullMax - 0.5) < 0.05);
+  assert.equal(up.baseFight.flying, 1, 'it is counted twice');
+});
+
 test('their destroyer taken away as it has drones out takes them with it', () => {
   const o = { ...BOTH, by: 'compact', side: 'hegemony', destroyers: true, above: true }, sim = baseSim(o), big = (at) => theirs(at).find((e) => isDestroyer(e.role));
   runs(sim, 200, () => big(sim));

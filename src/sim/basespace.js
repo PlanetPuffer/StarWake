@@ -47,6 +47,7 @@ const ROCKS = 750;                  // units round the way down and the lanes to
 /** In an attack fought on the ground too you go down by flying so near the planet with your nose so much its way (a cosine): lower than its raiders keep, so that nobody is taken there by a turn in the fight. */
 export const DOWN_TO = Object.freeze({ under: 150, steep: 0.6 });
 const PAIR = 70;                    // units each of two that cross together keeps to its own side
+const BIG_TRIES = 0.5;              // s between two looks for room for their destroyer as you left it
 const PACE = 36;                    // u/s: a dropship's own speed
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
 /** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair. */
@@ -272,7 +273,15 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     send: pods ? (_lot, w) => sendPod(w) : send, told(w) { if (!pods || tells(w)) emit({ type: 'waveNext', n: w + 1, from: null, ...(pods && { pods: true }) }); },
   });
   const big = both ? both.destroyer ?? null : destroyer ? { at: 'due' } : null, bigRng = rng.fork('their destroyer');
-  let bigShip = null; // (with its place full as you come back up, it is there as soon as there is room)
+  let bigShip = null, bigIn = 0;
+  /** Whether their destroyer, which you left up here, is still to stand here again: the field was full as you came. */
+  const bigLeft = () => bigShip === null && big?.at === 'here';
+  /** …and it does as soon as there is room. */
+  function bigAgain(dt) {
+    if (over || !bigLeft() || (bigIn -= dt) > 0) return;
+    bigIn = BIG_TRIES;
+    raiders.bringBig();
+  }
   /** Their destroyer comes in high over the base, far out their way, or stands as you left it. */
   const bigComes = {
     due: () => bigShip === null && big.at !== 'gone' && clock >= BIG.after[size],
@@ -298,7 +307,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     for (const b of cruiser.pack.born) if (b.ship.alive) out.push(b.ship);
     for (const e of cruiser.raiders) if (e.alive) out.push(e);
   }
-  const last = createLastFliers({ sim, emit, ships: flyingInto, waiting: () => both?.raiders.length ?? 0, leave: world.leave, unhand: world.unhand, state: both?.last, ground: both !== null });
+  const last = createLastFliers({ sim, emit, ships: flyingInto, waiting: () => (both?.raiders.length ?? 0) + Number(bigLeft()), leave: world.leave, unhand: world.unhand, state: both?.last, ground: both !== null });
 
   /** What the attack had up here as you came: the dropships on their way, the Beacon's ships. */
   function comeBack() {
@@ -306,7 +315,6 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     if (over) return;
     if (sent) { if (both.pods.ship.at === 'here') bringCruiser(); } else for (const d of both.drops) if (d.at === 'crosses') send(null, d.w, d);
     if (both.beacons.length > 0) ships.call(both.beacons.length, both.beacons);
-    if (big?.at === 'here') raiders.bringBig();
     emit({ type: 'bothCrossed', to: 'space', names: pods ? POD_NAMES : NAVY_NAMES, vehicles: vehiclesDown(both), drops: both.drops.filter((d) => d.at === 'lands').length });
   }
   /** The raiders that fought you below come after you, and a dropship that has nothing left to land. */
@@ -438,6 +446,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     step(dt) {
       clock += dt;
       if (back) comeBack();
+      bigAgain(dt);
       if (falling > 0 && (falling = Math.max(0, falling - dt)) === 0) emit({ type: 'baseFell', by });
       sat?.step(dt, over !== null, over === 'won');
       ships.step(dt, over !== null, !quiet && !forceLeft());
