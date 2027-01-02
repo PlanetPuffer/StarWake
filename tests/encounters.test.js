@@ -448,10 +448,14 @@ test("the ovarch's entry names the shapes of its acid and their rings, its shoal
   assert.doesNotMatch(tip, /get behind it/, 'the stream sweeps; there is no safe side to get to');
 });
 
-test("a boss's page says its hull hardens, how that shows, and where it seals; nothing else's does", () => {
+test("a boss's page says its hull hardens, how that shows, and where it seals; a page whose parts harden says from which sector; no other says anything of it", () => {
   for (const id of ENCOUNTER_IDS) {
     const { staying, section, class: cls } = encounterFacts(id);
-    if (section !== 'Bosses') { assert.equal(staying, null, id); continue; }
+    const partly = /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore'].includes(id);
+    if (hard) assert.match(staying, partly, id);
+    else assert.doesNotMatch(staying ?? '', partly, id);
+    if (section !== 'Bosses') { assert.equal(staying !== null, hard, id); continue; }
+    assert.equal(staying.includes('never harden'), !hard && !ROLE_STATS[id].bodies, id);
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);

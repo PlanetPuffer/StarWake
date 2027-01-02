@@ -513,6 +513,11 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
 
   const ringOnMaw = (radius, share) => ordnance.windRing(_maw, radius, share);
 
+  /** How hot a hull glows by what keeps it up (`s`, a staying.js record). */
+  const glowOf = (s) => hardness(s) ** 2;
+  /** How hot a hit on a part glows (sim/parthold.js): its host is drawn whole, with no seams of the part's own to light. */
+  const heatOf = (s) => (s?.part ? glowOf(s) : 0);
+
   /**
    * Boss `entry`'s hull bracing (see sim/staying.js): its seams heating as heavy fire hardens it and cooling as it
    * eases, white-hot while it is sealed, flaring as it seals.
@@ -520,7 +525,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
   function braceLook(entry, dt) {
     const s = entry.ship.dmg.staying;
     entry.sealFlash = Math.max(0, (entry.sealFlash ?? 0) - dt);
-    entry.mesh.userData.setBrace(s.seal > 0 ? 1 : hardness(s) ** 2, s.seal > 0, 1 + SEAL_FLARE * (entry.sealFlash / SEAL_FLASH));
+    entry.mesh.userData.setBrace(s.seal > 0 ? 1 : glowOf(s), s.seal > 0, 1 + SEAL_FLARE * (entry.sealFlash / SEAL_FLASH));
   }
 
   /** Ship `entry` with an engine shot off (sim/pieces.js) lists to that side, eased; with both gone, neither way. */
@@ -966,7 +971,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
         else if (ev.plate) effects.sparks(ev.pos, false); // off your plates
-        else effects.hullHit(ev.pos, ev.effect);
+        else effects.hullHit(ev.pos, ev.effect, heatOf((entry?.ship ?? sim.cruisers?.find((c) => c.id === ev.targetId))?.dmg.staying));
         domes?.struck(ev); // one on a dome's generator flickers its line
         break;
       }
@@ -1221,7 +1226,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
         if (ship.kit) eliteLook(entry, ship.shuts ? DARK_BEAT : time + ship.id * 0.618, dt); // out of step with one another
         if (ship.star) showStar(entry, sim.player.flight.position, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
-        if (ship.dmg.staying) braceLook(entry, dt);
+        if (ship.dmg.staying && !ship.dmg.staying.part) braceLook(entry, dt); // (a part's shows where it is hit)
         if (ship.role === 'freighter') freighters.update(entry);
         if (ship.role === 'ironmaw') {
           mawOf(ship, _maw);

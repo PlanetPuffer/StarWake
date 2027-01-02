@@ -32,6 +32,7 @@ import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
 import { SEAL_TIME } from './staying.js';
+import { FADES, SIZES } from './parthold.js';
 import { ENDS_FROM } from './storycard.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
@@ -838,8 +839,11 @@ function partsOf(id) {
 /** The shares `marks` of a hull in words: "60% and again at 30%", "75%, 50% and again at 25%". */
 const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
 
-/** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
-function stayingOf(id) {
+/** What a page says of parts that harden (parthold.js). */
+const PARTS_HARDEN = `From sector ${FADES.none + 1} its parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
+
+/** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, where it seals, and whether its parts harden (`partly`). */
+function stayingOf(id, partly) {
   const bodies = ROLE_STATS[id].bodies, past = ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
   if (bodies) { // the hull is its bodies': each hardens and seals by itself
     const { marks } = ROLE_STATS[bodies.into], body = ENTRIES[bodies.into].name.toLowerCase();
@@ -849,26 +853,28 @@ function stayingOf(id) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = marksOf(phases.filter((p) => !p.shatters && !p.opens).map((p) => p.at));
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
-    + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
+    + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + (partly ? PARTS_HARDEN : 'The parts of it that break never harden: spend that fire on them.')
     + past;
 }
 
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
- * layer (the matchup table's); what makes a boss's hull last (null on the rest); where it is found and from which sector; for a host (a boss, a machine with parts), its
+ * layer (the matchup table's); what makes a boss's hull last, or the parts of anything whose parts harden (null on the rest); where it is found and from which sector; for a host (a boss, a machine with parts), its
  * parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
   const section = ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title;
   const stats = statsOf(id), found = foundOf(id, section);
+  const parts = section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [];
+  const partly = parts.some((p) => p.role in SIZES);
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id, partly) : partly ? PARTS_HARDEN : null, found, parts,
     elite: eliteOf(id),
   };
 }
