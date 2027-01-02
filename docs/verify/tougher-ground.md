@@ -19,3 +19,12 @@ Measured (`tests/tools/grounddefence.mjs`, a pilot held still with perfect aim),
 | rocket carrier, beam tower | 3/0.9 -> 5 to 6/1.9 | 17 to 18/1.9 -> 20/2.1 | 25 to 26/3.6 -> the same |
 | spitter | 2/0.5 -> 4/1.3 | 13/1.5 -> 21/2.2 | 19/2.6 -> the same |
 | egg sac | 3/0.9 -> 5/1.7 | 26/2.6 -> 37/3.7 | 38/5.0 -> the same |
+| hive | 3/0.9 -> 5/1.7 | 26/2.6 -> 37/3.7 | 38/5.0 -> the same |
+| airfield | 5/1.7 -> 6/2.1 | 38/3.8 -> the same | 43/4.6 -> the same |
+| shield generator | 8/2.9 -> 4/1.3 | 47/4.6 -> 27/2.8 | 69/8.9 -> 39/5.1 |
+| its dome, by steady fire | 6/2.1 -> 4/1.3 | 83/8.0 -> 33/3.3 | never -> 68/8.7 |
+
+Whole planets flown by the average hand (`surfacefight.mjs --gear half|full`, six kinds of world, four seeds each), before -> now, middle seconds: half upgraded 98 -> 75, 114 -> 102 and 124 -> 99 at sectors 5, 8 and 12; fully upgraded
+54 -> 54, 54 -> 65 and 80 -> 75. Every one was cleared both times. Middle harm taken by a full ship: 227 -> 192, 123 -> 224, 193 -> 277; by a half-upgraded one less at all three.
+
+The attacks on Cairn go step for step as on `tougher-ships` (`simtrace.mjs`, 20 fights, one seed). A front line (`warfight.mjs`, sector 8, desert, six seeds) is the same where you sit idle; where you fight, 6 won of 6 -> 5 of 6, the ground won in 4:26 -> 4:34.
