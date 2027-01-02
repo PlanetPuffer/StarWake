@@ -74,14 +74,20 @@ function withCones(cones, n, h, x, z) {
   return h;
 }
 
-/** A bundle of basalt columns standing by itself, tallest in the middle: where, how wide, how high. */
+/** How a column's top stands for its draw `by`: most near one height, a quarter of them broken off well short. -1 to 0.6. */
+const broken = (by) => (by < -0.5 ? 2 * by + 1 : 0.4 * by + 0.2);
+
+/** A wall of basalt columns standing by itself, like a rank of organ pipes: where, how long (`size`, its middle to its end), how high (its tall end) and the way it runs, its columns shorter toward that end (`lean`). */
 const stackOf = (r) => ({ x, z, size }) => ({ x, z, size, high: size * r.range(1.7, 2.7), lean: r.range(0, TAU) });
 
 function withStacks(stacks, h, x, z) {
   for (const s of stacks) {
     if (Math.abs(x - s.x) > s.size + HEX || Math.abs(z - s.z) > s.size + HEX) continue;
-    const c = columnAt(x, z), t = Math.hypot(c.x - s.x - Math.cos(s.lean) * s.size * 0.25, c.z - s.z - Math.sin(s.lean) * s.size * 0.25) / s.size;
-    if (Math.hypot(c.x - s.x, c.z - s.z) < s.size) h += s.high * Math.max(0.2, 1 - 0.55 * t * t) * (1 + 0.2 * c.by);
+    const c = columnAt(x, z), cos = Math.cos(s.lean), sin = Math.sin(s.lean), along = ((c.x - s.x) * cos + (c.z - s.z) * sin) / s.size, across = Math.abs((c.z - s.z) * cos - (c.x - s.x) * sin);
+    const thick = Math.max(HEX * 1.3, s.size * 0.42), at = Math.max(Math.abs(along) / 0.84, across / thick);
+    // Sheer from its crown to the plain; past its foot only stumps of what has fallen, here and there.
+    if (at < 1) h += s.high * (0.8 - 0.28 * along - (along > 0.45 ? 0.25 : 0) + 0.26 * broken(c.by));
+    else if (at < 1.5 && Math.abs(along) < 1 && c.by > 0.1) h += s.high * 0.2 * c.by;
   }
   return h;
 }
@@ -185,7 +191,7 @@ const LAND = {
     };
   },
 
-  /** A giant's stair of basalt columns going up the way `turn`, each tread level and wide; a gorge with lava in it cut through; bundles of columns standing by themselves. */
+  /** A giant's stair of basalt columns going up the way `turn`, each tread level and wide; a gorge with lava in it cut through; walls of columns standing by themselves. */
   basalt(r, n) {
     const turn = r.range(0, TAU), c = Math.cos(turn), s = Math.sin(turn), steps = r.int(3, 5), rise = r.range(72, 104), wide = r.range(430, 620), first = r.range(330, 480), bow = r.range(0.5, 0.9);
     const gorge = streamOf(n, { turn: turn + r.range(-0.4, 0.4), off: r.range(430, 700) * (r.next() < 0.5 ? 1 : -1), sway: 180, half: r.range(44, 70), slot: 5, roofed: 1000 });
@@ -198,7 +204,7 @@ const LAND = {
         const k = columnAt(x, z), at = Math.max(0, Math.min(steps + 0.5, on(k.x, k.z))), tread = Math.floor(at), part = at - tread;
         // A front is two stairs; the columns by it stand uneven, those further on are worn level.
         const up = at === 0 ? 0 : tread + (tread < steps && part > 0.9 ? 0.5 : 0), rough = at === 0 ? 0 : Math.max(smooth(0.84, 0.91, part) * (tread < steps ? 1 : 0), tread ? smooth(0.08, 0.02, part) : 0);
-        let h = mix(plain(x, z, calm), 46 + 4 * n(x, 9, z, 260, 1), Math.min(1, up)) + (1 - calm) * (rise * up + 13 * rough * k.by);
+        let h = mix(plain(x, z, calm), 46 + 4 * n(x, 9, z, 260, 1), Math.min(1, up)) + (1 - calm) * (rise * up + 30 * rough * broken(k.by));
         const { off, half, roof } = gorge(x, z);
         if (off < half + 130) {
           const wall = Math.min(1, (h - 30) / 120), cut = off < half + 30 ? 0 : off < half + 30 + 50 * wall ? 0.5 : 1;
