@@ -1470,7 +1470,7 @@ function makeAhead() {
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
 const spaceSim = () => createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } });
 function* makeSpace(over) {
-  const made = yield* buildView(spaceOver(over, day.hour), gfx);
+  const made = yield* buildView(spaceOver(over, day.hour, base.state.sat), gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
 }
@@ -1515,7 +1515,7 @@ function enterSpace() {
   const { sim: over, view: made } = takeoff.over;
   takeoff.over = null;
   show(over, made);
-  takeoff.flown.rise(over.player.flight);
+  takeoff.flown.rise(over.player.flight, over.satOver?.solid);
   makeFirst();
   teach('space');
 }
