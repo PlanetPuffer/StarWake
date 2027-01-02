@@ -4,7 +4,7 @@
 // Bloom's great ship, far up in the sky (crescentabove.js). It answers the fight (basefight.js) as basedrops.js does.
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { LANDINGS, OUTPOSTS, WAYS } from '../gen/baseplan.js';
+import { LANDINGS, OUTPOSTS, SPOTS, WAYS, offWall } from '../gen/baseplan.js';
 import { POD_REACH } from '../gen/shipplan.js';
 import { ROLE_STATS } from './ai.js';
 import { ABOVE_WORTH, POD_SIDES, SQUAD, bothDrops, shuffled } from './baseattack.js';
@@ -23,6 +23,9 @@ import { bearerDraw, diggerDraw, hornsOf, skyguardDraw, podDue, podEarly, podsFi
 import { BELLS_MOST, POD_TIME } from './podtime.js';
 import { LET_GO } from './spacepods.js';
 import { meets } from './stops.js';
+
+/** Cairn's ground as its packs are handed it (packway.js createWays), without the Garage and with it on its lot: one of each, for the ways keep what they have looked at by it. */
+export const CAIRN = Object.freeze([false, true].map((garage) => Object.freeze({ open: (x, z, half) => openAt(x, z, half, garage), offWall, spots: SPOTS })));
 
 /** How fast it falls (units a second), how far off straight down (radians). */
 export const POD_FALL = Object.freeze({ speed: 130, lean: [0.2, 0.5] });
@@ -73,7 +76,7 @@ export function placeFor(rng, side, taken = [], shut = () => false) {
  */
 export function createBasePods(world, { list, each, ship: offShip = [], stout = 1, bulwarks = 0, diggers = 0, skyguards = 0, drives, rng: draws, both = null }) {
   const { sim, emit } = world, rng = draws.fork('pods'), landings = [], total = list.flat().length, paid = both ? 1 - ABOVE_WORTH / (bothDrops(both.sector, both.size) + ABOVE_WORTH) : 1; // (of the pay for the force: fought above too, its ship has its own part of that)
-  const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open, emit, darts: world.darts }, { ground: drives, rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
+  const force = createPacks({ sim, soldier(...at) { const ship = world.soldier(...at); ship.dmg.hull = ship.dmg.hullMax *= stout; return ship; }, arms: world.arms, clear: world.open, emit, darts: world.darts }, { ground: drives, place: CAIRN[Number(Boolean(drives.ways[0].garage))], rng: draws.fork('packs'), own: both && ((n) => createRng(both.seed).fork(`pack ${n}`)) }), { packs, list: soldiers } = force;
   let left = both ? [] : shuffled(rng, [...POD_SIDES]), next = null;
   /** Its great ship over the fight, or null: a raid is pods alone. */
   const overhead = offShip.length ? createCrescentAbove({ emit }, { rng: draws.fork('crescent above'), side: () => (both ? LANDINGS.find(({ id }) => id === sideOf(both, 0)) : landings[0]?.spot ?? LANDINGS[0]), from: both?.pods.ship, clock: both?.t }) : null;

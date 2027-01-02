@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPOTS, inWall, offWall } from '../src/gen/baseplan.js';
 import { openAt } from '../src/sim/basevehicles.js';
-import { BELL, BELL_FIRE, MUZZLE } from '../src/sim/packs.js';
+import { BELL, BELL_FIRE, MUZZLE, createPacks } from '../src/sim/packs.js';
 import { BELL_MOUTH } from '../src/gen/shipkit/bloomarmy.js';
 import { Group, Vector3 } from 'three';
 import { armyShapes, createBloomArmyView } from '../src/render/bloomarmy.js';
 import { boltShape } from '../src/render/effects.js';
+import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
 
@@ -144,4 +145,23 @@ test("a soldier or a pod shot down bursts in the Bloom's own way, never in a shi
   assert.ok(called.has('sapBurst') && called.has('podBurst'), [...called].join());
   assert.deepEqual(['explosion', 'debris', 'sparks'].filter((n) => called.has(n)), []);
   view.dispose();
+});
+
+test('a pack walks the place it is handed: with no wall there, straight across where Cairn\'s would stand', () => {
+  const sim = { time: 0, terrain: { surfaceAt: () => 0 }, player: { alive: false, flight: { position: new Vector3() } }, wing: [] };
+  const soldier = (x, y, z) => ({ alive: true, radius: BELL.half, flight: { position: new Vector3(x, y, z), velocity: new Vector3() }, dmg: { hull: 1, hullMax: 1 }, ai: {} });
+  const points = [420, 300, 200, 100, 40].map((z) => ({ x: 0, z })), lane = { points, breach: 2, went: [] };
+  const ground = { ways: [{}], marks: [], atGoal: [], lane: () => lane, closes: () => null, jobOf: () => [], reached() {} }; // (`ways`: the digger still asks Cairn's by it)
+  const place = { open: () => true, offWall: () => Infinity, spots: [] };
+  const force = createPacks({ sim, soldier, arms: {}, clear: () => true, emit: () => {} }, { ground, place, rng: createRng(1) });
+  const pack = force.begin(0, 0, points[0], 6);
+  for (let i = 0; i < 6; i++) force.climbs(pack, new Vector3((i % 3) * 8 - 8, BELL.over, 420 + Math.floor(i / 3) * 8), i === 5);
+  let onWall = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    sim.time += DT;
+    force.step(DT);
+    if (force.list.some((b) => offWall(b.ship.flight.position.x, b.ship.flight.position.z) < 1)) onWall++;
+  }
+  assert.ok(onWall > 0, 'through where the wall is on Cairn');
+  assert.ok(force.list.every((b) => b.ship.flight.position.z < 100), 'and on to the end');
 });

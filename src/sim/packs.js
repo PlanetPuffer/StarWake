@@ -3,14 +3,12 @@
 // wall in its way down, goes in, and goes for what its job is; whoever hurts it from within reach is turned on, and whoever
 // flies too near. basepods.js sets them down; the lanes, the jobs and what there is to shoot at are basevehicles.js's.
 import { Vector3 } from 'three';
-import { SPOTS, offWall } from '../gen/baseplan.js';
 import { shipGap } from './boss.js';
-import { openAt } from './basevehicles.js';
 import { DIGGER, createDiggers } from './digger.js';
 import { BULWARK, LOST, RACKS_OF, VOLLEY, createBulwarks, outOf } from './bulwark.js';
 import { footOf } from './groundcrew.js';
 import { hypot2 } from './hypot.js';
-import { CLEAR, clearAt, createWays, noWay, onto } from './packway.js';
+import { CLEAR, createWays, noWay, onto } from './packway.js';
 import { SKYGUARD, createSkyguards } from './skyguard.js';
 import { laidOn } from './skygun.js';
 import { TURN_ON } from './vehicles.js';
@@ -41,14 +39,14 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * The packs on `ground` (basevehicles.js baseGround), at most `most` soldiers at once. `soldier(x, y, z, yaw)`: one made; `arms`, `clear` as createVehicles takes them; `rng` their own stream. `own(n)`: the stream the `n`th draws its places on, if not that.
  * `emit` and `darts` are for the bulwark that goes ahead of some (bulwark.js), and the digger that goes under the wall for others (digger.js).
  */
-export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground, rng, own = null }) {
+export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground, place, rng, own = null }) {
   const packs = [], list = [], wrecks = [], solid = [], { marks, closes, lane: laneOf } = ground;
-  const garage = Boolean(ground.ways[0].garage), high = (x, z) => sim.terrain.surfaceAt(x, z);
+  const { open, offWall, spots } = place, high = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (pack) => pack.section?.alive ? pack.section : null;
   /** What drives for the base, each a body as broad as it is long that makes way for others (`yields`): where it stands, and where it is going to. `cars`: those there are to go round now; on its own spot one is not, nobody comes there. */
   const crew = marks.filter(({ e }) => e.ai?.drive).map(({ e, at }) => {
     const r = footOf(e), body = () => ({ x: 0, z: 0, fx: 0, fz: -1, half: r, front: r, stern: r, nose: r, goes: 0, turn: 0, comes: false });
-    return { spot: SPOTS.find((o) => o.id === at), stands: { ship: e, climbs: 0, to: null, yaw: 0, yields: true, body: body() }, comes: { ship: e, climbs: 1, to: { x: 0, z: 0 }, yaw: 0, yields: true, body: body() } };
+    return { spot: spots.find((o) => o.id === at), stands: { ship: e, climbs: 0, to: null, yaw: 0, yields: true, body: body() }, comes: { ship: e, climbs: 1, to: { x: 0, z: 0 }, yaw: 0, yields: true, body: body() } };
   });
   const cars = [];
   function carsNow() {
@@ -74,15 +72,15 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
   const laidOf = (pack) => onto(pack.way.went, pack.way.laid, pack.far);
   /** How far along its way `pack` halts, before a section that stands. */
   const haltsAt = ({ way, lane, halt }) => onto(way.laid, way.went, lane.went[lane.breach]) - halt;
-  const ways = createWays({ garage, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
-  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, cars, lane: along, laidOf, haltsAt, whole });
+  const ways = createWays({ place, solid, half: BELL.half, wall: WALL_HALF + BELL.half, free: (pack, x, z) => free(pack, x, z), whole });
+  const bulwarks = createBulwarks({ sim, emit, darts }, { ground, place, cars, lane: along, laidOf, haltsAt, whole });
   const diggers = createDiggers({ sim, emit, hits: darts?.hits }, { ground, list, wrecks, cars, lane: along, whole, ways, rng: rng.fork('diggers') });
-  const skyguards = createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole });
+  const skyguards = createSkyguards({ sim, emit, clear, arms }, { ground, place, packs, list, solid, lane: along, laidOf, whole });
   /** The bulwark that goes ahead of `pack`, while it does. */
   const leadOf = (pack) => pack.bells.find((b) => b.bulwark && b.ship.alive && !b.off) ?? null;
 
   /** Whether a soldier may hang at (x, z): off every building and gun, and off the wall but in the gap `pack` has made in it. */
-  const free = (pack, x, z) => openAt(x, z, BELL.half, garage) && (offWall(x, z) > WALL_HALF + BELL.half || (!whole(pack) && hypot2(x - pack.gap.x, z - pack.gap.z) < 16));
+  const free = (pack, x, z) => open(x, z, BELL.half) && (offWall(x, z) > WALL_HALF + BELL.half || (!whole(pack) && hypot2(x - pack.gap.x, z - pack.gap.z) < 16));
 
   /** Places for `n` of a pack about its own, `[across, along]` each, uneven and none beside another, one of them near the middle: never a row, never a ring. */
   function clump(n, rng) {
@@ -157,7 +155,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     for (let i = 0; i < solid.length; i++) {
       const o = solid[i];
       if (ways.wide(o, p.x, p.z)) continue;
-      const clear = Math.min(clearAt(p.x, p.z), Math.max(CLEAR.last, b.path.room));
+      const clear = Math.min(ways.clearAt(p.x, p.z), Math.max(CLEAR.last, b.path.room));
       const { far, near, nx, nz, ox, oz } = ways.offOne(o, p.x, p.z, _o, v.x, v.z);
       if (far >= clear) continue;
       const turn = o.body.turn * ((p.x - o.body.x) * nz - (p.z - o.body.z) * nx); // (its side comes round at him so fast)

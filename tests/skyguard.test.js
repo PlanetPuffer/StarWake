@@ -9,6 +9,7 @@ import { SHOT_WAYS, isShot } from './diggerkit.js';
 import { laneFor, openAt } from '../src/sim/basevehicles.js';
 import { LOST } from '../src/sim/bulwark.js';
 import { CLEAR, onto } from '../src/sim/packway.js';
+import { CAIRN } from '../src/sim/basepods.js';
 import { WAYS, WAYS_BY_GARAGE, offWall } from '../src/gen/baseplan.js';
 import { BOLT_RADIUS } from '../src/sim/world.js';
 import { axleOf, gunWay, laidOn } from '../src/sim/skygun.js';
@@ -557,7 +558,7 @@ const along = (lane, far) => { // (packs.js along)
 function rig({ at = 360, shut = () => false, solid = [], list = [], laid = null, garage = false, whole = true } = {}) {
   const points = Array.from({ length: 21 }, (_, i) => ({ x: at, z: 10 * i - 100 })), went = points.map((_, i) => 10 * i), lane = laid ?? { points, went, breach: 20 };
   const sim = { time: 0, terrain: { surfaceAt: () => 0 }, player: { alive: false, flight: { position: new Vector3(0, 900, 0), velocity: new Vector3() } }, wing: [], enemies: [] }, tower = { alive: true, flight: { position: new Vector3(0, 10, 0), velocity: new Vector3() } }, pack = { lane, far: 100, gap: lane.points[lane.breach], bells: [] };
-  const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to), arms: { lead: (a, b, c, out) => out.set(0, 0, -1), flak: () => {}, shell: () => {} } }, { ground: { ways: [{ garage }], marks: [{ kind: 'tower', e: tower }] }, packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => whole });
+  const guards = createSkyguards({ sim, emit: () => {}, clear: (from, to) => !shut(from, to), arms: { lead: (a, b, c, out) => out.set(0, 0, -1), flak: () => {}, shell: () => {} } }, { ground: { marks: [{ kind: 'tower', e: tower }] }, place: CAIRN[Number(garage)], packs: [pack], list, solid, lane: along, laidOf: (p) => p.far, whole: () => whole });
   const ship = { id: 1, ai: {}, alive: true, stun: 0, hull: hullOf({ boxes: [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]] }), flight: { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() } };
   const start = laid ? 20 : 80, from = along(lane, start), b = { ship, pack, ...guards.of(ship, lane, start, 0, ship.flight.position, 3) };
   Object.assign(b, { climbs: 0, age: SKYGUARD.hurry, yaw: Math.atan2(-from.nz, from.nx) });

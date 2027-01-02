@@ -1,8 +1,6 @@
 // How one of the Bloom's soldiers (packs.js) finds its way to its place round whatever stands between: a building, a bulwark, what is left of one, or several of them together. The ground is
 // looked at in squares: from where it is out to where it is to go, the shortest way over those that are open, the ones near a bulwark's body dearer the nearer they lie. So it goes wide of that
 // where there is room, and by it closely where there is none. The way is drawn tight to a few corners, and kept: a new one is looked for only once something has come into this one.
-import { offWall } from '../gen/baseplan.js';
-import { openAt } from './basevehicles.js';
 import { hypot2 } from './hypot.js';
 
 /** Units: how far off a bulwark's body, or its wreck, a soldier's middle keeps: a body's width between them; within `from` of the wall, where the way in is no wider than it is, less; and the `last`, nearer than which none goes. */
@@ -22,8 +20,6 @@ const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2],
 
 /** Whether `ship`, on the ground, will have gone on by itself before long: it drives, or it walks. */
 export const passing = ({ alive, stun, ai, flight: { velocity: v } }) => alive && !(stun > 0) && (ai?.drive ? ai.drive.way.length > 0 : hypot2(v.x, v.z) > STANDS);
-/** How far a soldier at (x, z) keeps from a bulwark, standing or lost. */
-export const clearAt = (x, z) => (offWall(x, z) < CLEAR.from ? CLEAR.wall : CLEAR.open);
 /** A way that has not been needed yet: its corners `x`, `z`, from the `i`th on still to come, `rest` from each to the last, `near` how near a body it comes on the way to each, and after the last; `room`: that, where it goes now; `ends`: it goes all the way; `body`: there was a body about when it was found. */
 export const noWay = () => ({ x: [], z: [], rest: [], near: [], i: 0, room: CLEAR.open, ends: true, at: 0, again: 0, body: false, seeks: false });
 
@@ -36,7 +32,7 @@ export function onto(from, to, far) {
 }
 
 // The ground's squares, looked at once each: 1 known, 2 clear of all that may ever stand there, 4 of the wall, 8 far enough off it to keep wide of a body.
-const grounds = new Map();
+const grounds = new WeakMap(); // by place
 const cost = new Float32Array(ACROSS * ACROSS), long = new Float32Array(ACROSS * ACROSS), room = new Float32Array(ACROSS * ACROSS), from = new Int32Array(ACROSS * ACROSS), seen = new Uint32Array(ACROSS * ACROSS), done = new Uint32Array(ACROSS * ACROSS);
 const heap = new Int32Array(8 * MOST + 16), keys = new Float32Array(8 * MOST + 16), trail = new Int32Array(MOST + 8);
 const _way = noWay(), _off = { far: 0, near: 0, nx: 0, nz: 0, ox: 0, oz: 0 };
@@ -63,19 +59,22 @@ function pop() {
 }
 
 /**
- * The ways of the soldiers on the base's ground, `garage` whether it has one; `solid`: the bodies there are to go round, each of its own size (`half` as wide, `front` and `stern` before and behind its middle), whose `body` step() notes; `half`, `wall`: how far a soldier's middle keeps
+ * The ways of the soldiers on the ground of `place` (`{ open(x, z, half), offWall(x, z), spots }`: whether one so wide may stand there, the wall aside; how far off the wall that is; what drives for its holder, each on its own spot); `solid`: the bodies there are to go round, each of its own size (`half` as wide, `front` and `stern` before and behind its middle), whose `body` step() notes; `half`, `wall`: how far a soldier's middle keeps
  * off a building and off the wall; `free(pack, x, z)`: whether one may be there, bodies aside; `whole(pack)`: the section of wall that is still in its way.
  */
-export function createWays({ garage, solid, half, wall, free, whole }) {
-  if (!grounds.has(garage)) grounds.set(garage, new Uint8Array(ACROSS * ACROSS));
-  const ground = grounds.get(garage);
+export function createWays({ place, solid, half, wall, free, whole }) {
+  const { open, offWall } = place;
+  /** How far a soldier at (x, z) keeps from a bulwark, standing or lost. */
+  const clearAt = (x, z) => (offWall(x, z) < CLEAR.from ? CLEAR.wall : CLEAR.open);
+  if (!grounds.has(place)) grounds.set(place, new Uint8Array(ACROSS * ACROSS));
+  const ground = grounds.get(place);
   let left = PLANS, bodies = solid;
 
   function squareAt(i) {
     const known = ground[i];
     if (known) return known;
     const x = mid(i % ACROSS), z = mid(Math.floor(i / ACROSS)), off = offWall(x, z);
-    return (ground[i] = 1 | (openAt(x, z, half, garage) ? 2 : 0) | (off > wall ? 4 : 0) | (off >= CLEAR.from ? 8 : 0));
+    return (ground[i] = 1 | (open(x, z, half) ? 2 : 0) | (off > wall ? 4 : 0) | (off >= CLEAR.from ? 8 : 0));
   }
   /** How far (x, z) is from the nearest body, `CLEAR.open` at the most; `now`: as they stand now, not where one that walks is coming to; `after`: where it will have come to in so many seconds, if that is longer than COMING. */
   function offAll(x, z, now = false, after = COMING) {
@@ -268,7 +267,7 @@ export function createWays({ garage, solid, half, wall, free, whole }) {
   }
 
   return {
-    offOne, wide, beside, wants, across,
+    offOne, wide, beside, wants, across, clearAt,
     /**
      * A pack's way (`points`; `went`, how far along it each lies; `laid`, how far along its lane that is), `at(far)` the place so far along it: where one of the bodies `stands` lies across it within AHEAD of the pack's
      * foremost place, `front` ahead of `far`, the same way led round that, as long as that is, or null. It is left no nearer than that place: so none of the pack's is anywhere else for it.

@@ -3,8 +3,6 @@
 // pack's way, else at the tower: well short of that it stops and settles, the lids on its back lift, and four small missiles go up one after another, tip over and dive on it. They are for what is on the
 // ground, never for you. A missile on its way to it: the lids lift, six flares go up and draw it off, and its racks are empty for as long as they take to fill: the next one comes through.
 import { Quaternion, Vector3 } from 'three';
-import { offWall } from '../gen/baseplan.js';
-import { openAt } from './basevehicles.js';
 import { shipHit } from './boss.js';
 import { hypot2 } from './hypot.js';
 import { passing } from './packway.js';
@@ -65,8 +63,8 @@ export function wayOf(a, b, up, k, out) {
 /** The bulwarks of `packs` (packs.js, which steps them in turn); `darts`: `hits(ship, on, harm, way)`, what one of its missiles, come `way`, does to what it was for, and `bars(ship, from, to, harm)`, whether a dome or a wall of light stops it on its way
  * (then `to` is where); `lane(lane, far, i)`: the place so far along it; `laidOf(pack)`: how far along that its pack is; `haltsAt(pack)`: how far along its way that halts before a section; `whole(pack)`: the section in its way, if that stands;
  * `cars`: what drives for the base, where it is and where it is going to (packs.js), each with its `body`. */
-export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along, laidOf, haltsAt, whole }) {
-  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage);
+export function createBulwarks({ sim, emit, darts }, { ground, place, cars, lane: along, laidOf, haltsAt, whole }) {
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), { open, offWall } = place;
   let lit = 0;
 
   /** Whether it can go straight from `p` to (x, z): over open ground but for the last `own` units, and through no wall. */
@@ -74,7 +72,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
     const far = hypot2(x - p.x, z - p.z), n = Math.ceil(far / 4);
     for (let i = 1; i < n; i++) {
       const k = i / n, a = p.x + (x - p.x) * k, b = p.z + (z - p.z) * k;
-      if (offWall(a, b) < WALL_HALF + BULWARK.half * 0.8 || (!openAt(a, b, BULWARK.half * 0.8, garage) && far * (1 - k) > own)) return false;
+      if (offWall(a, b) < WALL_HALF + BULWARK.half * 0.8 || (!open(a, b, BULWARK.half * 0.8) && far * (1 - k) > own)) return false;
     }
     return true;
   }
@@ -135,7 +133,7 @@ export function createBulwarks({ sim, emit, darts }, { ground, cars, lane: along
   /** How far off the middle of the vehicle's body `o` it keeps. */
   const ringOf = (o) => Math.SQRT2 * o.half + BULWARK.half + WIDE;
   /** Whether there is room for it at (x, z): as far off what is built as its lane is, and off the wall. */
-  const room = (x, z) => openAt(x, z, undefined, garage) && offWall(x, z) >= WALL_HALF + BULWARK.half;
+  const room = (x, z) => open(x, z) && offWall(x, z) >= WALL_HALF + BULWARK.half;
   /** Whether there is at (x, z), and from `p`, where it stands, all the way there, out of the vehicles (`all`: and of where they are going to, here and below). */
   function opens(p, x, z, all) {
     const n = Math.max(1, Math.ceil(hypot2(x - p.x, z - p.z) / LOOKS));

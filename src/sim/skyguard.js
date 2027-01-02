@@ -1,8 +1,6 @@
 // The Bloom's sky guard (the design of its attack on Cairn, section 6): a gun for the sky that goes with a pack of soldiers (packs.js), whose place in the pod it has for three of them.
 // It rolls along its pack's lane, behind it, by the way it points and never to a side. It plants itself off that, where it has the sky over the base and something of the base's before it, and where you can get at it.
 import { Quaternion, Vector3 } from 'three';
-import { offWall } from '../gen/baseplan.js';
-import { openAt } from './basevehicles.js';
 import { refitHull } from './boss.js';
 import { hypot2 } from './hypot.js';
 import { CLEAR, passing } from './packway.js';
@@ -54,9 +52,9 @@ function laysGun(ship, yaw, at) {
   refitHull(hull);
 }
 
-/** The sky guards of createPacks (packs.js), which hands them over as they climb out: `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
-export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, list, solid, lane: along, laidOf, whole }) {
-  const high = (x, z) => sim.terrain.surfaceAt(x, z), garage = Boolean(ground.ways[0].garage), { marks } = ground, guns = createSkyguns({ sim, emit, clear, arms }, { ground, list, whole, lives });
+/** The sky guards of createPacks (packs.js), which hands them over as they climb out: `place` its ground (packway.js createWays), `packs`, `list` its own, `solid` the bodies on the ground, `lane` its `along`, `laidOf` how far along its lane a pack is, `whole` the section still in its way. */
+export function createSkyguards({ sim, emit, clear, arms }, { ground, place, packs, list, solid, lane: along, laidOf, whole }) {
+  const high = (x, z) => sim.terrain.surfaceAt(x, z), { open, offWall } = place, { marks } = ground, guns = createSkyguns({ sim, emit, clear, arms }, { ground, list, whole, lives });
 
   function to(b, phase) { b.phase = phase; b.t = 0; }
   /** Whether it may stand at (x, z), pointing by `yaw`: with all its length off the buildings and the wall, but in the gap; `more`: with so much to spare. */
@@ -64,7 +62,7 @@ export function createSkyguards({ sim, emit, clear, arms }, { ground, packs, lis
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     for (let i = 0; i < PARTS.length; i++) {
       const on = PARTS[i][0], r = PARTS[i][1] + more, px = x + fx * on, pz = z + fz * on;
-      if (!openAt(px, pz, r, garage) || (offWall(px, pz) < WALL_HALF + r && (whole(pack) || hypot2(px - pack.gap.x, pz - pack.gap.z) > GAP))) return false;
+      if (!open(px, pz, r) || (offWall(px, pz) < WALL_HALF + r && (whole(pack) || hypot2(px - pack.gap.x, pz - pack.gap.z) > GAP))) return false;
     }
     return true;
   }

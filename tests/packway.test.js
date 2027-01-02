@@ -5,6 +5,7 @@ import { openAt } from '../src/sim/basevehicles.js';
 import { BULWARK } from '../src/sim/bulwark.js';
 import { BELL, aheadOf } from '../src/sim/packs.js';
 import { CLEAR, createWays, noWay, onto } from '../src/sim/packway.js';
+import { CAIRN } from '../src/sim/basepods.js';
 import { offWall } from '../src/gen/baseplan.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, offBulwark } from './basefightkit.js';
@@ -85,7 +86,7 @@ function walking(seed) {
 /** The first corner a soldier `ahead` of a bulwark's gate, `aside` of its middle, is sent to in the open, his place behind it; whether it walks. */
 function sent(ahead, aside, speed) {
   const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false };
-  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ place: CAIRN[0], solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
   ways.step();
   ways.next(pack, way, { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, { x: at.x, z: at.z + 40 }, 1, {});
   return way.x.length;
@@ -95,7 +96,7 @@ test('who is said to be wide of a body has all the room to it that anyone keeps,
   for (const speed of [0, BULWARK.speed]) for (const yaw of [0, 0.7, 2.9]) {
     const body = { half: BULWARK.half, nose: 0, front: BULWARK.nose, stern: 9.4, goes: 0, comes: false }, off = {};
     const b = { yaw, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: -Math.sin(yaw) * speed, z: -Math.cos(yaw) * speed } } } };
-    const ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null });
+    const ways = createWays({ place: CAIRN[0], solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null });
     ways.step(DT);
     let wide = 0, looked = 0;
     for (let x = -60; x <= 60; x += 1.5) for (let z = -60; z <= 60; z += 1.5, looked++) {
@@ -114,7 +115,7 @@ test('with his place behind a bulwark, one before it is sent round it, however n
 /** A soldier that goes straight where he is sent, `ahead` before the gate of a bulwark that walks at him and `aside` of its middle, his place beyond it and `place` aside: how often he is turned back to the side he came from while he is before it. */
 function wavers(ahead, aside, place) {
   const pack = { gap: { x: 0, z: 0 } }, at = { x: 420, z: 0 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false }, p = { x: at.x + aside, z: at.z - BULWARK.nose - ahead }, to = {};
-  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -BULWARK.speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -BULWARK.speed } } } }, ways = createWays({ place: CAIRN[0], solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
   let turns = 0, side = 0;
   for (let i = 0; i < 4 / DT && p.z < at.z - BULWARK.nose; i++) {
     at.z -= BULWARK.speed * DT;
@@ -131,7 +132,7 @@ function wavers(ahead, aside, place) {
 /** A soldier whose place lies `aside` of the middle of one that walks with his own pack at `speed`, he `from` of it, for 20 s: how far he ever is from his place. */
 function besideOne(aside, from, speed) {
   const pack = { gap: { x: 0, z: 0 }, past: new Map() }, at = { x: 420, z: 200 }, body = { x: at.x, z: at.z, fx: 0, fz: -1, nose: 0, half: BULWARK.half, front: BULWARK.nose, stern: 9.4, comes: false }, p = { x: at.x + from, z: at.z + 4 }, to = {};
-  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ garage: false, solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
+  const b = { yaw: 0, climbs: 0, to: at, body, ship: { alive: true, flight: { position: at, velocity: { x: 0, z: -speed } } } }, ways = createWays({ place: CAIRN[0], solid: [b], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }), way = noWay();
   let most = 0;
   for (let i = 0; i < 20 / DT; i++) {
     at.z -= speed * DT;
@@ -204,7 +205,7 @@ test('a way led round something is as long as it is, whether that is farther tha
     [false, 60, { x: 470, z: 0 }, [[420, -60], [420, -30], [470, -30], [470, 30], [420, 30], [420, 60]]],
   ]) {
     const points = corners.map(([x, z]) => ({ x, z })), went = lengths(points), lane = { points, went, laid: went }, pack = { gap: { x: 0, z: 0 } };
-    const way = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }).skirts(pack, lane, far, 0, (d) => placeAt(lane, d), [{ body: { ...body, fx: 0, fz: -1, nose: BULWARK.nose, half: BULWARK.half, front: BULWARK.nose, stern: 9.4 } }]);
+    const way = createWays({ place: CAIRN[0], solid: [], half: HALF, wall: 5 + HALF, free: () => true, whole: () => null }).skirts(pack, lane, far, 0, (d) => placeAt(lane, d), [{ body: { ...body, fx: 0, fz: -1, nose: BULWARK.nose, half: BULWARK.half, front: BULWARK.nose, stern: 9.4 } }]);
     const real = lengths(way.points), end = way.went.at(-1);
     assert.equal(end > went.at(-1) + 1, longer, `${end} long, it was ${went.at(-1)}`);
     if (!longer) assert.ok(end < went.at(-1) - 1, `${end} long, it was ${went.at(-1)}`);
@@ -285,7 +286,7 @@ test('a bulwark that stands near his next corner does not hold him off it', () =
 test('one who stands by the wall beside the gap is sent to a place he can walk straight to, not through the end of the wall', () => {
   const pack = { gap: { x: 255, z: -119 } }, p = { x: 269.52, z: -111.46 }, q = { x: 242.1, z: -95.6 }, out = {}, way = noWay();
   const free = (_, x, z) => openAt(x, z, HALF, false) && (offWall(x, z) > 5 + HALF || Math.hypot(x - pack.gap.x, z - pack.gap.z) < 16);
-  const ways = createWays({ garage: false, solid: [], half: HALF, wall: 5 + HALF, free, whole: () => null });
+  const ways = createWays({ place: CAIRN[0], solid: [], half: HALF, wall: 5 + HALF, free, whole: () => null });
   ways.step();
   ways.next(pack, way, p, q, 1, out);
   assert.ok(way.x.length > 0 && way.ends, 'there is a way round');
