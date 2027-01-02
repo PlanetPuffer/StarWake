@@ -95,25 +95,28 @@ void main() {
       met = lake; lake = -1.0; sky = textureLod(uSky, d, 4.0).rgb; end = min(met + (uBoxLow.y + uBoxSize.y - from.y - d.y * met) / d.y, 13000.0);
     }
 #endif
-    if (t >= end || clear < 0.015) break;
+    if (t >= end || clear < 0.04) break;
     vec3 p = from + d * t;
     vec4 g = textureLod(uGas, (p - uBoxLow) / uBoxSize, 0.0); // past its sides it comes mirrored, far off in the haze
-    float deep = g.r, pace = clamp(-deep * 0.5, (9.0 + t * 0.0045) * coarse, 800.0) * (0.86 + 0.28 * dither);
+    float cut = 170.0 * smoothstep(760.0, 140.0, t) + 520.0 * smoothstep(340.0, 60.0, t); // open about you, for a fight within it to be seen: cut away, its new skin as sharp as any
+    float deep = g.r - cut, pace = clamp(max(-g.r * 0.5, -deep * 0.2), (9.0 + t * 0.0045) * coarse * (1.0 + 1.2 * (1.0 - clear)), 800.0) * (0.86 + 0.28 * dither);
     if (deep > -75.0) {
-      vec3 q = p * 0.013 + 3.0 * fbm(p * 0.006); float lobes = billow(q, 2), near = smoothstep(3200.0, 500.0, t);
-      float fine = (lobes + 0.25 * billow(q * 4.3 + 35.0, 2) - 0.34) * 92.0 + (fbm(p * 0.09) - 0.47) * 34.0 * smoothstep(1900.0, 200.0, t);
-      float dense = smoothstep(0.0, mix(48.0, 105.0, smoothstep(300.0, 1800.0, t)), deep + fine - 170.0 * smoothstep(760.0, 140.0, t)) * smoothstep(60.0, 330.0, t); // open about you, for a fight within it to be seen
+      vec3 q = p * 0.013 + 3.0 * fbm(p * 0.006); float near = smoothstep(3200.0, 500.0, t), close = smoothstep(1100.0, 250.0, t), lobes = billow(q, 2), small = billow(q * 4.3 + 35.0, 2);
+      float fine = (lobes + mix(0.25, 0.42, close) * small - 0.34) * (92.0 + cut * 0.35);
+      if (t < 1900.0) fine += (fbm(p * 0.09) - 0.47) * 34.0 * smoothstep(1900.0, 200.0, t);
+      float dense = smoothstep(0.0, mix(mix(48.0, 105.0, smoothstep(300.0, 1800.0, t)), 24.0, close), deep + fine);
       if (dense > 0.002) {
         float much = fbm(p * 0.0016 + 2.0), high = smoothstep(0.0, 1900.0, p.y - uSea.x - dot(p.xz, uSea.yz)), crease = smoothstep(-34.0, 30.0, fine);
         vec3 tint = mix(uSeaTint, uBodyTint, smoothstep(0.36, 0.62, much * 0.55 + 0.5 * high));
-        vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease) * mix(1.0, 0.12 + 0.88 * smoothstep(0.55, 0.4, much), uDeep * (1.0 - high)); // uDeep: clouds' shadows on a wide open sea
+        vec3 hue = mix(tint / max(max(tint.r, tint.g), tint.b), vec3(0.6), 0.12); float fight = smoothstep(3800.0, 1700.0, t) * smoothstep(1000.0, 350.0, p.y) * smoothstep(0.03, 0.36, high); // behind a fight the pale light takes the gas's own deep colour, and none is as bright as a ship; the crowns, the sea and all far off keep theirs
+        vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * mix(vec3(1.0), hue * 0.62, fight) * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease) * mix(1.0, 0.12 + 0.88 * smoothstep(0.55, 0.4, much), uDeep * (1.0 - high)); // uDeep: clouds' shadows on a wide open sea
         light += mix(uBodyTint * vec3(2.6, 1.6, 0.9), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * 3.0 * (0.7 + 0.3 * crease);
         for (int k = 0; k < 2; k++) if (uBolts[k].w > 0.0) { vec3 f = p - uBolts[k].xyz; light += uBolts[k].w * (vec3(0.4, 0.5, 1.1) * 0.7 * exp(-dot(f, f) / 60000.0) + vec3(0.2, 0.25, 0.8) * 0.4 * exp(-length(f) / 260.0)) * (0.3 + 0.8 * crease); }
         vec3 v = p - uLamp, lit = vec3(0.0); float s = dot(v, uBeam), o = length(v - uBeam * s), r = 9.0 * uLampSize + max(s, 0.0) * 0.05;
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
-        light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
-        light *= mix(0.42, 1.0, smoothstep(700.0, 2100.0, t)); // darker at fighting distance: a ship stands out before it
+        if (near > 0.0) light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
+        light /= 1.0 + 1.1 * fight * max(max(light.r, light.g), light.b);
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
         c += light * took * sheen; glow += lit * took * sheen; far += (met > 0.0 ? met : t) * took; all += took; clear -= took;
@@ -124,7 +127,7 @@ void main() {
 #ifdef LAKE
   if (lake > 0.0 && clear > 0.02) { mirrored(uEye + d * lake, lake, from, d, sheen); met = lake; }
 #endif
-  clear = clear < 0.02 ? 0.0 : clear;
+  if (clear < 0.04) { c /= 1.0 - clear; clear = 0.0; } // nothing more shows
   vec3 star = uStar.xyz - from; float wide = length(star), off = acos(clamp(dot(d, star) / wide, -1.0, 1.0)) / asin(min(uStar.w / wide, 1.0)), veil = off < 6.0 ? smoothstep(0.3, 0.62, fbm(d * 9.0 + 3.0)) : 0.5;
   c += sheen * uStarTint * (0.85 * exp(-off * off * 3.2) * (0.45 + 0.55 * veil) + 0.34 * exp(-off * 1.1) * (0.6 + 0.4 * veil)) * (0.12 + 0.88 * clear); // the star: no disc, a glow behind the cloud
   if (met > 0.0) { c += textureLod(uSky, d, 2.0).rgb * sheen * clear; far += met * clear; all += clear; clear = 0.0; }

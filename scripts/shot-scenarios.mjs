@@ -5216,21 +5216,21 @@ const NEW_LOOKS_STATION = (side, sector) => [
   NEW_LOOK('look(sim.station.flight.position, sim.station.radius * 12)'), { shot: 'station-far' },
 ];
 
-/** Page code of 'nebula-place': the nebula of `seed`, and in it `by`, what you look at (`eye`), from `off` past its skin (`at`); `hold(at, eye)`: you there, facing it. */
+/** Page code of 'nebula-place': the nebula of `seed`, and in it `by`, what you look at (`eye`; `flank`: a pillar at the lane's height, where most fights are; `pillar`: its foot in the sea), from `off` past its skin (`at`); `hold(at, eye)`: you there, facing it. */
 const NEBULA_AT = (seed, by, off) => `const sw = starwake; sw.nebula(${seed}); sw.loop.setPaused(true); const { sim } = sw, place = sim.plan.place, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
   const near = (list) => list.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2]))[0], { from, to } = place.bolts[0];
-  const c = '${by}' === 'arch' ? near(place.pillars.flatMap((p) => p.spine).filter((c) => c[1] > 250)) : '${by}' === 'bolt' ? [...from.map((v, i) => (v + to[i]) / 2), 0] : near(place.pillars.map((p) => p.spine[1]));
+  const c = '${by}' === 'arch' ? near(place.pillars.flatMap((p) => p.spine).filter((c) => c[1] > 250)) : '${by}' === 'bolt' ? [...from.map((v, i) => (v + to[i]) / 2), 0] : near('${by}' === 'flank' ? place.pillars.flatMap((p) => p.spine.slice(1)).filter((c) => Math.abs(c[1]) < 160) : place.pillars.map((p) => p.spine[1]));
   const eye = '${by}' === 'arch' ? new V(c[0], c[1] - 200, c[2]) : new V(c[0], c[1] + 120, c[2]), at = '${by}' === 'arch' ? new V(c[0], 0, c[2] + 300) : new V(-c[0], 0, -c[2]).normalize().multiplyScalar(c[3] + ${off}).add(eye);
   const hold = (at, eye) => { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); };`;
 /** …a fight of `who` (navy or bloom) before its nearest pillar, both sides shooting, with a drop of two kinds. */
-const NEBULA_FIGHT = (seed, who) => [{ call: `(() => { ${NEBULA_AT(seed, 'pillar', 620)}
+const NEBULA_FIGHT = (seed, who) => [{ call: `(() => { ${NEBULA_AT(seed, 'flank', 620)}
   hold(at, eye); sw.advance(0.5); for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
   const out = eye.clone().sub(at).normalize(), side = new V(-out.z, 0, out.x), kinds = '${who}' === 'navy' ? [['dart', 'compact'], ['strafer', 'hegemony'], ['gunboat', 'compact'], ['frigate', 'hegemony'], ['dart', 'hegemony']] : [['skimmer'], ['striker'], ['leech'], ['gunner'], ['skimmer']];
   kinds.forEach(([kind, of], i) => sim.spawnEnemy(kind, at.clone().addScaledVector(out, [130, 210, 260, 380, 300][i]).addScaledVector(side, [-40, 60, -90, 70, 5][i]).add(new V(0, [20, 34, 10, 50, 62][i], 0)), undefined, 5 + i, { side: of ?? 'bloom' }));
   ['hull', 'seed'].forEach((kind, i) => sim.addPickup(kind, at.clone().addScaledVector(out, 90).addScaledVector(side, i ? 34 : -34).add(new V(0, -8, 0)), new V()));
   sw.input.fire = true; for (let i = 0; i < 150; i++) { hold(at, eye); sw.input.secondary = i === 110; sw.advance(1 / 60); } sw.input.fire = false; return sim.enemies.filter((e) => e.alive).length + ' foes'; })()` }, { shot: `${seed}-${who}`, say: `Seed ${seed}: ${who}` }];
 /** …the same six foes of `who`, two each at 150, 300 and 500, in this nebula and in today's (`now`) from one place, and that place without them: to compare how well each is seen. Says where each stands in the picture. */
-const NEBULA_SEEN = (seed, who) => ['new', 'now'].flatMap((how) => [{ call: `(() => { ${how === 'new' ? `${NEBULA_AT(seed, 'pillar', 620)} window.nebulaSeen = { at, eye };` : `const sw = starwake, { at, eye } = window.nebulaSeen; sw.nebula(${seed}, { place: false }); sw.loop.setPaused(true);
+const NEBULA_SEEN = (seed, who) => ['new', 'now'].flatMap((how) => [{ call: `(() => { ${how === 'new' ? `${NEBULA_AT(seed, process.env.DEEP ? 'pillar' : 'flank', 620)} window.nebulaSeen = { at, eye };` : `const sw = starwake, { at, eye } = window.nebulaSeen; sw.nebula(${seed}, { place: false }); sw.loop.setPaused(true);
   const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; const hold = (at, eye) => { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); };`}
   document.getElementById('hud').style.visibility = 'hidden'; hold(at, eye); sw.advance(0.5); for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
   const out = eye.clone().sub(at).normalize(), side = new V(-out.z, 0, out.x).normalize(), kinds = '${who}' === 'navy' ? [['dart', 'compact'], ['dart', 'hegemony'], ['strafer', 'compact'], ['strafer', 'hegemony'], ['gunboat', 'compact'], ['gunboat', 'hegemony']] : [['skimmer'], ['striker'], ['leech'], ['gunner'], ['skimmer'], ['striker']];
