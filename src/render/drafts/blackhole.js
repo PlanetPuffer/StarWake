@@ -34,12 +34,15 @@ bool bent(inout vec3 d, out vec4 hit, out float least) {
   if (found < 0.5) hit.xy = last; if (found < 1.5) hit.zw = last;
   d = normalize(v); return least > 1.0;
 }`;
+/** Noise of many sizes, and fields of stars: for any painted sky. */
+export const STARS = /* glsl */ `
+float many(vec3 p) { return fbm(p) * 0.78 + 0.16 * fbm(p * 5.3 + 3.0) + 0.06 * fbm(p * 21.0 + 1.0); }
+vec3 stars(vec3 d, float size, float share, float seed) { vec3 p = d * size, i = floor(p), o = vec3(n3(i + seed), n3(i.zxy + seed + 9.0), n3(i.yzx + seed + 21.0)); float w = n3(i.yxz + seed + 33.0), q = length(cross(normalize(i + 0.2 + 0.6 * o), d)) * size; return step(1.0 - share, w) * smoothstep(0.1, 0.0, q) * (0.35 + 4.0 * pow(max(o.x, 0.0), 4.0)) * mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.84, 0.64), o.y); }`;
 const SKYWARD = /* glsl */ `
 varying vec3 vDir;
 ${PARS}
 ${BEND}
-float many(vec3 p) { return fbm(p) * 0.78 + 0.16 * fbm(p * 5.3 + 3.0) + 0.06 * fbm(p * 21.0 + 1.0); }
-vec3 stars(vec3 d, float size, float share, float seed) { vec3 p = d * size, i = floor(p), o = vec3(n3(i + seed), n3(i.zxy + seed + 9.0), n3(i.yzx + seed + 21.0)); float w = n3(i.yxz + seed + 33.0), q = length(cross(normalize(i + 0.2 + 0.6 * o), d)) * size; return step(1.0 - share, w) * smoothstep(0.1, 0.0, q) * (0.35 + 4.0 * pow(max(o.x, 0.0), 4.0)) * mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.84, 0.64), o.y); }
+${STARS}
 vec3 heaven(vec3 d) {
   vec3 pole = normalize(${glsl(over)} * 0.8 + ${glsl(level)} * -0.62 + ${glsl(HOLE)} * 0.12); float w = many(d * 1.6 + 3.0), river = dot(d, pole) + 0.34 * (w - 0.5), milk = exp(-river * river * 15.0), fine = many(d * 4.2 + 1.5 * w), lane = smoothstep(0.47, 0.6, many(d * 3.1 + 9.0 + w)) * exp(-river * river * 60.0);
   vec3 c = vec3(0.006, 0.01, 0.026) + vec3(0.014, 0.03, 0.075) * smoothstep(0.35, 0.75, w);
@@ -159,7 +162,7 @@ function station(r) {
 }
 
 /** Long soft lines of light, `lines` each { points, wide, color, strength }: never thinner than a pixel. */
-function strands(lines, uniforms) {
+export function strands(lines, uniforms) {
   const at = [], way = [], on = [], tint = [], index = [], c = new THREE.Color();
   for (const { points, wide, color, strength, dash = 0 } of lines) {
     c.set(color); points.forEach((p, i) => {
@@ -176,7 +179,7 @@ function strands(lines, uniforms) {
   return mesh;
 }
 /** Soft round lights: [place, metres across, color]. */
-function glows(list) {
+export function glows(list) {
   const g = new THREE.BufferGeometry(), c = new THREE.Color();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([p]) => p.toArray()), 3)); g.setAttribute('aSize', new THREE.Float32BufferAttribute(list.map(([, s]) => s), 1)); g.setAttribute('aTint', new THREE.Float32BufferAttribute(list.flatMap(([, , color]) => c.set(color).toArray()), 3));
   const mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float aSize; attribute vec3 aTint; varying vec3 vTint; void main() { vTint = aTint; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * 640.0 / gl_Position.w, 5.0, 220.0); }', fragmentShader: `varying vec3 vTint; void main() { float l = length(gl_PointCoord - 0.5) * 2.0, a = max(1.0 - l, 0.0); gl_FragColor = vec4(vTint * (0.3 * a * a + 1.1 * pow(max(a, 0.0), 9.0)), 1.0); ${OUT} }` }));

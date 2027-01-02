@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
 import { createBlackhole } from './blackhole.js';
+import { createComet } from './comet.js';
 import { createForest } from './forest.js';
 import { createHarvest } from './harvest.js';
 import { createPillars } from './pillars.js';
@@ -10,7 +11,7 @@ import { createOcean } from './ocean.js';
 import { createRocky } from './rocky.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky, blackhole: createBlackhole };
+const PLACES = { harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky, blackhole: createBlackhole, comet: createComet };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {
