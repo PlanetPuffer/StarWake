@@ -1,5 +1,5 @@
 // A landing drives, or walks, out of its dropship: down the ramp and off without touching each other or the ship, and seven come to the wall abreast.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { offWall } from '../src/gen/baseplan.js';

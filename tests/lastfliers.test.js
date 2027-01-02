@@ -1,5 +1,5 @@
 // The end of an attack on your base (src/sim/lastfliers.js): with nothing of its force left, whoever still flies is shot down or flies off before it is won.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { LAST, createLastFliers } from '../src/sim/lastfliers.js';

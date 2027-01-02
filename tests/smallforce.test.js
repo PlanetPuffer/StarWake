@@ -1,5 +1,5 @@
 // What a dropship lands at Cairn: smaller, more of them, as strong in all as the three they stand for (sim/smallforce.js).
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
 import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from '../src/sim/smallforce.js';
