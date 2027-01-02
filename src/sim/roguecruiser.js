@@ -22,7 +22,7 @@ import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, tire, turnsOn
 import { stepStaying } from './staying.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
-export const HULL = 2600, ARMED = 1.5, TIRED = 0.4;
+export const HULL = 2400, ARMED = 1.5, TIRED = 0.4;
 /** A part shot off takes this much of its share of the hull with it: whoever takes it apart has most of the hull still to shoot. */
 export const TAKES = 0.5;
 /** At this share of its hull it leaves for good, if it has `ENGINES` of its engines to leave on. */

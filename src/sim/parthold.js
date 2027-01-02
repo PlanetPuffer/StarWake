@@ -3,7 +3,7 @@
 import { createStaying } from './staying.js';
 
 /** By size, `[knee, free]`: the shares of a part's whole hull a second of staying.js (`hull`: the rogues' cruiser's own). */
-export const PART_HOLDS = Object.freeze({ small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.02, 0.012]) });
+export const PART_HOLDS = Object.freeze({ small: Object.freeze([0.1, 0.14]), big: Object.freeze([0.07, 0.1]), core: Object.freeze([0.055, 0.055]), hull: Object.freeze([0.009, 0.015]) });
 /** The size of each part that hardens, by role: a great walker's, the prison barge's and the rogues' cruiser's. */
 export const SIZES = Object.freeze({
   walkergun: 'small', walkerknee: 'big', walkercore: 'core',
