@@ -35,7 +35,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/landflights.mjs [--kinds open,attack,foundry,...] [--lands new,today] [--seeds ..] [--rows]`: whole missions flown by scripted hands over a laid out land and over today's:
   whether each ends, how often ships strike what stands, who stays stuck, whether dropships come down and walkers go on.
 - `SEEDS=1,2,3,4,5,9 HIGH=330 npm run shot -- lava-country --gpu --sheet`: the same landings in the game, from an arriving ship's seat.
-- `SEEDS=0,30,60 npm run shot -- nebula-place --gpu --sheet`: the nebula of its layout, one of each stand from the start of its lane (`CLOSE=1`: under the arch, at the lighthouse, by a pillar, with ships before the gas).
+- `SEEDS=0,30,60 npm run shot -- nebula-place --gpu --sheet`: the nebula of its layout, one of each stand from the start of its lane (`CLOSE=1`: under the arch, at the lighthouse, by a pillar, with ships before the gas; `CLOSE=fight`: navies and the Bloom shooting; `CLOSE=motion`: six frames a tenth of a second apart under the arch and along the canyon's wall).
+  `CLOSE=seen npm run shot -- nebula-place --gpu --out <folder> > <log>`, then `python3 tests/tools/seenfoes.py <folder> <log>`: how well six foes at 150, 300 and 500 stand out from the gas, here and in the nebula as played (`DEEP=1`: from a pillar's foot).
+  `npm run gpuframe -- --passes --scenes nebula,nebulacanyon,nebulacanyonfight,nebulaarch,nebulapillar`: its frame (without `--passes` the walk through the gas is not drawn again, and not counted).
 - `npm run shot -- rogue-space --gpu --sheet [--seed N]`: the rogues' space (Tab+Home, `src/gen/roguespace.js`) from the seat, back along the lane, in a thick place, beside a wreck and from afar
   (`BARE=1`: without the HUD); `-- rogue-gangs`: its gangs at work, and one stirred. `npm run gpuframe -- --scenes rogueseat,roguethick,rogueafar`: its frame with a full wave, your squadron and their shots;
   `--nearing 800` on any scene: whether a thing is drawn another way, or comes in, as you near it. `node tests/tools/modelcheck.mjs litter`: its

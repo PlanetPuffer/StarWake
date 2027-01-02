@@ -5351,7 +5351,7 @@ export const SCENARIOS = {
     },
   },
   'nebula-place': {
-    describe: 'the nebula of its layout (src/gen/places/nebula.js, off in play) in its own look (src/render/places/nebula.js; --gpu), one of each stand from where you come in, down the lane, as lightning strikes (SEEDS=1,2,3: these, neighbours being alike; CLOSE=1: under the arch, at the lighthouse, by a pillar, and ships before the gas; CLOSE=fight: navies and the Bloom shooting before the violet, the rose and the orange gas; CLOSE=motion: five frames a tenth of a second apart past a pillar, under the arch and by a bolt)',
+    describe: 'the nebula of its layout (src/gen/places/nebula.js, off in play) in its own look (src/render/places/nebula.js; --gpu), one of each stand from where you come in, down the lane, as lightning strikes (SEEDS=1,2,3: these, neighbours being alike; CLOSE=1: under the arch, at the lighthouse, by a pillar, and ships before the gas; CLOSE=fight: navies and the Bloom shooting before the violet, the rose and the orange gas; CLOSE=motion: six frames a tenth of a second apart along the canyon\'s wall, under the arch and by a bolt; CLOSE=seen: six foes before the gas, here and in the nebula as played, for tests/tools/seenfoes.py)',
     sheet: { columns: process.env.CLOSE === 'motion' ? 6 : 2, kb: 900 },
     steps({ side }) {
       const closes = [[0, 'arch'], [300, 'lighthouse'], [30, 'pillar'], [60, 'ships'], [300, 'ships']];
