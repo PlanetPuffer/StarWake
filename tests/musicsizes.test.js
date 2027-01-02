@@ -81,13 +81,20 @@ function flight() {
     gc();
     return process.memoryUsage().heapUsed - before;
   };
-  /** `seconds` in the place `name`: a step makes no more objects at its end than soon after its start, and keeps none. */
+  /** `seconds` in the place `name`: a step makes no more objects in its second half than in its first, and keeps none. */
   const stay = async (name, seconds) => {
     where = name;
-    await to(4);
-    const early = madeBy(step, Infinity); // one look: it is the same each time
-    await to(seconds - 4);
-    const late = madeBy(step, Infinity);
+    // Layers that take turns (hyperspace's, eight bars round) cost an object more while one sounds: so the most of each half, not one look.
+    const half = async () => {
+      let most = 0;
+      for (let i = 0; i < 4; i++) {
+        await to(seconds / 8);
+        most = Math.max(most, madeBy(step, Infinity));
+      }
+      return most;
+    };
+    const early = await half();
+    const late = await half();
     const bytes = kept();
     assert.ok(late <= early + 0.5, `${name}: ${late} objects a step late, ${early} early`);
     assert.ok(bytes < 8 * STEPS, `${name}: ${(bytes / STEPS).toFixed(1)} bytes kept a step`);
