@@ -38,7 +38,7 @@ uniform vec2 uWind; uniform float uTime; varying vec2 vOn; varying float vLife;
 void main() {
   float t = fract(aHas.x + uTime * (0.07 + 0.08 * aHas.w)); vLife = smoothstep(0.0, 0.06, t) * smoothstep(1.0, 0.45, t) * (0.65 + 0.35 * sin(uTime * 9.0 + aHas.w * 70.0));
   vec3 at = aFrom.xyz + vec3(aHas.z * sin(t * 7.0 + aHas.w * 30.0), aHas.y * t, aHas.z * cos(t * 6.0 + aHas.w * 50.0)); at.xz += uWind * 70.0 * t * t;
-  vec4 p = viewMatrix * vec4(at, 1.0); vOn = position.xy * 2.0; p.xy += position.xy * 2.0 * max(aFrom.w, -p.z * 0.0011); vLife *= smoothstep(2600.0, 900.0, -p.z); gl_Position = projectionMatrix * p;
+  vec4 p = viewMatrix * vec4(at, 1.0); vOn = position.xy * 2.0; float least = max(aFrom.w, -p.z * 0.0011), part = aFrom.w / least; p.xy += position.xy * 2.0 * least; vLife *= part * part * exp(p.z / 4300.0); /* (never smaller than a point of the screen: as much fainter instead, and lost in the haze) */ gl_Position = projectionMatrix * p;
 }`;
 const EMBER = /* glsl */ `varying vec2 vOn; varying float vLife; void main() { float a = smoothstep(1.0, 0.1, length(vOn)) * vLife; gl_FragColor = vec4(vec3(2.4, 0.9, 0.2) * a, a); ${OUT} }`;
 

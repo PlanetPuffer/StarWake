@@ -46,10 +46,10 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   forget.push(gfx.bake(sky.bake));
   root.add(sky.mesh);
   yield;
-  const middle = new THREE.Vector3(0, 60, 0), near = keep(sunPicture(sunWay, middle, 1100)), wide = keep(sunPicture(sunWay, middle, 3000, 'Wide'));
+  const middle = new THREE.Vector3(0, 60, 0), fine = gfx.quality === 'low' ? 2048 : 4096, near = keep(sunPicture(sunWay, middle, 1100, '', fine)), wide = keep(sunPicture(sunWay, middle, 3000, 'Wide', fine));
   const falls = fallsOf(country, heightAt, r.fork('falls')).slice(0, FEET), feet = Array.from({ length: FEET }, (_, i) => (falls[i] ? new THREE.Vector4(falls[i].x, falls[i].z, falls[i].wide * 1.3, 1) : new THREE.Vector4(0, 0, 1, 0)));
-  const uTime = { value: 0 }, uFine = { value: 1 }, glow = keep(yield* glowOf(heightAt, liquid.level, falls)), plates = keep(yield* platesOf(r.fork('plates')));
-  const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sunWay }, uTime, uFine, uGlow: { value: glow }, uPlates: { value: plates }, ...near.uniforms, ...wide.uniforms };
+  const uTime = { value: 0 }, glow = keep(yield* glowOf(heightAt, liquid.level, falls)), plates = keep(yield* platesOf(r.fork('plates')));
+  const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sunWay }, uTime, uGlow: { value: glow }, uPlates: { value: plates }, ...near.uniforms, ...wide.uniforms };
   const paint = (fragment, vertexShader = AT, more = {}, side = THREE.FrontSide) => keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader: fragment(SPAN), side }));
 
   const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), holed = paint((span) => LAND(span, true), AT, { uGlass }, THREE.DoubleSide), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
@@ -66,6 +66,10 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   if (sim.ruins) all.push(new THREE.Mesh(propsGeometry(sim.ruins.pieces, groundColors(terrain.plan), {}), keep(new THREE.MeshLambertMaterial({ vertexColors: true }))));
   const foundry = sim.countryWorks.find((w) => w.moving)?.plan, stacks = (foundry?.stacks ?? []).map((s) => { const [x, y, z] = fromYard(foundry, [s.x, s.h, s.z]); return { x, y, z, r: s.r * foundry.size }; });
   for (const mesh of buildSmoke({ stacks, falls, cones: country.cones, works: foundry }, liquid.level, heightAt, wind, r.fork('smoke'), uniforms)) { keep(mesh.material); all.push(mesh); }
+  let low = false;
+  /** Low draws the same country of fewer triangles and plainer paint. */
+  function* plainer(on) { low = on; yield* ground.draw(on); for (const m of made) if (m.isShaderMaterial) { if (on) m.defines.LOW = ''; else delete m.defines.LOW; m.needsUpdate = true; } }
+  if (gfx.quality === 'low') yield* plainer(true);
   root.add(...all, ...works.meshes.slice(1));
   yield;
   forget.push(gfx.bake((renderer) => near.draw(renderer, solid)));
@@ -89,7 +93,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
     sky: sky.mesh, sun,
     /** What the smoke of two armies over it is drawn with (see surface.js); null where there is no war to smoke. */
     smoke: fought ? { sheet: sheet.texture, air } : null,
-    update(time, camera, quality, dust = 0) { war?.update(time, 1 - dust); life.update(time, sim.player.flight, quality); uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
+    update(time, camera, quality, dust = 0) { war?.update(time, 1 - dust); life.update(time, sim.player.flight, quality); uTime.value = time; works.update(sim.time); if (low !== (quality === 'low')) for (const _ of plainer(!low)); },
     dispose() {
       life.dispose();
       for (const f of forget) f();

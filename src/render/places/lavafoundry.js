@@ -23,7 +23,7 @@ const ROOMS = /* glsl */ `if (vPaint.a < 0.0) {
   }`;
 
 const windows = (b, x, y, z, w, h, face, color = WARM) => { // in a frame that stands out of the wall, a hood over it and a sill under; `face`: 'x' or 'z' and its sign
-  const [axis, e] = face, side = axis === 'x', size = (a, d) => (side ? [d, h * 0 + a[1], a[0]] : [a[0], a[1], d]), at = (along, up, out) => (side ? [x + e * out, y + up, z + along] : [x + along, y + up, z + e * out]);
+  const [axis, e] = face, side = axis === 'x', size = (a, d) => (side ? [d, a[1], a[0]] : [a[0], a[1], d]), at = (along, up, out) => (side ? [x + e * out, y + up, z + along] : [x + along, y + up, z + e * out]);
   b.box(at(0, 0, 0.3), size([w, h], 0.8), color, ROOM).box(at(0, h / 2 + 0.9, 1.6), size([w + 4, 1.6], 4), IRON).box(at(0, -h / 2 - 0.7, 1.1), size([w + 3, 1.2], 2.6), PALE);
   for (const k of [-1, 1]) b.box(at(k * (w / 2 + 0.7), 0, 1), size([1.5, h + 1], 2.4), DARK);
 };
@@ -114,7 +114,8 @@ export function* buildWorks(built, air, uniforms) {
     working(works, time, now);
     const turn = works.jib.side * now.jib, x = works.jib.side * JIB.x; jib.position.set(x, JIB.high, JIB.z); jib.rotation.y = turn;
     pour.visible = now.tip > 0; pour.position.set(x + Math.sin(turn) * (JIB.long + 12), JIB.high - 42, JIB.z + Math.cos(turn) * (JIB.long + 12)); pour.scale.set(now.tip, fall, now.tip);
-    now.trolleys.forEach((at, i) => { trolleys[i].position.x = at; }); now.dips.forEach((y, i) => { dips[i].position.y = y; });
+    for (let i = 0; i < trolleys.length; i++) trolleys[i].position.x = now.trolleys[i];
+    for (let i = 0; i < dips.length; i++) dips[i].position.y = now.dips[i];
   };
   update(0);
   return { still: meshes[0], meshes, material, update };

@@ -41,17 +41,22 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-/** `span`: how far across the country the picture of its fire (uGlow) lies. */
+/** `span`: how far across the country the picture of its fire (uGlow) lies. With LOW defined (for the coolest machines) the same things are drawn of fewer looks at noise, sun and smoke. */
 /** Its air and light, for the land and for what is built on it. */
 export const AIR = (span) => /* glsl */ `${SHADOW_TWO}
-uniform sampler2D uGlow, uPlates; uniform float uFine;
+uniform sampler2D uGlow, uPlates;
+#ifdef LOW
+const int WALK = 2;
+#else
+const int WALK = 4;
+#endif
 float fireAt(vec2 p) { return texture2D(uGlow, p / ${span.toFixed(1)} + 0.5).r; }
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 w = at - cameraPosition; float l = length(w); w /= l;
   vec3 air = textureLod(uSky, normalize(vec3(w.x, 0.05 + max(w.y, 0.0) * 0.5, w.z)), 5.0).rgb * 0.7 + vec3(0.02, 0.006, 0.004), c = mix(lit, air, (1.0 - exp(-max(l - 500.0, 0.0) / 4300.0)) * 0.9);
   // the smoke that hangs over the fire, lit by it
-  float far = min(l, 2400.0), sum = 0.0; for (int i = 0; i < 4; i++) { vec3 p = cameraPosition + w * far * (float(i) + 0.5) / 4.0; sum += fireAt(p.xz) * exp(-max(p.y, 0.0) / 105.0); }
-  float dusk = sum * far / 4.0 / 1500.0; return c * (1.0 - 0.35 * min(dusk, 1.0)) + vec3(0.2, 0.05, 0.025) * min(dusk, 1.2);
+  float far = min(l, 2400.0), sum = 0.0; for (int i = 0; i < WALK; i++) { vec3 p = cameraPosition + w * far * (float(i) + 0.5) / float(WALK); sum += fireAt(p.xz) * exp(-max(p.y, 0.0) / 105.0); }
+  float dusk = sum * far / float(WALK) / 1500.0; return c * (1.0 - 0.35 * min(dusk, 1.0)) + vec3(0.2, 0.05, 0.025) * min(dusk, 1.2);
 }
 vec3 fireOn(vec3 at, vec3 f) { float y = max(at.y - 12.0, 0.0), g = fireAt(at.xz + f.xz * (30.0 + 0.5 * y)) * 0.65 + 0.35 * fireAt(at.xz + f.xz * 140.0); return vec3(1.0, 0.3, 0.07) * g * max(0.62 - 0.5 * f.y, 0.0) * (exp(-y / 62.0) * 2.8 + 0.7 * exp(-y / 260.0)); }
 vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(2.1, 2.1, 1.95) * sun + mix(vec3(0.15, 0.13, 0.16), vec3(0.34, 0.42, 0.52), f.y * 0.5 + 0.5)); }
@@ -83,12 +88,18 @@ void main() {
   if (!gl_FrontFacing) plain = -plain;` : ''}
   vec3 f = plain; float steep = smoothstep(0.84, 0.62, f.y + 0.16 * (mid - 0.5)), crusted = (1.0 - steep) * (1.0 - vOn.x) * smoothstep(0.37, 0.45, broad + 0.1 * (mid - 0.5) + 0.35 * g), glass = 0.0;
   if (uGlass.x > 0.0) glass = smoothstep(0.0, 0.01, uGlass.x * smoothstep(0.44, 0.56, fbm(vec3(p * 0.0021 + uGlass.zy, 2.0))) - abs(fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.05 * (mid - 0.5) + 0.02 * (fine - 0.5) - 0.5)) * (1.0 - steep) * (1.0 - vOn.x);
-  vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine; crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
-  f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)) - 0.48));
+  vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near;
+#ifdef LOW
+  small = 0.0; vec3 rough = vec3(fine, 0.5, 0.96 - fine); float grit = fine;
+#else
+  vec3 rough = vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)); float grit = fbm(vec3(p * 0.06, vAt.y * 0.002));
+#endif
+  crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
+  f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (rough - 0.48));
   if (vOn.x > 0.9) { float n = smoothstep(260.0, 40.0, l); f = normalize(f + n * 0.7 * (vec3(n3(vAt * 1.7), 0.5, n3(vAt * 1.7 + 19.0)) - 0.5) + n * 0.4 * (vec3(n3(vAt * 4.1), 0.5, n3(vAt * 4.1 + 7.0)) - 0.5)); } // grains
   float rope = sin(dot(p, vec2(0.2, 0.13)) + 30.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.3 * smoothstep(450.0, 80.0, l) * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
-  vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
+  vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), grit), steep);
   c = mix(c, mix(vec3(0.24, 0.15, 0.045), vec3(0.22, 0.2, 0.17), fine), 0.3 * smoothstep(0.64, 0.72, fbm(vec3(p * 0.021, 8.0)) + 0.1 * (fine - 0.5)) * (1.0 - steep)); // sulphur
   c = mix(c, vec3(0.017, 0.018, 0.026) * (0.7 + 0.6 * fine), glass);
 ${torn ? '  c = c * (1.0 - vOn.x) + vTone * 0.27 * (0.5 + fine);\n' : ''}  float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + plain * 3.0);
@@ -107,7 +118,11 @@ ${head(span)}
 void main() {
   vec3 plain = normalize(vFace), e = normalize(vAt - cameraPosition); float l = distance(vAt, cameraPosition), top = smoothstep(0.5, 0.9, plain.y), id = vOn.x, near = smoothstep(900.0, 150.0, l), fine = fbm(vAt * 0.23), side = (1.0 - top) * (1.0 - uLoose);
   float y = vAt.y / (26.0 + 44.0 * id) + id * 13.0 + 0.06 * sin(vOn.y * 6.28 + id * 9.0), j = abs(fract(y) - 0.5), w = fwidth(y), joint = smoothstep(0.43 - w, 0.49, j) * smoothstep(0.5, 0.12, w) * side, block = n3(vec3(floor(y), id * 31.0, 3.0));
+#ifdef LOW
+  vec3 f = normalize(plain + 0.5 * vec3(fine - 0.48, 0.0, 0.48 - fine));
+#else
   vec3 f = normalize(plain + 0.5 * (vec3(fine, fbm(vAt * 0.23 + 5.0), fbm(vAt * 0.23 + 9.0)) - 0.48));
+#endif
   vec3 c = mix(vec3(0.075, 0.08, 0.1), vec3(0.225, 0.222, 0.24), smoothstep(0.1, 0.9, 0.5 * id + 0.35 * block + 0.15)) * (0.65 + 0.7 * fine) * (0.65 + 0.7 * smoothstep(0.3, 0.7, fbm(vec3(vAt.xz * 0.012, vAt.y * 0.02) + 6.0)));
   c = mix(c, mix(vec3(0.085, 0.085, 0.1), vec3(0.2, 0.195, 0.2), fine), top * 0.85 * (1.0 - 0.6 * uLoose)) * (1.0 - 0.45 * joint);
   c = mix(c, vec3(0.3, 0.22, 0.07) * (0.5 + 0.8 * fine), smoothstep(0.64, 0.74, fbm(vAt * 0.016 + 11.0) + 0.3 * (fine - 0.5)) * (0.2 + 0.4 * top));

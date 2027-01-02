@@ -1,16 +1,18 @@
 // The lava country's shapes (see lava.js), all worked out from the land's own heights, `heightAt(x, z)`, as the sim meets it: the ground,
 // the columns its cliffs stand in, the scree under them, the falls, and the pictures of where its fire lies and of its crust's plates.
 import * as THREE from 'three';
+import { smooth } from '../../core/noise.js';
 import { tearInto } from '../surface.js';
+import { thinned } from './thin.js';
 
 const NEAR = 2240, STEP = 10;         // the ground a ship can come near, and its points: the sheet's own (gen/places/heights.js)
 export const SPAN = 8320;             // how far across the picture of the fire lies: as far as the sheet is kept
 const MOLTEN = 0.75;                  // how hot the floor of a great pit is, gone through the crust
+const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low may draw it, in units: near, out to the fire's picture, and beyond
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
 const SQUARE = 640;                   // columns and scree are kept by squares of this side, so those behind you are not drawn
-const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** A square grid of heights `step` apart out to `half` each way: `{ step, half, n (points a side), high, drawn }`. */
 function* gridOf(heightAt, step, half) {
@@ -31,7 +33,7 @@ function* footed(grid, cones, level) {
       if (drop < CLIFF[0]) continue;
       const x = i * step - half, z = j * step - half;
       if (cones.some((c) => Math.hypot(x - c.x, z - c.z) < c.size)) continue;
-      drawn[k] = high[k] - drop * ease(...CLIFF, drop);
+      drawn[k] = high[k] - drop * smooth(...CLIFF, drop);
     }
     if (j % 24 === 0) yield;
   }
@@ -46,7 +48,7 @@ const across = ({ n, step, half, drawn }) => (x, z) => {
 
 /** `grid` as meshes of `cells` a side, none within `hole` of the middle nor where it is `torn` (see dugUp); its edge lies along the points of the next grid out, `coarse` times as far apart. */
 function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse = 1, torn = () => false }) {
-  const at = (i, j) => drawn[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))], out = [];
+  const at = (i, j) => drawn[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))], out = [], there = new Uint8Array((n - 1) * (n - 1));
   const lined = (i, j, along, other) => { const k = Math.floor(along / coarse) * coarse, t = (along - k) / coarse; return other ? at(i, k) * (1 - t) + at(i, k + coarse) * t : at(k, j) * (1 - t) + at(k + coarse, j) * t; };
   for (let cj = 0; cj < n - 1; cj += cells) for (let ci = 0; ci < n - 1; ci += cells) {
     const w = Math.min(cells, n - 1 - ci), d = Math.min(cells, n - 1 - cj), position = new Float32Array((w + 1) * (d + 1) * 3), normal = new Float32Array(position.length), index = [];
@@ -56,15 +58,16 @@ function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse =
       const gx = (at(i - 1, j) - at(i + 1, j)) / (2 * step), gz = (at(i, j - 1) - at(i, j + 1)) / (2 * step), l = Math.hypot(gx, 1, gz);
       normal[o] = gx / l; normal[o + 1] = 1 / l; normal[o + 2] = gz / l;
       if (a === w || b === d || Math.max(Math.abs(x + step / 2), Math.abs(z + step / 2)) < hole || torn(i, j)) continue;
+      there[j * (n - 1) + i] = 1;
       const k = b * (w + 1) + a; index.push(k, k + w + 1, k + 1, k + 1, k + w + 1, k + w + 2);
     }
     if (index.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 3)); g.setIndex(index);
-      out.push(new THREE.Mesh(g, material));
+      out.push({ mesh: new THREE.Mesh(g, material), tile: [ci, cj, w, d] });
     }
     yield;
   }
-  return out;
+  return { meshes: out.map((o) => o.mesh), tiles: out.map((o) => o.tile), there, grid: { n, high: drawn } };
 }
 
 const PLOT = 32, TWICE = 2; // the ground a battle has dug up is drawn in plots of so many of the grid's cells, each so many a side: a trench is narrower than one
@@ -102,21 +105,34 @@ function* dugUp(heightAt, near, drawnAt, { side, plots, torn }, field, earth, ma
   return out;
 }
 
-/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid) }`; `dug` ({ field, earth, material }): where a battle has torn it. */
+/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid), draw(few) }`; `dug` ({ field, earth, material }): where a battle has torn it. */
 export function* buildGround(heightAt, { cones, liquid }, material, dug = null) {
   const near = yield* gridOf(heightAt, STEP, NEAR);
   yield* footed(near, cones, liquid.level);
   const mid = yield* gridOf(heightAt, STEP * 2, SPAN / 2), far = yield* gridOf(heightAt, 160, OUT);
   const plots = plotsOf(near, dug?.field), drawnAt = across(near);
-  const meshes = [...yield* sheets(near, material, { cells: 64, coarse: 2, torn: plots.torn }), ...(dug ? yield* dugUp(heightAt, near, drawnAt, plots, dug.field, dug.earth, dug.material) : []), ...yield* sheets(mid, material, { cells: 104, hole: NEAR, coarse: 8 }), ...yield* sheets(far, material, { cells: 75, hole: SPAN / 2 })];
-  return { meshes, drawnAt, near };
+  const parts = [yield* sheets(near, material, { cells: 64, coarse: 2, torn: plots.torn }), yield* sheets(mid, material, { cells: 96, hole: NEAR, coarse: 8 }), yield* sheets(far, material, { cells: 75, hole: SPAN / 2 })];
+  const torn = dug ? yield* dugUp(heightAt, near, drawnAt, plots, dug.field, dug.earth, dug.material) : [], whole = parts.map((p) => p.meshes.map((m) => m.geometry.index));
+  let fewer = null, drawn = false;
+  /** Draws it with the points its shape needs (`few`) or with all of them: nothing moves by more than FLAT says. */
+  function* draw(few) {
+    if (few === drawn) return;
+    drawn = few;
+    if (few && !fewer) { fewer = []; for (const [i, p] of parts.entries()) fewer.push((yield* thinned(p.grid, p.there, p.tiles, FLAT[i])).map((index) => new THREE.Uint16BufferAttribute(index, 1))); }
+    parts.forEach((p, i) => p.meshes.forEach((m, k) => m.geometry.setIndex((few ? fewer : whole)[i][k])));
+  }
+  return { meshes: [...parts.flatMap((p) => p.meshes), ...torn], drawnAt, near, draw };
 }
 
-/** A six-sided post of radius 1 from y 0 down to -1, its upper edge worn off; flat faces. */
+/** A six-sided post of radius 1 from y 0 down to -1, its upper edge worn off; flat faces, a corner kept once for each. */
 function post() {
-  const ring = (r, y) => Array.from({ length: 6 }, (_, k) => [r * Math.sin((k * Math.PI) / 3), y, r * Math.cos((k * Math.PI) / 3)]), a = ring(0.88, 0), b = ring(1, -1), out = [];
-  for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; out.push(...[0, 0, 0], ...a[k], ...a[n], ...a[k], ...b[k], ...b[n], ...a[k], ...b[n], ...a[n]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.computeVertexNormals();
+  const ring = (r, y) => Array.from({ length: 6 }, (_, k) => [r * Math.sin((k * Math.PI) / 3), y, r * Math.cos((k * Math.PI) / 3)]), a = ring(0.88, 0), b = ring(1, -1), out = [[0, 0, 0], ...a], index = [];
+  const slant = Math.hypot(1, 0.12 * Math.cos(Math.PI / 6)), up = (0.12 * Math.cos(Math.PI / 6)) / slant, normal = out.map(() => [0, 1, 0]);
+  for (let k = 0; k < 6; k++) {
+    const n = (k + 1) % 6, o = out.length, turn = ((k + 0.5) * Math.PI) / 3, face = [Math.sin(turn) / slant, up, Math.cos(turn) / slant];
+    index.push(0, k + 1, n + 1, o, o + 1, o + 2, o, o + 2, o + 3); out.push(a[k], b[k], b[n], a[n]); normal.push(face, face, face, face);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal.flat(), 3)); g.setIndex(index);
   return g;
 }
 

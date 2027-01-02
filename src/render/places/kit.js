@@ -25,6 +25,9 @@ float sunAt(vec3 at) {
 export const SHADOW_TWO = /* glsl */ `
 uniform sampler2D uSunDepth, uSunDepthWide; uniform mat4 uSunMatrix, uSunMatrixWide;
 float sunIn(sampler2D map, vec3 p, float bias) {
+#ifdef LOW
+  return step(p.z - bias * 2.0, texture2D(map, p.xy).r); // (its pictures are half as fine)
+#endif
   float s = 0.0;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(p.z - bias, texture2D(map, p.xy + vec2(float(i), float(j)) / 4096.0).r);
   return s / 9.0;
@@ -37,8 +40,8 @@ float sunAt(vec3 at) {
 }`;
 
 /** A sun's depth picture of `meshes` round `middle`, `half` to each side: uniforms (their names ending in `tag`), and `draw(renderer)`, once. */
-export function sunPicture(way, middle, half, tag = '') {
-  const target = new THREE.WebGLRenderTarget(4096, 4096, { depthTexture: new THREE.DepthTexture(4096, 4096, THREE.FloatType) });
+export function sunPicture(way, middle, half, tag = '', side = 4096) {
+  const target = new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(side, side, THREE.FloatType) }); // (only its depth is read: the least colour there is)
   const eye = new THREE.OrthographicCamera(-half, half, half, -half, 1, half * 4);
   eye.position.copy(middle).addScaledVector(way, half * 2);
   eye.lookAt(middle);

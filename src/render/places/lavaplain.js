@@ -2,11 +2,11 @@
 // stand tilted, heaps of cinder, tubes the lava ran out of with their roofs fallen in, and flows of dark glass, which are paint alone
 // (`uGlass` in lavapaint.js). All of it is lower than TOP: nothing in the sim stops at it, and nothing here changes the land.
 import * as THREE from 'three';
+import { smooth } from '../../core/noise.js';
 import { strewn } from './lavaland.js';
 
 const TOP = 5.8, TAU = Math.PI * 2, NEAR = 130, FAR = 1500; // how high, and how near and far from the start
 const RIDGES = [11, 16], HEAPS = [12, 18], TUBES = [3, 4], GLASS = [0.022, 0.034]; // how many of each, and how wide the glass runs (of the noise it winds through)
-const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** What the plain of `region` has, by seed: `{ slabs, heaps, tubes, glass }`, each true or false. */
 function kindsOf(region, r) {
@@ -45,7 +45,7 @@ function* ridges(open, drawnAt, r, material) {
     const big = r.range(0.75, 1.15), way = wayOver(open, r, r.int(14, 34), 9 * big, 0.12);
     yield;
     for (const [k, [x, z, yaw]] of (way ?? []).entries()) for (const e of [-1, 1]) {
-      const end = ease(0, 4, k) * ease(0, 4, way.length - 1 - k);
+      const end = smooth(0, 4, k) * smooth(0, 4, way.length - 1 - k);
       if (r.next() > 0.6 + 0.35 * end) continue;
       const wide = r.range(6, 10.5) * big, lean = e * r.range(0.12, 0.5) * (0.4 + 0.6 * end), out = e * wide * r.range(0.62, 0.95), px = x + Math.cos(yaw) * out, pz = z - Math.sin(yaw) * out;
       if (!open(px, pz)) continue;
@@ -80,9 +80,9 @@ function heaps(into, open, drawnAt, r) {
       const high = TOP * r.range(0.62, 1), size = high * r.range(1.45, 1.75), mouth = r.range(0.16, 0.27), hot = r.next() < 0.35 ? 1 : 0, rust = r.next() ** 2, base = into.count, uneven = [r.range(0, TAU), r.range(0, TAU)], low = r.range(0, TAU);
       for (let k = 0; k <= RINGS; k++) for (let i = 0; i < SIDES; i++) {
         const q = k / RINGS, a = i / SIDES * TAU, rough = q > 0 && q < 1 ? r.range(-1, 1) : 0, d = q * size * (1 + 0.11 * Math.sin(2 * a + uneven[0]) + 0.08 * Math.sin(5 * a + uneven[1]) + 0.03 * rough), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
-        const lip = 1 - 0.2 * Math.max(0, Math.cos(a - low)) ** 3, up = q < mouth ? lip - 0.34 * ease(mouth, 0.3 * mouth, q) : lip * (0.72 * (1 - q) / (1 - mouth) + 0.28 * ((1 - q) / (1 - mouth)) ** 2.4);
-        const y = drawnAt(x, z) - 0.8 * ease(0.85, 1, q) + high * 0.96 * up + 0.1 * rough * ease(1, 0.8, q);
-        into.point(x, y, z, 1, 0.9 * rust * ease(0.9, 0.3, q), hot * 0.55 * ease(mouth, 0.3 * mouth, q));
+        const lip = 1 - 0.2 * Math.max(0, Math.cos(a - low)) ** 3, up = q < mouth ? lip - 0.34 * smooth(mouth, 0.3 * mouth, q) : lip * (0.72 * (1 - q) / (1 - mouth) + 0.28 * ((1 - q) / (1 - mouth)) ** 2.4);
+        const y = drawnAt(x, z) - 0.8 * smooth(0.85, 1, q) + high * 0.96 * up + 0.1 * rough * smooth(1, 0.8, q);
+        into.point(x, y, z, 1, 0.9 * rust * smooth(0.9, 0.3, q), hot * 0.55 * smooth(mouth, 0.3 * mouth, q));
         if (k < RINGS) { const b = base + k * SIDES, j = (i + 1) % SIDES; into.face(b + i, b + SIDES + i, b + j, b + SIDES + j); }
       }
       for (let k = r.int(10, 18); k > 0; k--) {
@@ -102,10 +102,10 @@ function tubes(into, open, drawnAt, r) {
     const way = wayOver(open, r, r.int(100, 180), STEP, 0.012); if (!way) continue;
     const wide = r.range(9.5, 12.5), high = TOP * r.range(0.9, 0.98), rows = way.length, falls = [], uneven = r.range(0, TAU);
     for (let k = r.int(12, 24); k < rows - 16; k += r.int(28, 56)) falls.push([k, r.range(3, 7)]); // where the roof is down, and how far along
-    const near = (k) => Math.max(0, ...falls.map(([at, long]) => ease(long + 7, long * 0.4, Math.abs(k - at))));
+    const near = (k) => Math.max(0, ...falls.map(([at, long]) => smooth(long + 7, long * 0.4, Math.abs(k - at))));
     const skin = into.count;
     way.forEach(([x, z, yaw], k) => {
-      const end = ease(-1, 18, k) * ease(-1, 18, rows - 1 - k), s = wide * (1 + 0.1 * Math.sin(k * 0.2 + uneven)) * (0.7 + 0.3 * end), lit = near(k), up = high * end * (0.92 + 0.08 * Math.sin(k * 0.37 + uneven));
+      const end = smooth(-1, 18, k) * smooth(-1, 18, rows - 1 - k), s = wide * (1 + 0.1 * Math.sin(k * 0.2 + uneven)) * (0.7 + 0.3 * end), lit = near(k), up = high * end * (0.92 + 0.08 * Math.sin(k * 0.37 + uneven));
       for (let i = 0; i <= ROUND; i++) {
         const u = i / ROUND * 2 - 1, px = x + Math.cos(yaw) * u * s, pz = z - Math.sin(yaw) * u * s, hole = Math.max(-1, ...falls.map(([at, long]) => 1 - Math.hypot((k - at) / long, u / 0.46)));
         into.point(px, drawnAt(px, pz) - 0.7 + (up + 0.5) * (1 - Math.abs(u) ** 2.4) ** 1.25, pz, 0.55, 0.1, lit, 2 + hole);
