@@ -1,7 +1,7 @@
 // The ground two armies fight over (src/gen/battlefield.js): ways a tank can drive on every kind of world it is fought on, nothing dug across one, and one ground for all who ask.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTerrain, planSurface, withoutShaping } from '../src/gen/terrain.js';
+import { BIOMES, createTerrain, planSurface, withoutShaping } from '../src/gen/terrain.js';
 import { planMarch } from '../src/gen/walkerpath.js';
 import { WALKERS } from '../src/gen/walkerplan.js';
 import { FRONT_GROUNDS } from '../src/sim/fronts.js';
@@ -116,4 +116,27 @@ test('wrecks that lie in every gap shut nobody out: a way goes over them, never 
     const from = vs.filter((v) => ways.open(u, v)), finds = (lies) => from.filter((v) => ways.path(way, u, v, () => v, lies)).length;
     assert.ok(finds(lay) >= from.length * 0.7, `${finds(lay)} of ${from.length} from ${u}, ${finds([])} with none there`);
   }
+});
+
+// A flier's pull-up is cut short by what nothing there is higher than (ai.js surelyOver, escapeLow): were it too low once, one would fly into the ground.
+test('nothing of a battlefield is higher than it says: the land, what is dug and heaped in it, a walker\'s road, a pad beside it and its liquid, on every kind of ground', () => {
+  let near = 0;
+  for (const biome of BIOMES) for (let seed = 1; seed <= 10; seed++) {
+    const { bare, field } = lay(seed, biome, { walker: seed % 3 === 0, crawler: seed % 6 === 0 }), { at } = field;
+    const terrain = createTerrain(bare.plan, seed % 2 ? [] : [{ x: at.x(600, 750), z: at.z(600, 750), radius: 90, rim: 60, level: 420 }], field), rng = createRng(seed).fork(`tops of ${biome}`);
+    let known = 0;
+    for (let k = 0; k < 40; k++) {
+      const u = rng.range(STRIP.from - 700, STRIP.to + 700), v = rng.range(-900, 900), x = at.x(u, v), z = at.z(u, v), wide = rng.range(0, 240), deep = rng.range(0, 240);
+      const box = [x, z, x + wide, z + deep];
+      let says = Infinity;
+      for (let asked = 0; asked < 40 && says === Infinity; asked++) says = terrain.highestIn(...box); // (a square of it is worked out each time)
+      if (says < Infinity) known++;
+      let top = -Infinity;
+      for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) top = Math.max(top, terrain.surfaceAt(x + (wide * i) / 40, z + (deep * j) / 40));
+      assert.ok(says >= top, `${biome} ${seed}: ${top} in ${box}, where nothing is said to be over ${says}`);
+      if (v > -STRIP.half && v < 0 && u > 0 && u < STRIP.to && terrain.highestIn(x, z, x + 1, z + 1) < terrain.surfaceAt(x, z) + 40) near++;
+    }
+    assert.ok(known === 40, `${biome} ${seed}: known in ${known} of 40`);
+  }
+  assert.ok(near > 200, `close to it in ${near} places on the strips`);
 });

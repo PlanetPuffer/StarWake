@@ -366,9 +366,10 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || o.st.heavy || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
       if (mates && o.i < v.i && across(v, o)) return o;
-      if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
-      if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size) continue;
-      const off = Math.abs(dx * wz - dz * wx) / long, aside = beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + less * (mates ? ASKEW : askew(o.yaw - v.yaw));
+      if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size) continue; // (most are: asked first)
+      const off = Math.abs(dx * wz - dz * wx) / long;
+      if (pace && parts(o, dx, dz, on, off)) continue;
+      const aside = beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + less * (mates ? ASKEW : askew(o.yaw - v.yaw));
       if (off > aside && (mates || off > 2 * beside * size || !runsIn(v, o))) continue;
       const left = mates ? 0 : leftFor(o, o.lane.rank);
       if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return o;

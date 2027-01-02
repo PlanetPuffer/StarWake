@@ -4,6 +4,7 @@
 import { STRIP } from '../gen/battlefield.js';
 import { WAY, through } from '../gen/battleways.js';
 import { VEHICLES, leftOf } from './vehicles.js';
+import { hypot2 } from './hypot.js';
 
 /** Where a squad's tanks and its third stand: so far `back` from its foremost, so far to one `side`. */
 export const SHAPES = Object.freeze({
@@ -52,7 +53,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
   /** Whether nobody stands near (along, v) of army `a`'s for one who leaves `room`, and the ground is good. */
   function free(a, along, v, room) {
     if (!ways.open(uAt(a, along), v)) return false;
-    for (const { a: o, driven: { list } } of armies.map((o) => ({ a: o, driven: o.driven }))) for (const e of list) if (e.ship.alive && e.war && Math.hypot(uAt(o, e.war.u) - uAt(a, along), e.war.v - v) < Math.max(ROOM, room + e.room + CLEAR[0])) return false;
+    for (const { a: o, driven: { list } } of armies.map((o) => ({ a: o, driven: o.driven }))) for (const e of list) if (e.ship.alive && e.war && hypot2(uAt(o, e.war.u) - uAt(a, along), e.war.v - v) < Math.max(ROOM, room + e.room + CLEAR[0])) return false;
     return true;
   }
   /** Where across a squad of `a` is to fight: before one of theirs that nobody of its own is at, or, of a few places, the one furthest from its army's other squads. */
@@ -83,7 +84,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
   function wayOn(a, war, along, v, others, mates, came = []) {
     const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others, mates.map((lane) => lane.points));
     if (!points) return null;
-    war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
+    war.scrapes = field.scrapes.filter((s) => points.some((p) => hypot2(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
     points.unshift(...came); // (behind it: what scrapes lie there it has left)
     const left = leftOf(points), n = points.length - 1, end = a.way > 0 ? STRIP.to : STRIP.from; // (not its own last point: that is a place short for every other way, and of two abreast the one behind would count as ahead)
     return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - end)) };
@@ -123,7 +124,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), spots = shaped(kinds, rooms);
       const starts = [];
       for (const [i, { back, side }] of spots.entries()) {
-        const u = Math.max(STRIP.from, lead - back), stands = (v) => free(a, u, v, rooms[i]) && starts.every(([p, q], k) => Math.hypot(p - u, q - v) > Math.max(ROOM - 6, rooms[i] + rooms[k] + CLEAR[1]));
+        const u = Math.max(STRIP.from, lead - back), stands = (v) => free(a, u, v, rooms[i]) && starts.every(([p, q], k) => hypot2(p - u, q - v) > Math.max(ROOM - 6, rooms[i] + rooms[k] + CLEAR[1]));
         const step = STEPS.find((by) => stands(v0 + side + by));
         if (step === undefined) break;
         starts.push([u, v0 + side + step]);
@@ -161,7 +162,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
   function wayRound(a, v) {
     stands.length = 0;
     stands.push(...fallen);
-    for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
+    for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && hypot2(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
     const came = v.lane.points.slice(Math.max(v.exits, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, matesOf(v), came);
     if (lane) sets(v, lane, came);
   }
@@ -187,7 +188,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       const d = on(a, uAt(a.foe, w.u)) - war.u;
       if (d <= aside * BEARS) continue;
       least = Math.min(least, d);
-      if (d < Math.max(STAND_OFF.vehicle, aside * BEARS + STAND_OFF.edge) && Math.hypot(d, aside) < reach) stops = true;
+      if (d < Math.max(STAND_OFF.vehicle, aside * BEARS + STAND_OFF.edge) && hypot2(d, aside) < reach) stops = true;
     }
     war.stops = stops;
     return (war.near = least);
@@ -278,7 +279,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     const { squad } = v.war, { list } = squad.a.driven;
     for (let i = 0; i < list.length; i++) {
       const o = list[i], turning = o.war.squad.order === 'yield' && o.war.squad.turns !== null;
-      if (o !== v && o.ship.alive && !TRAILS[o.kind] && (turning || (o.war.squad === squad && o.war.backs > 0)) && Math.hypot(o.war.u - v.war.u, o.war.v - v.war.v) < CLOSE + BARRED.by) return true;
+      if (o !== v && o.ship.alive && !TRAILS[o.kind] && (turning || (o.war.squad === squad && o.war.backs > 0)) && hypot2(o.war.u - v.war.u, o.war.v - v.war.v) < CLOSE + BARRED.by) return true;
     }
     return false;
   }
@@ -303,7 +304,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     war.still = true;
     v.skew = rng.range(-SKEW, SKEW);
     const { list } = war.squad.a.driven;
-    for (let i = 0; i < list.length; i++) if (list[i] !== v && list[i].ship.alive && Math.hypot(list[i].war.u - war.u, list[i].war.v - war.v) < CLOSE) v.skew = 0;
+    for (let i = 0; i < list.length; i++) if (list[i] !== v && list[i].ship.alive && hypot2(list[i].war.u - war.u, list[i].war.v - war.v) < CLOSE) v.skew = 0;
     return 0;
   }
   /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
@@ -320,7 +321,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     if (war.holds > 0) { war.holds -= dt; return halts(v); }
     if (v.barred > BARRED.after && upTo(v)) v.barred = 0;
     if (v.barred > BARRED.after) {
-      war.bars = Math.hypot(war.u - war.barU, war.v - war.barV) < BARRED.near ? war.bars + 1 : 1;
+      war.bars = hypot2(war.u - war.barU, war.v - war.barV) < BARRED.near ? war.bars + 1 : 1;
       war.barU = war.u;
       war.barV = war.v;
       v.barred = 0;
@@ -336,7 +337,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       if (foeAhead(a, v) < FIGHTS && squad.order !== 'yield' && !a.presses) { war.holds = rng.range(...SITS); return halts(v); }
     }
     const before = war.scrapes[war.next - 1];
-    war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
+    war.dug = Boolean((s && hypot2(s.x - p.x, s.z - p.z) < 14) || (before && hypot2(before.x - p.x, before.z - p.z) < 14));
     const trails = TRAILS[v.kind] ?? (v.kind === 'shield' && squad.lead === Infinity ? ALONE : undefined);
     if (trails && comeBack(v)) return -BACKS.speed;
     if (war.u >= a.limit || stopsFor(a, v)) return halts(v);

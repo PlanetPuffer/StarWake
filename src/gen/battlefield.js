@@ -25,6 +25,7 @@ export const STEEPEST = 18;
 export const SCRAPE = Object.freeze({ deep: 2.2, long: 24, broad: 13, lip: 0.7 });
 
 const NODE = 5;                 // the ground is worked out at points this far apart, and lies straight between them (what is drawn is the same points: surface.js)
+const TOP = 16;                 // how high it comes is known by squares of so many of them a side
 const LANDS = Object.freeze({ rocky: Object.freeze({ keep: 0.09, most: 10, rim: 600 }), any: Object.freeze({ keep: 0.15, most: 16, rim: STRIP.rim }) }), SOFT = 60; // of its rise and fall round the line down its middle the strip keeps this share, never more than about this much (a rocky world's ridges give up more, and go back to what they are over a longer `rim`: near the strip they shut a pilot in, who lost two battles in ten more there), and nothing sharper than the land's height at points SOFT apart can tell: a mesa's edge is a slope a tank climbs
 const landOf = (biome) => LANDS[biome] ?? LANDS.any;
 const DRY = 9, SHORE = 8;       // the strip stands this far over a planet's lava, so that no pit or trench in it is dug down to that; and what is lower is raised to it over so much either side
@@ -263,8 +264,12 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
     facing, heading, side, places, ways, at, road: walker ? roadAt : null, pits: dug.pits, belts: dug.belts, hulks: dug.hulks,
     scrapes: dug.scrapes.map((s) => ({ ...s, ...spot(s.u, s.v) })),
     torn: (x, z, room = 0) => within(at.u(x, z), at.v(x, z), room),
-    /** The land `below` with the strip in it. Each point is worked out once, the first time it is asked for: in a fight it is a look-up. */
-    over(below) {
+    /**
+     * The land `below`, which comes no higher than `most`, with the strip in it: `heightAt`, each point worked out once, the first time it is asked for (in a fight it is a look-up), and `highestIn`,
+     * what nothing of it from (x0, z0) to (x1, z1) is higher than, by squares of TOP points a side: the strip lies straight between its points, so a square is
+     * nowhere higher than the highest of them, and past the strip and its rim than `most`. Infinity where a square is not known yet: one is worked out a call, so that no step of a fight does many.
+     */
+    over(below, most = Infinity) {
       const known = new Float32Array(wide * deep).fill(NaN);
       const node = (i, j) => {
         const n = j * wide + i;
@@ -275,13 +280,38 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
         }
         return known[n];
       };
-      return (x, z) => {
+      const heightAt = (x, z) => {
         const u = at.u(x, z), v = at.v(x, z);
         if (!within(u, v, rim) && offRoad(u, v) >= rim) return below(x, z);
         const p = x / NODE - i0, q = z / NODE - j0, i = Math.floor(p), j = Math.floor(q), a = p - i, b = q - j;
         // (the two triangles the ground is drawn with: surface.js buildChunk cuts each square from its far left corner to its near right one)
         return a + b <= 1 ? node(i, j) * (1 - a - b) + node(i + 1, j) * a + node(i, j + 1) * b : node(i + 1, j + 1) * (a + b - 1) + node(i, j + 1) * (1 - a) + node(i + 1, j) * (1 - b);
       };
+
+      const across = Math.floor((wide - 1) / TOP), down = Math.floor((deep - 1) / TOP), tops = new Float64Array(across * down).fill(NaN), corner = (i, j) => {
+        const x = (i * TOP + i0) * NODE, z = (j * TOP + j0) * NODE;
+        return within(at.u(x, z), at.v(x, z), rim - 0.01);
+      };
+      const topOf = (i, j) => {
+        let top = corner(i, j) && corner(i + 1, j) && corner(i, j + 1) && corner(i + 1, j + 1) ? -Infinity : most; // (else some of it is the land's own)
+        for (let b = j * TOP; b <= (j + 1) * TOP; b++) for (let a = i * TOP; a <= (i + 1) * TOP; a++) top = Math.max(top, node(a, b));
+        return top + 0.001; // (over any rounding between the points)
+      };
+      const column = (x) => Math.floor((x / NODE - i0) / TOP), row = (z) => Math.floor((z / NODE - j0) / TOP);
+      const highestIn = (x0, z0, x1, z1) => {
+        const c0 = column(x0), c1 = column(x1), r0 = row(z0), r1 = row(z1), last = Math.min(c1, across - 1);
+        let top = c0 < 0 || r0 < 0 || c1 >= across || r1 >= down ? most : -Infinity;
+        for (let j = Math.max(r0, 0); j <= r1 && j < down; j++) for (let i = Math.max(c0, 0); i <= last; i++) {
+          const n = j * across + i;
+          if (Number.isNaN(tops[n])) {
+            tops[n] = topOf(i, j);
+            return Infinity;
+          }
+          if (tops[n] > top) top = tops[n];
+        }
+        return top;
+      };
+      return { heightAt, highestIn };
     },
     soil(x, z, out) {
       const u = at.u(x, z), v = at.v(x, z);
