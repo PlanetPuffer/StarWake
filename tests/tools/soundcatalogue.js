@@ -3,7 +3,7 @@
 // names the game shows. tests/soundlibrary.test.js holds that the game has no sound this leaves out.
 import { createAudio } from '../../src/audio/audio.js';
 import { RUSH } from '../../src/audio/ambient.js';
-import { KINDS } from '../../src/audio/arrivals.js';
+import { KINDS, TUNNEL } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
 import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
@@ -26,7 +26,7 @@ import { WING_GUN } from '../../src/sim/wing.js';
 import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music', 'fightLevel'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'pause', 'finish', 'setHidden', 'setPage', 'setVolume', 'wakenBy', 'sample', 'playing', 'baking', 'cut', 'carry', 'sayWaiting', 'expect', 'music', 'fightLevel'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -186,12 +186,12 @@ const arrivals = () => Object.keys(KINDS).flatMap((kind) => {
 /** Your own jump: in, the tunnel, and out into the next sector, whole and part by part. */
 function yourJump() {
   const chosen = 4, there = chosen + JUMP.leave, sector = 'Ships coming and going';
-  const tunnel = (from, to) => [...frames(from, to - from, 'setTunnel', () => [true]), [to, 'setTunnel', false]];
+  const tunnel = (from, to, level) => frames(from, to - from, 'setTunnel', () => [level]), hush = (at) => [at, 'setTunnel', 0];
   return [
     entry(sector, 'Your jump, from the gate to the next sector', 'You fly through the gate, pick a sector and drop out into it', there + 3,
-      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
+      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false, 0], ...tunnel(0, JUMP.enter, 1), ...tunnel(JUMP.enter, chosen, TUNNEL.under), ...tunnel(chosen, there, 1), hush(there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
     twice(sector, 'Your jump, pulled in', 'You fly through the gate and the tunnel closes round you', 'jumpIn'),
-    entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, tunnel(0, 4.6)),
+    entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, [...tunnel(0, JUMP.enter, 1), ...tunnel(JUMP.enter, 4.6, TUNNEL.under), hush(4.6)]),
     twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut'),
     twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
     twice(sector, 'Your engines light', 'You launch: your ship stands on the strip of your own base', 'engineStart'),
@@ -231,15 +231,15 @@ const incursionMusic = () => SCENES.incursion.stages.map((_, stage) => {
   const [label, when] = named(STAGES.incursion, stage, 'stage of an incursion');
   return [`Bloom incursion, ${label}`, when, { scene: 'incursion', stage, theirs: 'bloom' }];
 });
-/** The recorded pieces of calm flight and the styles of a fight by name, and the run's seed that plays each first: a calm piece and, asked for, a style. */
+/** The recorded pieces of calm flight and the styles of a fight by name, and the seed that plays each first: of the page for a calm piece, of the run for a style. */
 const CALM_NAMES = { 'bloom-calm': 'the Bloom', 'synth-calm': 'synthesizers', 'piano-calm': 'the piano', 'title-calm': 'the title’s tune' };
 const FIGHT_NAMES = { 'orchestra-fight': 'the orchestra', 'chase-fight': 'the chase', 'synth-fight': 'synthesizers' };
 const first = (pieces, seed, label) => createTurns(pieces, createRng(seed).fork(label))();
-const seedOf = (calm, fight) => { for (let seed = 1; ; seed++) if (first(CALM, seed, 'music') === calm && (!fight || first(FIGHTS, seed, 'music:fights') === fight)) return seed; };
-const recorded = (name, when, calm, cues = [], length = 40, fight = null) => entry('Music', name, when, length, [[0, 'setMusic', seedOf(calm, fight), 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: true, fade: 1.5 });
+const seedOf = (pieces, label, wanted) => { for (let seed = 1; ; seed++) if (first(pieces, seed, label) === wanted) return seed; };
+const recorded = (name, when, calm, cues = [], length = 40, fight = null) => entry('Music', name, when, length, [[0, 'setMusic', fight ? seedOf(FIGHTS, 'music:fights', fight) : MUSIC_SEED, 'belt'], [0, 'setScene', { scene: 'sector', stage: SECTOR.calm }], ...cues], { music: true, recorded: seedOf(CALM, 'music', calm), fade: 1.5 });
 const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
 const music = () => [
-  ...CALM.map((calm) => recorded(`Calm flight, ${named(CALM_NAMES, calm.name, 'calm piece')}`, 'No enemy near: one of the four recorded pieces, another each sector (its first 40 seconds)', calm)),
+  ...CALM.map((calm) => recorded(`Calm flight, ${named(CALM_NAMES, calm.name, 'calm piece')}`, 'No enemy near: one of the four recorded pieces, another after every fight and after some two minutes of one calm (its first 40 seconds)', calm)),
   recorded('Calm flight, near something great', 'The same calm piece opens up near a planet, the dead ship or a giant ship (here from the 15th second to the 30th)', CALM[0], [[15, 'setNear', true], [30, 'setNear', false]]),
   ...FIGHTS.map((fight) => recorded(`An ordinary fight, ${named(FIGHT_NAMES, fight.name, 'style of a fight')}`, 'One of the three styles, another each fight, from calm to calm, one layer a bar: enemies come (8 s), it grows (11, 17, 23 and 30 s), your hull is nearly gone (42 s) and mended (50 s), the last enemy falls (58 s)', CALM[0], [
     [8, 'setScene', { scene: 'sector', stage: SECTOR.middle }], ...[[11, 1], [17, 2], [23, 3], [30, 4]].map(([at, level]) => [at, 'setHeat', level]), [42, 'setHurt', true], [50, 'setHurt', false], [58, 'endMusic', true, null], [58, 'setScene', { scene: 'sector', stage: SECTOR.gate }]], 80, fight)),
@@ -248,8 +248,14 @@ const music = () => [
     return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector, when the music folder is missing (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
   })),
   ...[...bossMusic(), ...raidMusic(), ...battleMusic(), ...duelMusic(), ...incursionMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
-  ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle or a duel is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
-  piece('You fall to nobody', 'You are lost with no enemy to blame, or an objective is: one low note, no tune', 13, { scene: 'sector', stage: SECTOR.middle }, [[5, 'endMusic', false, null], [5, 'setScene', null]]),
+  recorded('The title', 'Your first click or key: harp, far violins and a horn, once each time you open the game', CALM[0], [[0, 'setScene', null], [0, 'setPlace', 'title']], 46),
+  recorded('The hangar', 'Between runs, and docked at your base: piano and cellos over a slow pulse (here after the title’s piece, which plays out first, some 50 seconds)', CALM[0], [[0, 'setScene', null], [0, 'setPlace', 'hangar']], 90),
+  recorded('Taking off', 'The chase round your base, and its way into calm flight (here from the 5th second to the 20th)', CALM[0], [[5, 'setPlace', 'launch'], [20, 'setPlace', null]], 35),
+  recorded('The star map and hyperspace', 'You jump: it gathers, runs for as long as you read the map, and lets you out into calm flight (here from the 6th second to the 15th)', CALM[0], [[6, 'setPlace', 'jump'], [15, 'setPlace', null]], 30),
+  recorded('The run is over', 'You are lost: a high note at the blow, then the piano alone, under the summary and till you leave it (here from the 5th second)', CALM[0], [[5, 'setScene', null], [5, 'setPlace', 'over']], 40),
+  recorded('The run is won', 'The story’s last page: the theme played once, and the star map’s music after it (here from the 5th second)', CALM[0], [[5, 'setPlace', 'won']], 45),
+  ...PLAYABLE_SIDES.map((side) => piece(`A fight lost to the ${named(SIDE_NAMES, side, 'side')}`, 'A battle or a duel is lost: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
+  piece('An objective lost', 'What you were sent to guard or do is lost: one low note, no tune', 13, { scene: 'sector', stage: SECTOR.middle }, [[5, 'endMusic', false, null], [5, 'setScene', null]]),
   piece('Won', 'A boss, a battle, a duel, a last wave or a mission is won, or a raided capital ship breaks up: the drums stop and three chords bring it home', 15, { scene: 'iron', stage: 2, theirs: 'hegemony' }, [[5, 'endMusic', true, null], [5, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
   piece('A wave cleared', 'The last of a wave falls: the drums fill to the bar line, and the quiet follows', 9, { scene: 'sector', stage: SECTOR.middle }, [[4, 'drumFill'], [4, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
   piece('Your hull nearly gone', 'Your hull is at a quarter or less in a fight: the music goes under water and your heart beats', 12, { scene: 'sector', stage: SECTOR.middle }, [[4, 'setHurt', true]]),
@@ -451,8 +457,8 @@ export function catalogue() {
     entry('World', 'Communion, a name', 'Three voices say one name, slowed, none quite together', 1, [[0, 'communionName', 1, 3]]),
     entry('World', 'Communion, a voice that is not there', 'The hint in the rounds before it', 1, [[0, 'communionHint']]),
     entry('World', 'Communion, your guns from behind a wall', 'Till the first tear your own noise is dull; then it is plain again', 4, [[0, 'setMuffled', true], ...[1.6, 1.8, 2, 2.2].map((t) => [t, 'blaster', 0]), [2.8, 'setMuffled', false], ...[3.2, 3.4, 3.6].map((t) => [t, 'blaster', 0])]),
-    entry('World', 'Communion, the sky tearing', 'You hit the one that is real, and a strip of the sky comes away', 1, [[0, 'communionTears']]),
-    entry('World', 'Communion, the light', 'The third hit: a silence, then every eye at once, one chord', 1, [[0, 'communionLight']]),
+    entry('World', 'Communion, the sky tearing', 'You hit the one that is real, and a strip of the sky comes away', lasts('communionTears', []) + 0.4, [[0, 'communionTears']]),
+    entry('World', 'Communion, the light', 'The third hit: a silence, then every eye at once, one chord', lasts('communionLight', []) + 0.4, [[0, 'communionLight']]),
     twice('Warnings', 'An Organ’s horns filling', 'Its great horns shudder: sound leaves them in a second', 'hornsSwell', 'horns'),
     twice('Warnings', 'An Organ’s horns and satellites filling', 'Its horns and its docked satellites shudder together', 'hornsSwell', 'chord'),
     twice('Warnings', 'An Organ’s satellites filling', 'You are too near its great horns: its satellites shudder alone', 'hornsSwell', 'satellites'),

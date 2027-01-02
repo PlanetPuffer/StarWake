@@ -43,5 +43,6 @@ export function createEndingPage(root) {
       button.focus();
     },
     hide,
+    get shown() { return !root.hidden; },
   };
 }

@@ -1,6 +1,7 @@
 // Ships coming out of hyperspace and leaving, and your own jump: the game's own (src/audio/arrivals.js), the take it did
 // not choose, and the names of the rows.
 import { ARRIVAL_SOUNDS, KINDS as GAMES, TUNNEL, arrive as comes, drop } from '../../../../src/audio/arrivals.js';
+import { JUMP } from '../../../../src/render/jumpbeats.js';
 
 /** The page's rows: the game's kinds, named. */
 export const KINDS = Object.freeze(Object.fromEntries(Object.entries({ small: 'Small ships, a group', ally: 'An ally', elite: 'An elite or an ace', boss: 'A boss', capital: 'A capital' })
@@ -26,9 +27,14 @@ export const arrive = (k, t, out, kind, side, take = 'drop') => comes(k, t, out,
 export const arriveTime = (kind) => GAMES[kind].time + mid(0.5, 3, GAMES[kind].size);
 export { leave } from '../../../../src/audio/arrivals.js';
 
-/** Your own jump, part by part; `tunnel` is what the game holds for as long as you read the map, `len` seconds of it. */
+/** Your own jump, part by part; `tunnel` is what the game holds from the gate till the light, `len` seconds of it, whole as it closes and for the `last` of them, low between. */
 export const { jumpIn, jumpOut, dropOut } = ARRIVAL_SOUNDS;
-export function tunnel(k, t, out, len) {
+export function tunnel(k, t, into, len, last) {
+  const out = k.ctx.createGain();
+  out.connect(into);
+  out.gain.setValueAtTime(1, t);
+  out.gain.setTargetAtTime(TUNNEL.under, t + JUMP.enter, 0.65);
+  out.gain.setTargetAtTime(1, t + len - last, 0.2);
   k.burst(t, len, TUNNEL.air, 'lowpass', TUNNEL.dull, TUNNEL.dull, out, { deep: true, a: 0.5, rel: 0.1 });
   for (const f of TUNNEL.notes) k.tone('sine', f, f, t, len, TUNNEL.note, out, { a: 0.6, rel: 0.1 });
 }

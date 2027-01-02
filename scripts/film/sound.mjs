@@ -4,12 +4,16 @@ import { spawnSync } from 'node:child_process';
 /** Samples a second of a recording. */
 export const RECORDED = 44100;
 
-/** Page code: the game's AudioContext is one rendered off line, and its music's timer is called by hand (`__sound.tick`). `__sound.render(seconds, frame, gain)`
+/** Page code: the game's AudioContext is one rendered off line, and its music's timer is called by hand (`__sound.tick`). `__sound.ahead()` makes it before the game asks for one, to record from before its first click. `__sound.render(seconds, frame, gain)`
  * takes the game through them, `frame(n)` for each 60th of a second, in step with its sound: that as 16-bit samples, two channels, in base64, turned up by `gain` dB. */
 export const OFFLINE = (seconds) => `(() => {
   const RATE = ${RECORDED}, sound = window.__sound = { off: null, tick: null };
+  let waiting = null;
+  const made = () => new OfflineAudioContext(2, Math.round(${seconds} * RATE), RATE);
+  sound.ahead = () => { sound.off = waiting = made(); };
   window.AudioContext = function () {
-    const off = sound.off = new OfflineAudioContext(2, Math.round(${seconds} * RATE), RATE), done = async () => {};
+    const off = sound.off = waiting ?? made(), done = async () => {};
+    waiting = null;
     return new Proxy(off, { get(_, name) {
       if (name === 'state') return 'running';
       if (name === 'resume' || name === 'suspend' || name === 'close') return done;

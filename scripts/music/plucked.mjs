@@ -1,4 +1,4 @@
-// What is struck or plucked on a string by code: a felt piano, its lid off, some way down the hall, soft basses, a driven low string, a growling bass and a shaker.
+// What is struck or plucked on a string by code: a harp, a felt piano, its lid off, some way down the hall, soft basses, a driven low string, a growling bass and a shaker.
 import { RATE, biquad, chance, clamp, hz, through } from './dsp.mjs';
 
 const pair = (length) => [new Float32Array(length), new Float32Array(length)];
@@ -39,6 +39,24 @@ export function felt(notes, length) {
   }
   return out.map((buf, e) => ({ x: e ? 1.6 : -1.6, z: 7, buf: through(buf, biquad('peak', 240, 0.8, 1.5), biquad('high', 42, 0.7), biquad('low', 1700, 0.6), biquad('high', 55, 0.7)) }));
 }
+
+/** A harp, notes `{ at, midi, v }`: two strings a hair apart, plucked a third of the way along, whose overtones die away one by one, the high ones first; and the
+ * finger leaving them. `as`: the note's number, if not its place in the row, for its moment and its finger go by it. */
+export const harp = (notes, length) => [[-3.4, 7.5], [-2.2, 7.9]].map(([x, z], s) => {
+  const buf = new Float32Array(length);
+  for (const [n, { at, midi, v, as: k = n }] of notes.entries()) {
+    const rnd = chance(1400 + k * 2 + s), f = hz(midi) * 2 ** ((s ? 0.7 : -0.7) / 1200), start = Math.floor((at + 0.006 * rnd()) * RATE), long = 5.5 * (262 / f) ** 0.45;
+    for (let h = 1; h <= Math.min(26, Math.floor(11000 / f)); h++) {
+      const w = 2 * Math.PI * f * h * Math.sqrt(1 + 0.00006 * h * h) / RATE, dies = long / (1 + 0.32 * (h - 1)), fall = Math.exp(-6.9 / (dies * RATE)), c = 2 * Math.cos(w) * fall, d = fall * fall;
+      const loud = v * Math.sin(Math.PI * h * 0.34) / h ** (2.3 - 0.9 * v), stop = Math.min(length, start + Math.floor(dies * 1.2 * RATE));
+      let a = 0, b = -Math.sin(w) * loud / fall; // a sine from nought
+      for (let i = start; i < stop; i++) { const y = c * a - d * b; b = a; a = y; buf[i] += y * Math.min(1, (i - start) / 60); }
+    }
+    let soft = 0;
+    for (let i = 0; i < 0.03 * RATE && start + i < length; i++) { soft += (rnd.noise() - soft) * 0.2; buf[start + i] += soft * v * 0.12 * Math.exp(-i / 300) * Math.min(1, i / 40); }
+  }
+  return { x, z, buf };
+});
 
 /** Notes `{ at, midi, v }` from four basses plucked softly, each a hair off the others: a thumb's round start, and high overtones that are gone
  * at once. `as`: the note's number, if not its place in the row, for its moment, its place on the string and its thumb go by it. */
