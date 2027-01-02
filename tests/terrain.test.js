@@ -6,8 +6,9 @@ import { smooth } from '../src/core/noise.js';
 import { createRng } from '../src/core/rng.js';
 
 // Each band holds its biome's noise with an overlay on it: a crater's floor some 60 under its lowest, a rim 20 over its highest.
-// (lava's is that of its laid out country, gen/places/lava.js: a flat plain of crust, with column stairs, cones and the caldera's wall standing out of it)
-const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-40, 500], ocean: [-300, 200], city: [0, 80], alien: [-20, 200], forest: [-40, 260] };
+// (lava's is that of its laid out country, gen/places/lava.js: a flat plain of crust, with column stairs, cones and the caldera's wall standing out of it. Seeds 1 to 60 measure -32 to 626 on this grid;
+// the band has a little past that, as a grid this coarse can step over a crest)
+const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-50, 660], ocean: [-300, 200], city: [0, 80], alien: [-20, 200], forest: [-40, 260] };
 
 /** Points over the square and a little past its edge, on a coarse grid. */
 function* grid(step = 160, reach = SURFACE.half * 1.2) {
