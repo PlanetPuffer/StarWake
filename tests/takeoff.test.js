@@ -322,7 +322,7 @@ test('flown at, it turns you aside: from every side, at its middle and its edges
         longest = Math.max(longest, still);
         was.copy(x.flight.position);
       });
-      assert.ok(near > 2, `level ${n + 1}, ${k}: ${near.toFixed(1)} off its hull`);
+      assert.ok(near > 5, `level ${n + 1}, ${k}: ${near.toFixed(1)} off its hull`);
       assert.ok(longest < 60, `level ${n + 1}, ${k}: held for ${longest} steps`);
       if (k % 2) assert.ok(gone(s) || s.flight.position.clone().sub(place).dot(on) > 0, `level ${n + 1}, ${k}: past it`);
     }

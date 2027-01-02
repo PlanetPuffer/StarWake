@@ -204,7 +204,7 @@ test('in space it is one draw, its dish going round; freed, nothing of it is lef
   assert.equal(root.children.length, 0);
 });
 
-test('over Cairn with nobody about it stands where that space has it, drawn whole; broken, in pieces, its lamps out and its dish still', () => {
+test('over Cairn with nobody about it stands where that space has it, its front to you and its dish going round; broken, its dish stands still', () => {
   const stands = { place: new THREE.Vector3(160, 30, -400), up: new THREE.Vector3(0, 1, 0), faces: new THREE.Vector3(0, 0, 1) };
   for (const broken of [false, true]) {
     const over = inOneGo(createSatelliteOver({ level: 1, broken }, new THREE.Group(), null, null, stands)), front = new THREE.Vector3(0, 0, -1).applyQuaternion(over.object.quaternion);
