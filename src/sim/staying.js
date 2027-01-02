@@ -1,5 +1,5 @@
 // What makes a boss last (the boss presence design, §3): its hull hardens under heavy fire, and seals at each of its
-// phase marks. A boss's damage state carries one of these records (`dmg.staying`; null on every other ship), which
+// phase marks. A boss's damage state carries one of these records (`dmg.staying`; null on every other ship but the parts and hulls of parthold.js), which
 // damage.js reads where damage reaches the hull: past the shield, and before the hit's matchup against the hull.
 //
 // Hardening: damage up to its `free` share of the full hull a second lands in full (what goes unused is kept, up to a

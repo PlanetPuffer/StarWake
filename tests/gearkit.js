@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { leadTarget } from '../src/sim/ai.js';
-import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { DT, controls } from './simkit.js';
@@ -37,7 +37,7 @@ export const usesAll = (fly) => (sim) => {
 
 /** The places of `hangs`, in her own frame (x her right, y up, z astern). */
 export const PLACES = Object.freeze({ above: [0, 1, 0], under: [0, -1, 0], abeam: [1, 0, 0], behind: [0, 0, 1], ahead: [0, 0, -1] });
-const OUT = Math.cos(0.75), IN = Math.cos(0.45), _at = new Vector3(), _way = new Vector3(), _up = new Vector3(), _side = new Vector3();
+const OUT = Math.cos(0.75), IN = Math.cos(0.45), _at = new Vector3(), _way = new Vector3();
 /**
  * One who keeps to one place by the boss, from `near` to `far` off her hull's middle line, goes on shooting and dodges nothing: `place` is a name in PLACES, in her own frame, so it turns as
  * she rolls. They shoot standing nearly still, and fly back to their place once they have slid out of it.
@@ -73,7 +73,7 @@ export function hangs(place, seed, { hand = HANDS.good, bolt, near = 150, far = 
 }
 const halfOf = (b) => b.hull ? (b.hull.max.z - b.hull.min.z) / 2 : b.radius;
 
-/** What takes your hull and shield off, by who did it and through which of the game's files: `each(sim)` before every step once, then `by` holds `{ [what]: { n (steps it hurt in), harm, most (a share of a healthy ship, in any one second) } }`. */
+/** What takes your hull and shield off, by who did it and through which of the game's files: call it once as the fight starts; it returns `{ [what]: { n (steps it hurt in), harm, most (a share of a healthy ship, in any one second) } }`, filled as you are hurt. */
 export function harmBy(sim) {
   const { dmg } = sim.player, by = {}, full = dmg.hullMax + dmg.shieldMax;
   for (const key of ['hull', 'shield']) {

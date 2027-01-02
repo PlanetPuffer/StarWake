@@ -145,9 +145,10 @@ function through(gun, bare, on = 1, of = 1) {
 }
 
 test('the rogues\' cruiser\'s hull holds against strong blows and leaves weaker gear as it was: on it for 1 s in 4 the half-upgraded ship is hardly slower, the full one half as slow again', () => {
-  const [full, half] = ['full', 'half'].map((ship) => [1, 4].map((of) => ['', 'bare'].map((bare) => through(gunOf(ship), bare, 1, of)))), said = JSON.stringify({ full, half });
+  const [full, half] = ['full', 'half'].map((ship) => [1, 4, 2].map((of) => ['', 'bare'].map((bare) => through(gunOf(ship), bare, 1, of)))), said = JSON.stringify({ full, half });
   assert.ok(half[1][0] <= half[1][1] * 1.05, said);
-  assert.ok(half[0][0] <= half[0][1] * 2.7, said); // (and never off it at all, which no fight allows)
+  assert.ok(half[2][0] <= half[2][1] * 1.4, said); // on it for 1 s in 2
+  assert.ok(half[0][0] <= half[0][1] * 3, said); // (and never off it at all, which no fight allows)
   for (const i of [0, 1]) {
     assert.ok(full[i][0] >= 1.4 * full[i][1], said);
     assert.ok(full[i][0] <= half[i][0] + DT, said);

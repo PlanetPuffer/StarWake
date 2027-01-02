@@ -108,7 +108,7 @@ test('the skin takes 0.6 of a hit, the bare neck one and a half times as much, t
   near(shoot(sim, c, hullPoint(c, V(0, 0, -25 * UNIT), V()), V(-1, 0, 0).applyQuaternion(c.flight.quaternion), 10, 90), 1.5, 'its neck');
 });
 
-test('each part shot off takes half its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
+test('each part shot off takes its share of the hull and what it was for: a fin its push, an engine speed; all of them off do not end it, its hull does', () => {
   const sim = sector(), c = called(sim), off = (name) => { const p = c.parts.find((q) => q.of === name); shoot(sim, p, p.flight.position, p.plate.kind === 'engine' ? nose(c).negate() : outOf(c, p), 1e6, ['fin', 'engine'].includes(p.plate.kind) ? 60 : 16); assert.equal(p.alive, false, name); };
   const was = c.dmg.hull;
   off('fin 2');
