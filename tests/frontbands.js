@@ -11,8 +11,8 @@ export const LIMITS = Object.freeze({ weak: [0.6, 1], average: [0.8, 0.95], good
 export const flown = (name, n, { sectors = SECTORS, ...how } = {}) => sample(name, sectors.flatMap((sector) => ['attack', 'push'].flatMap((role) => Array.from({ length: n }, (_, i) => ({ role, sector, seed: 201 + i })))), (key) => ({ sector: key.sector, role: key.role, ...flyFront({ ...how, ...key }) }));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 export const wins = (all) => mean(all.map((r) => Number(r.won)));
-/** What each battle won took (s), and the share of what fell in it that your army broke. */
-export const lengths = (all) => all.filter((r) => r.won).map((r) => r.seconds);
+/** What each battle won took on the ground (s), and the share of what fell in it that your army broke. */
+export const lengths = (all) => all.filter((r) => r.won).map((r) => r.ground);
 export const armyIn = (all) => all.filter((r) => r.won).map((r) => r.army / (r.you + r.wing + r.army));
 /**
  * How far a sample may lie past a limit by chance alone. The table is of all battles there could be, forty a row flown on GitHub show it (warfight.mjs), and a file here has minutes; so it asks only what so few battles can answer: whether

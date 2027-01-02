@@ -25,9 +25,9 @@ export function windOn({ player, playerParams, terrain, hazards, space }) {
 }
 
 const LINE = [90, 700]; // units from where two armies meet, along the ground and up: right in it, and out of its own noise
-/** Over a battle on the ground (sim/groundwar.js) that is not over yet: how near you are to where the two armies meet, 0 to 1; null with none. */
+/** Over a battle on the ground (sim/groundwar.js) whose ground is not decided yet: how near you are to where the two armies meet, 0 to 1; null with none. */
 export function lineNear({ player, groundFight: g, terrain }) {
-  if (!player.alive || !g?.reckoning || g.over) return null;
+  if (!player.alive || !g?.reckoning || g.ended) return null;
   const { x, y, z } = player.flight.position, off = Math.hypot(g.field.at.u(x, z) - g.front, y - terrain.surfaceAt(x, z));
   return 1 - Math.min(1, Math.max(0, (off - LINE[0]) / (LINE[1] - LINE[0])));
 }
