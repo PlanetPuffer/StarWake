@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion } from 'three';
-import { PORTS, UNIT } from '../src/gen/warships/bargelayout.js';
+import { FLANK, PORTS, UNIT } from '../src/gen/warships/bargelayout.js';
 import { clearLine } from '../src/sim/bargebeam.js';
-import { FLAK } from '../src/sim/bargeflak.js';
+import { FLAK, blindTo } from '../src/sim/bargeflak.js';
 import { createBargeEar } from '../src/audio/bargeear.js';
 import { messageFor } from '../src/ui/messages.js';
 import { V, forMate, meet, on, said } from './bargelinekit.js';
@@ -12,9 +12,10 @@ import { V, forMate, meet, on, said } from './bargelinekit.js';
 const ABOVE = V(0, 200, 30), FAR = V(0, 900, 30);
 const close = (at, more = {}) => meet(at, { stage: 1, wants: ['flak'], ...more });
 
-for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60), 'on her right': V(330, 0, 40), 'on her left': V(-330, 20, 0) })) test(`who stays ${where}: a glow at the ports nearest, then scrap, again and again, each burst once at the most`, () => {
+for (const [where, at] of Object.entries({ above: ABOVE, under: V(20, -190, -60), 'in her yard': V(0, 78, 10), 'on her right': V(330, 0, 40), 'on her left': V(-330, 20, 0) })) test(`who stays ${where}: a glow at the ports nearest, then scrap, again and again, each burst once at the most`, () => {
   const m = close(at);
-  assert.ok(!on(m, FLAK.stays - 0.1, () => said(m, 'ports').length > 0), 'not before they have stayed');
+  const stays = blindTo(m.boss, m.sim.player.flight.position) ? FLAK.stays : FLAK.beside.stays;
+  assert.ok(!on(m, stays - 0.1, () => said(m, 'ports').length > 0), 'not before they have stayed');
   assert.ok(on(m, 0.3, () => said(m, 'ports').length > 0), 'then it glows');
   assert.ok(m.ai.flak.ports.length > 0 && m.ai.flak.ports.length <= FLAK.ports);
   assert.ok(!on(m, FLAK.tell - 0.1, () => said(m, 'flak').length > 0 || m.hurt > 0), 'nothing out while it glows');
@@ -36,7 +37,7 @@ test('who leaves while it glows is met by nothing, and passing by sets nothing o
     by.at.copy(ABOVE);
     on(by, FLAK.stays / 2);
     by.at.copy(FAR);
-    on(by, FLAK.stays);
+    on(by, FLAK.stays / 2 / FLAK.back); // as long as its time takes to run back
   }
   assert.equal(said(by, 'ports').length, 0);
 });
@@ -74,6 +75,22 @@ test('a squadmate who stays by her is thrown at as well, and it says so', () => 
   assert.equal(ev.mate, mate.id);
   assert.equal(messageFor(ev, m.sim).news.text, `SCRAP PORTS ON ${mate.callsign}`);
   assert.equal(m.hurt, 0);
+});
+
+test('a moment out of it does not wipe out how long one has stayed: it runs back at a third of the rate', () => {
+  const m = close(ABOVE);
+  on(m, 3);
+  m.at.copy(FAR);
+  on(m, 1.5);
+  m.at.copy(ABOVE);
+  assert.ok(!on(m, 1.3, () => said(m, 'ports').length > 0));
+  assert.ok(on(m, 0.5, () => said(m, 'ports').length > 0));
+});
+
+test('beside her, farther than a hundred and twenty off, nothing comes', () => {
+  const m = close(V(FLANK * UNIT + 135, 0, 40));
+  on(m, 15);
+  assert.equal(said(m, 'ports').length, 0);
 });
 
 test('not at one her beam holds: it cannot leave', () => {
