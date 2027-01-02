@@ -61,7 +61,7 @@ import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
-import { worksOf } from '../gen/places/foundry.js';
+import { roomOf, worksOf } from '../gen/places/foundry.js';
 import { gravityAt } from './gravity.js';
 import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
 import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
@@ -952,7 +952,7 @@ export function createSim({
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? overShore ? { roles: [], mimics: 0 } : groundRoles(groundRng) : null;
   const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null, surface.country)) : planSurface(seed, surface.biome, surface.ground ?? null, surface.country) : null;
   const shore = surfacePlan?.shore ?? null; // the Breaking Shore's hulls and all that stands about them (see gen/shore.js)
-  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan });
+  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan, keep: surfacePlan.country?.works ? [roomOf(surfacePlan.country.works)] : [] });
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
   // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
@@ -972,7 +972,7 @@ export function createSim({
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
   // What is built on a country of its own (gen/places/foundry.js): the foundry, and the few things left about it that are in no target's way.
-  const works = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? [])]) : [];
+  const works = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? []), ...(field ? fieldClearings(field, curve >= CRAWLER.from) : [])], levelled.heightAt) : [];
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? []), ...works.map((w) => w.clear)],
@@ -1508,6 +1508,7 @@ export function createSim({
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
       ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
       ...(field ? fieldClearings(field, curve >= CRAWLER.from) : []),
+      ...works.map((w) => w.clear),
     ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
@@ -3349,7 +3350,7 @@ export function createSim({
   /** A sky fortress over a city, a lava world or a gas giant (see gen/fortloop.js), by the walkers' rules, or as `surface.walker` asks for one over any of them. Placed after all that stands there, for it hangs over it; its warden's turn is its own. */
   function placeFort() {
     if (surface.walker !== 'fort' && (surface.walker || !ground || home || convoyPlan || bloomHeld(territory) || !hasFort(seed, curve, surface.biome))) return;
-    const solid = [...propSpheres, ...siteSpheres].map((s) => ({ x: s.pos.x, z: s.pos.z, r: s.radius, top: s.pos.y + s.radius }));
+    const solid = [...propSpheres, ...siteSpheres, ...greatPieces.flatMap((piece) => piece.spheres)].map((s) => ({ x: s.pos.x, z: s.pos.z, r: s.radius, top: s.pos.y + s.radius }));
     for (const o of [...(sim.works ?? []), ...sim.afloat]) solid.push({ ...o.flight.position, r: o.radius, top: o.flight.position.y + o.hull.max.y });
     for (const d of sim.domes) solid.push({ x: d.center.x, z: d.center.z, r: d.radius, top: d.center.y + d.radius });
     const loop = planFortLoop(terrain, seed, { start: { x: 0, z: 0 }, targets: sim.enemies.filter((e) => e.required).map((e) => e.flight.position), solid });

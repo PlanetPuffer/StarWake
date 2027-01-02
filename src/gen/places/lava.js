@@ -4,7 +4,7 @@
 // plain, its lava and its columns, and a few of each other's things, so each reads as the same planet. What is under LEVEL is under lava. The start, the arena's middle, stands on open plain in all.
 import { createNoise3D, fbm3 } from '../../core/noise.js';
 import { smooth } from '../terrain.js';
-import { planFoundry, planLeft, standsClear } from './foundry.js';
+import { planFoundry, planLeft, planIsles } from './foundry.js';
 import { createHeights } from './heights.js';
 import { planRegion } from './regions.js';
 
@@ -122,7 +122,7 @@ const LAND = {
     const side = r.next() < 0.5 ? 1 : -1, breach = from + Math.PI + side * (r.next() < 0.6 ? r.range(0.5, 0.95) : r.range(0.95, Math.PI));
     const wide = r.range(52, 88), gate = r.range(120, 190), sway = r.range(90, 180), highest = from + r.range(-0.6, 0.6);
     const falls = Array.from({ length: r.int(2, 5) }, () => ({ turn: from + r.range(-1.6, 1.6), wide: r.range(30, 62), cut: r.range(0.16, 0.34) }));
-    const isles = Array.from({ length: r.int(0, 3) }, () => { const a = r.range(0, TAU), d = size * r.range(0.15, 0.6); return { x: lake.x + Math.sin(a) * d, z: lake.z - Math.cos(a) * d, size: r.range(45, 85), high: r.range(55, 120) }; });
+    const isles = []; // (planLava's, once the foundry stands)
     const cones = scatter(r, r.int(3, 6), [90, 190], 260, [{ ...lake, size: size + shelf + cliff + flank * 0.7 }]).map(coneOf(r)), plain = plainOf(n, 0.66);
     const bx = Math.sin(breach), bz = -Math.cos(breach), reach = size * 1.16 + shelf + cliff + flank + 20;
     /** How far (x, z) is out of the lake: its shore is a round one, a little drawn in and out. */
@@ -270,6 +270,6 @@ export function planLava(seed) {
   const { height, views, great = null, cones = [], stacks = [] } = LAND[region.kind](r.fork(region.kind), n);
   const truth = (x, z) => height(x, z, 1 - smooth(...CALM, Math.hypot(x, z)));
   const sheet = createHeights(truth), works = great && planFoundry(r.fork('foundry'), great.lake, LEVEL, truth), left = planLeft(r.fork('left'), region.kind, LEVEL, truth);
-  if (works) great.isles.splice(0, Infinity, ...great.isles.filter((i) => standsClear(works, i))); // (the ground reads them: before any of it is worked out)
+  if (works) great.isles.push(...planIsles(r.fork('isles'), works, great.lake)); // (the ground reads them: before any of it is worked out)
   return { place: 'lava', region, great, works, left, views, cones, stacks, liquid: { kind: 'lava', level: LEVEL }, land: sheet.at, sheet, truth };
 }

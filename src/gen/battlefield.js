@@ -106,13 +106,17 @@ function softened(at, line, heightAt, to, wide, { biome = null, liquid = null })
 }
 
 /** Of all the ways the strip could run from where you arrive, the one over the most even land: `{ at, line, facing, heading, side }`. */
-function layStrip(heightAt, r) {
+function layStrip(heightAt, r, keep, walker) {
   const turn = r.range(0, 2 * Math.PI), side = r.chance(0.5) ? 1 : -1;
   let best = null;
   for (let k = 0; k < HEADINGS; k++) for (const lean of LEANS) {
     const facing = turn + (k * 2 * Math.PI) / HEADINGS, at = frame(Math.sin(facing) * STRIP.ahead, -Math.cos(facing) * STRIP.ahead, facing + lean * RAD), line = middleLine(at, heightAt);
     let cost = 0; // how far the land itself is from what the strip makes of it: the less, the less it looks made
     for (let v = -STRIP.half; v <= STRIP.half; v += STRIP.half / 2) for (let u = STRIP.from; u <= STRIP.to; u += 60) cost += Math.min(60, Math.abs(heightAt(at.x(u, v), at.z(u, v)) - line(u)));
+    for (const { x, z, r: round } of keep) { // what stands there already is worth more than any lie of the land
+      const u = at.u(x, z), v = at.v(x, z) * side, short = round + STRIP.rim - Math.hypot(Math.max(STRIP.from - u, u - (walker ? ROAD.to + ROAD.half : STRIP.to), 0), Math.max(-STRIP.half - v, v - (walker ? ROAD.by + ROAD.half : STRIP.half + STRIP.wide), 0));
+      if (short > 0) cost += 1e5 + 1e3 * short;
+    }
     if (!best || cost < best.cost) best = { cost, at, line, facing, heading: facing + lean * RAD };
   }
   return { ...best, side };
@@ -197,9 +201,9 @@ function byStretch(list, reach) {
  * ways (createWays': how one drives over it), road (`(u) =>` how far off the middle a great walker marches, or null: `walker` whether one does, `crawler` whether a command crawler stands on its way), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
  * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there, how far down in one of the greatest pits (`deep`) (0 to 1 each) and how much of the strip's own it is (`own`).
  */
-export function planBattlefield(seed, heightAt, { walker = false, crawler = false, land = {} } = {}) {
+export function planBattlefield(seed, heightAt, { walker = false, crawler = false, land = {}, keep = [] } = {}) {
   const { rim } = landOf(land.biome);
-  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), far = walker ? { u: ROAD.to + ROAD.half + rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + rim } : { u: STRIP.to + rim, v: STRIP.half + STRIP.wide + rim }, own = softened(at, line, heightAt, far.u, far.v, land), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
+  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay'), keep, walker), far = walker ? { u: ROAD.to + ROAD.half + rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + rim } : { u: STRIP.to + rim, v: STRIP.half + STRIP.wide + rim }, own = softened(at, line, heightAt, far.u, far.v, land), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
   const spot = (u, v) => ({ x: at.x(u, v), z: at.z(u, v) });
   /** How far off the middle a walker's way is at `u`, and how far (u, v) is from the ground eased for it. */
   const roadAt = (u) => side * (ROAD.near + ((crawler ? ROAD.by : ROAD.far) - ROAD.near) * smooth(ROAD.bends[1], ROAD.bends[0], u));

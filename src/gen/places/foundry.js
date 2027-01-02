@@ -45,11 +45,20 @@ export function planFoundry(r, lake, level, land) {
   return works;
 }
 
-/** Whether the lake's islet at (x, z), `size` round, stands clear of the foundry: not under it, nor at a pylon's feet or where a ladle comes down. */
-export function standsClear(works, { x, z, size }) {
-  const s = Math.sin(works.yaw), k = Math.cos(works.yaw), dx = (x - works.x) / works.size, dz = (z - works.z) / works.size, a = dx * k - dz * s, c = dx * s + dz * k, r = size / works.size;
-  const off = (w, d) => Math.hypot(Math.max(0, Math.abs(a) - w), Math.max(0, Math.abs(c) - d));
-  return off(DIP.x + 22, 90) > r && off(JIB.x + JIB.long, STAGE.z + STAGE.r) > r && Math.hypot(Math.abs(a) - PYLON.x, Math.abs(c) - PYLON.z) > r + 45;
+/**
+ * The islets of `lake`, one to three, in what the foundry (`works`) leaves of it: not under its deck nor where its crane and its ladles come down,
+ * a ship's way off its pylons' feet, the shore and each other. Each `{ x, z, size, high }`.
+ */
+export function planIsles(r, works, lake) {
+  const isles = [], s = Math.sin(works.yaw), k = Math.cos(works.yaw);
+  for (let many = r.int(1, 3), tries = 0; isles.length < many && tries < 120; tries++) {
+    const a = r.range(0, TAU), size = lake.size * r.range(0.09, 0.17), d = r.range(0.3 * lake.size, 0.84 * lake.size - size), dx = Math.sin(a) * d, dz = Math.cos(a) * d;
+    const x = (dx * k - dz * s) / works.size, z = (dx * s + dz * k) / works.size, round = size / works.size; // (in the foundry's yard)
+    const off = (w, back, front) => Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, back - z, z - front));
+    if (off(DIP.x + 22, -90, 90) < round || off(JIB.x + JIB.long, 0, STAGE.z + STAGE.r) < round || Math.hypot(Math.abs(x) - PYLON.x * PYLON.splay, Math.abs(z) - PYLON.z * PYLON.splay) < round + 45) continue;
+    if (isles.every((i) => Math.hypot(i.x - lake.x - dx, i.z - lake.z - dz) > i.size + size + 50)) isles.push({ x: lake.x + dx, z: lake.z + dz, size, high: r.range(55, 120) });
+  }
+  return isles;
 }
 
 const beat = (t, long, phase) => { const u = t / long + phase; return u - Math.floor(u); };
@@ -103,6 +112,10 @@ function moves(works) {
   };
 }
 
+const REACH = 290; // how far from its middle the foundry goes, its pylons' feet with it
+/** The ground the foundry has to itself: `{ x, z, r }`. */
+export const roomOf = ({ x, z, size }) => ({ x, z, r: REACH * size });
+
 /** What is left in each other region: how many, how far across the level ground each wants, and its balls in its own frame ([x, y, z, radius]). */
 const LEFT = Object.freeze({
   rivers: [['pipes', 2, 60, [-4, -3, -2, -1, 0, 1, 2, 3].map((k) => [k * 15, 20, 0, 9])], ['ladle', 1, 26, [[0, 13, -7, 15], [0, 13, 7, 15]]]],
@@ -129,13 +142,14 @@ export function planLeft(r, region, level, land) {
 }
 
 /**
- * The built things of `country` that stand: the foundry, and of what is left about the land all that keeps out of `circles` ({ x, z, r }).
+ * The built things of `country` that stand: the foundry, and of what is left about the land all that keeps out of `circles` ({ x, z, r }) and whose
+ * ground is still as it was laid out (`heightAt`, the ground with what a battle or a ruin has made of it): none hangs in the air.
  * Each `{ plan, pos, reach, spheres, clear ({ x, z, r }) }`, its balls solid for good, and the foundry's `moving` ({ spheres, move(time) }).
  */
-export function worksOf({ works, left }, circles = []) {
-  const out = left.filter((t) => circles.every((c) => Math.hypot(c.x - t.x, c.z - t.z) > c.r + t.reach)).map((plan) => ({
+export function worksOf({ works, left, land }, circles = [], heightAt = land) {
+  const out = left.filter((t) => Math.abs(heightAt(t.x, t.z) - land(t.x, t.z)) < 1 && circles.every((c) => Math.hypot(c.x - t.x, c.z - t.z) > c.r + t.reach)).map((plan) => ({
     plan, pos: [plan.x, plan.y, plan.z], reach: plan.reach + 20, clear: { x: plan.x, z: plan.z, r: plan.reach + 20 }, spheres: plan.balls.map(([x, y, z, radius]) => ball(fromYard(plan, [x, y, z]), radius)),
   }));
-  if (works) out.push({ plan: works, pos: [works.x, works.y, works.z], reach: 290 * works.size, clear: { x: works.x, z: works.z, r: 290 * works.size }, spheres: stands(works), moving: moves(works) });
+  if (works) out.push({ plan: works, pos: [works.x, works.y, works.z], reach: REACH * works.size, clear: roomOf(works), spheres: stands(works), moving: moves(works) });
   return out;
 }
