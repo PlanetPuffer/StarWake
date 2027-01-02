@@ -12,8 +12,8 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from './smallforce.js';
-import { lies, stalkersAmong } from './stalkers.js';
+import { LANDS, STALKERS, SMALLER, landingOf, shareOf, sharedOf } from './smallforce.js';
+import { COUNTS, lies, stalkersAmong } from './stalkers.js';
 import { PLACES_OF, VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
 /** The most vehicles that drive at once, a stalker counted as the landing it comes for: a dropship with no room for its own waits. */
@@ -47,11 +47,10 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), few = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
   /** What a `kind` of landing `n` has and counts for: its share of those of full size it stands for. */
   function sharing(n, kind) {
-    if (kind === 'stalker') return null;
-    const share = shareOf(few(n), kind);
-    return { st: sharedOf(VEHICLES[kind], share), counts: share * (PLACES_OF[kind] ?? 1) };
+    const walks = kind === 'stalker', share = walks ? 1 / STALKERS : shareOf(few(n), kind);
+    return { st: sharedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
   }
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing, walk: STALKERS }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -67,12 +66,12 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
-  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: a stalker gets out (see vehicles.js bailOut). How many vehicles' worth went with it. */
+  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: its stalkers get out (see vehicles.js bailOut). How many vehicles' worth went with it. */
   function unload(k) {
     const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
-    Object.assign(lander, { cargo: null, freed: got !== null }); // (`freed`: for the view, nothing of its load falls with it)
-    Object.assign(k, { out: true, squad: got ? [got] : [] });
-    return SQUAD - (got?.counts ?? 0);
+    Object.assign(lander, { cargo: null, freed: got.length > 0 }); // (`freed`: for the view, nothing of its load falls with it)
+    Object.assign(k, { out: true, squad: got });
+    return got.reduce((n, v) => n - v.counts, SQUAD);
   }
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
@@ -150,9 +149,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
     landings.push(k);
   }
   let grounds = both ? [] : groundsOf(0);
-  /** How many drive, a stalker as many as it comes for. */
-  const out = () => vehicles.reduce((n, v) => n + (v.kind === 'stalker' ? LANDS : 1), 0);
-  /** What still drives, as so many of full size: a stalker is a whole squad's worth. */
+  /** How many drive, a dropship's stalkers as many as they come for. */
+  const out = () => vehicles.reduce((n, v) => n + (v.kind === 'stalker' ? LANDS / STALKERS : 1), 0);
+  /** What still drives, as so many of full size: stalkers are a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
 
   return {

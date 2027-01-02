@@ -121,9 +121,9 @@ function joined(first, whole, i) {
 const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), _nose = new Quaternion(), _to = new Vector3(), _from = new Vector3(), _dir = new Vector3(), _at = new Vector3(), _ahead = new Vector3(), _mine = { x: 0, z: 0, yaw: 0, long: 0, wide: 0 }, _other = { ..._mine };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
-/** The points the `i`th of `n` drives by out of a dropship (`{ side, size }`) that stands at `position`, turned by `quaternion`, from where it stands in it: `up`, how high over the ground each is. */
-export function wayOut({ side, size }, { position, quaternion }, i, n) {
-  const { hold: { way }, foot } = DROPSHIPS[side], [x, y, z] = placesIn(side, n)[i];
+/** The points the `i`th of `n` (stalkers, if it `walks`) drives by out of a dropship (`{ side, size }`) that stands at `position`, turned by `quaternion`, from where it stands in it: `up`, how high over the ground each is. */
+export function wayOut({ side, size }, { position, quaternion }, i, n, walks = false) {
+  const { hold: { way }, foot } = DROPSHIPS[side], [x, y, z] = placesIn(side, n, walks)[i];
   return [[x, y, z], ...way.map(([, v, w]) => [x, v, w])].map(([a, up, c]) => { _at.set(a * size, 0, c * size).applyQuaternion(quaternion).add(position); return { x: _at.x, z: _at.z, up: (up + foot) * size }; });
 }
 
@@ -138,7 +138,7 @@ export function wayOut({ side, size }, { position, quaternion }, i, n) {
  * A battle's `ground` (groundwar.js) has these besides, all of one army's: `prey`, whom its light and flak guns are for in the air (else you and your wing), and `also`, whom its flak guns fire at with none of those in reach; their light guns, with nobody there, laid with the big one; `pace(v)`, how many times its speed `v` drives at now (0: it stands, its hull `skew` radians aside,
  * below 0: it backs off the way it came, its front where it was); `slow()`, how many times as long its flak tanks and racks rest; `mute(v)`, whether `v` holds its fire; `spares(ship)`, whether its guns leave you to somebody else; `foeBy(id)`, whose the id is that a shield there may turn to, whoever hit it; `wants()`, what its great rockets go for before any crowd, or null; `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `wide`, how much more a heavy one wants (WIDE); `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, halt = (lane, i) => NEAREST * (i + 1), prey = null, also = null, pace = null, weapons = VEHICLES, bears = null, mute = null, spares = null, fires = () => true, begins = () => true, aimUp = 0, leans = false, size = 1, wide: WIDER = WIDE, slow = () => 1, foeBy = null, wants = null, beside = BESIDE, sharing = null }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, halt = (lane, i) => NEAREST * (i + 1), prey = null, also = null, pace = null, weapons = VEHICLES, bears = null, mute = null, spares = null, fires = () => true, begins = () => true, aimUp = 0, leans = false, size = 1, wide: WIDER = WIDE, slow = () => 1, foeBy = null, wants = null, beside = BESIDE, sharing = null, walk = 1 }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [], less = Math.min(1, size); // (`less`: what is left between those drawn smaller is as much smaller)
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -153,9 +153,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     return rng.pick(open.length ? open : bare.length ? bare : own).w;
   }
 
-  /** The next squad (or a stalker alone), planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
+  /** The next squad (or `walk` stalkers), planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
   function load(stalker = nextStalks()) {
-    const n = squads++, kinds = stalker ? ['stalker'] : threeOf(n);
+    const n = squads++, kinds = stalker ? Array(walk).fill('stalker') : threeOf(n);
     return { n, all: kinds.map((kind) => ({ kind, ...drawn(kind), ...sharing?.(n, kind) })) };
   }
   /** Whether the `i`th of `all` drives behind the shield vehicle it lands with: the first two do. */
@@ -203,7 +203,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const whole = laneFor(w, one.kind, i, follows(all, i));
       let lane, exits = 0;
       if (from) {
-        const out = wayOut(from.lander, from.flight, i, all.length), end = out.at(-1), far = (k) => hypot2(whole.points[k].x - end.x, whole.points[k].z - end.z);
+        const out = wayOut(from.lander, from.flight, i, all.length, one.kind === 'stalker'), end = out.at(-1), far = (k) => hypot2(whole.points[k].x - end.x, whole.points[k].z - end.z);
         let near = JOINS;
         for (let k = JOINS; k < whole.hold - ONWARD; k++) if (far(k) < far(near)) near = k;
         lane = joined(out, whole, pace ? 1 : near + ONWARD); // (a battle's lane begins where its ramp ends)
@@ -258,11 +258,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     return squad;
   }
   /**
-   * Dropship `ship` is shot down with `cargo` aboard: a stalker gets out of it as it breaks, and comes down by its own jets before a wall that stands or on a way in (see stalkers.js BAIL), the nearest it has a
-   * clear fall to, and goes on from there. Gives it, or null where all aboard are lost: vehicles are, and a stalker too low or too far off to brake.
+   * Dropship `ship` is shot down with `cargo` aboard: each stalker gets out of it as it breaks, and comes down by its own jets before a wall that stands or on a way in (see stalkers.js BAIL), the nearest it has a
+   * clear fall to, and goes on from there. Gives those that do: vehicles are lost, and a stalker too low or too far off to brake.
    */
-  function bailOut(ship, { n, all: [one] }) {
-    if (one.kind !== 'stalker') return null;
+  function bailOut(ship, { n, all }) {
+    if (all[0].kind !== 'stalker') return [];
     const { position: p, velocity } = ship.flight, x = p.x + velocity.x * BAIL.drifts, z = p.z + velocity.z * BAIL.drifts, places = [];
     ways.forEach((_, w) => {
       const lane = laneFor(w, 'stalker', 0), { points, breach, left } = lane, stands = left.findIndex((d) => d < left[breach] + LEAP.from), [a, b] = [points[stands - 1], points[stands]];
@@ -271,15 +271,17 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       for (let i = JOINS; left[i] - left[breach] > BAIL.out; i++) places.push({ lane, i: i + 1, to: points[i], d: hypot2(points[i].x - x, points[i].z - z), springs: false });
     });
     places.sort((a, b) => a.d - b.d);
-    for (const { lane, i, to, springs } of places) {
-      const fall = walkers.fallTo(ship, to, one.plan, springs);
-      if (!fall) continue;
-      const v = made(one, joined([to], lane, i), { n });
-      walkers.bail(v, ship, fall);
-      list.push(v);
-      return v;
-    }
-    return null;
+    return all.flatMap((one, k) => {
+      for (const { lane, i, to, springs } of places) {
+        const fall = walkers.fallTo(ship, to, one.plan, springs);
+        if (!fall) continue;
+        const v = made(one, joined([to], lane, i), { n, i: k });
+        walkers.bail(v, ship, fall);
+        list.push(v);
+        return [v];
+      }
+      return [];
+    });
   }
   /** Whether `v` is still in the dropship that brought it, or so near its ramp that it may not shut. */
   function aboard(v) {

@@ -198,7 +198,7 @@ export function createStalkers({ emit, ground, surface, tall, list, wallGone, on
     /** `v`, just made, gets out of dropship `ship` by `fall` (fallTo's). */
     bail(v, ship, l) {
       const { dmg, flight } = v.ship, w = v.walker;
-      Object.assign(v, { fall: l, counts: COUNTS * BAIL.counts });
+      Object.assign(v, { fall: l, counts: v.counts * BAIL.counts });
       w.air = v.ship.landing = true;
       v.ship.grounded = false;
       dmg.hull *= BAIL.hull;

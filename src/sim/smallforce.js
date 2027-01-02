@@ -3,8 +3,8 @@
 
 /** How large every vehicle at Cairn is, theirs and your Garage's, in hull, room, lanes and muzzles: 1 is as built. */
 export const SMALLER = 0.6;
-/** What a dropship lands, and what a stalker, which comes alone, counts as on the ground. */
-export const LANDS = 7;
+/** What a dropship lands, and what stalkers, which come with nobody else, count as on the ground; how many of those it lands, for the one they stand for. */
+export const LANDS = 7, STALKERS = 2;
 /** One of several that stand for fewer fires this many times as seldom (of a burst, so many fewer in the same time), each shot the harder for it: fewer shells in the air at once. */
 const SELDOM = 1.5;
 
