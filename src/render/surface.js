@@ -3,7 +3,8 @@
 // ruins, the liquid over its lows, a sky dome with the sun and the thin high cloud in it (and a desert's dust, once you
 // are in it), fog in the horizon's colour, the clouds (see skyclouds.js) and the war further off (farwar.js).
 import * as THREE from 'three';
-import { SURFACE, smooth } from '../gen/terrain.js';
+import { SURFACE } from '../gen/terrain.js';
+import { smooth } from '../core/noise.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
 import { OVERGROWN, propsGeometry } from './props.js';

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BIOMES, SURFACE, planSurface, createTerrain, smooth } from '../src/gen/terrain.js';
+import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
+import { smooth } from '../src/core/noise.js';
 import { createRng } from '../src/core/rng.js';
 
 // Each band holds its biome's noise with an overlay on it: a crater's floor some 60 under its lowest, a rim 20 over its highest.

@@ -2,8 +2,7 @@
 // seed: the caldera, a lake of lava walled in by cliffs, its one way out a river (the great place); rivers of lava between plains of
 // crust, each running down to a sea of it; great stairs of basalt columns; a field of cones along cracks in the ground. All share one
 // plain, its lava and its columns, and a few of each other's things, so each reads as the same planet. What is under LEVEL is under lava. The start, the arena's middle, stands on open plain in all.
-import { createNoise3D, fbm3 } from '../../core/noise.js';
-import { smooth } from '../terrain.js';
+import { createNoise3D, fbm3, smooth } from '../../core/noise.js';
 import { planFoundry, planLeft, planIsles } from './foundry.js';
 import { createHeights } from './heights.js';
 import { planRegion } from './regions.js';

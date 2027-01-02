@@ -84,3 +84,9 @@ export function fbm3(noise3, x, y, z, { octaves = 5, lacunarity = 2, gain = 0.5 
   }
   return sum / norm;
 }
+
+/** Smoothstep: 0 below `a`, 1 above `b`, easing between. */
+export const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};

@@ -3,7 +3,7 @@
 // camera past the edge still has ground under it.
 import { planLava } from './places/lava.js';
 import { createRng } from '../core/rng.js';
-import { createNoise3D, fbm3 } from '../core/noise.js';
+import { createNoise3D, fbm3, smooth } from '../core/noise.js';
 import { SHAPING, overlaid, planOverlay } from './overlays.js';
 import { planShore } from './shore.js';
 
@@ -105,11 +105,6 @@ export const SHORE_SUN = Object.freeze([0.8219, 0.2706, -0.5012]);
 
 const DEG = Math.PI / 180;
 const EPS = 2; // the normal's finite difference
-/** Smoothstep: 0 below `a`, 1 above `b`, easing between. */
-export const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 const LEDGE = 34; // how far apart a forest world's ledges are, up its hills
 

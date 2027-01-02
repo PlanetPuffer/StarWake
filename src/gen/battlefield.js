@@ -5,9 +5,9 @@
 // Places are given as `u`, along the strip from your first place toward theirs, and `v`, to the right of that. Five places stand
 // 300 apart. Nothing on it is in rows: pits, trenches' gaps, scrapes, wire and posts lie as chance has them, and whoever drives finds a way between (battleways.js).
 import { createRng } from '../core/rng.js';
+import { smooth } from '../core/noise.js';
 import { WAY, createWays } from './battleways.js';
 import { hypot2 } from '../sim/hypot.js';
-import { smooth } from './terrain.js';
 
 /** The strip: from `from` to `to` along, `half` to each side and `wide` more on one, `rim` over which it goes back to the land as it is; your first place stands `ahead` of where you arrive. */
 export const STRIP = Object.freeze({ from: -150, to: 1350, half: 260, wide: 160, rim: 260, ahead: 350 });
