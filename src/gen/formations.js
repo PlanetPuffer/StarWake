@@ -9,7 +9,6 @@ export const FORMATIONS = Object.freeze({
   rocky: ['spire cluster', 'slab stack'],
   ice: ['blade crown', 'pressure ridge'],
   desert: ['hoodoo group', 'leaning slabs'],
-  lava: ['basalt cluster', 'cinder cones'],
   ocean: ['sea-stack line', 'coastal rocks'],
   forest: ['slab stack'], // rock through the trees, here and there
   alien: ['stalk grove', 'polyp bed'], // towering growths in place of rock spires
@@ -25,7 +24,7 @@ const SPACING = 1.2;      // spheres in a chain are at most this many times thei
 /** The narrowest a chain of spheres is between two of them, as a share of their radius: what a wall may fill. */
 export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
-export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
+export const CONE_TOP = 0.22; // a big cone's flat top is this share of its base's radius
 export const ROUGH = 0.2;     // a piece is drawn rough, in or out by up to this share of its radius (src/render/props.js)
 export const BREAK = 0.7;     // a broken column's top slants down across it by this share of its top's radius
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore
@@ -344,41 +343,6 @@ export function buildFormation(group, at, rng, ground) {
         if (p) sats.push(p);
       }
       return done(a, sats);
-    }
-    case 'basalt cluster': {
-      const r0 = rng.range(5, 7), top = rng.range(60, 110);
-      const a = anchorOf(column('basalt', at.x, at.z, r0, top, { taper: 1, sides: 6 }));
-      if (!a) return [];
-      const n = rng.int(6, 12) - 1, gap = 13, spots = [];
-      for (let k = 0; k < 6; k++) spots.push([1, out(at, (k * Math.PI) / 3, gap)]);
-      for (let k = 0; k < 12; k++) {
-        const corner = Math.floor(k / 2), mid = k % 2; // the second ring of a hex grid: corners and edge midpoints
-        const c = out(at, (corner * Math.PI) / 3, 2 * gap);
-        spots.push([2, mid ? out(c, (corner * Math.PI) / 3 + (2 * Math.PI) / 3, gap) : c]);
-      }
-      const drop1 = rng.range(8, 15), drop2 = drop1 + rng.range(8, 15);
-      const sats = [];
-      for (const [ringN, s] of spots) {
-        if (sats.length >= n) break;
-        const h = Math.max(30, Math.min(top - (ringN === 1 ? drop1 : drop2) + rng.range(-4, 4), top - 2));
-        const p = sat(column('basalt', s.x, s.z, rng.range(5, 7), h, { taper: 1, sides: 6 }));
-        if (p) sats.push(p);
-      }
-      return done(a, sats.length >= 5 ? sats : null);
-    }
-    case 'cinder cones': {
-      const a = anchorOf({ kind: 'cinder cone', shape: 'cone', x: at.x, z: at.z, size: rng.range(28, 40), height: rng.range(32, 48), yaw: rng.range(0, Math.PI * 2), wet: false, minUp: 0.75 });
-      if (!a) return [];
-      const sats = [];
-      const n = rng.int(1, 3), a0 = rng.range(0, Math.PI * 2);
-      for (let k = 0; k < n; k++) { // a slot each, up to three tries a slot
-        for (let t = 0; t < 3; t++) {
-          const r = rng.range(14, 22), s = out(at, a0 + (k * Math.PI * 2) / n + rng.range(-0.4, 0.4), Math.min(FORMATION_REACH - 10, a.size + r + rng.range(5, 20)));
-          const p = sat({ kind: 'cinder cone', shape: 'cone', x: s.x, z: s.z, size: r, height: under(rng, a, 30, 36), yaw: rng.range(0, Math.PI * 2), wet: false, minUp: 0.75 });
-          if (p) { sats.push(p); break; }
-        }
-      }
-      return done(a, sats.length >= 1 ? sats : null);
     }
     case 'sea-stack line': {
       const n = rng.int(3, 6);

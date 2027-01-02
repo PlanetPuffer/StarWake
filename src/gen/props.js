@@ -52,7 +52,6 @@ export const PROP_KINDS = Object.freeze({
   rocky: [kind('boulder', 'lump', [1.5, 3.5]), kind('scree', 'lump', [0.8, 1.6])],
   ice: [kind('shard', 'cone', [0.8, 2.5])],
   desert: [kind('shrub', 'shrub', [1, 2.5]), kind('stone', 'lump', [1, 2.5])],
-  lava: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
   ocean: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
   forest: [kind('boulder', 'lump', [1.5, 3.5], { ring: 6 }), kind('fern', 'shrub', [1, 2.2], { ring: 6 })],
   alien: [kind('blister', 'lump', [1.2, 3]), kind('frond', 'shrub', [1, 2.6]), kind('tendril', 'cone', [0.7, 2])],
