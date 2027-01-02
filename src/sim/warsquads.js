@@ -16,7 +16,7 @@ const PAIRS = Object.freeze({ aside: [10, 13], back: 8, wide: 4 / 3 }); // two t
 /** …and a shield vehicle's: its tanks close behind its wall, abreast too. */
 const BEHIND_WALL = [[0, 0], [37, 13], [43, -13]], ALONE = 40;  // (with no tank left to shelter it stays this far behind the foremost of anyone's)
 const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
-const TRAILS = Object.freeze({ flaktank: 35, rack: 65, greatrockets: 85, siegegun: 105 }); // these stand so much further back than their shape has them
+export const TRAILS = Object.freeze({ flaktank: 35, rack: 65, greatrockets: 85, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
 const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
 const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
@@ -287,6 +287,9 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     return false;
   }
 
+  /** Whether `v` is held up by one of its squad that keeps behind the tanks as it does and has stopped there: then it is as far as it was to come. */
+  const upTo = (v, { by } = v) => Boolean(by && TRAILS[v.kind] && TRAILS[by.kind] && by.war.squad === v.war.squad && by.war.still);
+
   /** `v` stands: its hull swings aside, as nobody stops dead straight, where there is room to. */
   function halts(v) {
     const { war } = v;
@@ -309,6 +312,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       if (war.hurt) { war.hurt = false; war.holds = BACKS.waits; } else if (squad.turns === null) wayRound(a, v); // (one that turns has its way back already, and with another would stand at the head of that, before whoever is to go back past it)
     }
     if (war.holds > 0) { war.holds -= dt; return halts(v); }
+    if (v.barred > BARRED.after && upTo(v)) v.barred = 0;
     if (v.barred > BARRED.after) {
       war.bars = Math.hypot(war.u - war.barU, war.v - war.barV) < BARRED.near ? war.bars + 1 : 1;
       war.barU = war.u;

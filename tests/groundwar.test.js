@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARMY, FIRE, HITS_YOU, TAKES } from '../src/sim/groundwar.js';
-import { CLEAR, ROOM } from '../src/sim/warsquads.js';
+import { CLEAR, ROOM, TRAILS } from '../src/sim/warsquads.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { ENDLESS, alone, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
@@ -80,6 +80,21 @@ test('nobody is barred for long, however often it finds a new way, and none back
     });
     assert.ok(backed > 0);
   }
+});
+
+test('of two of a squad that keep behind its tanks the one held up by the other, which has stopped, waits there: it seeks no way round it', () => {
+  let waited = 0;
+  for (const [role, seed] of [['attack', 3], ['defend', 3]]) {
+    const sim = war({ role, seed }), held = new Map();
+    fly(sim, 150, () => {
+      for (const { v } of all(sim.groundFight)) {
+        const { by, war: { squad, backs, hurt } } = v, was = held.get(v);
+        if (was) assert.ok(backs <= 0 || hurt || squad.order === 'yield', `${v.kind} backs off from its own ${was.kind} at ${sim.time.toFixed(0)}`);
+        if (by && backs <= 0 && v.barred > 2.4 && TRAILS[v.kind] && TRAILS[by.kind] && by.war.squad === squad && by.war.still) { held.set(v, by); waited++; } else held.delete(v);
+      }
+    });
+  }
+  assert.ok(waited > 3, `${waited}`);
 });
 
 test('one that was barred before still backs off when it is hurt, one in two', () => {
