@@ -36,7 +36,7 @@ vec3 face(vec3 n, vec3 d) {
   float slant = clamp(dot(-d, n), 0.0, 1.0), big = fbm(n * 11.0), flow = fbm(n * 30.0 + big * 3.0);
   vec3 p = n + (vec3(fbm(n * 60.0), fbm(n * 60.0 + 9.0), fbm(n * 60.0 + 21.0)) - 0.5) * 0.012;
   vec2 g = cells(p * 430.0 + flow * 2.0), f = cells(p * 70.0 + flow * 1.6 + 5.0);
-  float grain = smoothstep(-0.12, 0.5, g.y - g.x) * (1.1 - 0.6 * g.x), net = smoothstep(0.95, 0.15, f.x);
+  float grain = 1.0 - smoothstep(0.05, 0.95, g.x), net = smoothstep(0.95, 0.15, f.x);
   float thread = fbm(vec3(p.x * 420.0 + flow * 30.0, p.y * 130.0, p.z * 420.0));
   float h = 0.3 + 0.2 * mix(0.55, grain, smoothstep(0.1, 0.45, slant)) + 1.1 * (big - 0.47) + 0.95 * (flow - 0.47) + 0.16 * (net - 0.5) + 0.75 * (thread - 0.48);
   float storm = smoothstep(0.6, 0.72, fbm(n * 17.0 + 4.0) * 0.6 + flow * 0.42); // bright veins round the busy places
@@ -211,7 +211,7 @@ void main() {
   const beams = new THREE.Mesh(light, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNoise, ...uniforms },
     vertexShader: 'attribute float aFar; varying float vFar; varying vec3 vAt, vFace; void main() { vFar = aFar; vAt = position; vFace = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying float vFar; varying vec3 vAt, vFace;\n${PARS}\nvoid main() { vec3 d = normalize(vAt - cameraPosition), w = ${vec(WAY)}; vec3 a = normalize(d - w * dot(d, w)); float s = pow(abs(dot(a, normalize(vFace))), 1.6) * 0.5; gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * 0.13 * s * pow(1.0 - vFar, 1.3) * (0.4 + 1.1 * fbm(vAt * 0.02)) * smoothstep(20.0, 160.0, length(vAt - cameraPosition)), 1.0); ${OUT} }`,
+    fragmentShader: `varying float vFar; varying vec3 vAt, vFace;\n${PARS}\nvoid main() { vec3 d = normalize(vAt - cameraPosition), w = ${vec(WAY)}; vec3 a = normalize(d - w * dot(d, w)); float s = pow(abs(dot(a, normalize(vFace))), 1.6) * 0.5; gl_FragColor = vec4(vec3(1.0, 0.66, 0.3) * 0.075 * s * pow(1.0 - vFar, 1.3) * (0.4 + 1.1 * fbm(vAt * 0.02)) * smoothstep(20.0, 160.0, length(vAt - cameraPosition)), 1.0); ${OUT} }`,
   }));
   beams.frustumCulled = false;
   object.add(beams);

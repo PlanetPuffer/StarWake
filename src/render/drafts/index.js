@@ -23,6 +23,13 @@ export function showDraft(gfx, name, ship) {
   scene.add(place.object);
   place.bake(renderer);
   return {
+    /** Milliseconds a frame for the whole picture, and with the draft's `part` (its place among the draft's children) left out. */
+    cost(part, turns = 40) {
+      const gl = renderer.getContext(), its = place.object.children.at(part), one = new Uint8Array(4);
+      const run = (show) => { its.visible = show; const all = []; for (let k = 0; k < 5; k++) { const from = performance.now(); for (let i = 0; i < turns; i++) { place.update(40, camera, renderer); gfx.render(); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); all.push((performance.now() - from) / turns); } its.visible = true; return Math.min(...all).toFixed(2); };
+      run(true);
+      return `ok ${run(true)} ms a frame, ${run(false)} without the draft's part ${part}`;
+    },
     look(from, to, time, seat = true) {
       camera.position.fromArray(from);
       camera.up.set(0, 1, 0);

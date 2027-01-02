@@ -5187,13 +5187,13 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of two richer places beside today (--gpu; PLACE=harvest|pillars): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some',
+    describe: 'rough pictures of two richer places beside today (--gpu; PLACE=harvest|pillars): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const star = (process.env.PLACE ?? 'harvest') === 'harvest', only = (process.env.ONLY ?? 'today,first,near,within').split(','), env = star ? 'corona' : 'nebula';
       const views = star
-        ? [['first', [0, 60, 90], [20, 60, -1000], 'As you arrive'], ['near', [-130, 110, -700], [-520, 230, -1150], 'Before the mirrors'], ['within', [170, 90, -700], [560, 170, -1180], 'In their shade']]
-        : [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [120, -80, -900], [420, 60, -1500], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']];
+        ? [['first', [0, 60, 90], [20, 60, -1000], 'As you arrive'], ['near', [-130, 110, -700], [-520, 230, -1150], 'Before the mirrors'], ['within', [150, 60, -450], [500, 330, -1180], 'In their shade']]
+        : [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [-120, -150, -420], [300, 70, -760], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']];
       const face = star ? 'new V(...sim.plan.star.pos)' : 'new V(0, 0, -1000)';
       return [
         ...launchRun(side, 6), ...invincible, { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(env, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) }, { settle: 5 },
@@ -5201,7 +5201,7 @@ export const SCENARIOS = {
           const at = f.position.clone(), to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
         ...(only.includes('today') ? [{ shot: 'today', say: 'Today' }] : []),
         { call: `(window.__draft = starwake.draft('${star ? 'harvest' : 'pillars'}'), 'ok')` },
-        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name !== 'near' || star}); console.log(said); return said; })()` }, { shot: name, say }]),
+        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name !== 'near' || star}); console.log(said); return said; })()` }, { shot: name, say }, ...(process.env.COST ? [{ call: `window.__draft.cost(${process.env.COST})` }] : [])]),
       ];
     },
   },
