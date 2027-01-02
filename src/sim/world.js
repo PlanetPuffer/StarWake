@@ -341,7 +341,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'garage', 'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'garage', 'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'gangStir', 'gangAway', 'haulerStopped', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'baseStruck', 'cruiserAbove', 'baseRise', 'baseShipHome', 'dropshipPast', 'bothCrossed', 'squadAlone', 'baseSpared', 'towerWarn', 'towerLeft', 'lastFliers', 'waveNext', 'dropEscort', 'armourRaid', 'bombRun', 'gunsLay', 'landingSoon', 'raidSoon', 'postRaid', 'postHeld', 'postShield', 'postLift', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -2926,7 +2926,7 @@ export function createSim({
   function placeBaseFight() {
     const { by } = attack, looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, made = bothSides(looks), { theirs, grown } = made, both = bothOf();
     return createBaseFight({
-      sim, emit, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
+      sim, emit, leave, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
@@ -2994,7 +2994,7 @@ export function createSim({
   function placeBaseSpace() {
     const { by, base, size, quiet } = attack, both = bothOf(), made = bothSides(createRng(seed).fork('base looks'));
     return createBaseSpace({
-      sim, emit, ...made,
+      sim, emit, leave, ...made,
       /** Their destroyer jumps in at `far`, its nose your way, or stands as it was `kept` (baseboth.js destroyerKept), or about there; null with the field full. */
       destroyer(far, kept = null) {
         const spot = kept ? new Vector3(...kept.place) : far, at = clearAbout(spot) ?? spot, turn = kept ? new Quaternion(...kept.turn) : lookRotation(at, player.flight.position, new Quaternion());
@@ -3018,10 +3018,15 @@ export function createSim({
     }, { seed, sector: curve, by, base, size, quiet, both, destroyer: bringsDestroyer(attack, curve) });
   }
 
+  /** `e` is gone from the fight: nobody broke it, and it pays nobody. */
+  function leave(e) {
+    e.alive = false;
+    emit({ type: 'despawn', id: e.id });
+  }
+
   /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
   function placeGroundWar() {
     const looks = createRng(seed).fork('war looks'), arms = vehicleArms(createRng(seed).fork('war arms'), true);
-    const leave = (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); };
     return createGroundWar({
       sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
       drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) }),

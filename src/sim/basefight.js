@@ -7,6 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, readyOf, thingAt, wreckedIn } from './base.js';
+import { createLastFliers } from './lastfliers.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
@@ -165,6 +166,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.
   const escorts = !beside ? null : createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, which: (w) => (both || w === 0 ? 0 : Math.min(1, list[w].length - 1)), power: () => sim.difficulty.damage, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
+  const last = createLastFliers({ sim, emit, ships: () => fliers.filter((e) => e.alive), waiting: () => both?.raiders.length ?? 0, leave: world.leave, state: both?.last, ground: true });
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
@@ -218,7 +220,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       ...both, ...landed.kept(), legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state }, sat: sat?.kept ?? both.sat,
-      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
+      raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !e.leaves && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ...(garage && { garage: garage.kept }), roster: roster?.kept, last: last.state, escorted: escorts?.wave, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
     });
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
@@ -265,11 +267,13 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     before: both?.broken.length ?? 0,
     whereabouts: both && (() => ({ above: { drops: toCome() + crossing(both), cruiser: pods ? shipLeft(both) : Boolean(above && !above.settled) }, ground: { drops: landed.up(), vehicles: vehicles.length } })),
     handBack: both && handBack,
+    /** How many of theirs still fly with nothing else of the attack left (lastfliers.js); 0 until then. */
+    get flying() { return over ? 0 : last.up; },
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },
     /** Whether it is the breath between two of them. */
     get breath() { return waves.breath; },
-    /** 'won' with every dropship and vehicle of theirs destroyed and their cruiser, if there is one, out of shots, 'fell' as the tower goes down, or null. */
+    /** 'won' with every dropship and vehicle of theirs destroyed, their cruiser, if there is one, out of shots, and nobody of theirs in the air, 'fell' as the tower goes down, or null. */
     get over() { return over; },
     /** How far the tower has come down, 0 to 1. */
     get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
@@ -313,7 +317,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     settle() {
       if (both) return settleBoth(handBack(), over, quiet);
       const gone = broken.reduce(breakAt, base), now = garage ? garage.keep(gone) : gone, duty = onDuty(base); // (the reserve steps up for the next attack, not in this one)
-      if (over === 'fell' || (over === null && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty, readyOf(base)) };
+      if (over === 'fell' || (over === null && !last.state.told && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty, readyOf(base)) };
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, ...wreckedIn(base, now), base: now };
       const alone = Math.min(breaks((force * landed.left(waves.left)) / total, groundGuard(now, duty, garage?.kept ?? null)), breaks(force, groundGuard(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));
@@ -363,11 +367,11 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       } else if (waves.next !== null && landed.nextOn()) posts.next(waves.next, landed.nextOn(), landings.length, room(1));
       waves.step(dt, both ? BY_CLOCK : standing, both ? () => true : room);
       const done = (both && pods ? toCome() === 0 : waves.spent) && landed.spent() && (!both || crossing(both) === 0) && (!above || above.settled);
-      if (done) {
+      if (done) { // (nobody new comes: who is left is the last)
+        if (!last.step(dt)) return;
         over = 'won';
         posts.over();
-        sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt), and whoever still flies there leaves it be
-        lots.leaveOff();
+        sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt)
         return;
       }
       if (both?.raiders.length) return; // (nobody new before those that come after you)

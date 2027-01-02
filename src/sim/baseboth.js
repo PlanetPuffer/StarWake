@@ -18,6 +18,7 @@ import { sharesOf } from './baseships.js';
 import { bringsDestroyer } from './baseraiders.js';
 import { piecesAgain, piecesKept } from './pieces.js';
 import { satBegins } from './satellite.js';
+import { lastBegins } from './lastfliers.js';
 import { beginPods, podsLeft, shipLeft } from './podsboth.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
@@ -56,7 +57,7 @@ const STOPPED = 0.1;   // a squad that took less of the tower than this, and bro
 export function beginBoth({ by, size, base, from = null, posts = null, destroyers }, { seed, sector }) {
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
-    legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: [],
+    legs: 0, t: 0, last: lastBegins(), broken: [], tower: 1, called: 0, beacons: [],
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], more: 0, armed: true, hull: 1, parts: {}, told: 0 },
@@ -274,7 +275,7 @@ export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
  */
 export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
-  if (over === 'fell' || (over === null && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
+  if (over === 'fell' || (over === null && !both.last?.told && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, ...wreckedIn(base, now), base: now };
   const left = (of) => (both.pods ? podsLeft(both, of) : bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + of(d), 0)), unmet = left((d) => (d.there ? 0 : loadLeft(d))) * squadsIn(both); // (a pack that has got in has met the vehicles)
   const cruiser = both.pods ? shipLeft(both) : shotsLeft(both) > 0, units = left(loadLeft) + (cruiser && !both.pods ? ABOVE_WORTH : 0), force = forceAt(sector, size);

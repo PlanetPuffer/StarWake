@@ -319,7 +319,9 @@ room waits.
   the ground alone), and go home to the strip at 40% hull, up again mended after 9 s (`REPAIR_TIME`).
 - **You can hit everything with everything**: no cover, no order, no part that must come first. Dropships in the air are the best
   target, vehicles on the way the next; killing only fliers does not win.
-- **It ends** when every dropship and vehicle is destroyed: a gate opens, the fight is won. 3 to 5 minutes.
+- **It ends** when every dropship and vehicle is destroyed and nobody of theirs flies any more: a gate opens, the fight is won. 3 to 5 minutes.
+  *(Built 1 January 2027, `src/sim/lastfliers.js`, after the owner saw the gate with enemy ships still about, in all three kinds of
+  attack: with the force gone nobody new comes, a raid under way goes on, and the base counts as held. After 45 s those left fly off.)*
 
 **In space.** Over the planet, facing where they come from. Dropships in twos, 35 s apart, behind raiders, cross 1,800 to the way
 down (43 s at their speed). A cruiser of theirs comes at 60 s, holds 900 from the way down and from 90 s fires on the base every
