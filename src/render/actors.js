@@ -1238,7 +1238,7 @@ export function* buildActors(sim, root, shade = null, bake = null, destroyers = 
         if (!entry.whole && !entry.ship.ai?.tended) damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();
-      fins.update(ships.values());
+      fins.update(ships.values(), sim.player.flight.position);
       raiderPlates.sync(sim.enemies, (ship) => ships.get(ship.id)?.mesh ?? null, dt);
       droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);

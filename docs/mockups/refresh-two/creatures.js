@@ -5,8 +5,9 @@ import { createRng } from '../../../src/core/rng.js';
 import { pickPalette } from '../../../src/gen/palettes.js';
 import { planShip } from '../../../src/gen/shipplan.js';
 import { createKit } from '../../../src/gen/shipkit/kit.js';
-import { BONE, HORN, IVORY, LIGHT, PLUM, along, cross, each, hash, mix, round, shellwork, turnAbout } from '../../../src/gen/shipkit/shellparts.js';
-import { finGeometry } from '../../../src/render/needlefins.js';
+import { BONE, HORN, IVORY, LIGHT, PLUM, along, each, hash, mix, round, shellwork, turnAbout } from '../../../src/gen/shipkit/shellparts.js';
+import { drawNeedlefin, outward, sail } from '../../../src/gen/shipkit/needlefin.js';
+import { createFins } from '../../../src/render/needlefins.js';
 import { buildKitShip } from '../../../src/render/kitship.js';
 import { shellPaints } from '../../../src/render/shellcoat.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
@@ -16,35 +17,12 @@ const ACID = 0x86e010, Q = 0.1, { sin, cos, PI } = Math; // each is drawn ten un
 const SIDES = [-1, 1];
 
 // ---------- the needlefin: one mesh, nothing of it moves ----------
-/** Faces wound to face away from `middle`. */
-function outward(s, middle, list, paint) {
-  const off = (a, b) => a.map((v, i) => v - b[i]);
-  s.faces(list.map((q) => { const n = cross(off(q[1], q[0]), off(q[2], q[0])), m = cross(off(q[2], q[0]), off(q[3], q[0])); return n.reduce((d, v, i) => d + (v + m[i]) * (mix(q[0], q[2], 0.5)[i] - middle[i]), 0) < 0 ? [...q].reverse() : q; }), paint);
-}
 /** A thick plate lying flat: its rim round `line` ([x, z] each, at the height `y(x, z)`), `t` deep there, rising to `peak` and falling to `foot`. */
 function slab(s, line, { y = () => 0, t = 0.8, bevel = 0.16, peak, foot, paint = BONE, rim = IVORY, under = PLUM }) {
   const N = line.length, middle = mix(peak, foot, 0.5), ring = (h, k) => line.map(([x, z]) => { const p = [x, y(x, z) + h, z]; return [mix(p[0], middle[0], k), p[1], mix(p[2], middle[2], k)]; });
   const R = [ring(-t * 0.5, 0), ring(t * 0.15, 0), ring(t * 0.5, bevel)], band = (a, b) => a.map((p, i) => [p, a[(i + 1) % N], b[(i + 1) % N], b[i]]), fan = (a, c) => a.map((p, i) => [p, a[(i + 1) % N], c, c]);
   outward(s, middle, band(R[0], R[1]), HORN); outward(s, middle, band(R[1], R[2]), rim); fan(R[2], peak).forEach((f, i) => outward(s, middle, [f], typeof paint === 'function' ? paint(i) : paint)); outward(s, middle, fan(R[0], foot), under);
 }
-/** A broad fin, one solid: `line` its stations from root to tip, each its edge ahead and its edge astern; thickest (`t`, across `over`) a third of the way back, bone ahead of that and `blade` behind. */
-function sail(s, line, over, t, blade = PLUM) {
-  const at = (p, k) => p.map((v, i) => v + over[i] * k), N = line.length - 1, middle = mix(mix(...line[0], 0.5), mix(...line[N], 0.5), 0.5);
-  const S = line.map(([a, d], i) => { const m = mix(a, d, 0.34), k = t * mix(1, 0.45, i / N); return [a, at(m, k), at(d, k * 0.3), at(d, -k * 0.3), at(m, -k)]; });
-  for (let i = 0; i < N; i++) for (let j = 0; j < 5; j++) { const o = (j + 1) % 5; outward(s, j === 0 || j === 4 ? mix(line[i][0], line[i][1], 0.34) : mix(line[i][0], line[i][1], 0.5), [[S[i][j], S[i][o], S[i + 1][o], S[i + 1][j]]], j === 0 || j === 4 ? IVORY : blade); }
-  outward(s, middle, [[S[N][0], S[N][1], S[N][4], S[N][4]], [S[N][1], S[N][2], S[N][3], S[N][4]]], IVORY);
-}
-
-/** C: a stout dart: an upper and a lower plate clasped round a green core, which shows as one seam right round it and at the stern; one broad sail, two short side fins. */
-function finC(s) {
-  const W = [0.9, 2.5, 3.8, 4.0, 2.7], H = [0.5, 1.6, 2.7, 2.8, 1.7], Z = (v) => mix(-9, 6.4, v);
-  s.horn([[0, 0, -8], [0, 0, -4.9], [0, 0, -1], [0, 0, 2.8], [0, 0, 6.4], [0, 0.1, 7.6]], [[0.02, 0.02], [2.5, 0.7], [3.85, 1], [4.05, 1.1], [2.75, 1.2], [1.5, 0.6]], { n: 6, rows: 5, paint: LIGHT, tip: null });
-  s.horn([[0, 0, -9.9], [0, 0, -9.3], [0, 0, -7.4]], [[0.1, 0.1], [0.95, 0.66], [1.5, 0.8]], { n: 6, rows: 2, paint: BONE, tip: null });
-  for (const y of SIDES) s.plate((u, v) => { const g = (2 * u - 1) * 1.36, x = 2 * u - 1; return [along(W, v) * sin(g) * 1.06, y * (mix(0.25, 0.5, v) + along(H, v) * (y > 0 ? 1 : 0.72) * (cos(g) - 0.2)), Z(v) - (y > 0 ? 0 : 0.4) + 1.5 * (x * x - 0.5) * v]; }, { nu: 2, nv: 3, t: 0.5, bevel: 0.12, out: [0, y, 0], paint: (u, v) => (y < 0 && v > 0.5 ? PLUM : BONE) });
-  sail(s, [[[0, 1.5, -4.4], [0, 1.6, 5]], [[0, 5.0, -0.6], [0, 4.6, 6.2]], [[0, 7.8, 4.4], [0, 7.4, 8]]], [1, 0, 0], 0.62);
-  for (const x of SIDES) sail(s, [[[x * 2.6, -0.8, -3], [x * 2.6, -0.8, 4.4]], [[x * 5.4, -1.3, -0.2], [x * 5, -1.3, 5]], [[x * 7.4, -1.9, 4], [x * 7, -1.9, 6.8]]], [0, 1, 0], 0.55);
-}
-
 /** D: a flat blade: an arrowhead of three plates, the middle one laid over two swept wings, green between them and astern; a short keel. */
 function finD(s) {
   s.horn([[0, 0.5, -7.2], [0, 0.5, -3], [0, 0.4, 1.4], [0, 0.3, 5], [0, 0.3, 6.4]], [[0.7, 0.3], [2.9, 0.45], [3.2, 0.5], [2.5, 0.8], [1.5, 0.45]], { n: 6, rows: 4, paint: LIGHT, tip: null });
@@ -91,7 +69,7 @@ const huskB = (c) => (s) => s.within(turnAbout([0, 0, 0], [1, 0, 0], -PI / 2), (
 });
 
 // ---------- as the studio stands them ----------
-const DRAW = { 'fin c': finC, 'fin d': finD, ...Object.fromEntries(TIMES.flatMap((t) => [[`husk a ${t}`, huskA(t / 6)], [`husk b ${t}`, huskB(t / 6)]])) };
+const DRAW = { 'fin c': drawNeedlefin, 'fin d': finD, ...Object.fromEntries(TIMES.flatMap((t) => [[`husk a ${t}`, huskA(t / 6)], [`husk b ${t}`, huskB(t / 6)]])) };
 const PLATE = 4; // a middling plate's width, which its marks are measured by
 /** One in its paints. It gives off a share of them, as the Bloom's other shelled creatures do in the game, so its far side is not black; its light is `vein` strong. */
 function grown(name, radius, vein) {
@@ -104,7 +82,7 @@ function grown(name, radius, vein) {
 }
 const GIVES = 0.34, FIN_LIGHT = 1.4;
 const TODAY = {
-  fin: () => new THREE.Mesh(finGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.3, emissive: 0xffa000, emissiveIntensity: 0.15 })),
+  fin: () => { const fins = createFins(); fins.update([{ ship: { role: 'needlefin', alive: true, radius: 1, ai: {} }, mesh: new THREE.Object3D() }], new THREE.Vector3()); return fins.object; },
   husk: () => { const r = createRng(5), m = buildShipMesh(planShip(r, 'husk', 1), pickPalette(r, 'creature', 'husk'), {}); m.userData?.setGlow?.(0.8); return m.group ?? m; },
 };
 const thing = (name, radius) => { if (name in DRAW) return grown(name, radius, name.startsWith('fin') ? FIN_LIGHT : 0.3 + 0.18 * name.at(-1)); const o = TODAY[name](); o.scale.multiplyScalar(radius); return o; };
