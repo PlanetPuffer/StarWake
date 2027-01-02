@@ -118,9 +118,10 @@ export const groundPalettes = (biome) => BIOME[biome].ground;
 /**
  * The surface for `seed` and `biome`: its sky, ground colours (palette `ground` of the biome's, matching the planet
  * seen from space, or the seed's pick), liquid, sun and overlay (see overlays.js; null for none). A river brings
- * its water to a biome with no liquid of its own.
+ * its water to a biome with no liquid of its own. `country`: a land of its own in place of the biome's (places/lava.js
+ * planLava), with its own liquid and no overlay; the sky, the sun, the wind and the colours are the seed's all the same.
  */
-export function planSurface(seed, biome, ground = null) {
+export function planSurface(seed, biome, ground = null, country = null) {
   const kind = BIOME[biome];
   if (!kind) throw new Error(`unknown biome '${biome}'`);
   const r = createRng(seed).fork('surface');
@@ -137,6 +138,7 @@ export function planSurface(seed, biome, ground = null) {
     const shore = planShore(seed), [x, y, z] = SHORE_SUN;
     return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
   }
+  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid });
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
