@@ -59,8 +59,12 @@ export function hatches(plan) {
   return list;
 }
 
-/** A pod, its nose along -z, under 5 long but for its flame: a pale drum with an amber band, a nose, a port, its drive's long flame (none with its drive cold: not `lit`) and a blinking lamp. `aGlow`: 0 its paint, 1 the flame, 2 the lamp, 3 lit. */
-export function podGeometry(lit = true) {
+/** A pod's hull from nose to tail, each ring `[z, half its width, half its height]`: the lifeboat's (gen/shipkit/smallcraft.js), as it is from far off. */
+const RINGS = [[-1.95, 0.35, 0.28], [-1.6, 0.66, 0.52], [-1.1, 0.88, 0.78], [-0.3, 0.98, 0.91], [0.95, 0.98, 0.91], [1.5, 0.75, 0.7]], SIDES = 10;
+const TAIL = 1.75; // its drive's mouth
+
+/** A pod seen from far off, its nose along -z: the lifeboat's round hull, its window, its orange band, its dark tail, its drive's long flame and its blinking lamp. `aGlow`: 0 the sun lights it, 1 its flame, 2 its lamp. */
+export function podGeometry() {
   const c = new THREE.Color();
   const part = (g, color, glow) => {
     g = g.index ? g.toNonIndexed() : g;
@@ -71,15 +75,22 @@ export function podGeometry(lit = true) {
     g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
     return g;
   };
-  const drum = (r0, r1, length, sides) => new THREE.CylinderGeometry(r0, r1, length, sides).rotateX(Math.PI / 2);
+  /** The hull between rings `a` and `b`, `out` past it, over the sides `from` up to `to`. */
+  const band = ([z0, w0, h0], [z1, w1, h1], color, out = 0, from = 0, to = SIDES) => {
+    const at = [], p = (z, w, h, i) => [Math.sin((i / SIDES) * 2 * Math.PI) * (w + out), Math.cos((i / SIDES) * 2 * Math.PI) * (h + out), z];
+    for (let i = from; i < to; i++) { const a = p(z0, w0, h0, i), b = p(z0, w0, h0, i + 1), d = p(z1, w1, h1, i), e = p(z1, w1, h1, i + 1); at.push(...a, ...d, ...b, ...b, ...d, ...e); }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.computeVertexNormals();
+    return part(g, color, 0);
+  };
+  const [nose, brow, cheek, fore, aft, stern] = RINGS, shut = (ring) => [ring[0], 0, 0];
   return mergeGeometries([
-    part(drum(1.05, 1.05, 1.9, 8), 0xc9c4b6, 0),
-    part(drum(1.1, 1.1, 0.4, 8).translate(0, 0, 0.35), 0xc98232, 0),
-    part(drum(1.05, 0.4, 0.9, 8).translate(0, 0, -1.4), 0x9a968c, 0), // its nose
-    part(new THREE.BoxGeometry(1.3, 0.4, 0.3).translate(0, 0.65, -1.1), 0xffe2b0, 3),
-    part(drum(0.35, 0.6, 0.4, 8).translate(0, 0, 1.0), 0x3a3d42, 0),
-    ...(lit ? [part(new THREE.ConeGeometry(0.5, POD_FLAME, 6).rotateX(Math.PI / 2).translate(0, 0, 1.1 + POD_FLAME / 2), 0xffdcae, 1)] : []),
-    part(new THREE.OctahedronGeometry(0.24).translate(0, 1.25, 0.2), 0xffb347, 2),
+    band(shut(nose), nose, 0x3d434b), band(nose, brow, 0x3d434b), band(brow, cheek, 0xdcd6c8), band(cheek, fore, 0xdcd6c8), band(fore, aft, 0xdcd6c8), band(aft, stern, 0x3d434b), band(stern, shut(stern), 0x3d434b),
+    band(brow, cheek, 0x0a1118, 0.05, -2, 2), // its window
+    band([-0.05, 0.98, 0.91], [0.57, 0.98, 0.91], 0xd07a26, 0.03),
+    part(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 8).rotateX(Math.PI / 2).translate(0, 0, TAIL - 0.15), 0x3a3d42, 0),
+    part(new THREE.ConeGeometry(0.5, POD_FLAME, 6).rotateX(Math.PI / 2).translate(0, 0, TAIL + POD_FLAME / 2), 0xffdcae, 1),
+    part(new THREE.OctahedronGeometry(0.2).translate(0, 1.1, 0.27), 0xffb347, 2),
   ]);
 }
 
@@ -107,12 +118,12 @@ void main() {
     float roll = aBorn.y * 6.283 + t * ( aBorn.y - 0.5 );
     vec3 s = side * cos( roll ) + up * sin( roll ), u = up * cos( roll ) - side * sin( roll );
     vec3 p = position;
-    if ( aGlow > 0.5 && aGlow < 1.5 ) p.z = 1.1 + ( p.z - 1.1 ) * ( 0.8 + 0.3 * sin( uTime * 31.0 + aBorn.y * 40.0 ) );
+    if ( aGlow > 0.5 && aGlow < 1.5 ) p.z = ${TAIL.toFixed(2)} + ( p.z - ${TAIL.toFixed(2)} ) * ( 0.8 + 0.3 * sin( uTime * 31.0 + aBorn.y * 40.0 ) );
     at += ( s * p.x + u * p.y + back * p.z ) * size;
     vec3 n = s * normal.x + u * normal.y + back * normal.z;
     vPod = color * ( 0.3 + 0.9 * max( dot( n, uSun ), 0.0 ) );
   }
-  if ( aGlow > 0.5 ) vPod = color * ( aGlow < 1.5 ? 2.4 * ( 1.0 - 0.8 * smoothstep( 1.1, 8.0, position.z ) ) : aGlow < 2.5 ? 2.6 * step( fract( uTime * 0.8 + aBorn.y ), 0.18 ) + 0.1 : 1.1 );
+  if ( aGlow > 0.5 ) vPod = color * ( aGlow < 1.5 ? 2.4 * ( 1.0 - 0.8 * smoothstep( ${TAIL.toFixed(2)}, ${(TAIL + 6.9).toFixed(2)}, position.z ) ) : 2.6 * step( fract( uTime * 0.8 + aBorn.y ), 0.18 ) + 0.1 );
   vec4 mvPosition = viewMatrix * vec4( at, 1.0 );
   gl_Position = size > 0.0 ? projectionMatrix * mvPosition : vec4( 2.0, 2.0, 2.0, 1.0 );
   #include <fog_vertex>

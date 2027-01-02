@@ -33,6 +33,12 @@ const clap = (r, t, top) => even(mix(0.07, [even(filter(put(blank(0.07), shock(t
 const roll = (r, s, from, to, over, t60, a, hz) => even(times(shape(filter(filter(noise(s, r), 'low', falls(from, to, over), 0.7), 'low', falls(from * 1.5, to * 1.5, over), 0.6), soft(a, t60)), boil(s, r, hz, 0.35)));
 /** The charge in it: a low chord, a fifth and an octave, sagging as it dies. */
 const hum = (r, s, f, t60, sag = 0.8, a = 0.006) => even(mix(s, ...[[1, 1], [1.5, 0.7], [2, 0.5], [3, 0.3]].map(([k, g]) => [glide(s, falls(f * k, f * k * sag, t60), soft(a, t60 / k ** 0.5), { phase: r() * 6 }), g])));
+/** Two great blades meeting, struck at `at` Hz: both rung, the second a moment on the first, and the two ground together as they stop. */
+const blades = (r, at = 88) => {
+  const s = 0.95, f = at * r.about(0.05), blade = (k, hard) => even(drive(even(ring(s, strike(hard, r, 0.7), plate(r, f * k, { top: 2300, t60: 0.5, damp: 0.7, most: 60 }))), 3));
+  const ground = groan(r, 0.4, (t) => 70 - 90 * t, plate(r, f * 2.1, { top: 1600, t60: 0.12, most: 30 }), dies(0.3, 0.02));
+  return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 5, spread: 0.01 }), 1], [blade(1, 0.0028), 0.9], [blade(1.47, 0.0022), 0.7, 0.026 * r.about(0.2)], [even(ground), 0.35, 0.05], [fire(r, s, { from: 2000, to: 150, close: 0.07, t60: 0.4, hard: 4 }), 0.6], [sub(s, 88, 34, 0.12, 0.7), 1]), 'low', 2600), 0.28, 3, 1.7, 0.1);
+};
 
 /**
  * Each: `takes`; `room` and how loud it answers (`wet`, dB beside the dry sound); `low` the share of its power under 110 Hz, `air` that over 1 kHz; `tail` seconds of that kept;
@@ -131,6 +137,41 @@ export const RECIPES = {
   boom: { takes: 2, room: 'open', wet: -6, low: 0.5, air: 0.03, tail: 2.6, make(r) {
     const s = 2.2, roll = times(even(filter(noise(s, r), 'low', falls(520, 85, 0.9), 0.8)), boil(s, r, 11, 0.75));
     return dense(mix(s, [filter(crack(r, { t: 0.016, bright: 900, n: 5, spread: 0.03 }), 'low', 1500), 1], [even(drive(shape(even(roll), dies(1.9, 0.02)), 4)), 1], [fire(r, s, { from: 1500, to: 110, close: 0.3, t60: 1.1, hard: 4, boils: 12 }), 0.6, 0.02], [sub(s, 62, 27, 0.4, 1.7, 3), 1.1]), 0.18, 4, 1.8, 0.22);
+  } },
+  // Others' guns: the lower, the duller and the shorter beside yours, so that one is never taken for the other (tests/foeguns.test.js).
+  foeBolt: { takes: 4, room: 'hall', wet: -10, low: 0.2, air: 0.3, tail: 0.6, rapid: true, make: (r) => dense(filter(bolt(r, 0.24, { trip: 0.085 * r.about(0.06), stiff: 170, air: 2600, back: 0.55, sub: [120, 55], blow: 0.5, t60: 0.2 }), 'low', 2300), 0.3, 3, 1.8) },
+  foeSlug: { takes: 4, room: 'hall', wet: -10, low: 0.3, air: 0.14, tail: 0.6, rapid: true, lift: 2.3, make: (r) => dense(filter(mix(0.18, [crack(r, { t: 0.0035, bright: 1500, n: 3, spread: 0.005 }), 1], [even(ring(0.18, strike(0.002, r, 0.7), tube(165 * r.about(0.05), 0.1))), 0.6], [puff(r, 0.18, 'low', falls(1800, 260, 0.05), 0.7, 0.12), 0.7], [sub(0.18, 120, 58, 0.05, 0.14), 0.6]), 'low', 1900), 0.3, 3, 1.6) },
+  foeCannon: { takes: 4, room: 'hall', wet: -10, low: 0.4, air: 0.06, tail: 1.1, make(r) { // your cannon, its barrel longer, its top taken off, no breech behind it; and a ship's weight under it
+    const s = 0.8, barrel = even(ring(s, strike(0.0026, r, 0.8), tube(128 * r.about(0.05), 0.3)));
+    return dense(filter(mix(s, [crack(r, { t: 0.0055, bright: 1700, n: 4, spread: 0.008 }), 1.1], [fire(r, s, { from: 2400, to: 170, close: 0.08, t60: 0.5, hard: 4 }), 0.75], [barrel, 0.5], [sub(s, 92, 36, 0.12, 0.65), 1]), 'low', 1900), 0.2, 3.5, 1.8, 0.14);
+  } },
+  // The electric ones of everyone else: the small a zap as your arc gun's, lower and rounder; the great the EMP's thunder, without its pull.
+  zap: { takes: 4, room: 'hall', wet: -13, low: 0.2, air: 0.12, tail: 0.5, make(r) {
+    const s = 0.26, n = r.about(0.05);
+    return held(mix(s, [zap(s, 1500 * n, 290 * n, 0.08, 0.24, r, 0.008), 1], [coil(r, s, 145 * n, 0.34, 0.02), 0.8], [sub(s, 104, 56, 0.05, 0.24, 1), 0.5]), 0.5);
+  } },
+  lightning: { takes: 3, room: 'open', wet: -8, low: 0.34, air: 0.05, tail: 2.4, make(r) { // split air, its far parts after it, and the roll
+    const s = 1.3, x = mix(s, [filter(roll(r, s, 420, 70, 0.3, 1.6, 0.03, 7), 'low', 150, 0.7), 0.5], [hum(r, s, 180 * r.about(0.04), 1, 0.4, 0.02), 1], [sub(s, 88, 27, 0.35, 1.4, 1), 0.8]);
+    put(x, clap(r, 0.009, 2600), 0.8);
+    for (const [at, loud, top] of [[r.in(0.06, 0.1), 0.45, 900], [r.in(0.24, 0.34), 0.35, 600]]) put(x, filter(roll(r, 0.6, top, 90, 0.2, 0.5, 0.05, 9), 'low', 150, 0.7), loud, at);
+    return held(x, 0.5);
+  } },
+  // Great blows and shots of others' bodies: two blades of a boss or a cage meeting, a lance that tears, and weight come down on the ground.
+  jaws: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make: (r) => blades(r) },
+  // Your satellite's jaws on a ship: a motor that labours down for half a second, and two pairs of them home.
+  berth: { takes: 3, room: 'hall', wet: -8, low: 0.33, air: 0.06, tail: 1.3, make(r) {
+    const s = 1.5, run = 0.5, turn = r.about(0.03), hz = falls(150 * turn, 96 * turn, run);
+    const servo = times(even(drive(mix(run, ...[[1, 1], [2, 0.6], [3, 0.4], [5, 0.2]].map(([k, g]) => [glide(run, (t) => hz(t) * k, () => 1, { phase: r() * 6 }), g])), 2)), boil(run, r, 24, 0.4));
+    const motion = shape(even(mix(run, [servo, 1], [even(motor(r, run, 0.08)), 0.3])), (t) => soft(0.08, 1.1)(t) * min(1, (run - t) / 0.03));
+    return mix(s, [motion, 0.44], [blades(r, 83), 1, 0.48], [blades(r, 83), 0.9, 0.56]);
+  } },
+  foeLance: { takes: 3, room: 'open', wet: -9, low: 0.34, air: 0.05, tail: 1.5, make(r) { // your lance torn slower, its top taken off, a longer hull behind it
+    const s = 1, torn = even(times(puff(r, s, 'band', falls(2100, 330, 0.55), 0.6, 0.95, 0.008), boil(s, r, 70, 0.75))), hull = groan(r, s, (t) => 52 - 20 * t, plate(r, 94 * r.about(0.05), { top: 1500, t60: 0.34, most: 40 }));
+    return dense(filter(mix(s, [crack(r, { t: 0.006, bright: 1900, n: 6, spread: 0.014 }), 1], [torn, 0.9], [shape(hull, dies(1, 0.03)), 0.75], [sub(s, 80, 32, 0.34, 0.95), 0.45]), 'low', 2200), 0.28, 3.2, 1.6, 0.12);
+  } },
+  quake: { takes: 3, room: 'open', wet: -8, low: 0.5, air: 0.02, tail: 1.8, make(r) { // the blow, the ground under it rolling away, and nothing small in it
+    const s = 1.5, earth = times(even(filter(noise(s, r), 'low', falls(620, 90, 0.5), 0.8)), boil(s, r, 14, 0.7));
+    return dense(filter(mix(s, [crack(r, { t: 0.013, bright: 900, n: 4, spread: 0.02 }), 1], [even(drive(shape(even(earth), dies(1.3, 0.012)), 4)), 0.9], [fire(r, s, { from: 1100, to: 100, close: 0.14, t60: 0.6, hard: 4 }), 0.6], [sub(s, 70, 24, 0.2, 1.3), 1.2]), 'low', 1500), 0.3, 3, 1.6, 0.15);
   } },
   ...MESSAGES,
 };

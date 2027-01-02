@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { drawBeacon } from '../../../src/gen/shipkit/beacon.js';
 import { createPickups } from '../../../src/render/pickups.js';
-import { podGeometry } from '../../../src/render/pods.js';
+import { lifeboat } from '../../../src/render/lostpods.js';
 
 const speck = (k) => k.box([0.01, 0.01, 0.01], [0, 0, 0], {});
 const shown = (name, object) => ({ name, pieces: { body: { draw: speck }, hull: { object } }, pose() {} });
 const drops = () => { const p = createPickups(3); p.sync(['hull', 'credits', 'consumable'].map((kind, i) => ({ kind, alive: true, life: 20, pos: new THREE.Vector3((i - 1) * 6, 0, 0) })), 1); return p.object; };
 export const MODELS = [
   shown('drops', drops),
-  shown('pod', () => new THREE.Mesh(podGeometry(false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }))),
+  shown('pod', () => { const { geometry, material } = lifeboat(); return new THREE.Mesh(geometry, material); }),
   { name: 'beacon', draw: drawBeacon },
   { name: 'freighter', show: { kind: 'ship', role: 'freighter' } },
 ];

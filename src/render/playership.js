@@ -29,6 +29,7 @@ const IDLE_LEVEL = 0.15;     // a defence's glow as it is built, before it is to
 const COOLS = 1.6;           // a defence's warning dies away this much of itself a second, once what it warned of is done
 const DRIVES = 7, LEANS = 0.35; // a hovering vehicle's fans are tilted all the way at this speed (its own units a second), and take about this long to (s)
 const WHIRL = 13, RUNS_UP = 0.18; // a flak vehicle's barrels go round this fast (radians a second), and take about this long to (s)
+const GUN_SWING = 4;         // a station's turret comes round this fast (a share a second)
 const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (radians a second)
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
@@ -77,6 +78,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const state = restState(); // (its own motion set as its hull rests, once one is built)
   if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, dead: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
     (state.turrets[0].pitch = ground.rest);
+  if (ground?.turrets) state.guns = Array.from({ length: ground.turrets }, () => ({ yaw: 0, pitch: 0, kick: 0 })); // a station's
   const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0, gone = 0; // whether its flak guns are at it, and how fast their barrels go round; how far it had driven a frame ago
@@ -254,6 +256,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     /** A radar's dish turned `angle` about its mast. */
     setTurn(angle) {
       state.turn = angle;
+    },
+    /** Light turret `i` of a station turned by `way` from straight outward, eased over `dt`. */
+    swingGun(i, way, dt) {
+      const g = state.guns[i], off = way - g.yaw;
+      g.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * GUN_SWING));
     },
     /** What an airfield's lamps, doors and radar go by, or its pieces as it falls (shipkit/airfield.js), as `values` says. */
     setField(values) {

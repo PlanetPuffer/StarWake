@@ -403,7 +403,7 @@ test('the husk is a creature of the Bloom with a role of its own, moored (outsid
   assert.equal(r.fireInterval, Infinity);
 });
 
-test("the growth's look: a knot of flesh and veins inside its radius, deterministic", () => {
+test("the growth's plain shape: flesh and a vein inside its radius, deterministic", () => {
   for (let seed = 0; seed < 20; seed++) {
     const radius = 1 + seed * 0.7, p = growthPlan(createRng(seed), radius);
     assert.equal(p.role, 'husk');

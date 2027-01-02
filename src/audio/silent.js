@@ -3,6 +3,7 @@
 // and end, and, for every event the sim sends that has no sound of its own, why
 // (tests/soundevents.test.js reads it: an event is heard in main.js or has its reason here).
 import { blast } from './fight.js';
+import { thunder } from './weapons.js';
 
 /** A great hull giving, over `seconds`. */
 function groan(k, t, seconds, out) {
@@ -45,16 +46,14 @@ export const SILENT_SOUNDS = Object.freeze({
   gustTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
     k.burst(t, seconds, 0.26, 'bandpass', 260, 1500, out, { q: 2.2, a: seconds * 0.9 });
     k.burst(t, seconds, 0.1, 'bandpass', 520, 2900, out, { q: 5, a: seconds * 0.85 }); } },
-  /** A bolt gathering in a gas giant's cloud, `seconds` ahead of it: a hum that climbs, spitting quicker and quicker. */
+  /** A bolt gathering in a gas giant's cloud, `seconds` ahead of it: a hum that climbs, ticking quicker and quicker. */
   boltTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
-    k.buzz('sawtooth', 62, 124, 1.5, 0.9, t, seconds, 0.12, out, { a: seconds * 0.85 });
-    k.burst(t, seconds, 0.2, 'bandpass', 900, 3400, out, { q: 1.6, a: seconds * 0.95 });
-    for (let i = 0; i < 10; i++) k.burst(t + seconds * (0.1 + 0.88 * (i / 10) ** 0.6), 0.02, 0.1 + 0.02 * i, 'highpass', 2600 + 1800 * k.rnd(), 2600, out, { q: 2 }); } },
+    k.tone('triangle', 62, 124, t, seconds, 0.16, out, { a: seconds * 0.85 });
+    k.tone('sine', 186, 930, t, seconds, 0.09, out, { a: seconds * 0.95 });
+    for (let i = 0; i < 10; i++) k.tone('sine', 420, 260, t + seconds * (0.1 + 0.88 * (i / 10) ** 0.6), 0.06, 0.04 + 0.012 * i, out, { a: 0.02 }); } },
   /** …and it strikes: the crack, then its thunder rolling off. */
   boltStrike: { bus: 'blasts', takes: 0, dur: 2.4, play(k, t, out) {
-    k.burst(t, 0.09, 0.6, 'highpass', 5200, 1400, out, { q: 0.8 });
-    k.burst(t + 0.02, 0.3, 0.42, 'bandpass', 1500, 240, out, { q: 0.9 });
-    k.tone('thump', 96, 30, t, 0.9, 0.42, out);
+    thunder(k, t, 1, 0.5, out);
     for (const [at, len, g] of [[0.16, 0.8, 0.3], [0.6, 0.9, 0.2], [1.15, 1.2, 0.13]]) k.burst(t + at, len, g, 'lowpass', 240, 70, out, { deep: true, a: len * 0.25 }); } },
   /** Too deep in a gas giant's cloud, once a second while you are: two flat calls, the hull groaning under them. */
   tooDeep: { bus: 'warn', takes: 0, dur: 0.75, gap: 0.5, play(k, t, out) {
@@ -159,5 +158,5 @@ export const QUIET = Object.freeze({
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
   droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
-  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, huntersBehind: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, garage: 'its vehicles, lift and gate are heard as they move (main.js), one that is lost as it blows up; the comms say the rest', armourRaid: SPOKEN, warOver: SPOKEN, bombRun: SPOKEN, waveNext: SPOKEN, dropEscort: SPOKEN, landingSoon: SPOKEN, raidSoon: SPOKEN, postRaid: SPOKEN, postHeld: SPOKEN, stalkerBail: SPOKEN, dropshipPast: SPOKEN, baseShipHome: 'its engines are heard as it goes by', baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
+  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, huntersBehind: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, lastFliers: SPOKEN, gunsLay: SPOKEN, garage: 'its vehicles, lift and gate are heard as they move (main.js), one that is lost as it blows up; the comms say the rest', armourRaid: SPOKEN, warOver: SPOKEN, bombRun: SPOKEN, waveNext: SPOKEN, dropEscort: SPOKEN, landingSoon: SPOKEN, raidSoon: SPOKEN, postRaid: SPOKEN, postHeld: SPOKEN, stalkerBail: SPOKEN, dropshipPast: SPOKEN, baseShipHome: 'its engines are heard as it goes by', baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
 });

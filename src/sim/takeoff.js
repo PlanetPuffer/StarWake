@@ -6,6 +6,8 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { STANDS, STAND_X, STRIP, STRIP_END } from '../gen/baseplan.js';
 import { homePlan } from '../gen/homesystem.js';
+import { SAT_PLANS } from '../gen/satplan.js';
+import { hullGap, hullOf } from './boss.js';
 import { ATMOSPHERE, forwardOf, stepAtmosphere, stepFlight, steerTo } from './flight.js';
 import { GLIDE_TIME, LAND_SPEED, bayCrossed, startGlide, stepGlide } from './landing.js';
 import { LIGHT } from './takeoffbeats.js';
@@ -46,11 +48,26 @@ export const BELOW = Object.freeze({ pos: Object.freeze([-700, -2250, -1300]), r
 /** The seed of that space, the same every time. */
 export const SPACE_OVER = 11;
 /**
- * `sim` (world.js's, bare) with the system your base lies in about it, for the eye alone (gen/homesystem.js): its planet below, the giant
- * that goes round with, and the sun where it stands at `hour`. Its own steps read none of it.
+ * Your satellite there (gen/satplan.js): `way` to it as you come out, ahead and to the right, and how far off, `far` and `each` unit of its radius:
+ * a fifth of the view high at level I, a third at IV, and some 60 units clear of the way you boost off. Not where it is over Cairn in an attack
+ * (basespace.js SAT_STANDS): you come out so high that it would be far under your bow, out of sight. `clear`: units your hull keeps off its own.
  */
-export function spaceOver(sim, hour = 12) {
+const SAT = { way: new Vector3(0.36, 0.07, -0.93).normalize(), far: 170, each: 2.7, clear: 5 };
+/** The satellite `sat` ({ level, broken }) in that space for a ship of `radius`: where it `stands` ({ place, up, faces }, as SAT_STANDS), its `body` (its hull where it is: boss.js) and that as what is flown round, `solid`. */
+function satOver(sat, radius) {
+  const plan = SAT_PLANS[sat.level - 1], place = SAT.way.clone().multiplyScalar(SAT.far + SAT.each * plan.radius), up = new Vector3(...BELOW.pos).negate().normalize();
+  const faces = place.clone().negate().projectOnPlane(up).normalize(), pad = radius + SAT.clear, p = new Vector3();
+  const body = { plan, hull: hullOf(plan), flight: { position: place, quaternion: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(place, place.clone().add(faces), up)) } };
+  return { sat, stands: { place, up, faces }, body, solid: { clear: (x, y, z) => p.set(x, y, z).distanceTo(place) > body.hull.reach + pad || hullGap(body, p, pad) === Infinity } };
+}
+/**
+ * `sim` (world.js's, bare) with the system your base lies in about it, for the eye alone (gen/homesystem.js): its planet below, the giant
+ * that goes round with, and the sun where it stands at `hour`. Its own steps read none of it. `sat`: your satellite there, as
+ * the base has it (satOver), or none.
+ */
+export function spaceOver(sim, hour = 12, sat = null) {
   sim.plan = { ...homePlan(sim.plan, BELOW.pos, BELOW.radius, hour), wrecks: [], clouds: [], fog: null };
+  sim.satOver = sat ? satOver(sat, sim.player.radius) : null;
   return sim;
 }
 
@@ -97,6 +114,7 @@ export function createTakeoff({ flight: f, params, solids = () => null, coming =
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
   let landing = null; // the glide to the deck (landing.js startGlide), once the strip has you
   let phase = bay ? 'coming' : 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
+  let hung = null; // what hangs in the space over it (satOver's `solid`), or nothing
   let side = 0; // which way round it is being brought home: 1, -1, or 0 for neither yet
   let still = 0, rising = 0, out = 0; // s it has got nowhere; s it still turns up for; units it is still to be taken out of there
   const spot = new Vector3(), trail = new Float32Array(TRAIL * 3); // where it was when it last got anywhere; and at each step, round and round…
@@ -167,7 +185,11 @@ export function createTakeoff({ flight: f, params, solids = () => null, coming =
     const { x, z } = f.position, far = Math.hypot(x, z), k = smooth(far, ...(bay ? COMING : TAKEOFF).edge);
     if (k > 0) homeward(out, k);
     else side = 0;
-    const ground = solids();
+    return aside(solids(), dt, out);
+  }
+
+  /** `out` brought round whatever of `ground` stands in it; how far off that is. */
+  function aside(ground, dt, out) {
     if (!ground) return Infinity;
     const near = wayRound(ground, out, f.velocity.length() * 1.1 + 14, _way), off = out.angleTo(_way);
     bend = off > 0.01 ? Math.min(off, bend + EASE * dt) : Math.max(0, bend - EASE * dt); // eased in, so nothing jerks
@@ -368,7 +390,9 @@ export function createTakeoff({ flight: f, params, solids = () => null, coming =
       turned(way, _b.normalize(), smooth(high, BELOW.near * 1.8, BELOW.near) * Math.max(0, way.angleTo(_b) - 1.4)); // never into the planet
       if (f.position.length() > SPACE_EDGE[0]) turned(way, _b.copy(f.position).negate().normalize(), smooth(f.position.length(), ...SPACE_EDGE) * Math.PI);
       f.boost = params.boostMax;
-      fly(dt, { ...c, boost }, way, c.aimUp, false);
+      const near = aside(hung, dt, way), from = _from.copy(f.position);
+      fly(dt, { ...c, boost }, way, c.aimUp, false, near);
+      if (hung) slide(hung, from);
       if (gathered < TAKEOFF.gather) return;
       enter('gone');
       out.push({ type: 'away' });
@@ -394,9 +418,10 @@ export function createTakeoff({ flight: f, params, solids = () => null, coming =
     get overcast() { return phase === 'cloud' && t >= TAKEOFF.inCloud; },
     /** Whether the cloud has waited long enough for space to be made ready a little at a time. */
     get late() { return phase === 'cloud' && t >= TAKEOFF.waits; },
-    /** Out of the cloud: the ship is now `next`'s, in space. */
-    rise(next) {
+    /** Out of the cloud: the ship is now `next`'s, in space, with `solid` there to fly round. */
+    rise(next, solid = null) {
       f = next;
+      hung = solid;
       f.throttle = 0.7;
       steered = false;
       idle = 0;

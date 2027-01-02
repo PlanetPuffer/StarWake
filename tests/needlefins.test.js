@@ -1,7 +1,7 @@
 // The needlefin shoal: six small fins that circle, bunch and stream through you; flares meet and burn them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Object3D, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS, SHOAL_EVERY, SHOAL_RANGE, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL } from '../src/sim/ai.js';
 import { WAVE_WEIGHT, planWaves, roleMix } from '../src/sim/run.js';
@@ -123,26 +123,47 @@ test('a flare meets a running fin as a threat and burns it, as a kill; the rest 
   assert.equal(sim.defeated.needlefin, 1);
 });
 
-test("a fin is drawn from the needlefin's plan at radius 1, so it fills its collision sphere as a ship does; amber Creatures", async () => {
-  const { finGeometry } = await import('../src/render/needlefins.js');
-  const { partGeometries } = await import('../src/render/ships.js');
-  const { planShip } = await import('../src/gen/shipplan.js');
-  const { typeColor } = await import('../src/gen/palettes.js');
+test('a fin is a shelled dart as large as its collision sphere: bone and plum round a green light, no orange', async () => {
+  const { createFins } = await import('../src/render/needlefins.js');
+  const { SLOTS } = await import('../src/gen/shipkit/kit.js');
   const { ENCOUNTER_SECTIONS } = await import('../src/sim/encounters.js');
-  const furthest = (g) => {
-    const pos = g.attributes.position, v = new Vector3();
-    let r = 0;
-    for (let i = 0; i < pos.count; i++) r = Math.max(r, v.fromBufferAttribute(pos, i).length());
-    return r;
-  };
-  const geo = finGeometry();
-  const plan = planShip(createRng(0), 'needlefin', 1);
-  const expected = Math.max(...plan.parts.flatMap(partGeometries).map(furthest));
-  assert.ok(Math.abs(furthest(geo) - expected) < 1e-6, `drawn ${furthest(geo)}, planned ${expected}`);
-  assert.ok(furthest(geo) > 0.9, 'a fin drawn smaller than it hits');
-  assert.ok(geo.attributes.color, 'painted');
-  assert.equal(typeColor('needlefin').name, 'Amber');
+  const fins = createFins(), { geometry, material } = fins.object, { position, slot } = geometry.attributes, { uPaint, uInner } = material.userData.u, v = new Vector3();
+  let reach = 0;
+  const worn = new Set();
+  for (let i = 0; i < position.count; i++) {
+    reach = Math.max(reach, v.fromBufferAttribute(position, i).length());
+    worn.add(SLOTS[slot.getX(i)]);
+  }
+  assert.ok(reach > 0.95 && reach < 1.12, `its reach is ${reach.toFixed(2)} of its radius`);
+  assert.deepEqual([...worn].sort(), ['accent', 'body', 'metal', 'patch', 'vein'].filter((s) => worn.has(s)));
+  for (const s of ['accent', 'body', 'vein']) assert.ok(worn.has(s), s);
+  const { r, g, b } = uPaint.value[SLOTS.indexOf('accent')];
+  assert.ok(b > g && r > g, 'its blades are plum');
+  assert.ok(uInner.value.g > 2 * uInner.value.r && uInner.value.g > uInner.value.b, 'its light is acid green');
+  const triangles = (geometry.index ?? position).count / 3;
+  assert.ok(triangles * MAX_SHOALS * SHOAL_SIZE < 5000, `${triangles} each`);
+  fins.dispose();
   assert.ok(ENCOUNTER_SECTIONS.find((s) => s.title === 'Creatures').ids.includes('needlefin'));
+});
+
+test('the fins draw in one mesh, each as large as it is: they glint while they bunch, and far off their light is a little stronger', async () => {
+  const { createFins } = await import('../src/render/needlefins.js');
+  const fins = createFins(), eye = new Vector3();
+  const fin = (z, mode, alive = true) => {
+    const mesh = new Object3D();
+    mesh.position.z = z;
+    return { ship: { role: 'needlefin', alive, radius: 1.3, ai: { shoal: { mode } } }, mesh };
+  };
+  const light = (i) => fins.object.geometry.attributes.own.getZ(i);
+  const made = [fin(-20, 'circle'), fin(-900, 'circle'), fin(-20, 'bunch'), fin(-20, 'circle', false)];
+  fins.update(made, eye);
+  assert.equal(fins.object.count, 3);
+  assert.ok(light(1) > 1.2 * light(0) && light(1) < 2 * light(0), `${light(0)} near, ${light(1)} far`);
+  assert.ok(light(2) > 2 * light(0), 'no glint');
+  assert.ok(Math.abs(new Vector3().setFromMatrixScale(fins.object.matrixWorld.clone().fromArray(fins.object.instanceMatrix.array)).x - 1.3) < 1e-6);
+  fins.update([], eye);
+  assert.equal(fins.object.count, 0);
+  fins.dispose();
 });
 
 /** The player's hull (the tests hold the shield at 0). */

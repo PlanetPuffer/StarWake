@@ -71,8 +71,8 @@ The built game served as it is played, in headless Chrome, a real run from its l
 | What | Figure | Limit |
 |---|---|---|
 | The fight's pack is here | as the game opens, before the first run | before the first fight |
-| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. Every other sound of the game holds 17.3 beside it, on both builds | 40 MB |
-| Audio thread, seven ships of a wave about you, music at its top level (`soundlive.mjs thread`) | 44.8 and 41.4 ms a second, one after the other with a build without this music: 43.5 and 42.0. A busier half hour gave 49.3 and 43.6 against 33.3 and 47.4 | no more than 15% over that build |
+| Unpacked music in memory, counted through a run of three sectors (`soundlive.mjs memory`) | 27 MB at level 1, 29 at 2, 34 at 3, 36 hurt; **37.6 MB at most** (46.2 before pieces were let go sooner; 48.1 was seen once); 7.7 in calm flight, as on a build without the fight's music. With the three styles, one a sector: the orchestra 37.6, the chase 37.2, the synths **38.6**, the chase's and the synths' most as the fight comes in over two calm pieces still held. Every other sound of the game holds 17.3 to 19.2 beside it, on both builds | 40 MB |
+| Audio thread, seven ships of a wave about you, music at its top level (`soundlive.mjs thread`) | 44.8 and 41.4 ms a second, one after the other with a build without this music: 43.5 and 42.0. A busier half hour gave 49.3 and 43.6 against 33.3 and 47.4. The three styles one after another on a slower hour: 105.7, 101.9 and 101.7, and the orchestra alone before them (#768) 105.5 against 100.5 | no more than 15% over that build |
 | Errors in the console | none of the game's (the browser asks for a page icon there is none of) | none |
 
 ### The ways weighed
@@ -101,7 +101,7 @@ What is played once starts `spare` (0.1 s) before its beat, at the very start of
 ### One file or not
 
 **(Built)** The game is one page of 6.3 MB, and it already fetches Three.js from the internet. In the page the music would be 28 MB more, read at every start.
-So the page stays one file and has a folder `music/` beside it, 7.0 MB with the four calm pieces and the fight's. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
+So the page stays one file and has a folder `music/` beside it, 9.4 MB with the four calm pieces and three fights'. `npm run build` copies it to `dist/music/`, and `npm run serve` and any static server give it.
 Without the folder, or opened straight from disk, the game plays on and the band plays all its music (see "How calm space plays").
 
 ### The files
@@ -190,8 +190,10 @@ their bands most lie within 2 dB, the farthest 5 dB off from 60 Hz up and 8 dB u
 **The rate (Built): 64 kbit/s, two ears, at 24 kHz; the tick at 48 kHz.** Against the unpacked sound, band by band and moment by moment, 48 kbit/s strays by 0.2 to 0.6 dB, 64 by 0.1 to 0.4, 96 by 0.1 to 0.2; width and mean loudness stay at
 all three. 48 would do; 64 costs 0.4 MB a piece more (1.3 MB, against a limit of 5 MB fetched before a sector). Measured, not heard.
 
-**Fights (Plan told; the exact rule Proposed).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts.
-Enemies back within eight bars of a fight's end are the same fight: same style. Bosses, fleets, sieges and the base do not draw.
+**Fights (Built: `createFightTurns` in `src/audio/turns.js`).** A second bag: orchestra, chase, synths, one each, filled and shuffled so that its first is not the last one played. A card is drawn when a fight starts, and the
+one for the fight after it at once. All three packs are fetched, one after another from the first calm flight on, the first fight's first, and stay as packed bytes (3.6 MB together); only what is unpacked is kept small. Enemies back within eight bars of the last are the same fight: same style. So they are after a breather, a pause and a hurt hull. In another
+sector they are another fight. Bosses, fleets, sieges and the base do not draw. A pack that is late, broken or missing gives this fight to the third style and keeps its turn for the next; the last
+one's style plays again only if nothing else is there. With no style there the band plays, and the next wave has a style as soon as one is there and the band has rested, six seconds after the last enemies. The bag lasts as long as the page is open, from run to run, and is not kept over a reload, like the calm one's.
 
 **What is remembered (Proposed).** In the browser's store, one record: both bags, the last card of each, and a count of draws. It lasts over runs and reloads; if it cannot be read, new bags are filled.
 Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`, **never from any generator of the sim**. So music can change nothing in a fight, and a replayed seed may have other music. As built, the phrases inside a piece come in one fixed order of turns, begun again whenever the sound is built anew (a new page, or the sound off and on).
@@ -240,7 +242,7 @@ Shuffles, turns and rests come from `createRng(run seed).fork('music:' + count)`
 | 26 | Hangar, base attacked; base held, hangar | the hangar's pulse is the defence's; on the way back it slows again | next bar | 1 bar; 4 bars back | the alarm |
 | 27 | Landing, hangar | the calm piece's bed under the piano's first notes | touching down | 2 bars | touch-down |
 
-**Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
+**Into a fight, while its music is still the band's (Built).** The band's drums come in at once, its notes as the calm piece goes. A swell and its horn end their phrase: 3 dB down after one bar of the fight's, out after two; the beat and the bed are gone within one of the piece's own bars. A piece in its bed is gone in one bar. Under a recorded fight, what is called away is 12 dB down after half a bar (after 0.4 of one the title's own fall and the cut came together: 8.0 dB in half a second). The band plays 5 dB louder than before (its calm stages and your heart as they were), the recorded pieces 3 dB quieter, so that a fight does not fall away from a swell.
 
 **Under a warning (Built; `MUSIC_DIP`, `mix.js`).** A tune plays right where the warnings do, so turning it down alone left them lost in it. Every warning that cuts a piece out of the fight also takes one out of the music, both kinds: 24 dB deep and narrow (q 3.6), three times in a row, at 0.9, 1 and 1.11 times the warning's own pitch. The rest of the music stays as full as it was. The band's share is what it was (0.7 under a lock, 0.6 under the others); the recorded music keeps 0.95, as a hot fight is hardly ever without a warning. Down in a tenth of a second, back over three quarters of one or so; a lock said again and again holds it. With no warning the music passes untouched.
 
@@ -297,6 +299,12 @@ With six more flights by the good hand in sectors 3 to 12, all 24 reach level 3 
 
 One level up a bar, and a drum fill under a step to 3 or 4; down one level every two bars. The order of layers is the same in all three styles, so a style never changes how a fight is read.
 
+| Style | Score and pack | Bar, key | What the layers are |
+|---|---|---|---|
+| Orchestra | `orchestra-fight`, 1.2 MB | four beats, 104 a minute; D minor | the strings' run, low strings, brass, the horns' tune |
+| The chase | `chase-fight`, 0.9 MB | two bars of seven eighths to the clock's bar (182 a minute for a quarter note, 2.5 % quicker than the sample); D minor, a tone under the sample | the plucked riff with its hook, the growl and cellos, tubas and trombones, the sample's own tune on horns, trombones and violins, once every four bars of the clock; no second tune |
+| The synths | `synth-fight`, 1.5 MB | four beats, 104 where the sample had 106; D minor, four half steps down | the sample's arpeggio, its eighth-note bass for low strings, its pad wide open for brass, its own tune; made from its material, for it had none: the pulse, the fills, the heartbeat and the low choir |
+
 **Hurt (Built; Plan told).** Hull at a quarter or less, in a fight: all layers go dark (low pass to 900 Hz over a bar), run and brass 6 dB down, the soft drums out at levels 3 and 4 (the full ones and the heart cover them, so eight layers play at most), a slow heartbeat and a low choir come in. It ends at 0.35 of the hull, or with the fight, and rests in the breather between two waves. It does not lower the level, and warnings and the lock tone stay as clear as ever.
 
 **In the mix (Built).** The ducks stay (`mix.js`): the music gives way to speech and big blasts, and to warnings by their own range (section 6, "Under a warning"). Blasts have what lies under 60 Hz.
@@ -316,6 +324,16 @@ share stays nearly whole; the calm pieces play 2 dB quieter than they were and t
 | Level 4 | -24.8 (-27.1) | -20.7 (-21.3) |
 | Level 4, badly hurt | -25.4 (-28.7) | -22.2 (-22.7) |
 | Level 4, mended | -24.8 (-27.1) | -21.5 (-22.2) |
+
+The three styles in one flight (sector seed 10), LUFS, all sound and in brackets the music alone, and how clear the warnings stand of all else over the whole range of hearing:
+
+| Style | Level 3 | Level 4 | Level 4, mended | Warnings at 3, 4 and 4 mended |
+|---|---|---|---|---|
+| Orchestra | -21.9 (-21.2) | -20.7 (-18.9) | -21.5 (-20.1) | 5.0, 4.0, 6.4 dB |
+| Chase | -22.0 (-21.2) | -21.2 (-18.8) | -21.8 (-20.1) | 3.1, 2.8, 3.0 dB |
+| Synths | -20.8 (-21.4) | -20.3 (-18.7) | -20.9 (-19.5) | 7.7, 6.4, 4.6 dB |
+
+So no style has a gain of its own. The warnings' cut takes 2.4 dB of the orchestra, 2.6 of the chase and 1.7 of the synths. In its own range every warning stands over 20 dB clear of each style in a dogfight but one, the lock's first notch: 16.7, 16.1 and 16.7 dB, and 20.2 with no music at all.
 
 A warning in its own range stands 0.4 to 2.5 dB clearer of a fleet battle than it did, and 1.8 to 9.4 dB clearer of the music alone at its place nearest to it (`warnclear.mjs --music`). Over the whole range of hearing it stands less far above all the rest, as the music round it is fuller: 4.6 dB at level 3, where it was 6.3, and 4.5 at level 4, where it was 5.9.
 
@@ -391,7 +409,7 @@ pitch and lose their beat while the drums never do. At the end the two tunes fit
 | `music/`, all packs | 24 MB |
 | First fetched, title and hangar | 2 MB; nothing at all while the sound is off |
 | Fetched before a sector | 5 MB, during the jump; one pack at a time |
-| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB, longest unheard goes first |
+| Unpacked music in memory | 40 MB in a fight's usual courses (`tests/fightplayer.test.js` names them), 48 MB in any; packed bytes kept 8 MB: the three fights' and the calm pieces of this sector, the last and the next (8.06 MB where those are the piano, the title and the synths, else less) |
 | Layers sounding at once | 8 in a place, 14 in a join |
 | Main thread | 0.1 ms a frame on average, 1 ms at most; no work for layers that do not change |
 | Audio thread | 1.5% of a core over the same scene without music; a live room only in Communion, 6 s at a time |
@@ -449,7 +467,6 @@ Semver: minor. Builds 3, 4 and 5 can run side by side after 2; 6 before 7 and 8.
 - The sizes of packs are reckoned from length; only the two pieces of 9.4 s were made and weighed. The memory of a fight (33 MB) is reckoned with half its layers at 48 kHz.
 - Only Chrome was tried. Safari and Firefox must be tried with these Opus files in build 1; if one cannot unpack them the packs change form, not the design.
 - The live room's cost (6% of a core) was measured with one plain 4 s room on a busy computer.
-- The orchestra's fight loops run over one join in the samples; the chase and synths as fights have never been cut into layers.
 
 ## 16. For the owner
 

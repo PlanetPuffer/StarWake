@@ -41,10 +41,10 @@ export const easeFlame = (level, target, dt) => target + (level - target) * Math
 
 /**
  * The glow round each engine at the least speed: this much of its size and brightness there before it followed the
- * speed, and this much of the lit nozzle face's (its colour is far past white, so a third of it still clips). All rise
+ * speed. Both rise
  * to the whole at the top speed, and stay there into the boost.
  */
-export const GLOW_FLOOR = Object.freeze({ size: 0.4, bright: 1 / 3, nozzle: 0.1 });
+export const GLOW_FLOOR = Object.freeze({ size: 0.4, bright: 1 / 3 });
 
 /** How far a glow at flame `length` has risen from its floor to the whole of it. */
 const risen = (floor, length) => floor + (1 - floor) * share(length, FLAME.least, FLAME.top);
@@ -55,5 +55,3 @@ export const glowSize = (length) => (1 + 0.9 * (0.35 + 0.65 * share(length, FLAM
 /** A glow's brightness at flame `length`, 1 at its brightest. */
 export const glowBright = (length) => risen(GLOW_FLOOR.bright, length);
 
-/** A lit nozzle face's brightness at flame `length`, 1 at its brightest. */
-export const nozzleBright = (length) => risen(GLOW_FLOOR.nozzle, length);

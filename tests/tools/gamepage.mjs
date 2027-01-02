@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { holdHour, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
+import { CALM, FIGHTS } from '../../src/audio/turns.js';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -1510,6 +1511,13 @@ export const IDS_APART = `(() => {
   Error.stackTraceLimit = 3;
   Math.random = () => (new Error().stack.includes('generateUUID') ? (++id * 0.6180339887) % 1 : random());
 })()`;
+
+/** Page code: whichever piece of its kind, calm or fight, is drawn, `name` of src/audio/turns.js comes. */
+export function onlyPiece(name) {
+  const piece = [...CALM, ...FIGHTS].find((p) => p.name === name);
+  if (!piece) throw new Error(`no piece ${name}: ${[...CALM, ...FIGHTS].map((p) => p.name).join(', ')}`);
+  return `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-${name.split('-').pop()}\\.[^/]*pack/.test(url) ? new URL('music/${piece.file}', document.baseURI) : url, ...o); }`;
+}
 
 /** A page of the build in `file` at its title: `o` its `size` and `ratio`, `scripts` run before the page's own, and the `hour` at your base (noon), which stands still unless the day `passes`. */
 export async function openPage(browser, file, o) {

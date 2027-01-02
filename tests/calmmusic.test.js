@@ -1,18 +1,19 @@
 // The calm pieces: their packs in music/, the turns they take (src/audio/turns.js), and their player (src/audio/calm.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { readPack } from '../src/audio/pack.js';
 import { createPacks } from '../src/audio/packs.js';
-import { CALM, FIGHT, createTurns } from '../src/audio/turns.js';
+import { CALM, FIGHTS, createTurns } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 
 const bytesOf = ({ file }) => { const b = readFileSync(new URL(`../music/${file}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const [FIGHT] = FIGHTS;
 
 test('each pack is there and whole, and its pieces cover its layers\' bars', () => {
-  for (const piece of [...CALM, FIGHT]) {
-    const bytes = bytesOf(piece), pack = readPack(bytes);
+  for (const file of readdirSync(new URL('../music/', import.meta.url))) {
+    const bytes = bytesOf({ file }), pack = readPack(bytes);
     for (const [name, { bars, pieces }] of Object.entries(pack.layers)) {
       assert.equal(pieces.length, Math.ceil(bars / pack.piece), name);
       for (const p of pieces) assert.equal(String.fromCharCode(...new Uint8Array(p, 0, 4)), 'OggS', name);
@@ -233,6 +234,7 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   const [piece, next] = CALM, asked = [], settled = () => new Promise((r) => { setImmediate(r); });
   let answer = async () => ({ ok: true, arrayBuffer: async () => bytesOf(piece) });
   const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : file === FIGHT.file ? { ok: true, arrayBuffer: async () => bytesOf(FIGHT) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
+  packs.fights([FIGHT]);
   packs.turn(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
@@ -279,6 +281,7 @@ test('a game without its music folder asks once in all; one pack that is not the
 test('the packs of this sector, of the one before and of the next are kept, no others; one left behind on its way is not kept when it comes', async () => {
   const waiting = new Map(), settled = () => new Promise((r) => { setImmediate(r); });
   const packs = createPacks((file) => new Promise((come) => { waiting.set(file, () => come({ ok: true, arrayBuffer: async () => bytesOf({ file }) })); }));
+  packs.fights([FIGHT]);
   const come = async (n) => { waiting.get(CALM[n].file)?.(); await settled(); waiting.get(FIGHT.file)?.(); await settled(); };
   const kept = () => CALM.filter((p) => packs.of(p)).map((p) => p.name), enter = (n, next = (n + 1) % 4) => { packs.turn(CALM[n], CALM[next]); packs.fetch(); };
   for (const n of [0, 1, 2, 3, 0]) {

@@ -5167,6 +5167,54 @@ const DIGGER_AT = {
   tower: ['the tower', "e.stand?.id === 'tower'"], house: ['the homes', "e.stand?.id === 'homes'"], power: ['the power house', "e.stand?.id === 'power'"], generator: ['the shield generator', "e.role === 'generator'"], battery: ['a gun battery', "e.role === 'battery'"],
   wall: ['the wall', "e === d.pack.section"], gate: ['the gate', "e === gate()"],
 };
+/** A page step for the new looks: \`sw\`, \`sim\`, \`V\`, \`stage\` (open space above the start), \`step(seconds)\`, \`clear()\` and \`look(at, off, lift)\`: the camera \`off\` from \`at\`. */
+const NEW_LOOK = (body) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, cam = sw.gfx.camera;
+  sw.loop.setPaused(true); document.getElementById('hud').style.display = 'none';
+  const stage = window.__stage ??= f.position.clone().add(new V(0, 60, -200));
+  const step = (seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) sw.advance(1 / 60); };
+  const clear = () => { for (const e of [...sim.enemies, ...sim.wing]) e.alive = false; step(1 / 30); };
+  const look = (at, off, lift = 0.35) => {
+    cam.position.copy(at).add(new V(0.7, lift, 0.65).normalize().multiplyScalar(off));
+    cam.fov = 55; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld();
+    for (let i = 0; i < 30; i++) sw.view.frame(1 / 60, 1, sw.aim.quaternion, 0); cam.position.copy(at).add(new V(0.7, lift, 0.65).normalize().multiplyScalar(off)); cam.lookAt(at); cam.updateMatrixWorld(); sw.view.redraw(); // frames first: a thing just spawned is not drawn at once
+  };
+  ${body};
+  return 'ok';
+})()` });
+const NEW_LOOKS_SPACE = [
+  NEW_LOOK("clear(); window.__fins = sim.spawnGroup('needlefin', stage.clone()); if (!window.__fins?.length) return 'FAIL: no shoal'; step(0.5); look(window.__fins[0].flight.position, 12)"), { shot: 'needlefin-near' },
+  NEW_LOOK('look(window.__fins[0].flight.position, 300)'), { shot: 'needlefin-shoal-300' },
+  ...['hegemony', 'compact', 'rogue'].flatMap((navy) => [
+    NEW_LOOK(`clear(); const e = sim.spawnEnemy('burner', stage.clone(), f.quaternion.clone(), 7, { side: '${navy}' }); if (!e) return 'FAIL: no burner'; step(1 / 30); e.flight.position.copy(stage); look(stage, e.radius * 3.5)`),
+    { shot: `burner-${navy}` },
+  ]),
+  NEW_LOOK("clear(); const e = sim.spawnEnemy('gunboat', stage.clone()); if (!e) return 'FAIL: no gunboat'; e.arrival = 0; step(1 / 30); sim.wakeWreck(e); step(1 / 30); const h = sim.enemies.find((x) => x.alive && x.role === 'husk'); if (!h) return 'FAIL: no husk'; window.__husk = h; look(h.flight.position, h.radius * 3.5)"),
+  { shot: 'husk-0s' },
+  ...[2, 4, 6].flatMap((t) => [NEW_LOOK('step(2); look(window.__husk.flight.position, window.__husk.radius * 3.5)'), { shot: `husk-${t}s` }]),
+  NEW_LOOK("clear(); sim.pods.length = 0; sim.pods.push({ mate: null, ship: -1, callsign: 'Pod', pos: stage.clone(), state: 'adrift' }); look(stage, 9)"), { shot: 'pod-near' },
+  NEW_LOOK('look(stage, 160)'), { shot: 'pod-far' },
+];
+/** The wingman drone, docked and flying, and the decoy beacon, thrown: a Wayfarer fitted with both. */
+const NEW_LOOKS_MODULES = (side, sector) => [
+  { click: '#screen' }, { call: `(() => { document.querySelector('${SIDE_CHOICE(side)}')?.click(); return 'side'; })()` }, { wait: 400 },
+  { call: FITTED('wayfarer', 'pulse', ['seeker'], ['drone', 'decoy']) }, { wait: 2500 },
+  { click: '#screen' }, { call: `(() => { document.querySelector('${SIDE_CHOICE(side)}')?.click(); return 'side'; })()` }, { wait: 900 },
+  ...launchFromDock(sector), ...invincible,
+  NEW_LOOK('clear(); step(0.5); look(f.position, sim.player.radius * 2.6, 0.8)'), { shot: 'drone-docked' },
+  NEW_LOOK("sim.player.modules[0].active = 99; step(1.5); if (!sim.drone.active) return 'FAIL: no drone'; look(sim.drone.pos, 7)"), { shot: 'drone-flying' },
+  { call: `(() => { starwake.sim.player.consumables = [{ id: 'decoy', count: 1 }]; starwake.sim.player.pick = 0; return 'ok'; })()` }, { key: 'KeyF' },
+  NEW_LOOK("step(0.15); if (!sim.decoy) return 'FAIL: no decoy'; look(sim.decoy.flight.position, 8)"), { shot: 'decoy-thrown' },
+  NEW_LOOK('step(2); look(sim.decoy.flight.position, 8)'), { shot: 'decoy-2s' },
+];
+/** The station a defend sector holds, in your navy's look. */
+const NEW_LOOKS_STATION = (side, sector) => [
+  { call: JUMP(sector, JSON.stringify({ territory: { kind: 'yours', sides: [side === 'compact' ? 'hegemony' : 'compact'] }, mix: { kind: 'defend', wing: 0 }, planet: false, twist: null, capital: null, battle: null }), 'Boolean(starwake.sim.station)') },
+  { settle: 1 },
+  NEW_LOOK('step(0.5); look(sim.station.flight.position, sim.station.radius * 3)'), { shot: 'station-near' },
+  NEW_LOOK('look(sim.station.flight.position, sim.station.radius * 12)'), { shot: 'station-far' },
+];
+
 export const SCENARIOS = {
   'rogue-space': {
     describe: "the rogues' space (Tab+Home; `--seed` lays it out): from the seat as you come in, back along the lane, in the mouth of a thick place, inside it, beside the first ship and from afar; `BARE=1`: without the HUD",
@@ -5178,6 +5226,25 @@ export const SCENARIOS = {
         ['through', 'way[1].clone()', 'way.at(-1).clone()', 'Inside it'],
         ['beside', 'new V(...first[1].pos).multiplyScalar(0.55)', 'new V(...first[1].pos)', 'Beside the first ship'],
         ['afar', 'new V(760, 430, 1050)', 'new V(0, -40, -560)', 'From afar'],
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
+        ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), { shot: name, say }]),
+      ];
+    },
+  },
+  'rogue-world': {
+    describe: "the world under the rogues' space as you come down to it (`--seed`): from the middle, half way and just above its air, straight down; its edge from the middle, from its air and from high above; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      const way = (along, aside = 0) => `new V(-0.156, -0.934, -0.322).multiplyScalar(${along}).add(new V(0.9, -0.15, 0).multiplyScalar(${aside}))`;
+      const views = [
+        ['middle', 'new V(0, 0, 0)', way(100), 'From the middle, straight down'],
+        ['halfway', way(700), way(800), 'Half way to its air'],
+        ['air', way(1300), way(1400), 'Just above its air'],
+        ['middle-edge', 'new V(0, 0, 0)', way(40, 100), 'Its edge from the middle'],
+        ['air-edge', way(1300), way(1340, 100), 'Its edge from just above its air'],
+        ['above', way(-1500), way(-1460, 100), 'Its edge from high above, where it has drawn in'],
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
@@ -6583,6 +6650,21 @@ export const SCENARIOS = {
         ...till('(sw.fireAt ??= s.time) < s.time - 14', '12-burns', 'Nine things broken, from your seat'),
         ...till('sw.fireAt < s.time - 15', '13-burns-near', 'and from over it', `${CAIRN}.multiplyScalar(0.25).add(new V(90, 40, -90))`, CAIRN),
       ].map((st) => (st.call ? { call: st.call.replaceAll('f_(s)', 's.baseFight') } : st));
+    },
+  },
+  satoff: {
+    describe: 'your satellite as you come out of the clouds off your base (--gpu --sheet): as the cloud leaves you, and as you boost by it; SAT=1,3,4,4broken or others, SATHOUR=12 the hour',
+    sheet: { columns: 2, kb: 1200 },
+    steps: ({ side }) => {
+      const { SAT = '1,3,4,4broken', SATHOUR = '12' } = process.env, until = (what) => ({ call: `(() => { const sw = starwake; for (let i = 0; i < 4000 && !(${what}); i++) sw.advance(1 / 60); return ${what} ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        ...SAT.split(',').flatMap((name) => [
+          { call: `(() => { const sw = starwake; sw.day.set(${SATHOUR}); sw.satellite(${name[0]}, ${name.endsWith('broken')}); sw.showBase('full'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); return 'ok'; })()` },
+          until("sw.takeoff?.phase === 'space'"), { call: "starwake.gfx.scene.getObjectByName('satellite') ? 'ok' : 'FAIL: no satellite'" }, FRAMES(110), { shot: `${name}-1-out` }, until('sw.takeoff?.gathered > 0.4'), { shot: `${name}-2-by` },
+          { call: `(() => { window.dispatchEvent(new Event('blur')); document.getElementById('btn-endrun').click(); return starwake.mode; })()` },
+        ]),
+      ];
     },
   },
   satfight: {
@@ -9346,5 +9428,17 @@ export const SCENARIOS = {
         pose([['dart', { host: 'hegemony' }, 7, -80, 24], ['striker', {}, 3, -38, -16], ['strafer', { host: 'hegemony' }, 8, 4, 34], ['gunner', {}, 4, 48, -6], ['gunboat', { host: 'hegemony' }, 9, 90, 20], ['shutter', {}, 5, 16, -42]], 250), { wait: 150 }, { shot: 'raid-together-250' },
       ];
     },
+  },
+  'new-looks': {
+    describe: 'new looks in open space: a needlefin near and its shoal at 300, each navy\'s and the rogues\' burner, a husk growing over a wreck at 0, 2, 4 and 6 s, an escape pod near and far',
+    steps: ({ side, sector }) => [...launchRun(side, Math.max(sector, 10)), ...invincible, ...NEW_LOOKS_SPACE],
+  },
+  'new-looks-modules': {
+    describe: 'new looks of your modules (--side): the wingman drone docked and flying, the decoy beacon just thrown and 2 s on',
+    steps: ({ side, sector }) => NEW_LOOKS_MODULES(side, sector),
+  },
+  'new-looks-station': {
+    describe: "the station of a defend sector in your navy's look (--side), near and far",
+    steps: ({ side, sector }) => [...launchRun(side, Math.max(sector, 10)), ...invincible, ...NEW_LOOKS_STATION(side, Math.max(sector, 10))],
   },
 };

@@ -426,7 +426,7 @@ test('it is won in the same case above and below: no pod, no soldier, and the sh
   }
 });
 
-test('what it has woken fights on once it is broken, and comes after you', () => {
+test('what it has woken and what it has borne fight on once it is broken, and come after you', () => {
   const sim = begun({ above: true });
   fly(sim, 80);
   const [e] = sim.spawnGroup('skimmer', sim.crescent.flight.position.clone(), 1, undefined, undefined, { side: 'bloom' });
@@ -434,8 +434,9 @@ test('what it has woken fights on once it is broken, and comes after you', () =>
   sim.crescent.raiders.push(e);
   sim.crescent.alive = false;
   sim.crescent.dying = 0;
-  const { raiders } = record(sim), { fliers } = sim.baseFight;
-  assert.equal(raiders.length, fliers.filter((o) => o.alive).length + 1);
+  const { raiders } = record(sim), { fliers } = sim.baseFight, borne = sim.crescent.pack.born.filter(({ ship }) => ship.alive).length;
+  assert.ok(borne > 0);
+  assert.equal(raiders.length, fliers.filter((o) => o.alive).length + 1 + borne);
 });
 
 test('broken long ago, it has fallen long ago', () => {

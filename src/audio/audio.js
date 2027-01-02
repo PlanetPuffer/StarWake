@@ -29,7 +29,7 @@ import { createBars } from './recorded.js';
 import { SECTOR, calmly, ordinary, partOf } from './score.js';
 import { BEAM_CARBINE, HELD, JUMP, at, bakedLevel, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
-import { CALM, FIGHT, LOUD, createTurns } from './turns.js';
+import { CALM, LOUD, createFightTurns, createTurns } from './turns.js';
 import { KINDS, gainsOf, mergeVolume, silent } from './volume.js';
 import { createWaiting } from './waiting.js';
 import { createRng } from '../core/rng.js';
@@ -76,6 +76,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let yours = [], near = []; // the recipes your ship's guns play and those of this sector's own, asked for before the rest
   let music = null, scene = QUIET, hurt = false, great = false, heat = 0; // this sector's music, where it stands, your hull, whether something great is near and how hot the fight is: for a sound built mid-sector
   let draw = null, coming = null; // the calm pieces' turns, from one bag for as long as the page is open; the next sector's piece, drawn ahead so that its pack is there at the jump
+  let fights = null; // and the ordinary fights' turns
   /** This sector's piece is sent for, and the next one's, if there is music to be heard. */
   const fetchPack = () => { if (music && gainsOf(audio.volume).music > 0) packs.fetch(); };
   /** A sound built as the game now stands, or null where there is none to be had. `from`: the packs its calm music may play; none, the band plays it. */
@@ -149,7 +150,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       yours = recipesOf(names);
       sound?.carry(yours);
     },
-    /** What only the sector being made can play (`sectorSounds`): made before it is heard, so its first time is the heavy one too. */
+    /** What only the sector being made can play (`sectorSounds`): made before it is heard, so its first time is the heavy one too. The last sector's own go. */
     expect(names) {
       near = recipesOf(names);
       sound?.expect(near);
@@ -188,7 +189,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     setMusic(seed, environment) {
       if (seed === music?.seed && environment === music.environment) return;
       draw ??= createTurns(CALM, createRng(seed).fork('music'));
-      music = { seed, environment, piece: coming ?? draw() };
+      fights ??= createFightTurns(packs, createRng(seed).fork('music:fights'));
+      fights.end();
+      music = { seed, environment, piece: coming ?? draw(), fights };
       coming = draw();
       packs.turn(music.piece, coming);
       if (sound) fetchPack();
@@ -310,14 +313,17 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
   let heat = 0, hurt = false;          // how hot the fight is (heat.js), and whether your hull is nearly gone
   const isQuiet = () => calmly(asked);
   const settleBattle = (to) => { [battle, won] = [to, false]; };
+  /** Who plays the fight that starts: recorded music, if any style's pack is there, or the band. */
+  const startBattle = () => settleBattle(packs && music?.fights.begin() ? 'pack' : 'band');
   /** Whether the recorded fight has what is asked for: an ordinary fight, and the breaths between its waves. Won, or after longer, it ends on its chord. */
   function fightHasIt(clock) {
     if (ordinary(asked)) {
-      if (battle === null) settleBattle(packs?.of(FIGHT) ? 'pack' : 'band');
+      if (battle === null) startBattle();
+      if (packs) music?.fights.met();
     } else if (!isQuiet() || (battle === 'band' && rested >= REST)) settleBattle(null);
     if (battle === 'pack' && fight.broken()) {
-      packs.drop(FIGHT);
-      settleBattle('band');
+      packs.drop(music.fights.now());
+      startBattle();
     }
     if (battle !== 'pack') return false;
     const over = isQuiet() && (won || asked.stage === SECTOR.gate || rested >= REST);
@@ -326,14 +332,17 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
       rested = Infinity;
       return false;
     }
-    if (fight.level() !== null || band.ending(clock) <= UNDER) fight.tell(packs.of(FIGHT), heat, hurt, paused, over);
+    if (fight.level() !== null || band.ending(clock) <= UNDER) fight.tell(packs.of(music.fights.now()), heat, hurt, paused, over);
     band.set(null, 0, true);
     return true;
   }
   /** Who plays what is asked for: recorded music in calm flight and in an ordinary fight, the band all else, each once the other is out of the way. */
   function take(clock) {
     const quiet = isQuiet();
-    if (!paused) rested += clock - taken;
+    if (!paused) {
+      rested += clock - taken;
+      if (packs) music?.fights.fly(clock - taken);
+    }
     taken = clock;
     if (!quiet) {
       rested = asked ? 0 : Infinity; // you fell, or left: what comes is no breather
@@ -640,6 +649,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
     },
     expect(recipes) {
       expected = recipes;
+      shelf.keep([...carried, ...recipes]);
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
@@ -780,7 +790,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs }) {
       rested = Infinity;
     },
     /** What music is heard: the recorded pieces by name, `band`, both while one gives way to the other, or nothing. */
-    heard: () => [...(fight.level() !== null || fight.left(ctx.currentTime) > 0 ? [FIGHT.name] : []), ...CALM.filter((piece) => packs && calm.heard().includes(packs.of(piece))).map(({ name }) => name), ...(band.resting(ctx.currentTime) ? [] : ['band'])].join(', '),
+    heard: () => [...(fight.level() !== null || fight.left(ctx.currentTime) > 0 ? [music.fights.now().name] : []), ...CALM.filter((piece) => packs && calm.heard().includes(packs.of(piece))).map(({ name }) => name), ...(band.resting(ctx.currentTime) ? [] : ['band'])].join(', '),
     fightLevel: () => fight.level(),
     /** Seconds the music's ending has yet to run. */
     ending: () => band.ending(ctx.currentTime),

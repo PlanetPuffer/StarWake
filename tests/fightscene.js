@@ -1,18 +1,22 @@
 // A calm piece and a fight played off line by their real players (src/audio/calm.js, fightmusic.js) as the game would drive them, and what a test hears in that: used by
 // tests/fightplayer.test.js with sounds made for hearing, and by tests/tools/fightrecord.mjs with the real ones.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createCalm } from '../src/audio/calm.js';
 import { createFight } from '../src/audio/fightmusic.js';
 import { readPack } from '../src/audio/pack.js';
 import { createBars } from '../src/audio/recorded.js';
-import { CALM, FIGHT } from '../src/audio/turns.js';
+import { CALM, FIGHTS } from '../src/audio/turns.js';
 import { createRng } from '../src/core/rng.js';
 import { createOffline } from './offlineaudio.js';
 
 /** A pack file, read. */
 export const packOf = (file) => { const b = readFileSync(file); return readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-const ours = ({ file }) => packOf(new URL(`../music/${file}`, import.meta.url));
-export const calmPack = () => ours(CALM[0]), fightPack = () => ours(FIGHT);
+export const MUSIC = new URL('../music/', import.meta.url);
+const ours = ({ file }, name) => packOf(new URL(name ? readdirSync(MUSIC).find((x) => x.startsWith(`${name}.`)) : file, MUSIC));
+/** The game's first calm piece and its first fight, or those of a name, as `npm run music` has it. */
+export const calmPack = (name) => ours(CALM[0], name), fightPack = (name) => ours(FIGHTS[0], name);
+/** Every fight there is a pack of, by name. */
+export const fightPacks = () => readdirSync(MUSIC).filter((file) => file.includes('-fight.')).map((file) => file.split('.')[0]);
 
 /** Plays `seconds` of music: `script(t, game)` sets what the game is at each step of `step` s (a number, or what gives the next): `{ pack, level, hurt, paused, over }`, as fightmusic.js is told it.
  *  `wait`, the seconds a piece takes to unpack, or what gives them by its bytes and the time; Infinity, it cannot be. */
@@ -56,8 +60,8 @@ const LOUD = { bed: 0.02, pulse: 0.014, run: 0.03, strings: 0.045, soft: 0.05, d
 const CALM_LOUD = { air: 0.02, tick: 0.02, bed: 0.05, first: 0.03, second: 0.03, swell: 0.07, horn: 0.04 };
 
 /** Packs and the sounds behind their pieces; `hz`, the tone of each layer: `fight:bed`, `calm:bed`. */
-export function madeSounds() {
-  const real = fightPack(), fight = { ...real, layers: {} }, head = calmPack(), calm = { ...head, layers: {} }, behind = new Map(), hz = {};
+export function madeSounds(real = fightPack()) {
+  const fight = { ...real, layers: {} }, head = calmPack(), calm = { ...head, layers: {} }, behind = new Map(), hz = {};
   const add = (pack, kind, name, layer, loud) => {
     const long = layer.bars * pack.bar, key = `${kind}:${name}`, tone = Math.round(100 * (Object.keys(hz).length + 1) * long) / long; // whole turns in the layer's bars: a round joins the last
     hz[key] = tone;
