@@ -5195,6 +5195,7 @@ export const SCENARIOS = {
         ring: [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [330, 40, -560], [-420, -60, -600], 'From a third side']],
         canyon: [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [130, 190, 290], [-25, -10, -30], 'At the pumping town'], ['third', [-285, 42, -660], [-255, 86, -260], 'From a third side']],
         moon: [['first', [-130, 215, 760], [-345, 160, -300], 'As you arrive'], ['near', [222, 70, 232], [-60, 42, -95], 'At the moon base'], ['third', [10, 66, -545], [-395, 190, -1190], 'Up the launch rail']],
+        ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
       }[place];
       const today = ring
         ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('ringed', seed ?? 5) }), "starwake.sim.plan.environment === 'ringed'") }]

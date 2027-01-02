@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
 import { createRing } from './ring.js';
 import { createCanyon } from './canyon.js';
+import { createIce } from './ice.js';
 import { createMoon } from './moon.js';
 
-const PLACES = { ring: createRing, canyon: createCanyon, moon: createMoon };
+const PLACES = { ring: createRing, canyon: createCanyon, moon: createMoon, ice: createIce };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {
