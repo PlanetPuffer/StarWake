@@ -6,14 +6,21 @@ import { PLACES } from './turns.js';
 
 const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAUNCH = [PLACES.launch.file, PLACES.hangar.file], LAST = PLACES.won.file; // a run may be over at any moment, but won only in the story's last sector
 
-const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.baseURI));
+const TOO_LONG = 20000; // ms after which a request is given up, for the next one waits behind it
+
+const fromPage = (file, signal) => globalThis.fetch(new URL(`music/${file}`, document.baseURI), { signal });
+const once = (fn, ms) => {
+  const id = setTimeout(fn, ms);
+  id.unref?.(); // in Node, no test waits for it
+  return () => clearTimeout(id);
+};
 
 /**
- * The packs of the pieces of turns.js. `get(file)` gives a promise of a Response; null, there is nowhere to fetch from: no page, or one opened from a file. One that fails is
+ * The packs of the pieces of turns.js. `get(file, signal)` gives a promise of a Response, `later(fn, ms)` calls once and gives what calls it off; `get` null, there is nowhere to fetch from: no page, or one opened from a file. One that fails, or takes over 20 s, is
  * broken, without a word, until the next sector (`turn`); one that is not there (404) for good, and if that is the first answer of all, there is no music folder and nothing more is asked for.
  */
-export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null) {
-  const kept = new Map(); // by file: `{ coming, pack }`; neither, it is broken
+export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null, later = once) {
+  const kept = new Map(); // by file: `{ coming, pack, giveUp }`; neither of the first two, it is broken
   let here = null, next = null, last = null; // the files of the calm piece that plays or is to, of the next one's, and of the run won's where this sector is the story's last
   let fights = []; // the files of the ordinary fights' styles, as they are wanted
   let screens = null; // between runs, and docked within one: the files of what its screens play; null, in flight
@@ -21,22 +28,30 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
   const missing = new Set(); // files that are not there
   let came = false; // whether any pack has
   const ask = async (file, own) => {
+    const request = new AbortController(), { signal } = request, givenUp = new Promise((_, lost) => { signal.addEventListener('abort', () => lost(signal.reason)); });
+    own.giveUp = () => request.abort();
+    const callOff = later(own.giveUp, TOO_LONG);
     try {
-      const answer = await get(file);
+      const answer = await Promise.race([get(file, signal), givenUp]);
       if (answer.status === 404) missing.add(file);
-      if (answer.ok) own.pack = readPack(await answer.arrayBuffer());
+      if (answer.ok) own.pack = readPack(await Promise.race([answer.arrayBuffer(), givenUp]));
       came ||= answer.ok;
     } catch { /* broken */ }
+    callOff();
     own.coming = false;
     if (kept.get(file) === own) fetch(); // it had the line to itself
   };
   /** The files wanted, the first to be fetched first. */
   const wanted = () => (screens ? [...screens, here, ...ALWAYS, next] : leaving ? [...LAUNCH, here, ...ALWAYS, ...fights, last] : [here, ...ALWAYS, ...fights, last, next]).filter(Boolean);
   const lost = (file) => !get || missing.has(file) || (missing.size > 0 && !came);
-  /** What is not wanted goes, and, `again`, what was broken may be asked for once more. */
+  /** What is not wanted goes, on its way or not, and, `again`, what was broken may be asked for once more. */
   function tidy(again = true) {
     const files = wanted();
-    for (const [name, { coming: due, pack }] of kept) if (due || pack ? !files.includes(name) : again) kept.delete(name);
+    for (const [name, { coming: due, pack, giveUp }] of kept) {
+      if (due || pack ? files.includes(name) : !again) continue;
+      kept.delete(name);
+      if (due) giveUp();
+    }
   }
   /** Has the pack `file` fetched, if it has not been asked for. */
   function want(file) {

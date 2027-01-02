@@ -215,7 +215,7 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   await to(50);
   assert.equal(audio.music(), SECOND.name);
   for (let at = 1; at < 49; at += 0.5) assert.equal(band(at), 0, `the band at ${at}`);
-  assert.ok(calm(38) > 0.1, 'it is not there by 8 s after the jump');
+  for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1, `a hole at ${at}`);
 });
 
 test('the run won is fetched in the story\'s last sector, and let go of in the next', async () => {

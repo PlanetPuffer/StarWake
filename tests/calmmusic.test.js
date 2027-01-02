@@ -70,6 +70,20 @@ test('near something great: one swell, its horn 16 bars on, and no bed until 18 
   assert.deepEqual(at('bed'), [swell + 18]);
 });
 
+test('however long something great is near, a piece has one swell; another once it was away and is near again, or in the next piece', async () => {
+  const { calm, pack, to } = await player(), had = new Set(), { bar } = pack;
+  const till = async (from, end) => { for (let b = from; b < end; b++) { await to(b * bar); for (const [name, at] of calm.laid()) if (name === 'swell') had.add(at); } return had.size; };
+  calm.play(pack);
+  calm.near(true);
+  assert.equal(await till(1, 120), 1);
+  calm.near(false);
+  await till(120, 122);
+  calm.near(true);
+  assert.equal(await till(122, 200), 2);
+  calm.play(readPack(bytesOf(CALM[3])));
+  assert.equal(await till(200, 300), 3);
+});
+
 /** A player in bar `at` of its clock when something great is near: what is laid out then, the bar each source started in since, the bar's seconds, and how far into its bed the piece is there. */
 async function nearAt(at, pack) {
   const { calm, pack: bloom, starts, to } = await player(), { bar } = pack ?? bloom;
@@ -231,7 +245,7 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
   const packs = createPacks((file) => { asked.push(file); return file === piece.file ? answer() : [FIGHT, PLACES.over, PLACES.jump].some((x) => x.file === file) ? { ok: true, arrayBuffer: async () => bytesOf({ file }) } : new Promise(() => {}); }), of = (file) => asked.filter((x) => x === file).length;
   packs.fights([FIGHT]);
   packs.turn();
-    packs.calms(piece, next);
+  packs.calms(piece, next);
   assert.equal(packs.of(piece), null);
   assert.equal(asked.length, 0, 'fetched before it was wanted');
   packs.fetch();
@@ -256,6 +270,34 @@ test('a pack is fetched once, when it is wanted; a broken one not again before t
     assert.ok(packs.of(piece) === null && !packs.coming(piece));
   }
   assert.equal(of(next.file), 1);
+});
+
+test('a request that hangs is given up after 20 s, and what waited behind it is fetched; one no longer wanted, at once', async () => {
+  const sent = new Map(), due = new Set(), settled = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => { setImmediate(r); }); };
+  let hangs = CALM[0].file;
+  const packs = createPacks((file, signal) => {
+    sent.set(file, signal);
+    return file === hangs ? new Promise((_, lost) => { signal.addEventListener('abort', () => lost(signal.reason)); }) : Promise.resolve({ ok: true, arrayBuffer: async () => bytesOf({ file }) });
+  }, (fn, ms) => { const own = { fn, ms }; due.add(own); return () => due.delete(own); });
+  packs.fights([FIGHT]);
+  packs.calms(CALM[0], CALM[1]);
+  packs.fetch();
+  await settled();
+  assert.ok(packs.coming(CALM[0]) && packs.of(FIGHT) === null);
+  assert.deepEqual([...due].map(({ ms }) => ms), [20000]);
+  for (const { fn } of due) fn();
+  await settled();
+  assert.ok(sent.get(CALM[0].file).aborted && packs.broken(CALM[0]), 'still waited for');
+  assert.ok([FIGHT, PLACES.over, PLACES.jump, CALM[1]].every((piece) => packs.of(piece)), 'nothing else came');
+  assert.equal(due.size, 0, 'the time of a pack that came runs on');
+  hangs = CALM[2].file;
+  packs.calms(CALM[1], CALM[2]);
+  packs.fetch();
+  await settled();
+  assert.ok(!sent.get(hangs).aborted);
+  packs.calms(CALM[1], CALM[3]);
+  await settled();
+  assert.ok(sent.get(hangs).aborted && due.size === 0, 'still on its way, for a card no longer wanted');
 });
 
 test('a game without its music folder asks once in all; one pack that is not there is not asked for again, the others are', async () => {

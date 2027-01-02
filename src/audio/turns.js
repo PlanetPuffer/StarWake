@@ -37,7 +37,7 @@ export function createTurns(pieces, rng) {
  *  card's, which is drawn once what played is out; while that one is not there, what played comes back. */
 export function createCalmTurns(packs, rng) {
   const draw = createTurns(CALM, rng), others = (p) => p !== now && !packs.broken(p);
-  let now = draw(), next = draw(), played = false, left = false; // whether `now` has been heard; whether `next` is no new card but what played before it, till that is out
+  let now = draw(), next = draw(), played = false, left = false; // whether `now` has been heard; whether `next` is no new card but what played before it, till that is out and `now` is heard: should `now` not be unpacked, it comes back
   packs.calms(now, next);
   function another() {
     do next = draw(); while (next === now || (packs.broken(next) && CALM.some(others)));
@@ -56,7 +56,7 @@ export function createCalmTurns(packs, rng) {
     run(heard, over) {
       const pack = packs.of(now);
       if (pack && heard.includes(pack)) played = true;
-      if (left && heard.every((p) => p === pack)) another();
+      if (left && played && heard.every((p) => p === pack)) another();
       else if (packs.broken(now) && !packs.broken(next)) skip();
       else if (!left && packs.broken(next) && CALM.some(others)) another();
       if (!over || !played || left || !packs.of(next)) return;

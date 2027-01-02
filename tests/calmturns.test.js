@@ -64,7 +64,7 @@ test('one unbroken calm: after about two minutes the next piece comes under the 
   assert.ok(then[0] === first && then[1].split(', ').length === 2 && then[1].includes(first) && then[2] !== first, then.join(' | '));
 });
 
-test('the next piece late: what played comes back; broken: another card; not to be unpacked: another, and never the band', async () => {
+test('the next piece late: what played comes back; broken: another card; not to be unpacked: what played, and then another, never the band', async () => {
   const first = []; // the first calm pack asked for is there, the others as each case has them
   const answering = (others) => { let one = null; return (file) => { if (!isCalm(file)) return there(file); one ??= file; return file === one ? there(file) : others(file); }; };
   const late = await flown(1, answering(() => new Promise(() => {})));
@@ -76,8 +76,28 @@ test('the next piece late: what played comes back; broken: another card; not to 
   assert.ok(next !== was && next !== 'band' && next, `${was}, ${next}`);
   const seen = [], bad = new Set(), spoilt = await flown(1, async (file) => { const answer = await there(file); return { ok: true, arrayBuffer: async () => { const bytes = await answer.arrayBuffer(); if (isCalm(file) && seen.push(file) === 2) for (const { pieces } of Object.values(readPack(bytes).layers)) for (const p of pieces) bad.add(p.byteLength); return bytes; } }; },
     async (bytes) => { if (bad.has(bytes.byteLength)) throw new Error('spoilt'); return { duration: 9.5 }; });
-  const before = (await spoilt.to(20)).at(-1), after = await spoilt.calmAfter();
-  assert.ok(after && after !== 'band' && after !== before && CALM.find(({ name }) => name === after).file !== seen[1], `${before}, ${after}`);
+  const before = (await spoilt.to(20)).at(-1), after = await spoilt.calmAfter(), then = await spoilt.calmAfter(); // the third's pack is fetched only once the second is heard
+  assert.ok(before !== 'band' && after === before && then !== before && CALM.find(({ name }) => name === then).file !== seen[1], `${before}, ${after}, ${then}`);
+});
+
+test('the next piece cannot be unpacked while the third is still on its way: what played comes back, not the band', async () => {
+  const seen = [], bad = new Set(), { to, calmAfter } = await flown(1, async (file) => {
+    if (isCalm(file) && seen.push(file) > 2) return new Promise(() => {});
+    if (file === seen[1]) for (const { pieces } of Object.values(readPack(bytesOf(file)).layers)) for (const p of pieces) bad.add(p.byteLength);
+    return there(file);
+  }, async (bytes) => { if (bad.has(bytes.byteLength)) throw new Error('spoilt'); return { duration: 9.5 }; });
+  const before = (await to(20)).at(-1), after = await calmAfter();
+  assert.ok(before && before !== 'band');
+  assert.equal(after, before);
+});
+
+test('a pack that comes late in a calm the band has begun: the band gives way to it', async () => {
+  let come = null;
+  const { to } = await flown(1, (file) => (isCalm(file) && !come ? new Promise((r) => { come = () => r(there(file)); }) : there(file)));
+  assert.equal((await to(8)).at(-1), 'band');
+  come();
+  const then = await to(24);
+  assert.ok(CALM.some(({ name }) => name === then.at(-1)), then.join(' | '));
 });
 
 test('a calm opens on its bed and a phrase of its tune within 3 s, the tick after them; of three beds running at most one has no phrase', async () => {

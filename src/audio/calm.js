@@ -1,6 +1,6 @@
 // The player of the calm pieces: recorded layers (pack.js) laid on one clock of bars, which starts with the first of them and runs on. A piece
 // plays nearly as the flight did that it was cut from: it opens in mid bed, a bar before one of the tune's quiet phrases; the air runs on, and so does the tick (if it is not in the bed),
-// which comes in later; a bed comes every so many bars with a phrase or, one in three at most, none; and near something great the swell comes once, whole, with the far horn after it. It opens over a
+// which comes in later; a bed comes every so many bars with a phrase or, one in three at most, none; and near something great the swell comes once in a piece, however long it is near, whole, with the far horn after it. It opens over a
 // bed's last bars, and the bed is then shut while it sounds, for its low notes clash with the swell's. Nothing is ever stopped while it is heard: what leaves falls, and what comes, comes on a bar.
 import { unpackSound } from './pack.js';
 import { SEAM, SOON, createBars, createRecorded } from './recorded.js';
@@ -35,7 +35,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   const letGo = () => drop((pack) => pack === wanted || pack === now?.pack || leaving.some(({ piece }) => piece.pack === pack));
   const create = (pack) => {
     const all = lane(out);
-    return { pack, all, tick: lane(all.node, 0), air: lane(all.node, 0), takes: [], runs: 0, bed: null, bedNext: 0, swell: null, after: false, phrase: null, full: 0, enters: 0, began: null }; // `full`: beds with a phrase since one without; `enters`: the bar of its first bed it opens in
+    return { pack, all, tick: lane(all.node, 0), air: lane(all.node, 0), takes: [], runs: 0, bed: null, bedNext: 0, swell: null, after: false, had: false, phrase: null, full: 0, enters: 0, began: null }; // `full`: beds with a phrase since one without; `enters`: the bar of its first bed it opens in
   };
   /** Layer `name` of `piece` from bar `b`, `at` loud. */
   function take(piece, name, b, at = 1) {
@@ -73,7 +73,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
         piece.bedNext = b + FALL;
         piece.swell = null;
       } else if (b >= piece.bedNext) piece.swell = null;
-    } else if (swell === null && near && b > piece.began) {
+    } else if (swell === null && near && !piece.had && b > piece.began) {
       const age = b - piece.bed, young = age < YOUNG && !piece.after;
       if (piece.bed !== null && (age >= WAITS || young)) {
         const s = young ? b + FALL : b;
@@ -87,12 +87,12 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
         take(piece, 'horn', s + hornOf(piece.pack));
         piece.tick.go(timeOf(s), beats(SINK, s));
         piece.bedNext = s + (piece.pack.layers.swell.bed ?? BED);
-        piece.after = true;
+        piece.after = piece.had = true;
         piece.bed = null;
         return;
       }
     }
-    const waits = near && piece.bed !== null && b - piece.bed < WAITS; // for the swell, which comes over the end of this bed
+    const waits = near && !piece.had && piece.bed !== null && b - piece.bed < WAITS; // for the swell, which comes over the end of this bed
     if (piece.swell === null && b >= piece.bedNext && !waits) {
       if (piece.bed !== null) piece.after = false; // a whole bed since the last swell
       const { enters, pack } = piece, opening = enters > 0;
@@ -152,8 +152,11 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
     },
     /** Whether nothing is to play, or what plays has lasted: another may have its turn. */
     over: () => wanted === null || lasted(),
-    /** Whether something great is near: the swell comes, when it may. */
-    near(on) { near = on; },
+    /** Whether something great is near: the swell comes, when it may, and once in each piece while it stays. */
+    near(on) {
+      near = on;
+      if (!on && now) now.had = false;
+    },
     /** Whether `pack` is to play and cannot: one of its first sounds would not be unpacked. */
     broken: (pack) => Boolean(wanted && wanted === pack && wanted !== now?.pack && firstOf(wanted).some((s) => s.failed)),
     /** What plays is called away at `clock`, for a fight whose bar is `theirs` s, or, without, for an ending or for nothing. The seconds till all of it is out. */

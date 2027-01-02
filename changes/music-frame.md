@@ -10,3 +10,8 @@
 - **The tunnel's hum makes room for the music.** It swells as the tunnel closes, then sinks to a quiet hum under the map, now in the key of the music, and comes back up as you pick your card. With the music off it does the same. Your own engine is not heard in there any more.
 - **Music changes places on the beat.** From calm flight into hyperspace, out of it and into a fight, each change has a short passage of its own, with no gap and no cut. Enemies that come just after you arrive bring their music at once.
 - Calm music takes turns as you fly: another of the four pieces after every fight, and after about two minutes of one calm. All four come as often, in another order each visit. Each opens on its tune; the ticking comes in later and half as loud. In the Bloom's piece the cellos come back before they have died away, so the ticking is no longer left alone between them.
+
+### Fixed
+
+- **Calm music no longer goes missing on a bad line.** A piece that takes over 20 seconds to come is given up, so the ones behind it still arrive. One that cannot be played gives way to the piece before it, and the older, plainer music gives way as soon as a piece is there.
+- **The great swell comes once in a piece,** however long you stay near something huge. It came about once a minute there.
