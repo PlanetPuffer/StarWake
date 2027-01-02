@@ -79,15 +79,20 @@ Each keeps its old owner's colour and shape. Each has its own warning and its ow
 - **The volley's four lanes come from two guns,** two lanes each, their shells by turns. A gun looks down one lane at a time: it swings from its first to its second between its own two shots, 0.34 s, and each lane is laid from where the muzzle will stand as it fires down it. Each lane is asked for by itself (`clear`), and one that is not clear is not laid. The barrels swing so in the game.
 - **2 never makes missiles useless.** One missile every 3 s, whichever lamp takes it, and only one fired at it. Shoot both lamps off and it is over.
 - **The lightning** is the Storm Fort's: its colours (pale blue, white at the heart), its sound. The shock is plainly seen on your ship, small sparks over its hull, and heard, for as long as it bites. A second hit starts the three seconds again; two never add up. It is no wider than the gap between the prongs. The point is a part of its own: shot to pieces, the lightning is over.
-- **Three stages, by the hull it has left.** *(Owner)* Each goes over to the next at the end of the attack it is in.
+- **Three stages, by the hull it has left or by how long it has fought,** whichever is further on. *(Owner, by hull; by time too since he played it: "I didn't feel pressured whatsoever")* Each goes over to the next at the end of the attack it is in. It has fought since it first opened, all the while that whom it flies round is within 900: its run in counts for nothing, nor does time it is farther away.
 
-| Hull left | What it does | From the end of one to the next warning |
-|---|---|---|
-| All to 70% | one attack at a time (only a fresh one: section 8) | 5 s |
-| 70 to 40% | oftener, and every second time two together, from the list below | about 3 s |
-| Under 40% | **only combined attacks**, never one alone | 2.5 to 3 s |
+| Hull left | Or fought | What it does | From the end of one to the next warning |
+|---|---|---|---|
+| All to 70% | till 15 s | one attack at a time (only a fresh one: section 8) | 3.5 s |
+| 70 to 40% | 15 to 40 s | oftener, and every second time two together, from the list below | about 3 s |
+| Under 40% | from 40 s | **only combined attacks**, never one alone | 2.5 to 3 s |
 
-Measured in real fights, from an attack's end to the next warning: about 7 s in the first stage, then about 6, as some of the time it has nothing it may begin. It begins 5 to 6 attacks a minute in the first stage and 6 to 7 after, so start to start is about 10 s, then about 9, an attack itself taking some 3 to 4 s of it.
+By its hull alone: when it leaves (15%), how fast it runs, and how it looks. What it opens in when it comes back is section 8's.
+
+- **It presses whoever it does not hurt.** If its last two attacks at you did you no harm, the next comes 2.5 s after the second, and it is neither of those two while it has another to begin.
+- **A part shot off takes half its share of the hull with it** (its plan's share; it took all of it), so that to disarm it is not to kill it.
+
+Measured in real fights when its stages went by hull alone and the first rested 5 s, from an attack's end to the next warning: about 7 s in the first stage, then about 6, as some of the time it has nothing it may begin. It begins 5 to 6 attacks a minute in the first stage and 6 to 7 after, so start to start is about 10 s, then about 9, an attack itself taking some 3 to 4 s of it.
 
 - The spit (7) is one of its attacks in turn, like the others. Nothing runs under its rests.
 - **The last stage with nothing left to combine** uses whatever it has left, one at a time, every 2.5 s.
@@ -189,7 +194,7 @@ Only when rogues join a fight as the third side: the **rogue raid** (`src/sim/ru
   - it skips the opening stage, every time: it begins in its second;
   - at 150% it makes combined attacks only, from the start: it is in its last stage all through, rests and all *(Ruling)*.
 - **The plates are against a kind of weapon** (energy, kinetic, explosive, acid), on its hull and its parts alike. *(Ruling)* The kind that did it the most harm at its last meeting: yours, or your squadmates' if you did it none. If none of you did, the old plates stay.
-- **A caged engine still costs less to shoot off than it takes off the hull** (1.4 against the one and a half an engine takes of a hit). *(Ruling)*
+- **A caged engine still takes less fire to shoot off than its share of the hull** (1.4 against the one and a half an engine takes of a hit). *(Ruling)* It takes half that share of the hull with it, as every part does (section 4): it is worth it for what it slows, not for the hull.
 - **When an escape counts:** *(Ruling)* once the sector it got away in is cleared with you alive. Lost, left or died in, all is as it was. Destroyed, it is forgotten at once, however the sector ends, and does not come again in that run.
 - **It is kept** in the save as `sheath` (`escapes`, 0 to 3, and `plated`). A save from before it, or a spoiled one, reads as never met. Starting over keeps it: it was not bought.
 - **Back, it never lies asleep on the edge:** it comes with the raid. *(Ruling)*

@@ -60,14 +60,16 @@ export const SHOCK = Object.freeze({ harm: 2, beat: 0.5, time: 3 });
 export const ROW = Object.freeze({ light: 0.9, hold: 0.35, count: 9, wide: 44, flies: 1.75, speed: 130, spread: 4, reach: 640, damage: 8, joined: 5, third: 3, radius: 1 });
 /** The other's acid spit: its muzzle fills for `light` s, then a blob every `every` s for `time` s at whoever is nearest within `reach`, at where it meets them as they turn then (so whoever keeps changing that is missed), `wild` radians off at most. `joined`: a blob's harm with another attack beside it, or the two took up to half a whole ship. */
 export const SPIT = Object.freeze({ light: 0.6, every: 0.05, time: 1.8, speed: 270, reach: 640, damage: 1, joined: 0.35, radius: 0.6, wild: 0.02, look: 0.25 });
-/** Down to `above` of its hull it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
+/** In each stage, down to `above` of its hull and till it has fought for the next one's `from` s, it rests from `rest[0]` to `rest[1]` s from an attack's end to the next one's warning, and every `pairs`th is of those together (0: none); every `charges`th run is a charge. */
 export const STAGES = Object.freeze([
-  { above: 0.7, rest: [5, 5], pairs: 0, charges: 3 }, { above: 0.4, rest: [3, 3], pairs: 2, charges: 3 }, { above: 0, rest: [2.5, 3], pairs: 1, charges: 2 },
+  { above: 0.7, from: 0, rest: [3.5, 3.5], pairs: 0, charges: 3 }, { above: 0.4, from: 15, rest: [3, 3], pairs: 2, charges: 3 }, { above: 0, from: 40, rest: [2.5, 3], pairs: 1, charges: 2 },
 ].map(Object.freeze));
-/** The stage cruiser `c` fights in, by the share of its hull left, and never one before that it opens in. */
-export const stageOf = (c) => Math.max(opensIn(c.back), STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0));
+/** The stage cruiser `c` fights in: by the share of its hull left or by how long it has fought (its `arms.fought`, s), whichever is further on, and never one before that it opens in. What goes by its hull alone (when it leaves, how fast it runs, how it looks) asks its hull, not this. */
+export const stageOf = (c) => Math.max(opensIn(c.back), STAGES.findIndex((s) => c.dmg.hull > s.above * c.dmg.hullMax || s.above === 0), STAGES.findLastIndex((s) => c.arms.fought >= s.from));
 /** You have at least this long from the end of one at you to the next one's warning, whatever it did to a squadmate between; and so long it rests in the last stage with no two left to go together. */
 export const FLOOR = 2.5;
+/** So many of its last attacks at you without harm to you, and it presses: it rests no longer than FLOOR after the one at you just over, and begins none of those again while it has another. */
+export const PRESSES = 2;
 const FIRST = 2, LOOKS = 0.25, LATE = 0.15, NEAR = 900, AHEAD = Math.cos(0.7); // s of a glide before its first; s till it looks again with nobody to fire at; s the second of two may begin late, its way not clear before; how far off, and how far off its prow, it goes for anybody
 /** How often the way a slug has to go is asked again of where its mark will be by then. */
 const MEETS = 2;
@@ -624,10 +626,23 @@ export function createRogueGuns(world) {
     if (!_may.length && !some && pairs === 1) adds(c, mark, false, true);
     return _may;
   }
-  /** What it does next at `mark`, by seed, in the last stage some `often`er than others, never the same twice running while it has another. */
+  /** Your last harm from it is put down to the attack at you it came of: the last whose warning was over by then (the shock a hit leaves runs on into the next one's warning). */
+  function notes({ id, arms: { tried } }) {
+    const { by, at } = sim.hurtYou;
+    if (by !== id) return;
+    for (let i = tried.length - 1; i >= 0; i--) if (tried[i].from <= at) { tried[i].hurt = true; return; }
+  }
+  /** Whether its last PRESSES attacks at you did you no harm. */
+  function unhurt({ arms: { tried } }) {
+    if (tried.length < PRESSES) return false;
+    for (let i = 0; i < tried.length; i++) if (tried[i].hurt) return false;
+    return true;
+  }
+  /** What it does next at `mark`, by seed, in the last stage some `often`er than others, never the same twice running while it has another, nor at you, pressing, any of those that did nothing. */
   function next(c, mark) {
     const from = open(c, mark), again = from.findIndex((o) => o.key === c.arms.last);
     if (again >= 0 && from.length > 1) from.splice(again, 1);
+    if (mark === sim.player && unhurt(c)) for (const { key } of c.arms.tried) { const i = from.findIndex((o) => o.key === key); if (i >= 0 && from.length > 1) from.splice(i, 1); }
     if (STAGES[stageOf(c)].pairs === 1) for (let i = from.length - 1; i >= 0; i--) for (let k = from[i].often ?? 1; k > 1; k--) from.push(from[i]);
     return rng.pick(from);
   }
@@ -638,6 +653,10 @@ export function createRogueGuns(world) {
     arms.count++;
     arms.alone = o.parts.length > 1 ? 0 : arms.alone + 1;
     arms.yours = mark === sim.player;
+    if (arms.yours) {
+      if (arms.tried.length === PRESSES) arms.tried.shift();
+      arms.tried.push({ key: o.key, from: sim.time + o.tell, hurt: false });
+    }
     arms.now = o.parts.map((name, i) => attack(name, mark, o.tell + i * o.apart - rows[name].tell, o.parts.length - 1, o.lies === name));
     holdMark(c, 'great', sim.time);
     showsTill(c, 'great', sim.time + o.tell);
@@ -668,11 +687,18 @@ export function createRogueGuns(world) {
     }
     return (a.shots || (row.can(c) && (able || a.lines.length > 0))) && row.step(c, a, dt); // (rockets once out need neither their gun nor the glide)
   }
-  /** Its attack is over: how long it rests, by what is left of it now. */
+  /** Its attack is over: how long it rests, by what is left of it now; `spare` of that it leaves out if it presses. */
   function over(c) {
     const { arms } = c, { pairs, rest } = STAGES[stageOf(c)];
     arms.rest = restAfter(c, 'great', pairs === 1 && !joins(c) ? FLOOR : rng.range(...rest), sim.time, arms.yours ? FLOOR : 0);
     spend(c, 'great');
+    arms.spare = arms.yours ? Math.max(0, arms.rest - FLOOR) : 0;
+  }
+
+  /** It has fought since it first opened, all the while that whom it flies round is near enough to be fired at: its run in, and the time it is away from them, count for nothing. */
+  function ages(c, dt) {
+    const { arms, fly } = c;
+    if (!fly.leaving && (arms.fought > 0 || glides(c)) && c.mark && c.mark.flight.position.distanceTo(c.flight.position) < NEAR) arms.fought += dt;
   }
 
   /** Whoever it may fire at is watched as they fly, for where they will be. */
@@ -684,7 +710,7 @@ export function createRogueGuns(world) {
     /** The guns of `c`, which has just come to sector `sector`: which of its weapons it has there. */
     fit(c, sector) {
       const gun = () => ({ on: false, lit: 0, to: new Vector3(), own: new Vector3() }); // `to`: what it is laid on; `own`: that on its own ship, as it last was clear
-      c.arms = { sector, rest: FIRST, last: null, count: 0, alone: 0, runs: 0, was: 'run', yours: false, now: ORDER, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
+      c.arms = { sector, rest: FIRST, fought: 0, spare: 0, tried: [], last: null, count: 0, alone: 0, runs: 0, was: 'run', yours: false, now: ORDER, lines: [], guns: GUNS.map(gun), nose: gun(), row: { gun: -1, at: new Vector3(), across: new Vector3(), flies: 0, fill: 0, laid: false }, fan: { at: LANES.map(() => new Vector3()), laid: LANES.map(() => false) }, outs: [0, 1].map(() => ({ at: new Vector3(), free: false })), parts: false, pose: { act: 0, parted: 0, gone: [] } };
       c.lamps = LAMPS.map((i) => ({ gun: i, part: c.parts.find((p) => p.of === GUNS[i].name), lit: 0, shot: null, serial: 0 }));
       c.burns = 0; // s till a lamp may take a missile
     },
@@ -708,13 +734,19 @@ export function createRogueGuns(world) {
       if (fly.state === 'run' && arms.was !== 'run') arms.runs = fly.charging ? 0 : arms.runs + 1;
       arms.was = fly.state;
       stepLamps(c, dt, able);
+      ages(c, dt);
+      notes(c);
       if (arms.now.length) {
         for (let i = 0; i < arms.now.length;) { if (goesOn(c, arms.now[i], dt)) i++; else ends(c, arms.now.splice(i, 1)[0]); }
         arms.parts = parts(arms.now);
         if (!arms.now.length) over(c);
         return;
       }
-      if ((arms.rest -= dt) > 1e-9 || !able) return;
+      arms.rest -= dt;
+      if (arms.rest <= arms.spare && unhurt(c)) arms.rest = 0; // (asked only now: what it threw last may have landed since)
+      if (arms.rest > 1e-9) return;
+      arms.spare = 0;
+      if (!able) return;
       let mark = markOf(c);
       if (!mark && STAGES[stageOf(c)].pairs === 1 && fly.since >= FLIGHT.least && armed(c)) {
         fly.owes = 0; // (it may charge now, whatever it owed)

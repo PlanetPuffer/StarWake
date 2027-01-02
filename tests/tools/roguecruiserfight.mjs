@@ -140,6 +140,7 @@ function held(k, who, number, seed, seconds, back, gun) {
   const share = [0.9, 0.55, 0.28][k];
   for (let t = 0; t < seconds + 30; t += DT) {
     c.dmg.hull = share * c.dmg.hullMax;
+    c.arms.fought = 0;
     for (const e of c.parts) e.dmg.hull = e.dmg.hullMax;
     d.hull = d.hullMax; d.shield = d.shieldMax;
     const before = d.hull + d.shield;

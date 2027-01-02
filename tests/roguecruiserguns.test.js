@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FINS, GUNS, NOSE_BORE, PARTS, PEAKS, PEAK_SWINGS, PRONGS, UNIT, boreOf, clear, muzzleAt, noseAt, noseClear, peakClear, prongEnd } from '../src/gen/roguecruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { toLocal } from '../src/sim/boss.js';
-import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks } from '../src/sim/roguecruiserguns.js';
+import { BEAM, BOLT, COMBOS, FAN, FLOOR, GREAT, LIGHT, PRESSES, ROCKETS, ROW, SHOCK, SHOOTS_DOWN, SPIT, STAGES, VOLLEY, attacks, stageOf } from '../src/sim/roguecruiserguns.js';
 import { FLASH, addLine, stepLines } from '../src/sim/lineshot.js';
 import { squadronSim } from './handskit.js';
 import { clean, knock, pilot } from './answerkit.js';
@@ -27,6 +27,7 @@ function fight({ sector = 11, seed = 5, wing = 0, capital = null, left = 1, off 
   let open = 0, whole = false;
   for (let t = 0; t < s + open && t < 200; t += DT) {
     c.dmg.hull = left * c.dmg.hullMax;
+    c.arms.fought = 0; // (held in the stage of its hull)
     sim.step(DT, controls(sim, typeof extra === 'function' ? extra(sim) : extra));
     let evs = sim.drainEvents();
     if (!open && c.fly.state === 'glide') {
@@ -162,7 +163,7 @@ test('the nose lets its lightning out between its parted prongs, no wider than t
   assert.ok(!noseClear(V(0, 0, -300), { act: 0.6, gone: [] }) && !noseClear(V(0, 0, -300), { act: 1, gone: ['prow'] }));
 });
 
-test('with most of its hull it does one thing at a time, with five seconds between; then oftener and in twos; last only together', () => {
+test('with most of its hull it does one thing at a time, with three and a half seconds between; then oftener and in twos; last only together', () => {
   for (const [left, stage] of [[1, 0], [0.6, 1], [0.3, 2]]) {
     const all = rounds({ seed: 7, left, s: 120 }), twos = all.filter((r) => r.of.length >= 2).length;
     assert.ok(all.length >= 8, `${all.length} attacks`);
@@ -175,6 +176,72 @@ test('with most of its hull it does one thing at a time, with five seconds betwe
       if (stage === 0) assert.notEqual(all[i].of[0], all[i - 1].of[0], 'never twice running');
     }
   }
+});
+
+test('its stages come by time too: whole, in twos once it has fought 15 s, last only together from 40; its run in counts for nothing, nor does the time it is away', () => {
+  assert.deepEqual(STAGES.map((g) => [g.from, g.above]), [[0, 0.7], [15, 0.4], [40, 0]]);
+  const sim = openSpace(arena({}, {}, 7)), twos = [0, 0, 0], n = [0, 0, 0];
+  sim.invincible = true;
+  const c = sim.callRogueCruiser(11);
+  let open = null, count = 0;
+  for (let t = 0; t < 140; t += DT) {
+    c.dmg.hull = c.dmg.hullMax;
+    sim.step(DT, controls(sim, { throttle: 1, aimDir: V(Math.sin(t / 3), 0, -Math.cos(t / 3)) }));
+    sim.drainEvents();
+    if (c.fly.state === 'glide') open ??= t;
+    if (open === null) assert.equal(c.arms.fought, 0, 'it is still running in');
+    assert.equal(stageOf(c), c.arms.fought >= 40 ? 2 : c.arms.fought >= 15 ? 1 : 0);
+    if (c.arms.count !== count) { count = c.arms.count; n[stageOf(c)]++; if (c.arms.last.includes(' ')) twos[stageOf(c)]++; }
+    assert.ok(!c.fly.leaving && !c.fly.hurt, 'it leaves and tires by its hull alone');
+  }
+  assert.ok(open > 5, `open at ${open}`);
+  assert.ok(n[0] >= 1 && twos[0] === 0 && twos[1] >= 1 && twos[1] < n[1] && n[2] >= 4 && twos[2] === n[2], `${twos} of ${n}`);
+  c.arms.fought = 20;
+  for (let t = 0; t < 3; t += DT) { holds(c, sim.player, V(0, 0, 1500)); sim.step(DT, controls(sim, {})); }
+  assert.ok(c.arms.fought < 20 + 2 * DT, `it is away from you, and has fought ${c.arms.fought}`);
+  c.arms.fought = 0;
+  c.dmg.hull = 0.3 * c.dmg.hullMax;
+  assert.equal(stageOf(c), 2, 'by its hull, whatever the time');
+});
+
+/** A whole cruiser's attacks at you, held in its first stage: each one's name and its rest before. `harm`: whether every one of them is to have hurt you, or none; as it falls out without. */
+function pressed(seed, harm) {
+  const sim = openSpace(arena({}, {}, seed)), all = [];
+  sim.invincible = true;
+  const c = sim.callRogueCruiser(11);
+  if (harm !== undefined) Object.defineProperties(sim.hurtYou, { by: { get: () => (harm ? c.id : -1), set() {} }, at: { get: () => sim.time, set() {} } });
+  let count = 0, over = null;
+  for (let t = 0; t < 100; t += DT) {
+    c.dmg.hull = c.dmg.hullMax;
+    c.arms.fought = 0;
+    sim.step(DT, controls(sim, { throttle: 1, aimDir: V(Math.sin(t / 3), 0, -Math.cos(t / 3)) }));
+    sim.drainEvents();
+    const { arms } = c;
+    if (arms.count !== count) { count = arms.count; all.push({ key: arms.last, rest: over === null ? null : sim.time - over, glided: c.fly.since, after: arms.tried.slice(0, -1).map((o) => ({ ...o })) }); over = null; }
+    else if (!arms.now.length) over ??= sim.time;
+  }
+  return all;
+}
+
+test('it presses whoever it does not hurt: two attacks at you without harm, and the next comes after the shortest rest and is neither of those', () => {
+  assert.equal(PRESSES, 2);
+  const again = (all) => all.filter((a, i) => i > 1 && a.key !== 'charge' && [all[i - 1].key, all[i - 2].key].includes(a.key)).length;
+  let same = 0;
+  for (const seed of [5, 7, 9]) {
+    const dry = pressed(seed, false), wet = pressed(seed, true), soon = dry.slice(2).filter((a) => a.rest < FLOOR + 0.05);
+    assert.ok(dry.every((a) => a.rest === null || a.rest >= FLOOR - 0.02), 'never sooner than you are given');
+    assert.ok(dry[1].rest >= STAGES[0].rest[0] - 0.02, `one alone does not do it: ${dry[1].rest}`);
+    assert.ok(soon.length >= 3 && soon.length >= dry.length * 0.3, `${soon.length} of ${dry.length}: ${dry.map((a) => a.rest?.toFixed(1))}`);
+    assert.equal(again(dry), 0, `${dry.map((a) => a.key)}`);
+    assert.ok(wet.every((a) => a.rest === null || a.rest >= STAGES[0].rest[0] - 0.02), `${wet.map((a) => a.rest?.toFixed(1))}`);
+    same += again(wet);
+  }
+  assert.ok(same > 0, 'having hurt you it may do the last but one again');
+});
+
+test('what it lands on you is put down to the attack it came of', () => {
+  const was = pressed(7).slice(1).map((a) => a.after.at(-1));
+  assert.ok(was.some((o) => o.hurt) && was.some((o) => !o.hurt), `${was.map((o) => o.hurt)}`);
 });
 
 const LAST = [['you turn hard with a wing', TURNS, 3], ['you turn hard alone', TURNS, 0], ['you fly straight with a wing', {}, 3]].map(([who, extra, wing]) => ({ who, extra, wing, got: null }));

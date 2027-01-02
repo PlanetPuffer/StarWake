@@ -80,6 +80,7 @@ export function answered({ flies, does = null, left, opens = false, seed, sector
   sim.difficulty = difficulty(sector); // (empty space is no sector, and would hurt them by none's)
   for (let t = 0; t < 170; t += DT) {
     c.dmg.hull = left * c.dmg.hullMax;
+    c.arms.fought = 0; // (held in the stage of its hull)
     for (const p of c.parts) p.dmg.hull = p.dmg.hullMax;
     if (c.fly.state === 'glide') for (const name of off.splice(0)) { c.dmg.hull = c.dmg.hullMax; knock(sim, c, name); }
     dmg.hull = dmg.hullMax; dmg.shield = dmg.shieldMax;
