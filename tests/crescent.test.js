@@ -48,8 +48,8 @@ function shoot(sim, to, off, damage = 1e6) {
   sim.projectiles.spawn({ pos: to.clone().add(off), vel: way.multiplyScalar(-400), damage, owner: 'player', life: 2, radius: 0.6 });
   return run(sim, off.length() / 400 + 0.1);
 }
-/** Part `p` of `c`'s shot off. */
-const breakPart = (sim, p) => shoot(sim, p.flight.position, p.mount.up.clone().multiplyScalar(p.radius + 6));
+/** Part `p` of `c`'s shot off by one shot, as if it did not harden (how it does is parthold.test.js's). */
+const breakPart = (sim, p) => { if (p.dmg.staying) p.dmg.staying.weight = 0; return shoot(sim, p.flight.position, p.mount.up.clone().multiplyScalar(p.radius + 6)); };
 /** A raider of the rival's killed `at` from the ship: its wreck. */
 function kill(sim, c, at, role = 'strafer') {
   const [e] = sim.spawnGroup(role, c.flight.position.clone().add(at), 1, new Quaternion(), undefined, { side: 'hegemony' });

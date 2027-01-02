@@ -191,8 +191,9 @@ export function beside(sim, out, round = Math.PI / 2, up = 200) {
   const at = new Vector3(), { position, velocity: v } = sim.diver.body.flight;
   return () => { const a = Math.atan2(-v.x, -v.z) + round; return at.set(position.x - Math.sin(a) * out, sim.diver.water + up, position.z - Math.cos(a) * out); };
 }
-/** One shot of `owner`'s, `damage`, down on `part` from just over it. */
+/** One shot of `owner`'s, `damage`, down on `part` from just over it: all of it goes in, as if the part did not harden (what a gun gets through is parthold.test.js's). */
 export function strike(sim, part, damage, owner = 'player') {
+  if (part.dmg.staying) part.dmg.staying.weight = 0;
   const at = part.flight.position, from = at.clone().add(new Vector3(0, part.radius + 6, 0));
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -300, 0), damage, owner, life: 0.3, radius: 0.6 });
 }
