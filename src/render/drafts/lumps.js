@@ -1,4 +1,4 @@
-// Drafts only (see index.js): what the belt and the lava country share. Noise in three directions, and grids rolled into solid shapes.
+// Drafts only (see index.js): what the belt is made with. Noise in three directions, and grids rolled into solid shapes.
 import * as THREE from 'three';
 
 const hash3 = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };

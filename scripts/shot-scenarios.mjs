@@ -5197,6 +5197,7 @@ export const SCENARIOS = {
         moon: [['first', [-130, 215, 760], [-345, 160, -300], 'As you arrive'], ['near', [222, 70, 232], [-60, 42, -95], 'At the moon base'], ['third', [10, 66, -545], [-395, 190, -1190], 'Up the launch rail']],
         ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
         belt: [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']],
+        lava: [['first', [25, 150, 500], [50, 135, -420], 'As you arrive'], ['near', [262, 208, -125], [18, 150, -450], 'At the foundry'], ['third', [375, 62, -600], [-60, 165, -400], 'From beside the falls']],
       }[place];
       const today = space
         ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(space, seed ?? 5) }), `starwake.sim.plan.environment === '${space}'`) }]

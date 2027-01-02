@@ -1,4 +1,4 @@
-// Drafts only (see index.js): the shaping of ground that the moon and the ice share.
+// Drafts only (see index.js): the shaping of ground that the moon, the ice and the lava country share.
 import * as THREE from 'three';
 
 export const V = (...a) => new THREE.Vector3(...a);
