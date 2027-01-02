@@ -317,7 +317,7 @@ test('a warming draw leaves nothing out for where the camera is, and puts back w
 
 test('the programs are asked whether they are ready only once the GPU has taken in all it was sent, for the question waits', () => {
   let signalled = false, questions = 0, fences = 0;
-  const gl = { SIGNALED: 1, fenceSync: () => ({ id: ++fences }), flush() {}, deleteSync() {}, getSyncParameter: () => (signalled ? 1 : 0) };
+  const gl = { SIGNALED: 1, fenceSync: () => ({ id: ++fences }), flush() {}, deleteSync() {}, isSync: (fence) => Boolean(fence), getSyncParameter: () => (signalled ? 1 : 0) };
   const ready = createReadiness(gl, () => [{ isReady() { questions++; return true; } }]);
   assert.equal(ready.now(), true, 'nothing was sent');
   questions = 0;
@@ -327,6 +327,20 @@ test('the programs are asked whether they are ready only once the GPU has taken 
   signalled = true;
   assert.deepEqual([ready.now(), questions, fences], [false, 0, 2]);
   assert.deepEqual([ready.now(), questions], [true, 1]);
+});
+
+test('a graphics context lost with a fence in it holds nothing up once it is back', () => {
+  let live = new Set();
+  const gl = {
+    SIGNALED: 1, flush() {}, deleteSync: (fence) => live.delete(fence), isSync: (fence) => live.has(fence),
+    fenceSync() { const fence = {}; live.add(fence); return fence; },
+    getSyncParameter: (fence) => (live.has(fence) ? 0 : null),
+  };
+  const ready = createReadiness(gl, () => []);
+  ready.sent();
+  assert.deepEqual([ready.now(), ready.now()], [false, false]);
+  live = new Set(); // lost, and made anew
+  assert.equal(ready.now(), true, 'it waits for a fence no context has');
 });
 
 test('over the base the camera takes no wall for one till it has once been clear of them all, and then keeps out of every one', () => {

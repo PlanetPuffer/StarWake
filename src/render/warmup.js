@@ -44,7 +44,8 @@ export function unculled(parts, draw) {
 /**
  * Whether the GPU has the programs of `programs()` ready: call `sent()` after sending it any, and ask `now()` once a
  * frame. The programs themselves are not asked until `gl` has taken in all it was sent: before then the question waits
- * for the answer.
+ * for the answer. A fence of a context since lost is no fence any more, and never signals: what is asked after it is
+ * asked of the new one.
  */
 export function createReadiness(gl, programs) {
   let fresh = false, fence = null; // whether anything was sent since the last fence, and that fence
@@ -58,7 +59,7 @@ export function createReadiness(gl, programs) {
         fresh = false;
         return false;
       }
-      if (fence && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      if (gl.isSync(fence) && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
       gl.deleteSync(fence);
       fence = null;
       return programs().every((p) => p.isReady());
