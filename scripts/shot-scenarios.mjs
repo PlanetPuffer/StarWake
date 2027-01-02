@@ -5186,6 +5186,25 @@ export const SCENARIOS = {
       ];
     },
   },
+  'rogue-world': {
+    describe: "the world under the rogues' space as you come down to it (`--seed`): from the middle, half way and just above its air, straight down; its edge from the middle, from its air and from high above; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      const way = (along, aside = 0) => `new V(-0.156, -0.934, -0.322).multiplyScalar(${along}).add(new V(0.9, -0.15, 0).multiplyScalar(${aside}))`;
+      const views = [
+        ['middle', 'new V(0, 0, 0)', way(100), 'From the middle, straight down'],
+        ['halfway', way(700), way(800), 'Half way to its air'],
+        ['air', way(1300), way(1400), 'Just above its air'],
+        ['middle-edge', 'new V(0, 0, 0)', way(40, 100), 'Its edge from the middle'],
+        ['air-edge', way(1300), way(1340, 100), 'Its edge from just above its air'],
+        ['above', way(-1500), way(-1460, 100), 'Its edge from high above, where it has drawn in'],
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
+        ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), { shot: name, say }]),
+      ];
+    },
+  },
   'rogue-boss': {
     describe: "the prison barge, the end of the rogues' space (`--seed` lays it out): as she comes, from the seat and turned to her; then among the wrecks in each of her stages, a riot line and a round of elites on their way, and her end; `BARE=1`: without the HUD",
     steps({ side, sector, seed }) {
