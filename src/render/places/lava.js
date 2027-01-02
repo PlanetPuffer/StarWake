@@ -42,11 +42,11 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sunWay }, uTime, uFine, uGlow: { value: glow }, uPlates: { value: plates }, ...near.uniforms, ...wide.uniforms };
   const paint = (fragment, vertexShader = AT, more = {}, side = THREE.FrontSide) => keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader: fragment(SPAN), side }));
 
-  const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
+  const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), holed = paint((span) => LAND(span, true), AT, { uGlass }, THREE.DoubleSide), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
   const ground = yield* buildGround(heightAt, country, land), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear)], r.fork('plain'));
   uGlass.value.set(...plain.glass);
   const columns = yield* buildColumns(heightAt, ground.drawnAt, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
-  const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), rock), broken = yield* plain.make(land, rock);
+  const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), rock), broken = yield* plain.make(land, holed, rock);
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), paint(LAVA, AT, { uFeet: { value: feet }, uDrift: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)).multiplyScalar(2.2) } }));
   lava.position.y = liquid.level;
   const works = yield* buildWorks(sim.countryWorks, AIR(SPAN), uniforms), solid = [...ground.meshes, ...columns, ...scree, ...broken, works.still], all = [...solid, lava];

@@ -219,14 +219,16 @@ const LAND = {
   /** Cones great and small, most along the cracks in the ground they rose from, with lava in their mouths and in the cracks. */
   vents(r, n) {
     const turn = r.range(0, TAU), c = Math.cos(turn), s = Math.sin(turn), lines = Array.from({ length: r.int(2, 3) }, (_, i) => (i - 1) * 900 + r.range(300, 480));
-    const cones = [];
+    // three stand before you as you come in: a great one that has broken out on your side, its lava run down to the plain, a second beside it and a third behind
+    const side = r.next() < 0.5 ? -1 : 1, before = (turned, far, size) => ({ x: Math.sin(turned) * far, z: -Math.cos(turned) * far, size }), cones = [before(-0.16 * side, 930, r.range(290, 330)), before(0.5 * side, 860, r.range(170, 220)), before(0.3 * side, 1480, r.range(250, 300))].map(coneOf(r)), first = cones[0];
+    Object.assign(first, { high: first.size * 0.8, open: Math.atan2(-first.x, first.z) + 0.45 * side }); cones[1].open = null;
     for (const p of scatter(r, r.int(24, 34), [120, 340], 200)) { // drawn in to the nearest crack
       const v = p.z * c - p.x * s, near = lines.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)), to = (near - v) * 0.85, x = p.x - s * to, z = p.z + c * to;
       if (Math.hypot(x, z) > p.size + 200 && cones.every((o) => Math.hypot(x - o.x, z - o.z) > (p.size + o.size) * 0.8)) cones.push(coneOf(r)({ x, z, size: p.size }));
     }
-    const cracks = lines.map((off, i) => streamOf(n, { turn, off, sway: 60, half: 17, slot: 7 + i })), plain = plainOf(n, 0.66), tallest = cones.reduce((a, b) => (b.high > a.high ? b : a));
+    const cracks = lines.map((off, i) => streamOf(n, { turn, off, sway: 60, half: 17, slot: 7 + i })), plain = plainOf(n, 0.66);
     return {
-      cones, views: [tallest],
+      cones, views: [{ x: (first.x + cones[1].x) / 2, z: (first.z + cones[1].z) / 2 }],
       height(x, z, calm) {
         let h = plain(x, z, calm);
         for (const crack of cracks) { const { off, half, roof } = crack(x, z); if (off < 75) h = mix(BED, h + 15 * smooth(75, 32, off), Math.max(calm, roof, smooth(half * 0.6, half + 14, off), smooth(0.1, 0.3, n(x, 27, z, 700, 1)))); }

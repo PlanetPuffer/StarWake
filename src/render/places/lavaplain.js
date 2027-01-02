@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { strewn } from './lavaland.js';
 
 const TOP = 5.8, TAU = Math.PI * 2, NEAR = 130, FAR = 1500; // how high, and how near and far from the start
-const RIDGES = [11, 16], HEAPS = [9, 14], TUBES = [3, 4], GLASS = [0.57, 0.6]; // how many of each, and how much glass (the more the nearer to half)
+const RIDGES = [11, 16], HEAPS = [12, 18], TUBES = [3, 4], GLASS = [0.022, 0.034]; // how many of each, and how wide the glass runs (of the noise it winds through)
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** What the plain of `region` has, by seed: `{ slabs, heaps, tubes, glass }`, each true or false. */
@@ -58,13 +58,12 @@ function* ridges(open, drawnAt, r, material) {
   return out;
 }
 
-/** What is painted as the land is, gathered in one mesh: points with their own `aOn` (loose cinders, how rusty, how hot), faces by their numbers. */
+/** What is painted as the land is, gathered in one mesh: points with their own `aOn` (loose cinders, how rusty, how hot, and of a tube how near its broken roof: see LAND), faces by their numbers. */
 function gathered() {
   const position = [], on = [], index = [];
   return {
     get count() { return position.length / 3; },
-    point(x, y, z, a, b, c) { position.push(x, y, z); on.push(a, b, c, 1); },
-    corner(a, b, c) { index.push(a, b, c); },
+    point(x, y, z, a, b, c, d = 0) { position.push(x, y, z); on.push(a, b, c, d); },
     face(a, b, c, d) { index.push(a, b, c, c, b, d); },
     mesh(material) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('aOn', new THREE.Float32BufferAttribute(on, 4)); g.setIndex(index); g.computeVertexNormals();
@@ -73,55 +72,57 @@ function gathered() {
   };
 }
 
-/** Heaps of cinder, a few together, some with a mouth still hot. */
+/** Small steep cones of loose scoria, a few thrown up together, each with a dent or a mouth still hot at its top. What has rolled off them, [x, z, matrix] each, is returned for the scree. */
 function heaps(into, open, drawnAt, r) {
-  const SIDES = 30, ringsOf = (m) => (m ? [0, 0.55 * m, 0.85 * m, m, m * 1.15] : [0, 0.09, 0.2, 0.3]).concat([0.38, 0.5, 0.62, 0.74, 0.87, 1]);
+  const SIDES = 36, RINGS = 13, loose = [], turn = new THREE.Quaternion(), way = new THREE.Euler();
   for (let n = r.int(...HEAPS); n > 0; n--) {
-    const way = wayOver(open, r, r.int(1, 4), 30, 0.9);
-    for (const [cx, cz] of way ?? []) {
-      const size = r.range(11, 19), high = TOP * (size / 19) ** 0.6 * r.range(0.85, 1), mouth = r.next() < 0.4 ? r.range(0.2, 0.3) : 0, rust = r.next() ** 2, rings = ringsOf(mouth), base = into.count, uneven = [r.range(0, TAU), r.range(0, TAU)];
-      for (let k = 0; k < rings.length; k++) for (let i = 0; i < SIDES; i++) {
-        const q = rings[k], a = i / SIDES * TAU, d = q * size * (1 + 0.13 * Math.sin(2 * a + uneven[0]) + 0.07 * Math.sin(5 * a + uneven[1])), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
-        const top = mouth || 0.1, side = (1 - Math.max(q, top)) ** 1.15 / (1 - top) ** 1.15 * (1 + 0.09 * Math.sin(3 * a + uneven[1]) * ease(0, top, q) * (1 - q)), cup = mouth ? ease(mouth, 0.5 * mouth, q) : 0;
-        into.point(x, drawnAt(x, z) - 0.6 * ease(0.8, 1, q) + high * Math.min(1, side) * (1 - 0.4 * cup) * (q > top && q < 1 ? r.range(0.8, 1) : 1), z, 1, Math.max(cup, 0.8 * rust * ease(0.95, 0.3, q)), 0.5 * cup);
-        if (k < rings.length - 1) { const b = base + k * SIDES, j = (i + 1) % SIDES; into.face(b + i, b + SIDES + i, b + j, b + SIDES + j); }
+    for (const [cx, cz] of wayOver(open, r, r.int(2, 5), 15, 0.9) ?? []) {
+      const high = TOP * r.range(0.62, 1), size = high * r.range(1.45, 1.75), mouth = r.range(0.16, 0.27), hot = r.next() < 0.35 ? 1 : 0, rust = r.next() ** 2, base = into.count, uneven = [r.range(0, TAU), r.range(0, TAU)], low = r.range(0, TAU);
+      for (let k = 0; k <= RINGS; k++) for (let i = 0; i < SIDES; i++) {
+        const q = k / RINGS, a = i / SIDES * TAU, rough = q > 0 && q < 1 ? r.range(-1, 1) : 0, d = q * size * (1 + 0.11 * Math.sin(2 * a + uneven[0]) + 0.08 * Math.sin(5 * a + uneven[1]) + 0.05 * rough), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
+        const lip = 1 - 0.2 * Math.max(0, Math.cos(a - low)) ** 3, up = q < mouth ? lip - 0.34 * ease(mouth, 0.3 * mouth, q) : lip * (0.72 * (1 - q) / (1 - mouth) + 0.28 * ((1 - q) / (1 - mouth)) ** 2.4);
+        const y = drawnAt(x, z) - 0.8 * ease(0.85, 1, q) + high * 0.96 * up + 0.22 * rough * ease(1, 0.8, q);
+        into.point(x, y, z, 1, 0.9 * rust * ease(0.9, 0.3, q), hot * 0.55 * ease(mouth, 0.3 * mouth, q));
+        if (k < RINGS) { const b = base + k * SIDES, j = (i + 1) % SIDES; into.face(b + i, b + SIDES + i, b + j, b + SIDES + j); }
+      }
+      for (let k = r.int(16, 26); k > 0; k--) {
+        const a = r.range(0, TAU), d = size * r.range(0.72, 1.3), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, big = 0.3 + 1.1 * r.next() ** 2;
+        way.set(r.range(0, 6), r.range(0, 6), r.range(0, 6));
+        loose.push([x, z, new THREE.Matrix4().compose(new THREE.Vector3(x, drawnAt(x, z) + high * 0.8 * Math.max(0, 1 - d / size) + big * 0.15, z), turn.setFromEuler(way), new THREE.Vector3(big * r.range(0.8, 1.5), big * 0.75, big))]);
       }
     }
   }
+  return loose;
 }
 
-/** Tubes: a low vault of crust along a way, its ends sunk, its roof fallen in here and there over what still glows inside. */
+/** Tubes: a low vault of crust along a way, its foot and ends run out into the ground, its roof fallen in here and there over what still glows inside (LAND cuts the holes). */
 function tubes(into, open, drawnAt, r) {
-  const STEP = 2.5, ROUND = 20;
+  const STEP = 2.5, ROUND = 20, BED = 6;
   for (let n = r.int(...TUBES); n > 0; n--) {
     const way = wayOver(open, r, r.int(100, 180), STEP, 0.012); if (!way) continue;
-    const wide = r.range(8.5, 11.5), high = TOP * r.range(0.86, 0.96), rows = way.length, falls = [], uneven = [r.range(0, TAU), r.range(0, TAU)];
-    for (let k = r.int(12, 24); k < rows - 16; k += r.int(28, 56)) falls.push([k, r.range(3.5, 9)]); // where the roof is down, and how far along
-    const gone = (k, i) => falls.some(([at, long]) => ((k - at) / long) ** 2 + ((i - ROUND / 2) / (ROUND * 0.27)) ** 2 < 0.85 + 0.3 * Math.sin(k * 0.9 + i * 1.3 + uneven[0]) + 0.2 * Math.sin(k * 2.3 - i * 1.9));
+    const wide = r.range(9.5, 12.5), high = TOP * r.range(0.9, 0.98), rows = way.length, falls = [], uneven = r.range(0, TAU);
+    for (let k = r.int(12, 24); k < rows - 16; k += r.int(28, 56)) falls.push([k, r.range(3, 7)]); // where the roof is down, and how far along
     const near = (k) => Math.max(0, ...falls.map(([at, long]) => ease(long + 7, long * 0.4, Math.abs(k - at))));
-    for (const inside of [false, true]) { // the same skin from both sides, the inner one lit by what lies under it
-      const base = into.count;
-      way.forEach(([x, z, yaw], k) => {
-        const end = ease(-1, 18, k) * ease(-1, 18, rows - 1 - k), ground = drawnAt(x, z);
-        for (let i = 0; i <= ROUND; i++) {
-          const a = (i / ROUND - 0.5) * Math.PI, s = wide * (1 + 0.1 * Math.sin(k * 0.2 + uneven[1])) * (i === 0 || i === ROUND ? 1.22 : 1), off = Math.sin(a) * s * (0.7 + 0.3 * end), rise = Math.max(Math.cos(a), 0) ** 0.8 * high * end * (0.9 + 0.1 * Math.sin(k * 0.45 + i * 0.6));
-          const px = x + Math.cos(yaw) * off, pz = z - Math.sin(yaw) * off; into.point(px, (i === 0 || i === ROUND ? drawnAt(px, pz) - 1.5 : ground + rise - 0.4), pz, 0.55, 0.1, inside ? 0.3 * near(k) * (1 - 0.5 * Math.max(Math.cos(a), 0)) : 0);
-          if (k < rows - 1 && i < ROUND) { // (half a square at a time, so that the broken edge is ragged)
-            const p = base + k * (ROUND + 1) + i, q = p + ROUND + 1;
-            if (!gone(k + 1 / 3, i + 1 / 3)) into.corner(p, inside ? p + 1 : q, inside ? q : p + 1);
-            if (!gone(k + 2 / 3, i + 2 / 3)) into.corner(q + 1, inside ? q : p + 1, inside ? p + 1 : q);
-          }
-        }
-      });
-    }
-    const base = into.count; // what glows along its floor
-    way.forEach(([x, z, yaw], k) => { for (const e of [-1, 1]) { const px = x + Math.cos(yaw) * e * wide * 0.66, pz = z - Math.sin(yaw) * e * wide * 0.66, lit = near(k); into.point(px, drawnAt(px, pz) - 0.5 + 1.1 * lit, pz, 1, 1, 0.5 * lit); } if (k < rows - 1) { const p = base + k * 2; into.face(p, p + 2, p + 1, p + 3); } });
+    const skin = into.count;
+    way.forEach(([x, z, yaw], k) => {
+      const end = ease(-1, 18, k) * ease(-1, 18, rows - 1 - k), s = wide * (1 + 0.1 * Math.sin(k * 0.2 + uneven)) * (0.7 + 0.3 * end), lit = near(k), up = high * end * (0.92 + 0.08 * Math.sin(k * 0.37 + uneven));
+      for (let i = 0; i <= ROUND; i++) {
+        const u = i / ROUND * 2 - 1, px = x + Math.cos(yaw) * u * s, pz = z - Math.sin(yaw) * u * s, hole = Math.max(-1, ...falls.map(([at, long]) => 1 - Math.hypot((k - at) / long, u / 0.46)));
+        into.point(px, drawnAt(px, pz) - 0.7 + (up + 0.5) * (1 - Math.abs(u) ** 2.4) ** 1.25, pz, 0.55, 0.1, lit, 2 + hole);
+        if (k < rows - 1 && i < ROUND) { const p = skin + k * (ROUND + 1) + i, q = p + ROUND + 1; into.face(p, q, p + 1, q + 1); }
+      }
+    });
+    const bed = into.count; // what runs along its floor, as good as level with the ground and so well under the roof's broken edge
+    way.forEach(([x, z, yaw], k) => {
+      for (let i = 0; i <= BED; i++) { const u = (i / BED * 2 - 1) * 0.66, px = x + Math.cos(yaw) * u * wide, pz = z - Math.sin(yaw) * u * wide, lit = near(k); into.point(px, drawnAt(px, pz) - 0.6 + 0.9 * lit, pz, 1, Math.abs(u) / 0.66, lit, 5); }
+      if (k < rows - 1) for (let i = 0; i < BED; i++) { const p = bed + k * (BED + 1) + i, q = p + BED + 1; into.face(p, q, p + 1, q + 1); }
+    });
   }
 }
 
-/** The plain's own kinds by `r`, over ground `{ step, half, n, high, drawn }` (buildGround's): `{ glass (uGlass's), make(land, rock) }`, the last yielding its meshes painted with the land's paint and the scree's. `circles`: what of the country is taken ({ x, z, r }). */
+/** The plain's own kinds by `r`, over ground `{ step, half, n, high, drawn }` (buildGround's): `{ glass (uGlass's), make(land, holed, rock) }`, the last yielding its meshes painted with the land's paint (`holed`: the one that cuts a tube's roof open) and the scree's. `circles`: what of the country is taken ({ x, z, r }). */
 export function plainOf(region, { step, half, n, high, drawn }, drawnAt, level, circles, r) {
-  const has = kindsOf(region, r), glass = has.glass ? [r.range(...GLASS), r.range(0, 30), r.range(0, 30)] : [1, 0, 0];
+  const has = kindsOf(region, r), glass = has.glass ? [r.range(...GLASS), r.range(0, 30), r.range(0, 30)] : [0, 0, 0];
   /** Dry, no cliff and near enough to level for some way about. */
   const open = (x, z) => {
     const a = Math.round((x + half) / step), b = Math.round((z + half) / step), k = b * n + a;
@@ -131,13 +132,14 @@ export function plainOf(region, { step, half, n, high, drawn }, drawnAt, level, 
   };
   return {
     glass,
-    *make(land, rock) {
-      const out = has.slabs ? yield* ridges(open, drawnAt, r, rock) : [], into = gathered();
-      if (has.heaps) heaps(into, open, drawnAt, r);
+    *make(land, holed, rock) {
+      const out = has.slabs ? yield* ridges(open, drawnAt, r, rock) : [], heaped = gathered(), vaults = gathered();
+      if (has.heaps) out.push(...yield* strewn(new THREE.IcosahedronGeometry(1, 0), heaps(heaped, open, drawnAt, r), rock));
       yield;
-      if (has.tubes) tubes(into, open, drawnAt, r);
+      if (has.tubes) tubes(vaults, open, drawnAt, r);
       yield;
-      if (into.count) out.push(into.mesh(land));
+      if (heaped.count) out.push(heaped.mesh(land));
+      if (vaults.count) out.push(vaults.mesh(holed));
       return out;
     },
   };

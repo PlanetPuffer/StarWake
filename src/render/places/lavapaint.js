@@ -65,18 +65,27 @@ vec3 plates(vec2 p) { return texture2D(uPlates, p / 16.0).rgb; }
 `;
 
 /**
- * The ground: old crust in plates with the fire's glow in its cracks, ash and cinders on what is high, flows of dark glass (`uGlass`: what of the
- * noise is under them, none at 1, and where in it), and cliffs too far off for columns of their own. What is small goes out of it with the way off,
+ * The ground: old crust in plates with the fire's glow in its cracks, ash and cinders on what is high, flows of dark glass (`uGlass`: how wide
+ * they wind through the noise, none at 0, and where in it), and cliffs too far off for columns of their own. What is small goes out of it with the way off,
  * before it is finer than a point of the screen. `vOn` is all 0 on the land; on what lies on it (lavaplain.js): loose cinders, how rusty, how hot.
+ * `holed`: a tube, whose roof is open where `vOn.w` is over 2 (a unit from the middle of a hole to its edge), its bed (5) under it, `vOn.z` how near a hole.
  */
-export const LAND = (span) => /* glsl */ `uniform vec3 uGlass;
+export const LAND = (span, holed = false) => /* glsl */ `uniform vec3 uGlass;
 ${head(span)}
 void main() {
   vec2 p = vAt.xz; float l = distance(vAt, cameraPosition), mid = fbm(vAt * 0.018), broad = fbm(vec3(p * 0.0042, 3.0)), near = smoothstep(900.0, 200.0, l), off = smoothstep(500.0, 2600.0, l), fine = mix(fbm(vAt * 0.17), 0.48, off), g = fireAt(p);
-  vec3 plain = normalize(vFace), f = plain; float steep = smoothstep(0.84, 0.62, f.y + 0.16 * (mid - 0.5)), crusted = (1.0 - steep) * (1.0 - vOn.x) * smoothstep(0.37, 0.45, broad + 0.1 * (mid - 0.5) + 0.35 * g), glass = 0.0;
-  if (uGlass.x < 1.0) glass = smoothstep(0.0, 0.012, fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.07 * (mid - 0.5) + 0.02 * (fine - 0.5) - uGlass.x) * (1.0 - steep) * (1.0 - vOn.x);
+  vec3 plain = normalize(vFace);${holed ? /* glsl */ `
+  if (vOn.w > 3.5) { // the bed: dull skin on slow lava, brightest along its middle
+    vec3 k = plates(p * 0.3 + 0.9 * vec2(mid, fine)); float t = vOn.z * (0.34 + 0.34 * smoothstep(0.24, 0.02, k.x) + 0.3 * (fbm(vAt * 0.3) - 0.5)) * (1.0 - 0.45 * vOn.y * vOn.y);
+    gl_FragColor = vec4(heat(t) * 0.85 * exp(-l / 5200.0), 1.0); ${OUT} return;
+  }
+  float hole = vOn.w - 2.0 + 0.5 * (fbm(vAt * 0.33) - 0.5) + 0.22 * (n3(vAt * 1.1) - 0.5); if (hole > 0.0) discard;
+  if (!gl_FrontFacing) plain = -plain;` : ''}
+  vec3 f = plain; float steep = smoothstep(0.84, 0.62, f.y + 0.16 * (mid - 0.5)), crusted = (1.0 - steep) * (1.0 - vOn.x) * smoothstep(0.37, 0.45, broad + 0.1 * (mid - 0.5) + 0.35 * g), glass = 0.0;
+  if (uGlass.x > 0.0) glass = smoothstep(0.0, 0.01, uGlass.x * smoothstep(0.44, 0.56, fbm(vec3(p * 0.0021 + uGlass.zy, 2.0))) - abs(fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.05 * (mid - 0.5) + 0.02 * (fine - 0.5) - 0.5)) * (1.0 - steep) * (1.0 - vOn.x);
   vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine; crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
   f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)) - 0.48));
+  if (vOn.x > 0.9) { float n = smoothstep(260.0, 40.0, l); f = normalize(f + n * 1.5 * (vec3(n3(vAt * 1.7), 0.5, n3(vAt * 1.7 + 19.0)) - 0.5) + n * 0.8 * (vec3(n3(vAt * 4.1), 0.5, n3(vAt * 4.1 + 7.0)) - 0.5)); } // grains
   float rope = sin(dot(p, vec2(0.2, 0.13)) + 30.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.3 * smoothstep(450.0, 80.0, l) * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
   vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
@@ -88,7 +97,7 @@ void main() {
   if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.1 + 0.42 * rim) + vec3(0.95, 1.0, 0.9) * 0.22 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));
   lit *= 1.0 - crusted * 0.62 * max(crack, small * 0.5);
   float warm = smoothstep(0.02, 0.32, g + 0.5 * (broad - 0.47) + 0.3 * (mid - 0.47)), bank = smoothstep(17.0, 11.0, vAt.y + 6.0 * (fine - 0.5));
-  vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8 + heat(vOn.z * (0.55 + 0.9 * fine)) * vOn.z;
+  vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8 + ${holed ? /* glsl */ `vec3(1.0, 0.27, 0.05) * vOn.z * (gl_FrontFacing ? 0.16 * smoothstep(-0.16, -0.01, hole) : 0.3 * (0.5 + fine))` : 'heat(vOn.z * (0.55 + 0.9 * fine)) * vOn.z'}; // (a broken roof is lit from under)
   gl_FragColor = vec4(held(hazed(lit, vAt)) + burn * exp(-l / 5200.0), 1.0); ${OUT}
 }`;
 
