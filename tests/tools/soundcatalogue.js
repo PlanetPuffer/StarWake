@@ -248,8 +248,10 @@ const music = () => [
     return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector, when the music folder is missing (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
   })),
   ...[...bossMusic(), ...raidMusic(), ...battleMusic(), ...duelMusic(), ...incursionMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
-  recorded('The star map', 'The map is open: its own slow music over the calm piece of the sector left (here from the 6th second)', CALM[0], [[6, 'setPlace', 'map']], 30),
-  recorded('Hyperspace', 'You jump: it gathers, runs, and lets you out into calm flight (here from the 6th second to the 15th)', CALM[0], [[6, 'setPlace', 'jump'], [15, 'setPlace', null]], 30),
+  recorded('The title', 'Your first click or key: harp, far violins and a horn, once each time you open the game', CALM[0], [[0, 'setScene', null], [0, 'setPlace', 'title']], 46),
+  recorded('The hangar', 'Between runs, and docked at your base: piano and cellos over a slow pulse (here after the title’s piece, which plays out first, some 50 seconds)', CALM[0], [[0, 'setScene', null], [0, 'setPlace', 'hangar']], 90),
+  recorded('Taking off', 'The chase round your base, and its way into calm flight (here from the 5th second to the 20th)', CALM[0], [[5, 'setPlace', 'launch'], [20, 'setPlace', null]], 35),
+  recorded('The star map and hyperspace', 'You jump: it gathers, runs for as long as you read the map, and lets you out into calm flight (here from the 6th second to the 15th)', CALM[0], [[6, 'setPlace', 'jump'], [15, 'setPlace', null]], 30),
   recorded('The run is over', 'You are lost: a high note at the blow, then the piano alone, under the summary and till you leave it (here from the 5th second)', CALM[0], [[5, 'setScene', null], [5, 'setPlace', 'over']], 40),
   recorded('The run is won', 'The story’s last page: the theme played once, and the star map’s music after it (here from the 5th second)', CALM[0], [[5, 'setPlace', 'won']], 45),
   ...PLAYABLE_SIDES.map((side) => piece(`A fight lost to the ${named(SIDE_NAMES, side, 'side')}`, 'A battle or a duel is lost: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
