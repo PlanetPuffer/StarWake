@@ -70,6 +70,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).
 - `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
   district with and without breaking it, by sector and loadout (see that file).
+- `node tests/tools/grounddefence.mjs [--src <another checkout>] [--sectors 3,5,6,8,10] [--roles flak,hive,...,generator,dome] [--gears full,half,new] [--as light]`: shots and seconds to break each
+  ground defence of an enemy's, its generator and a dome, by a full, a half-upgraded and a new ship. For a change to what hardens (`src/sim/parthold.js`) or to a defence's hull.
 - `node tests/tools/partkill.mjs [<src folder>] ['<overrides>'] ['capital'|'boss']`: seconds to break each part of a
   capital or a boss from 350 off, with and without aim assist, for tuning a part's size and hull (see that file).
 - `node tests/tools/picks.mjs [<src folder>] ['bosses'|'capitals'|'ground'] [--views n]`: what the target bracket picks on
@@ -429,7 +431,7 @@ whole. Each tool's own header says more.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `npm run shot -- rogue-cruiser-back --gpu --sheet`: the rogues' cruiser as it comes back (`src/gen/shipkit/roguecruiserback.js`), new and with each kind of plates in a row, from every side; `rogue-cruiser-returned`, `rogue-cruiser-returned-seat`: in its fight. `npm run gpuframe -- --scenes roguecruiserback`: its frame.
 - `npm run film -- rogue-cruiser <out folder> --sound --mb 18`: the rogues' cruiser as the game flies it, as you fly and shoot at it, in three parts: come with a rogue raid, gliding round you with single attacks; under 40% in pairs, and running at 15%; back after three escapes, with its stripes, plates and cages, 66 s. For a change to its flight, attacks or look.
-- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--above whole|spent|broken (their satellite as you left it, with --held)] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--above whole|spent|broken (their satellite as you left it, with --held)] [--wing] [--straight] [--airfield none|first|last|comes] [--gear half|full] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.

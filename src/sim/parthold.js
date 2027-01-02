@@ -24,7 +24,7 @@ export const SIZES = Object.freeze({
   destroyerhegemony: 'ship', destroyercompact: 'ship',
   walkergun: 'small', walkerknee: 'big', walkercore: 'core',
   // an enemy's ground defences, whole (world.js spawnGround), under your fire alone: 5 or 6 shots of a fully upgraded ship's, and hardly longer for a new ship (tests/tools/grounddefence.mjs)
-  flak: 'fitting', spitter: 'light', hive: 'fitting', eggsac: 'section', airfield: 'fitting', fieldgun: 'fitting', battery: 'fitting', beamtower: 'fitting', mortar: 'fitting', popup: 'fitting',
+  flak: 'fitting', spitter: 'light', hive: 'section', eggsac: 'section', airfield: 'fitting', fieldgun: 'fitting', battery: 'fitting', beamtower: 'fitting', mortar: 'fitting', popup: 'fitting',
   flakbattery: 'fitting', rocketcarrier: 'fitting', repairrig: 'fitting', smokegun: 'fitting', pointdef: 'fitting', radar: 'fitting',
   rocketdrum: 'small', catchbeam: 'big', scrapbank: 'big',
   sheathgun: 'small', sheathpeak: 'small', sheathfin: 'big', sheathpoint: 'big', sheathengine: 'big', sheath: 'hull',

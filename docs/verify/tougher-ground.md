@@ -1,0 +1,21 @@
+## An enemy's ground defences hold up longer, its shield generators do not (tougher-ground)
+
+On a planet in a run at sector 6 or later, where they harden in full (none of it up to sector 3). Nothing here was looked at in a browser while it was built.
+
+- [ ] Dive at a flak gun, a battery and an airfield and hold the trigger: each hit should glow orange where it lands, and none should go in one or two shots of a fully upgraded ship's rail driver.
+- [ ] Is the glow plain on things this small, and not so big that it hides them?
+- [ ] Break a shield generator: its shield, once gone, stays gone. Then fire steadily at a standing dome instead: it should give way in seconds.
+- [ ] Your own base under attack: its guns, generators and dome are as stout as before.
+- [ ] The guide: a ground defence's page says it gives way more slowly from sector 4; the generator's says nothing of it.
+
+Measured (`tests/tools/grounddefence.mjs`, a pilot held still with perfect aim), sector 8, hits that landed / seconds on the trigger, before -> now:
+
+| | fully upgraded, rail driver | half upgraded, pulse gun | new ship, pulse gun |
+|---|---|---|---|
+| field gun, point defence | 2/0.5 -> 5/1.7 | 11/1.3 -> 19/2.0 | 16/2.2 -> 16/2.2 |
+| flak, radar, flak battery | 2/0.5 -> 5/1.7 | 12 to 13/1.5 -> 19/2.0 | 18 to 19/2.6 -> the same |
+| pop-up | 4/1.3 -> 5/1.7 | 14/1.6 -> 19/2.0 | 15/2.1 -> 18/2.5 |
+| mortar, smoke gun, battery, repair rig | 2/0.5 -> 5/1.7 | 15 to 16/1.7 -> 19/2.0 | 21 to 23/3.0 -> the same |
+| rocket carrier, beam tower | 3/0.9 -> 5 to 6/1.9 | 17 to 18/1.9 -> 20/2.1 | 25 to 26/3.6 -> the same |
+| spitter | 2/0.5 -> 4/1.3 | 13/1.5 -> 21/2.2 | 19/2.6 -> the same |
+| egg sac | 3/0.9 -> 5/1.7 | 26/2.6 -> 37/3.7 | 38/5.0 -> the same |
