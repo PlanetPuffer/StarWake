@@ -488,6 +488,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const dx = o.ship.flight.position.x - p.x, dz = o.ship.flight.position.z - p.z, on = dx * x + dz * z;
       if (on > 0 && on < v.room + o.room + BEHIND * size && Math.abs(dx * z - dz * x) < beside * size && !(pace && parts(o, dx, dz, on, Math.abs(dx * z - dz * x)))) return;
     }
+    if (strikes(v, 0, x * by, z * by)) return; // (one that stands across its way, or is long, reaches further to the side than that)
     p.x += x * by;
     p.z += z * by;
     if (by > 0) v.stood = 0;
@@ -500,15 +501,18 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     out.yaw = yaw; out.long = long; out.wide = wide;
     return out;
   }
-  /** Whether `v`, a long one, would swing an end of its hull into another of its army by `by` radians more. */
-  function strikes(v, by) {
+  /** Whether `v` would swing its hull into another of its army by `by` radians more, or go into it by `mx`, `mz`. */
+  function strikes(v, by, mx = 0, mz = 0) {
     const { x, z } = v.ship.flight.position;
     for (let i = 0; i < list.length; i++) {
       const o = list[i], p = o.ship.flight.position;
       if (o === v || !o.ship.alive || hypot2(p.x - x, p.z - z) > v.lies.long + o.lies.long + Math.abs(v.lies.on) + Math.abs(o.lies.on) + SWUNG) continue;
       hullAt(o, o.yaw, _other);
-      const then = apart(hullAt(v, v.yaw + by, _mine), _other);
-      if (then < SWUNG && then < apart(hullAt(v, v.yaw, _mine), _other)) return true;
+      const now = apart(hullAt(v, v.yaw, _mine), _other);
+      hullAt(v, v.yaw + by, _mine).x += mx;
+      _mine.z += mz;
+      const then = apart(_mine, _other);
+      if (then < SWUNG && then < now) return true;
     }
     return false;
   }

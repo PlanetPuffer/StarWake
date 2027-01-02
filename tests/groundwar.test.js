@@ -1,7 +1,8 @@
 // Two armies on the ground (src/sim/groundwar.js; the ground war design, §2 and §3): whose they are, how they drive, what a hit is worth, and how a place falls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMY, FIRE, HITS_YOU, TAKES, WAR_SIZE } from '../src/sim/groundwar.js';
+import { ARMY, FIRE, HITS_YOU, TAKES } from '../src/sim/groundwar.js';
+import { CLEAR, ROOM } from '../src/sim/warsquads.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { ENDLESS, alone, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
@@ -219,9 +220,10 @@ test('no squad is set down on one that still stands at the end of the strip, and
   Object.assign(v.ship.flight.position, { x, z });
   v.stands = v.war.holds = 1e9;
   v.war.backs = 0;
-  let came = false;
-  fly(sim, 6, () => { for (const o of mine.driven.list.slice(3)) if (!came) { came = true; for (const e of mine.driven.list) if (e !== v) assert.ok(Math.hypot(e.ship.flight.position.x - x, e.ship.flight.position.z - z) > 24 * WAR_SIZE || u(e) > 0, 'clear of it'); } });
-  assert.ok(came);
+  const seen = new Set(mine.driven.list);
+  let came = 0;
+  fly(sim, 12, () => { for (const e of mine.driven.list) if (!seen.has(e)) { seen.add(e); came++; const off = Math.hypot(e.ship.flight.position.x - x, e.ship.flight.position.z - z); assert.ok(off > Math.max(ROOM, v.room + e.room + CLEAR[0]) - 1, `${e.kind} ${off.toFixed(0)} off it`); } }); // (seen a step after it is set down)
+  assert.ok(came > 10, `${came} came`);
 });
 
 test('nobody is dug in but in a scrape', () => {

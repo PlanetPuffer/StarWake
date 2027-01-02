@@ -21,7 +21,7 @@ const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // s
 const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
 const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
 const SPREAD = 45;                                 // squads keep this far from the strip's edge
-const ROOM = 22, CLEAR = [7, 1];                  // nobody is set down nearer than this to another, nor, where one is long, than so much more than the room they leave (vehicles.js `roomOf`): of another squad, and of its own
+export const ROOM = 22, CLEAR = [7, 1];                  // nobody is set down nearer than this to another, nor, where one is long, than so much more than the room they leave (vehicles.js `roomOf`): of another squad, and of its own
 const UP_TO = 2, BEHIND = 150;                     // they come up at this many times their speed till they are this near to their own foremost, and with nobody to come on either side wherever nobody is before them
 const RUSH = Object.freeze({ speed: 2, takes: [3, 6.5], late: 1.1, joins: 0.35 }); // a push: at so many times its speed, for so long (s), each up to so much late; and how often the squad beside it goes too
 const YIELDS = Object.freeze({ odds: 0.4, near: 105, takes: [5, 9] }); // a squad that has them so near gives ground now and then instead, its guns on them, for so long (s)
