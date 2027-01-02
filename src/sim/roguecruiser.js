@@ -182,7 +182,7 @@ export function createRogueCruisers(world) {
       part.idle = true;
       part.arrival = c.arrival;
       part.mending = false;
-      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED) * (p.kind === 'engine' && c.back.escapes > 0 ? CAGED : 1);
+      world.partHull(part, p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED) * (p.kind === 'engine' && c.back.escapes > 0 ? CAGED : 1));
       part.of = p.name; // which of its plan's it is, for its view
       if (p.takes !== 1 || c.back.plated) part.struckHull = (amount, at, vel, from, by, source, kind) => amount * p.takes * plates(c, kind);
       part.plate = p;

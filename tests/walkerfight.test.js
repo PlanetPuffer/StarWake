@@ -81,7 +81,7 @@ test('its core is sealed until three knees are gone, in any order, then takes yo
     assert.equal(closedBy(sim, w.core), null);
     assert.equal(sim.score - score, Math.round(10 * walkerPay(8) * 0.4), 'two fifths with the first three, and nothing more for the rest');
     hold(sim, 3, at);
-    hit(w.core, 1e5);
+    hit(w.core, 1e9);
     assert.equal(w.mode, 'dead');
     assert.equal(sim.score - score, 10 * walkerPay(8));
     assert.equal(sim.combo, combo);
@@ -221,7 +221,7 @@ test('it has a bar while it is on you, which falls as you get through it, and no
   strike(sim, w.knees[1], 1e5);
   hold(sim, 0.4, at);
   assert.ok(Math.abs(bossBar(sim).hull - bossBar(sim).marks[0]) < 1e-9, 'a fourth knee is none of it');
-  strike(sim, w.core, 1e5);
+  strike(sim, w.core, 1e9);
   hold(sim, 0.4, at);
   assert.equal(bossBar(sim), null);
 });
