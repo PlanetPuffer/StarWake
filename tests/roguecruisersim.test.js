@@ -323,7 +323,7 @@ test('its opening is told as it begins, and a jet with how hard it will push', (
 
 test('flying it makes nothing anew a step, its hull and its parts stood with it', () => {
   const player = { id: 1, alive: true, flight: { position: V(), velocity: V(0, 0, -40), quaternion: new Quaternion() } };
-  const sim = { time: 0, player, wing: [], enemies: [], cruisers: [], solidHulls: [], waveCruiser: null, difficulty: { hull: 1 }, lastSeen: V(), lines: [], ordnance: { forEachActive() {}, spawn: () => null }, projectiles: { spawn() {} }, boss: null, station: null };
+  const sim = { time: 0, player, hurtYou: { by: -1, at: -Infinity }, wing: [], enemies: [], cruisers: [], solidHulls: [], waveCruiser: null, difficulty: { hull: 1 }, lastSeen: V(), lines: [], ordnance: { forEachActive() {}, spawn: () => null }, projectiles: { spawn() {} }, boss: null, station: null };
   let ids = 2;
   const its = createRogueCruisers({
     sim, seed: 3, emit() {}, newId: () => ids++, bodies: [], wreck: null, sees: () => true, foes() {}, shock() {}, grind() {}, withdraw() {},
