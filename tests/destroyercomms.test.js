@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { messageFor } from '../src/ui/messages.js';
-import { clearOf, THICK, WARNINGS } from './warnfight.js';
+import { clearOf, reaches, THICK, WARNINGS } from './warnfight.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 /** A destroyer of `side` in open space, you `far` ahead of it and kept whole; a blow is struck by a shot of yours at `at` in its frame, from `out`. */
@@ -102,6 +102,6 @@ test('a missile of its salvo tells of its jump once, and one too near to jump te
 test('each of its warnings stands 20 dB clear of the heaviest fight, and none far over the game’s others', () => {
   for (const name of ['a destroyer\'s rail', 'its charge', 'its hatches', 'its great missile', 'its dish']) {
     const by = Object.keys(THICK).map((where) => clearOf(WARNINGS[name], where));
-    assert.ok(Math.min(...by) >= 20 && Math.max(...by) <= 34, `${name}: ${by.map((d) => d.toFixed(1))}`);
+    assert.ok(by.every((one) => reaches(one, 20) && one.mean <= 34), `${name}: ${by.map(({ mean, worst }) => `${mean.toFixed(1)} dB, at worst ${worst.toFixed(1)}`)}`);
   }
 });

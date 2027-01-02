@@ -204,6 +204,17 @@ test('in space it is one draw, its dish going round; freed, nothing of it is lef
   assert.equal(root.children.length, 0);
 });
 
+test('over Cairn with nobody about it stands where that space has it, its front to you and its dish going round; broken, its dish stands still', () => {
+  const stands = { place: new THREE.Vector3(160, 30, -400), up: new THREE.Vector3(0, 1, 0), faces: new THREE.Vector3(0, 0, 1) };
+  for (const broken of [false, true]) {
+    const over = inOneGo(createSatelliteOver({ level: 1, broken }, new THREE.Group(), null, null, stands)), front = new THREE.Vector3(0, 0, -1).applyQuaternion(over.object.quaternion);
+    assert.ok(over.object.position.equals(stands.place) && front.distanceTo(stands.faces) < 1e-6);
+    over.sync(1); const a = over.state.dish; over.sync(2);
+    assert.equal(over.state.dish === a, broken);
+    over.dispose();
+  }
+});
+
 test('its shapes are made in steps, a part of it each, and kept', () => {
   const steps = satelliteShape(4);
   let n = 0, got; for (;;) { got = steps.next(); if (got.done) break; n++; }

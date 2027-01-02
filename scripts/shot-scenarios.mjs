@@ -6585,6 +6585,21 @@ export const SCENARIOS = {
       ].map((st) => (st.call ? { call: st.call.replaceAll('f_(s)', 's.baseFight') } : st));
     },
   },
+  satoff: {
+    describe: 'your satellite as you come out of the clouds off your base (--gpu --sheet): as the cloud leaves you, and as you boost by it; SAT=1,3,4,4broken or others, SATHOUR=12 the hour',
+    sheet: { columns: 2, kb: 1200 },
+    steps: ({ side }) => {
+      const { SAT = '1,3,4,4broken', SATHOUR = '12' } = process.env, until = (what) => ({ call: `(() => { const sw = starwake; for (let i = 0; i < 4000 && !(${what}); i++) sw.advance(1 / 60); return ${what} ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        ...SAT.split(',').flatMap((name) => [
+          { call: `(() => { const sw = starwake; sw.day.set(${SATHOUR}); sw.satellite(${name[0]}, ${name.endsWith('broken')}); sw.showBase('full'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); return 'ok'; })()` },
+          until("sw.takeoff?.phase === 'space'"), { call: "starwake.gfx.scene.getObjectByName('satellite') ? 'ok' : 'FAIL: no satellite'" }, FRAMES(110), { shot: `${name}-1-out` }, until('sw.takeoff?.gathered > 0.4'), { shot: `${name}-2-by` },
+          { call: `(() => { window.dispatchEvent(new Event('blur')); document.getElementById('btn-endrun').click(); return starwake.mode; })()` },
+        ]),
+      ];
+    },
+  },
   satfight: {
     describe: 'your satellite in the attack on your base in space (--gpu --sheet): each level with its guns firing and a ship in a berth (no berth to see from there at I), then at IV its shield hit, the great gun on the cruiser, it broken, and your own seat (its words on the base\'s screen: `satellite`, SATVIEW=map); `BY=compact` for the Vigil, `SATS=4` for some, `PARTS=levels,gun,seat` for a few, `claws` for a ship held in its jaws, 60 off at every level',
     sheet: { columns: 3, kb: 900 },
