@@ -114,3 +114,13 @@ test('said in the comms the first time; heard as it glows, and as it goes', () =
     assert.ok(played.length > 0, what);
   }
 });
+
+test('cloaked in her yard, none heats for you, and one that does as you cloak dies down', () => {
+  const cloak = { loadout: { modules: [{ id: 'cloak', level: 5 }] } }, keys = { modules: [true, false] }, m = close(V(0, 78, 10), cloak);
+  assert.ok(on(m, 5, () => m.ai.flak.mode === 'glows'), 'seen, you are warned');
+  on(m, 0.1, () => false, { keys });
+  assert.ok(m.sim.player.unseen, 'you are cloaked');
+  on(m, 3, () => !m.sim.player.unseen);
+  assert.equal(said(m, 'flak').length, 0);
+  assert.equal(said(m, 'ports').length, 1);
+});

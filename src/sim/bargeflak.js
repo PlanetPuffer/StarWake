@@ -93,7 +93,7 @@ export function stepFlak(ship, sim, dt, io, { told }) {
   const { flak, grip } = ship.ai, { stayed, beside, warned } = flak, staying = [];
   io.each((s) => {
     if (grip.held === s) return; // one her beam holds cannot leave
-    const gap = hullGap(ship, s.flight.position, FLAK.near), blind = blindTo(ship, s.flight.position), most = FLAK.stays[blind ?? 'over'], close = blind && gap < FLAK.near, sits = !blind && gap < FLAK.beside.near;
+    const gap = hullGap(ship, s.flight.position, FLAK.near), blind = blindTo(ship, s.flight.position), most = FLAK.stays[blind ?? 'over'], seen = io.may(s), close = seen && blind && gap < FLAK.near, sits = seen && !blind && gap < FLAK.beside.near; // none at one she cannot see
     const over = runs(stayed, s.id, close, most, dt), by = runs(beside, s.id, sits, FLAK.beside.stays, dt);
     if (over === 0 && by === 0) warned.delete(s.id);
     if ((close && over >= most - 1e-9) || (sits && by >= FLAK.beside.stays - 1e-9)) staying.push(s);
