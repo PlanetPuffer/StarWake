@@ -13,5 +13,5 @@
 
 ### Fixed
 
-- **Calm music no longer goes missing on a bad line.** A piece that takes over 20 seconds to come is given up, so the ones behind it still arrive. One that cannot be played gives way to the piece before it, and the older, plainer music gives way as soon as a piece is there.
+- **Calm music no longer goes missing on a bad line.** A piece that takes over a minute to come is given up, so the ones behind it still arrive. One that cannot be played gives way to the piece before it, and the older, plainer music gives way as soon as a piece is there.
 - **The great swell comes once in a piece,** however long you stay near something huge. It came about once a minute there.

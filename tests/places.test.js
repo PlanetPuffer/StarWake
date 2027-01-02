@@ -18,7 +18,7 @@ const MOMENTS = moments(4);
 const momentsOf = (name) => moments(/fight|boss|to run over/.test(name) ? 16 : 6);
 const PIANO = ['run over', 'the dock']; // the places a piano plays in: between its notes it falls by more than a join may
 const PIANO_CALM = 'piano-calm'; // and the calm piece it plays: there only what falls in the piece itself may
-const SILENCE = -70, CUT = 0.0032; // dB nobody hears; and -50 dB, as a gain
+const SILENCE = -70, HEARD = -50, CUT = 0.0032; // dB nobody hears; what still sounds; and that as a gain
 const SECTORS = { calm: { scene: 'sector', stage: SECTOR.calm }, 'a fight': { scene: 'sector', stage: SECTOR.first } };
 const fly = (scene, seed = 1) => [0, (audio) => { audio.setMusic(seed, 'belt'); audio.setScene(scene); audio.resume(); }];
 /** The quietest and the loudest half second of each place by itself, and the most that one falls to the next, heard over `seconds` once it has come. */
@@ -48,7 +48,7 @@ test('every join of the places, at any moment of a bar: it ends in the right pla
     const piece = alone(game, PIANO_CALM).slice(from);
     for (let i = 5; i < loud.length; i++) {
       const dB = Math.max(loud[i - 5], SILENCE) - Math.max(loud[i], SILENCE);
-      assert.ok(dB <= Math.max(own, piece[i - 5] - piece[i] + 0.5), `${at}: falls by ${dB.toFixed(1)} dB, ${(i / 10 - 0.5).toFixed(1)} s after`);
+      assert.ok(dB <= Math.max(own, piece[i] > HEARD ? piece[i - 5] - piece[i] + 0.5 : 0), `${at}: falls by ${dB.toFixed(1)} dB, ${(i / 10 - 0.5).toFixed(1)} s after`);
     }
     const short = /boosted|two seconds/.test(name) ? OWN.calm.low : /straight off/.test(name) ? OWN['the dock'].low : name === 'calm to the dock' ? OWN['a pause'].low : 0; // what was flown before the jump is still going, and the dock's music as you take off; and a run is left from its pause, dark and quiet
     const low = Math.min(OWN[was].low, OWN[is].low, short) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;

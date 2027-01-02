@@ -6,7 +6,7 @@ import { PLACES } from './turns.js';
 
 const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAUNCH = [PLACES.launch.file, PLACES.hangar.file], LAST = PLACES.won.file; // a run may be over at any moment, but won only in the story's last sector
 
-const TOO_LONG = 20000; // ms after which a request is given up, for the next one waits behind it
+const TOO_LONG = 60000; // ms after which a request is given up, for the next one waits behind it: a slow line (200 kbit/s) still has the largest by then
 
 const fromPage = (file, signal) => globalThis.fetch(new URL(`music/${file}`, document.baseURI), { signal });
 const once = (fn, ms) => {
@@ -16,7 +16,7 @@ const once = (fn, ms) => {
 };
 
 /**
- * The packs of the pieces of turns.js. `get(file, signal)` gives a promise of a Response, `later(fn, ms)` calls once and gives what calls it off; `get` null, there is nowhere to fetch from: no page, or one opened from a file. One that fails, or takes over 20 s, is
+ * The packs of the pieces of turns.js. `get(file, signal)` gives a promise of a Response, `later(fn, ms)` calls once and gives what calls it off; `get` null, there is nowhere to fetch from: no page, or one opened from a file. One that fails, or takes over 60 s, is
  * broken, without a word, until the next sector (`turn`); one that is not there (404) for good, and if that is the first answer of all, there is no music folder and nothing more is asked for.
  */
 export function createPacks(get = globalThis.location?.protocol.startsWith('http') ? fromPage : null, later = once) {
