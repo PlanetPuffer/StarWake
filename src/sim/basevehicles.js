@@ -20,7 +20,7 @@ const HUNTS = Object.freeze(['gun', 'car', 'tower', 'building', 'garage']); // a
 // ---------- the lanes, laid out once ----------
 
 /** Units off the way's middle, by whose place in its landing it is (smallforce.js landingOf): the tanks four abreast where there is room, a fifth after them; and the others, one behind the other. `pack`: what the Bloom's packs, which are as large as ever, keep to (packs.js). */
-const LANES = { tank: [-5, 5, 0, -15, 15, 0], pack: [-8, 8], siegegun: -26, flaktank: 28, stalker: 0 }, LEE = 4.5; // (`LEE`: so far to either side of straight behind a shield vehicle the two in its lee drive)
+const LANES = { tank: [-5, 5, 0, -15, 15, 0], pack: [-8, 8], siegegun: -26, flaktank: 28, stalker: 0 }, LEE = 5.5; // (`LEE`: so far to either side of straight behind a shield vehicle the two in its lee drive)
 /** So many places short of where the first of two siege guns or flak tanks of a landing stops the second does. */
 const AFTER = 3;
 const outer = (sign) => LANES.tank[sign < 0 ? 3 : 4];

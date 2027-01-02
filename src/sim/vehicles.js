@@ -330,6 +330,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Whether `o`, that has stood a while, lies (dx, dz) off, `on` of it ahead and `aside` beside the way, is so near already that going there brings them no nearer: between two armies (`pace`) that is never barred, or who once stood too near could go nowhere. */
   const parts = (o, dx, dz, on, aside) => { const near = hypot2(dx, dz); return o.stood > STOOD && near < (beside + ASKEW) * size && (on <= 0 || aside > near * PARTS); };
 
+  /** Whether `v` has come as near behind the shield vehicle it goes with as it does, or `short` units less, or is further on: it lets that go ahead of it. */
+  const upWith = (v, short = 0) => leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + (FOLLOWS + short) * less;
   /** Whether within the next few places the lane of `v` runs into that of `o`, or into `o` itself at its journey's end: whoever is behind lets the other in before it while there is still room beside it. */
   function runsIn(v, o) {
     const a = v.lane.points, b = o.lane.points, there = arrived(o);
@@ -351,7 +353,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
       if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size) continue;
       const off = Math.abs(dx * wz - dz * wx) / long, aside = beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + less * (mates ? ASKEW : askew(o.yaw - v.yaw));
-      if (off > aside && (pace || mates || off > 2 * beside * size || !runsIn(v, o))) continue;
+      if (off > aside && (mates || off > 2 * beside * size || !runsIn(v, o))) continue;
       const left = mates ? 0 : leftFor(o, o.lane.rank);
       if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return o;
     }
@@ -406,10 +408,12 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const q = lead.ship.flight.position;
     return besideLead(v) && Math.abs((p.x - q.x) * Math.cos(lead.yaw) - (p.z - q.z) * Math.sin(lead.yaw)) < IN_LEE * less;
   }
-  /** Whether shield vehicle `v` stands on its way for whom it covers: while that fires, or has yet to come up behind it with nobody else in its way. */
-  const guards = ({ covers }) => covers.some((o) => o.ship.alive && (planted(o) || (!leaving(o) && !o.waits && !besideLead(o))));
+  /** Whether shield vehicle `v` stands on its way for whom it covers: while one fires, or until the first has come up behind it with nobody else in its way (the other comes after that one). */
+  const guards = ({ covers }) => covers.some((o) => o.ship.alive && (planted(o) || (!leaving(o) && !o.waits && !covers.some((c) => c.ship.alive && upWith(c, NEAR_BY)))));
   /** Whether siege gun `v` has come as far as it ever will, and stays dug in: to its own place, or behind a shield vehicle that is at its. */
   const settled = ({ next, lane, lead }) => next > lane.hold || Boolean(lead?.ship.alive && lead.next > lead.lane.hold);
+  /** Whether another siege gun behind the same shield vehicle still loads: they dig in together, or that would stand twice as long for the two as for one. */
+  const loads = (v) => Boolean(v.lead) && v.lead.covers.some((o) => o !== v && o.kind === 'siegegun' && o.ship.alive && o.aim && o.wait > 0);
   /** Whether `v` stands to fire, or folds up after. */
   const planted = (v) => v.stands || (v.kind === 'siegegun' && v.ship.ai.out > 0);
 
@@ -426,7 +430,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (v.kind !== 'stalker' && (v.kind === 'tank' ? gap > -1 && gap <= (v.facing ? v.halt : NEAREST) && whole(v.lane) : v.next > v.lane.hold)) return;
     if (v.lead && !leaving(v)) {
       if (!v.lead.ship.alive) v.lead = null; // (it goes on by itself, to where the lane ends for it)
-      else if (leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + FOLLOWS * less) return; // (behind it is its place)
+      else if (upWith(v)) return; // (behind it is its place)
     }
     if (guards(v)) return;
     const times = pace ? pace(v, dt) : 1;
@@ -630,7 +634,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** A siege gun stands to fire: it turns to what it shells, digs in, lights its coils one by one and fires, then folds up to drive on; at the end of its way it stays dug in. */
   function siege(v, dt) {
     const { ship, st } = v, { ai } = ship, p = ship.flight.position, at = v.aim?.e.alive ? v.at : null;
-    v.stands = v.lit > 0 || (at !== null && (v.wait === 0 || settled(v)) && (v.stands || (inLee(v) && !doorway(v)))); // (once it stands it stays so till its shell is away, whichever way the wall before it turns)
+    v.stands = v.lit > 0 || (at !== null && ((v.wait === 0 && (v.stands || !loads(v))) || settled(v)) && (v.stands || (inLee(v) && !doorway(v)))); // (once it stands it stays so till its shell is away, whichever way the wall before it turns)
     const off = at ? wrap(Math.atan2(p.x - at.x, p.z - at.z) - v.yaw) : 0, digs = v.lit > 0 || (v.stands && Math.abs(off) < TRUE);
     if (v.stands && !digs && ai.out === 0) turn(v, off, dt);
     ai.out = Math.min(1, Math.max(0, ai.out + (digs ? dt / DIGS : -dt / FOLDS)));
