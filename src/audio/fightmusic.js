@@ -287,14 +287,15 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
   }
 
   return {
-    /** What the fight is, any time and as often as wanted: its `pack`, or null for none (what plays is out within 1.5 s, or two bars with `over`); its level, 0 to 4; whether you are `hurt`; whether the game is
+    /** What the fight is, any time and as often as wanted: its `pack`, or null for none (what plays is out within 1.5 s, or two bars with `over`, from `from` s on); its level, 0 to 4; whether you are `hurt`; whether the game is
      *  paused (mix.js turns all music down then); whether the fight is `over`, which ends it on the next bar. */
-    tell(pack, level = 0, hurt = false, paused = false, over = false) {
+    tell(pack, level = 0, hurt = false, paused = false, over = false, from = 0) {
       told.pack = pack;
       told.level = level;
       told.hurt = hurt;
       told.paused = paused;
       told.over = over;
+      told.from = from;
     },
     /** Whether what plays in calm space is to be gone at `clock`: from a fight's first note till its last chord has begun. What is asked for after that comes a bar after the chord. */
     holds: (clock) => (now ? clock >= now.since : clock < holdsTill),
@@ -308,7 +309,7 @@ export function createFight(ctx, out, bars, unpack = unpackSound) {
       ranAt = clock;
       if (slept) cold = true;
       else if (!wanted && !now) cold = false;
-      if (now && (slept || !told.pack)) drop(clock + SEAM, slept ? SLIPPED : wayOut());
+      if (now && (slept || !told.pack)) drop(slept ? clock + SEAM : Math.max(clock + SEAM, told.from), slept ? SLIPPED : wayOut());
       if (told.pack !== asked) {
         asked = told.pack;
         if (!now) tidy();
