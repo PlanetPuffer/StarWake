@@ -240,11 +240,15 @@ function setMode(m) {
 /** Where you are round the fights, for the music (audio.js setPlace): told by setMode, and by each frame, as you may fall or shut the story's last page between two modes. */
 function placeNow() {
   if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
-  if (mode === 'jump') return 'jump';
+  if (mode === 'jump' || (mode === 'docked' && defence)) return 'jump'; // and the build map before your base is defended
+  if (mode === 'title') return 'title';
+  if (mode === 'sides' || mode === 'hangar' || mode === 'cityview' || mode === 'docked') return 'hangar';
   return mode === 'summary' || ((mode === 'playing' || mode === 'paused') && !sim.player.alive) ? 'over' : null;
 }
 
 const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
+
+for (const kind of ['pointerdown', 'keydown']) globalThis.addEventListener(kind, audio.waken, { once: true }); // a browser lets sound start from here
 
 const liveRun = () => run !== null && !run.over;
 

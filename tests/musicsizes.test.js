@@ -95,9 +95,18 @@ function flight() {
   return { audio, most, stay, to };
 }
 
-/** A run of four sectors, each calm flight, a fight, calm again, hyperspace with its star map, the last one won, its theme first; then a death in a fifth. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
+/** The page's first screens, then a run of four sectors, each calm flight, a fight, calm again, hyperspace with its star map, the last one won, its theme first; then a death in a fifth, and the hangar again. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
 async function run({ hot = false } = {}) {
   const { audio, most, stay, to } = flight();
+  audio.setPlace('title');
+  audio.waken();
+  await stay('the title', 30);
+  audio.setPlace('hangar');
+  await to(12); // the title's piece is heard out
+  assert.equal(audio.music(), 'title');
+  await to(12);
+  await stay('the hangar', 100);
+  assert.equal(audio.music(), 'hangar');
   for (let sector = 1; sector <= 4; sector++) {
     audio.setMusic(sector, 'belt', sector === 4);
     audio.setScene({ scene: 'sector', stage: 0 });
@@ -115,6 +124,15 @@ async function run({ hot = false } = {}) {
     audio.setHeat(0);
     audio.setScene({ scene: 'sector', stage: 0 });
     await stay(`sector ${sector}, calm after it`, 24);
+    if (sector === 2) { // docked at your own base, and off again
+      audio.suspend();
+      audio.setPlace('hangar');
+      await stay('docked within a run', 24);
+      assert.equal(audio.music(), 'hangar');
+      audio.setPlace(null);
+      audio.resume();
+      await stay('off from your base', 24);
+    }
     if (sector === 4) {
       audio.setPlace('won');
       await stay('the run won', 12);
@@ -129,6 +147,9 @@ async function run({ hot = false } = {}) {
   await stay('the last fight', 20);
   audio.setPlace('over');
   await stay('the run over', 40);
+  audio.finish();
+  audio.setPlace('hangar');
+  await stay('the hangar after it', 100);
   return most;
 }
 

@@ -53,6 +53,8 @@ const NOOP = () => {};
 const BAKED_BUSES = [...new Set(Object.keys(USERS).flatMap((user) => (SOUNDS[soundOf(user)].bus === 'yours' ? ['yours', 'guns'] : SOUNDS[soundOf(user)].bus)))];
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
+/** The places out of flight: of a run that is over, and of the screens between runs. */
+const RESTING = new Set(['over', 'title', 'hangar']);
 const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setGuns', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic', 'sayWaiting'];
 
 /**
@@ -77,11 +79,12 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   let example = null, heardOf = null, forgetExample = NOOP; // its sound, once an example is asked for; what of it is heard now, 'music' or buses
   let yours = [], near = []; // the recipes your ship's guns play and those of this sector's own, asked for before the rest
   let music = null, scene = QUIET, hurt = false, great = false, heat = 0; // this sector's music, where it stands, your hull, whether something great is near and how hot the fight is: for a sound built mid-sector
-  let place = null; // where you are round the fights: a place of turns.js PLACES; 'out', on your way from a run that is over; or null
+  let place = null; // where you are round the fights: a place of turns.js PLACES, or null
+  const opening = { due: true, on: false }; // whether the title's piece is still to be played, once a page, before the first run; and whether it plays
   let draw = null, coming = null; // the calm pieces' turns, from one bag for as long as the page is open; the next sector's piece, drawn ahead so that its pack is there at the jump
   let fights = null; // and the ordinary fights' turns
-  /** This sector's piece is sent for, and the next one's, if there is music to be heard. */
-  const fetchPack = () => { if (music && gainsOf(audio.volume).music > 0) packs.fetch(); };
+  /** The packs wanted are sent for, if there is music to be heard: a sector's, or a place's before there is any. */
+  const fetchPack = () => { if ((music || place) && gainsOf(audio.volume).music > 0) packs.fetch(); };
   /** A sound built as the game now stands, or null where there is none to be had. `from`: the packs its calm music may play; none, the band plays it. */
   function build(from = null) {
     if (silent(audio.volume) || typeof Ctx !== 'function') return null;
@@ -91,7 +94,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     } catch {
       return null; // refused: silent
     }
-    const built = buildSound(ctx, { every, later, shelf, yours, near, packs: from, unpack });
+    const built = buildSound(ctx, { every, later, shelf, yours, near, packs: from, unpack, opening });
     if (music) built.setMusic(music);
     built.setScene(scene);
     if (from) built.setPlace(place); // an example on the settings page is heard wherever you are
@@ -142,26 +145,27 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     settle();
     forget = left === Infinity ? NOOP : later(rest, Math.max(seconds + LINGER, left) * 1000);
   }
-  /** What a menu's sound was for is over. A run that is over is heard all the same, for as long as its place is up and has music. */
+  /** What a menu's sound was for is over. A run that is over and the screens between runs are heard all the same, for as long as their place has music. */
   function rest() {
     forget();
     menu = null;
-    if (inPlay || paused || place !== 'over' || endingLeft() === 0) return settle();
+    if (inPlay || paused || !RESTING.has(place) || endingLeft() === 0) return settle();
     menu = 'ending';
     stir('ending', 0);
   }
   /** Seen again, from a hidden tab or the settings page: what a menu's sound had left is heard from where it was. */
   function goOn() {
-    if (menu && !paged) stir(menu, 0);
-    else settle();
+    if (!menu) rest();
+    else if (paged) settle();
+    else stir(menu, 0);
   }
   function setPlaying(on, pause = false) {
     forget();
     menu = null;
     inPlay = on;
-    if (on && place === 'out') audio.setPlace(null);
+    if (on) opening.due = opening.on = false;
     paused = pause;
-    settle();
+    rest();
   }
   const audio = {
     volume,
@@ -174,6 +178,11 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     expect(names) {
       near = recipesOf(names);
       sound?.expect(near);
+    },
+    /** The page's first click or key, from which a browser lets sound start: what the screen that is up plays is heard. */
+    waken() {
+      start();
+      rest();
     },
     resume: () => setPlaying(true),
     suspend: () => setPlaying(false),
@@ -227,12 +236,15 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       scene = state;
       sound?.setScene(state);
     },
-    /** Where you are round the fights, as often as wanted: 'jump', the star map's tunnel too, 'over', 'won' (turns.js PLACES), or null. Out of a run that is over its music sinks, and nothing comes after it till you fly. */
+    /** Where you are round the fights, as often as wanted: 'title', 'hangar', every screen between runs, 'jump', the star map's tunnel too, 'over', 'won' (turns.js PLACES), or null. */
     setPlace(next) {
-      if (next === place || (next === null && place === 'out' && !inPlay)) return;
-      place = next === null && place === 'over' && !inPlay ? 'out' : next;
+      if (next === place) return;
+      place = next;
+      packs.between(RESTING.has(place) ? [...((opening.due || opening.on) && place !== 'over' ? [PLACES.title] : []), PLACES.hangar] : null);
+      if (sound) fetchPack();
       sound?.setPlace(place);
       if (menu === 'ending') stir('ending', 0);
+      else if (!menu) rest();
     },
     /** Your hull is nearly gone, or is not. */
     setHurt(on) {
@@ -265,7 +277,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
         return;
       }
       start(); // on the click that turned it on, as a browser wants
-      if (place === 'over' && menu !== 'ending') rest();
+      if (menu !== 'ending') rest();
       else settle();
       settleExample();
     },
@@ -323,7 +335,7 @@ function repeat(fn, ms) {
 const recipesOf = (names) => [...new Set(names.flatMap((name) => USERS[name]?.recipe ?? []))];
 
 /** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
-function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
+function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, opening }) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination), voices = createVoices(ctx, mix, shelf);
   let carried = yours, expected = near, effects = false; // your guns' recipes, the sector's own, and whether a bus a baked sound plays on is turned up: nothing is baked before
   shelf.want([], (ears, rate) => {
@@ -368,12 +380,28 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     return true;
   }
   const packOf = (name) => (packs && PLACES[name] ? packs.of(PLACES[name]) : null);
+  /** What is played where you are: a run won goes on into hyperspace, and the page's first hangar waits for the title's piece. */
+  function playedAt(clock) {
+    if (place === 'won') return places.done(clock) || places.now() === 'jump' ? 'jump' : place;
+    if (place !== 'title' && place !== 'hangar') return place;
+    if (places.now() === 'title' ? !places.done(clock) || (packs.coming(PLACES.hangar) && !packOf('hangar')) : opening.due && places.now() === null && (packOf('title') || packs?.coming(PLACES.title))) return 'title';
+    return 'hangar';
+  }
   /** Whether a place round the fights is all that is heard. Hyperspace plays on till what it leads to can start. */
   function placeHasIt(clock) {
     places.ready(packOf('over'));
-    const at = place === 'won' && (places.done(clock) || places.now() === 'jump') ? 'jump' : place, pack = packOf(at);
-    if (pack) places.tell(at, pack, clock);
-    else if (places.now() !== 'jump' || place === 'out' || !asked) places.tell(null, null, clock);
+    const at = playedAt(clock), pack = packOf(at);
+    if (pack) {
+      if (at === 'hangar' && opening.on) { // played, and done with
+        opening.on = false;
+        packs.between([PLACES.hangar]);
+      }
+      places.tell(at, pack, clock);
+      if (at === 'title') [opening.due, opening.on] = [false, true];
+    } else if (RESTING.has(place)) {
+      if (places.now() !== 'over' || !packs.coming(PLACES[at])) places.tell(null, null, clock); // what sounds there goes on till it is there
+      return true;
+    } else if (places.now() !== 'jump' || !asked) places.tell(null, null, clock);
     else if (ordinary(asked) && (battle ?? startBattle()) === 'pack') { // its own lead comes over the run
       if (fight.holds(clock)) places.tell(null, null, clock);
       return false;
@@ -383,7 +411,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       if (piece ? calm.ready(piece) : !packs.coming(music.piece)) places.tell(null, null, clock, 'go');
     }
     if (places.strikes(clock + MUSIC_LOOKAHEAD)) return true;
-    return place === 'out' || (place === 'over' && !pack) || places.now() !== null;
+    return places.now() !== null;
   }
   /** Who plays what is asked for: recorded music in calm flight and in an ordinary fight, the band all else, each once the other is out of the way. */
   function take(clock) {
@@ -401,10 +429,10 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       settleBattle(null);
       stretch = since = null;
       rested = Infinity;
-      const ended = place === 'over' || place === 'out';
-      fight.tell(null, 0, false, paused, !ended, ended ? 0 : bars.timeOf(places.begins())); // under what comes it goes more slowly than under the blow, and not before it
+      const now = RESTING.has(place) && places.now() !== 'hangar'; // the blow, or nothing to come: what played goes at once; else not before what comes
+      fight.tell(null, 0, false, paused, !now, now ? 0 : bars.timeOf(places.begins())); // under what comes it goes more slowly than under the blow
       band.set(null, 0, true);
-      if (ended) calm.leave(clock);
+      if (now) calm.leave(clock);
       else calm.sink(places.begins());
       return;
     }
@@ -732,7 +760,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
       falling?.();
       falling = null;
       ctx.resume().catch(NOOP);
-      if (plays && music) {
+      if (plays && (music || place)) {
         sinking?.();
         sinking = null;
         stopTicking ??= every(queue, MUSIC_TICK);
@@ -857,8 +885,9 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     fightLevel: () => fight.level(),
     /** Seconds the music's ending has yet to run. */
     ending() {
-      if (place === 'over' && packOf(place)) return Infinity;
-      const due = place === 'over' && packs && [PLACES.over, music?.piece].some((piece) => piece && packs.coming(piece)); // this sector's own comes before it
+      const at = RESTING.has(place) ? playedAt(ctx.currentTime) : null;
+      if (at && packOf(at)) return Infinity;
+      const due = at && packs?.coming(PLACES[at]);
       return Math.max(band.ending(ctx.currentTime), places.left(ctx.currentTime), due ? 1 : 0); // and then it is asked again
     },
     close() {

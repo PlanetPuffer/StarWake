@@ -5,7 +5,7 @@ import { calmPack, halves } from './fightscene.js';
 import { JOINS, SILENT, playGame } from './placescene.js';
 
 export const RATE = 2000;
-export const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
+export const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'title', 'hangar', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
 const LOUD = JSON.parse(readFileSync(new URL('./placeloud.json', import.meta.url)));
 /** The sound of each piece, by its packed bytes: noise, whose power over a half second is the real piece's. */
 export const noises = new Map(Object.entries(packs).flatMap(([pack, { layers }]) => Object.entries(layers).flatMap(([name, { pieces }]) => pieces.map((bytes, n) => {

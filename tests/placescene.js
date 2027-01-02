@@ -45,7 +45,7 @@ function contextOf(rate) {
 
 /**
  * Plays `seconds` of the game: `script`, what happens, `[t, (audio) => …]` by time. `packs`, by the names of turns.js; one that is not there never comes, and `late`, by name, is when one does.
- * `wait`: the seconds a sound takes to unpack. `each(t, { ctx, audio })` is asked at every step of `step` s.
+ * `seed`: the first sector's; null, none is made yet, as where a page opens. `wait`: the seconds a sound takes to unpack. `each(t, { ctx, audio })` is asked at every step of `step` s.
  * Nothing is put in the ears till `deaf` s, which is the quicker; all else goes its way.
  * Gives both ears; `said`: `[t, what is heard]` whenever that changes; and `slept`, the seconds it was asleep.
  */
@@ -61,10 +61,10 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   ctx.deaf = deaf;
   const audio = createAudio(function Ctx() { return ctx; }, {
     volume: mergeVolume({ music: 1, effects: 0, off: false }), every, later, shelf, unpack,
-    packs: { fetch() {}, turn() {}, fights() {}, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
+    packs: { fetch() {}, turn() {}, fights() {}, between() {}, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
   });
   const [left, right] = [0, 1].map(() => new Float32Array(Math.ceil(seconds * rate))), said = [], todo = [...script];
-  audio.setMusic(seed, 'belt');
+  if (seed !== null) audio.setMusic(seed, 'belt');
   while (t < seconds) {
     while (todo.length && todo[0][0] <= t + 1e-9) todo.shift()[1](audio);
     for (const list of [due, waiting]) for (const one of list.filter((x) => x.at <= t)) { list.splice(list.indexOf(one), 1); (one.fn ?? one.done)(); }
@@ -86,12 +86,16 @@ const fly = (scene = quiet) => [0, (audio) => { audio.setScene(scene); audio.res
 /** A jump at `t` that is over in `long` s, into `scene`. */
 const jump = (t, long, scene, seed = 2) => [[t, (audio) => { audio.setPlace('jump'); audio.setMusic(seed, 'belt'); }], [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
 const fall = (t) => [t, (audio) => { audio.setScene(null); audio.setPlace('over'); }];
-const summary = (t) => [t, (audio) => audio.finish()], dock = (t) => [t, (audio) => audio.setPlace(null)];
+const summary = (t) => [t, (audio) => audio.finish()], dock = (t) => [t, (audio) => audio.setPlace('hangar')], pause = (t) => [t, (audio) => audio.pause()];
+/** The page is open, and its first click wakes the sound at `t`. */
+export const open = (t, place = 'title') => [[0, (audio) => audio.setPlace(place)], [t, (audio) => audio.waken()]];
+/** The title's piece, from its first bar to the hangar's: its intro, its loop, its lead. */
+const OPENING = 22 * 240 / 104;
 
 const CALMLY = /^[\w-]+-calm$/;
 /** What was fought is won at `t`, the gate open; and a new run begins at `t`. */
 const won = (t) => [[t, (audio) => audio.setScene({ scene: 'sector', stage: SECTOR.gate })]];
-export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.resume(); }]];
+export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.setPlace(null); audio.resume(); }]];
 
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {
@@ -107,7 +111,7 @@ export const JOINS = {
   'calm to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), fall(t), summary(t + 2.5)], fall: 12 },
   'a fight to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(wave), fall(t), summary(t + 2.5)], fall: 20 },
   'jump to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 6, 'jump'), fall(t), summary(t)], fall: 20 },
-  'run over to the dock': { ends: /^$/, at: 40, seconds: 5, script: (t) => [fly(), fall(t - 16), summary(t - 13.5), dock(t)], fall: 99 },
+  'run over to the dock': { ends: /^hangar$/, at: 40, seconds: 20, script: (t) => [fly(), fall(t - 16), summary(t - 13.5), dock(t)] },
   'calm to run won': { ends: /^jump$/, at: 30, seconds: 32, script: (t) => [fly(), place(t, 'won')] },
   'run won to jump, its page shut': { ends: /^jump$/, at: 30, seconds: 14, script: (t) => [fly(), place(t - 12, 'won'), place(t, 'jump')] },
   'a boss to jump': { ends: /^jump$/, at: 30, seconds: 9, script: (t) => [fly(boss), ...won(t - 3), place(t, 'jump')] },
@@ -115,7 +119,11 @@ export const JOINS = {
   'a boss to run won': { ends: /^jump$/, at: 30, seconds: 32, script: (t) => [fly(boss), ...won(t - 3), place(t, 'won')] },
   'a fight to run won': { ends: /^jump$/, at: 30, seconds: 32, script: (t) => [fly(wave), ...won(t - 3), place(t, 'won')] },
   'run won to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 12, 'won'), fall(t), summary(t)] },
-  'jump to the dock, the summary shut at once': { ends: /^$/, at: 30, seconds: 9, script: (t) => [fly(), place(t - 8, 'jump'), fall(t), summary(t), dock(t + 0.4)] },
+  'jump to the dock, the summary shut at once': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), place(t - 8, 'jump'), fall(t), summary(t), dock(t + 0.4)] },
+  'the title to the dock': { ends: /^hangar$/, at: 2 + OPENING - 2 * 240 / 104, seconds: 16, script: (t) => [...open(t + 2 * 240 / 104 - OPENING), dock(t - 30)] },
+  'the title to calm': { ends: CALMLY, at: 20, seconds: 16, script: (t) => [...open(2), dock(8), ...launch(t)] },
+  'the title to jump': { ends: /^jump$/, at: 20, seconds: 9, script: (t) => [...open(2), dock(8), ...launch(t), place(t + 0.1, 'jump')] },
+  'calm to the dock': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), pause(t - 1), dock(t), summary(t)] },
   'the dock to calm': { ends: CALMLY, at: 40, seconds: 16, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t)] },
   'the dock to jump': { ends: /^jump$/, at: 40, seconds: 9, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t), place(t + 0.1, 'jump')] },
 };
@@ -124,10 +132,10 @@ export const JOINS = {
 export const endsOf = (name) => name.split(',')[0].replace(' flight by itself', ' to calm').split(' to ');
 /** What the game says as it comes to each at `t`, out of `from`: a jump out of the dock is a run begun. */
 export const COMES = {
-  calm: (t) => [dock(t), [t, (audio) => { audio.setScene(quiet); audio.resume(); }]],
-  'a fight': (t) => [dock(t), [t, (audio) => audio.setScene(wave)]],
-  'a boss': (t) => [dock(t), [t, (audio) => audio.setScene(boss)]],
-  jump: (t, from) => (from === 'the dock' ? [...launch(t), place(t + 0.1, 'jump')] : [place(t, 'jump')]),
+  calm: (t) => [place(t, null), [t, (audio) => { audio.setScene(quiet); audio.resume(); }]],
+  'a fight': (t) => [place(t, null), [t, (audio) => audio.setScene(wave)]],
+  'a boss': (t) => [place(t, null), [t, (audio) => audio.setScene(boss)]],
+  jump: (t, from) => (/^the/.test(from) ? [...launch(t), place(t + 0.1, 'jump')] : [place(t, 'jump')]),
   'run over': (t) => [fall(t), summary(t + 2.5)],
   'run won': (t) => [place(t, 'won')],
   'the dock': (t) => [fall(t), summary(t), dock(t + 0.4)],
@@ -140,7 +148,7 @@ export const IS = {
   jump: { ends: /^jump$/, layers: /^jump:(run|map)$/ },
   'run over': { ends: /^over$/, layers: /^over:alone$/ },
   'run won': { ends: /^jump$/, layers: /^jump:(run|map)$/ },
-  'the dock': { ends: /^$/, layers: null },
+  'the dock': { ends: /^hangar$/, layers: /^hangar:(music|machine)$/ },
 };
 /** A tab hidden at `t`, and looked at again `away` s later. */
 export const hide = (t, away) => [[t, (audio) => audio.setHidden(true)], [t + away, (audio) => audio.setHidden(false)]];

@@ -11,7 +11,7 @@ import { RATE, unpacked } from './hear.mjs';
 
 const only = process.argv[2] ?? '', MOMENTS = 4, work = mkdtempSync(join(tmpdir(), 'placerecord-'));
 try {
-  const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
+  const packs = Object.fromEntries(['piano-calm', 'synth-calm', 'bloom-calm', 'title-calm', 'chase-fight', 'title', 'hangar', 'jump', 'over', 'won'].map((name) => [name, calmPack(name)])), { bar } = packs.jump;
   const sounds = unpacked(packs, work);
   if (only === '--loud') {
     const tenths = ({ sampleRate, channels }) => Array.from({ length: Math.ceil(channels[0].length * 10 / sampleRate) }, (_, i) => {

@@ -37,13 +37,14 @@ function param(ctx, value) {
 
 export function createOffline(rate) {
   const ctx = { sampleRate: rate, currentTime: 0, cuts: [], starts: [], deaf: 0 }, live = new Set();
+  const loose = []; // what a part let go of held, till time goes on: joined again by then, it was only led another way
   let made = 0, block = 0; // samples and blocks made
 
   function node(make) {
     const own = { inputs: new Set(), to: null, done: -1, out: [new Float32Array(BLOCK), new Float32Array(BLOCK)], quiet: true };
     own.connect = (to) => { own.to = to; to.inputs.add(own); return to; };
     own.disconnect = () => {
-      for (const s of live) if (!s.ended && reaches(s, own)) ctx.cuts.push({ name: s.buffer.name, t: ctx.currentTime, loud: loudness(s) });
+      for (const s of live) if (!s.ended && reaches(s, own)) loose.push({ s, cut: { name: s.buffer.name, t: ctx.currentTime, loud: loudness(s) } });
       own.to?.inputs.delete(own);
       own.to = null;
     };
@@ -130,6 +131,7 @@ export function createOffline(rate) {
 
   /** Plays on to `end`, into `left` and `right` from their start, where nothing is put before `ctx.deaf` s; whoever drives it has been asked first. */
   ctx.playTo = (end, left, right) => {
+    for (const { s, cut } of loose.splice(0)) if (!reaches(s, ctx.destination)) ctx.cuts.push(cut);
     while ((made + BLOCK) / rate <= end) {
       block++;
       const deaf = made / rate < ctx.deaf;
