@@ -98,6 +98,17 @@ function dipped(x, warned, down = TURNS) {
   }
   return y;
 }
+/** How loud entry `user` of `USERS` is as the game plays it with `args`, near and with nothing else: its loudest half second, LUFS, the mean of its takes. */
+export function played(user, ...args) {
+  const { recipe, rate = 1 } = USERS[user], { takes, tail: [tail] } = baked(recipe), level = bakedLevel(user, ...args);
+  const powers = takes.map((take) => {
+    const x = blank(2 * Math.max(take.length, 2 * tail.length) / RATE);
+    put(x, faster(take, rate), level);
+    put(x, faster(full(tail), rate), 0.5 * level);
+    return 10 ** (loudest([x, x], 0.5) / 10);
+  });
+  return 10 * Math.log10(powers.reduce((n, v) => n + v, 0) / powers.length);
+}
 /**
  * A `list` of the fight's form heard for `seconds`: [its warnings, all the rest], the rest the baked sounds: at the sheet's level, or
  * those of later builds as loud as the plain one they stand for. A bus that is full plays no more (mix.js `open`, which also lets one that is `sure` replace the quietest: none here is). `draw` says which take of a sound

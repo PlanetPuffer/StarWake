@@ -12,7 +12,7 @@ import { RECIPES } from '../src/audio/baked/recipes.js';
 import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
 import { GREAT } from '../src/sim/roguecruiserguns.js';
-import { DEATHS, baked, beside, clearOf, DRAWS, fight, overDraws, plain, reaches, THICK, WARNINGS } from './warnfight.js';
+import { DEATHS, baked, beside, clearOf, DRAWS, fight, overDraws, plain, played, reaches, THICK, WARNINGS } from './warnfight.js';
 
 const { max, min } = Math;
 const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
@@ -87,6 +87,17 @@ const HITS_APART = 6.5; // dB: the approved samples' nearest two, a heavy hit an
 test('a hit on a shield, a light and a heavy hull, on your own hull, and a near miss are told apart', () => {
   const [[nearest, a, b]] = apart(['shield', 'hullLight', 'hullHeavy', 'youHull', 'passing']);
   assert.ok(nearest >= HITS_APART, `${a} and ${b}: ${nearest.toFixed(1)} dB`);
+});
+
+/** The great guns, each as it is asked for, and what a death may be over the loudest of them, dB: over that it hides the fight it is in. */
+const GREAT_GUNS = { greatGun: [], destroyerCrack: [], destroyerThump: [], rogueGreatFires: [], 'broadside.navy': ['compact'], 'broadside.bloom': ['bloom'], 'gateFire.deep': [1.2, 0] }, OVER_GUNS = 2;
+test("a cruiser's or a destroyer's death is never much louder than the loudest great gun, and quieter than a great ship's", () => {
+  const guns = max(...Object.entries(GREAT_GUNS).map(([user, args]) => played(user, ...args)));
+  for (const kind of ['steel', 'living', 'scrap']) {
+    const [great, lesser] = [kind, `${kind}.lesser`].map((of) => played(`shipDies.${of}`, 5, of) - guns), said = `${kind}: ${lesser.toFixed(1)} dB over, a great ship's ${great.toFixed(1)}`;
+    assert.ok(lesser <= OVER_GUNS, said);
+    assert.ok(lesser < great - 2 && lesser > great - 4, said);
+  }
 });
 
 const AS_LOUD = 1.2; // dB, from the one furthest over to the one furthest under
