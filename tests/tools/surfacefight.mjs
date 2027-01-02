@@ -6,7 +6,7 @@
 //
 //   node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes rocky,ice,desert,lava,ocean,city,alien] (`gas` too)
 //     [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--side compact] [--wing] [--straight] [--rows] [--by]
-//     [--airfield none|first|last|comes] [--above whole|spent|broken]
+//     [--airfield none|first|last|comes] [--above whole|spent|broken] [--gear half|full]
 //
 // `--above`: the holder's satellite (with `--held`) over it, as you left it (src/sim/satbelow.js). `--held`: a rival's space, its navy flying in place of rogues; `--wing`: a beacon's wing beside you; `--straight`: hands that never come round to a clear line; `--rows`: a line of
 // JSON a flight (`--read <file>` prints the medians of rows flown before, `--against <file>` sets others beside them and the
@@ -14,6 +14,7 @@
 // first, left for last, or as it comes, and what its reserve had left when it fell. Long: a flight takes 1 to 4 s here, so many seeds go to `npm run remote -- surfacefight ...`.
 import { readFileSync } from 'node:fs';
 import { BIOMES } from '../../src/gen/terrain.js';
+import { geared } from '../gearkit.js';
 import { flySurface, surfaceSim } from '../surfacekit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
@@ -23,7 +24,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 const list = (name, fallback) => opt(name, fallback).split(',');
 const seeds = Number(opt('seeds', 12)), from = Number(opt('from', 1)), wing = args.includes('--wing'), straight = args.includes('--straight'), rowsOnly = args.includes('--rows'), showBy = args.includes('--by');
-const airfield = opt('airfield', null);
+const airfield = opt('airfield', null), gear = opt('gear', null); // (`--gear`: the ship and all it carries by tests/gearkit.js, in place of the hands' own)
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : 0; };
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -34,7 +35,7 @@ if (opt('read', null)) rows.push(...read(opt('read')));
 else for (const hands of list('hands', 'weak,average,good')) for (const sector of list('sectors', '5,8,12').map(Number)) for (const biome of list('biomes', BIOMES.join())) for (let seed = from; seed < from + seeds; seed++) {
   if (airfield && !surfaceSim({ hands, biome, number: sector, seed, airfield: true }).airfield) continue;
   let left = null;
-  const { sim, ...r } = flySurface({ ...(airfield && { airfield: airfield !== 'none', field: { first: 'first', last: 'last' }[airfield] ?? null, each: (s) => { if (s.airfield?.e.alive) left = s.airfield.left; } }), hands, biome, number: sector, seed, wing, straight, side: opt('side', 'compact'), held: opt('held', null), above: opt('above', null) });
+  const { sim, ...r } = flySurface({ ...(airfield && { airfield: airfield !== 'none', field: { first: 'first', last: 'last' }[airfield] ?? null, each: (s) => { if (s.airfield?.e.alive) left = s.airfield.left; } }), hands, biome, number: sector, seed, wing, straight, side: opt('side', 'compact'), held: opt('held', null), above: opt('above', null), ...(gear && geared(gear, { seed })) });
   const row = { hands, sector, biome, seed, ...r, ...(left !== null && { left }) };
   rows.push(row);
   if (rowsOnly) console.log(JSON.stringify(row));

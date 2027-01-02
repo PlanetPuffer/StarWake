@@ -23,9 +23,9 @@ export const SIZES = Object.freeze({
   terracegun: 'light', root: 'light', emitter: 'fitting', bay: 'section', engine: 'section', coolant: 'fitting', firenode: 'fitting',
   destroyerhegemony: 'ship', destroyercompact: 'ship',
   walkergun: 'small', walkerknee: 'big', walkercore: 'core',
-  // an enemy's ground defences, whole (world.js spawnGround), under your fire alone
-  flak: 'small', spitter: 'small', hive: 'small', eggsac: 'small', airfield: 'small', fieldgun: 'small', battery: 'small', beamtower: 'small', mortar: 'small', popup: 'small',
-  flakbattery: 'small', rocketcarrier: 'small', repairrig: 'small', smokegun: 'small', pointdef: 'small', radar: 'small',
+  // an enemy's ground defences, whole (world.js spawnGround), under your fire alone: 5 or 6 shots of a fully upgraded ship's, and hardly longer for a new ship (tests/tools/grounddefence.mjs)
+  flak: 'fitting', spitter: 'light', hive: 'fitting', eggsac: 'section', airfield: 'fitting', fieldgun: 'fitting', battery: 'fitting', beamtower: 'fitting', mortar: 'fitting', popup: 'fitting',
+  flakbattery: 'fitting', rocketcarrier: 'fitting', repairrig: 'fitting', smokegun: 'fitting', pointdef: 'fitting', radar: 'fitting',
   rocketdrum: 'small', catchbeam: 'big', scrapbank: 'big',
   sheathgun: 'small', sheathpeak: 'small', sheathfin: 'big', sheathpoint: 'big', sheathengine: 'big', sheath: 'hull',
   divergun: 'fitting', divercore: 'heart',
