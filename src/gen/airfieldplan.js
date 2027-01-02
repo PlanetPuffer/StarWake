@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { onWay } from './baseberths.js';
-import { CONVOY_VEHICLES, planConvoySites } from './convoys.js';
+import { CONVOY_VEHICLES, convoySiteSteps } from './convoys.js';
 import { SURFACE } from './terrain.js';
 
 /** From this sector, on this share of the planets of these biomes; ten fighters at the first, one more a sector, up to `most`. */
@@ -147,14 +147,15 @@ export function planAirfield(terrain, seed, { sites, clear = [], start }) {
 const FIXED = 2;
 /**
  * The sites and the convoy of a surface with an airfield (`siting`: see gen/sites.js planSites), the airfield last among them in place of one of the
- * generators; or null where it has none: not at this sector, on this ground or by the draw (`asked`: one wherever it fits), or no place for it.
+ * generators, made in steps as `siteSteps` there; or null where it has none: not at this sector, on this ground or by the draw (`asked`: one wherever it fits), or no place for it.
  */
-export function planFieldSites(terrain, seed, { roles, sector, start }, asked = false) {
+export function* fieldSiteSteps(terrain, seed, { roles, sector, start }, asked = false) {
   const i = roles.lastIndexOf('generator');
   if (i < 0 || sector < AIRFIELDS_FROM || !AIRFIELD_BIOMES.includes(terrain.plan.biome) || !(asked || createRng(seed).fork('airfield').chance(AIRFIELD_ODDS))) return null;
-  const rest = roles.filter((_, k) => k !== i), { sites, convoy } = planConvoySites(terrain, seed, { roles: rest, sector, start });
+  const rest = roles.filter((_, k) => k !== i), { sites, convoy } = yield* convoySiteSteps(terrain, seed, { roles: rest, sector, start });
   const fixed = rest.length - (convoy ? CONVOY_VEHICLES : 0);
   if (convoy && fixed < FIXED || sites.reduce((n, s) => n + s.targets.length, 0) < fixed) return null;
+  yield;
   const field = planAirfield(terrain, seed, { sites, clear: convoy?.clear, start });
   return field && { sites: [...sites, field], convoy };
 }

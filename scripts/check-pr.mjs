@@ -4,7 +4,8 @@
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run, with those of every change (first those that import an export whose body, or a function of its file that it calls,
 // the PR changes, the quick ones for a minute past the time, those not run named; then those that name a role, boss or item whose numbers or fight it changes, the ones left listed to run before
-// landing; then imports, run, and first the quick ones that walk a changed table and, for what a view is made of, warmup; three at a time, two minutes, the slow ones named), the few longer
+// landing; then imports, run, the suite's sharing test for a change under tests/, the shader test for one of src/render,
+// and first the quick ones that walk a changed table and, for what a view is made of, warmup; three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
 // and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
 // is laid out, every quick test file that makes one runs, and the slow ones are named first; where it changes the ship kit, kitgame and kitgpu), what the

@@ -20,6 +20,7 @@ Likely files: <paths>. Out of scope: <what not to touch>.
   the figures. (A helper that waits reads its whole history again at full price.)
 - `--jobs` 2 at most, one browser at a time.
 - After 60 to 80 commands with more to do: commit, push and hand over (done, left, files, traps).
+- A helper's history ends near 110,000 to 120,000 tokens, so a brief's step is one narrow thing.
 - Films by `npm run film`, design rounds by `npm run round` (`docs/tools.md`), never a script of your own.
 - Before the pull request: `npm run test:quick` passes, with every test your change can reach. Start no full suite.
 - Report in at most 25 lines: PR, what works now, numbers against target, tests, not checked, questions.

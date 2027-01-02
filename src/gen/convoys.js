@@ -9,9 +9,10 @@
 // A road never leaves the arena (ROAD_EDGE), never runs on liquid (it may cross it on a bridge), keeps out of every site's clearing and every dome
 // (DOME_GAP past it), so a vehicle on it is always in the open, under the sky, where your fire can reach it.
 import { createRng } from '../core/rng.js';
+import { inOneGo } from '../core/steps.js';
 import { STATION, planRails } from './city.js';
 import { districtClear, districtCount, planDistricts } from './districts.js';
-import { planSites } from './sites.js';
+import { siteSteps } from './sites.js';
 
 export const CONVOY_FROM = 5;        // a surface may have a convoy from this sector…
 export const CONVOY_ODDS = 1 / 3;    // …this often (never two at once)
@@ -84,16 +85,18 @@ export function convoyKind(seed, sector, biome) {
  * CONVOY_VEHICLES (its vehicles take their place) and its road runs between two of them; where none fits (a desert's
  * rail trying a track before giving up), the sites hold every role and there is no convoy. `{ sites, convoy }`.
  */
-export function planConvoySites(terrain, seed, { roles, sector, start }) {
+export const planConvoySites = (terrain, seed, siting) => inOneGo(convoySiteSteps(terrain, seed, siting));
+export function* convoySiteSteps(terrain, seed, { roles, sector, start }) {
   const kind = convoyKind(seed, sector, terrain.plan.biome);
   if (kind && roles.length > CONVOY_VEHICLES) {
-    const sites = planSites(terrain, seed, { roles: roles.slice(0, roles.length - CONVOY_VEHICLES), sector, start });
+    const sites = yield* siteSteps(terrain, seed, { roles: roles.slice(0, roles.length - CONVOY_VEHICLES), sector, start });
     for (const k of kind === 'train' ? ['train', 'trucks'] : [kind]) {
+      yield;
       const convoy = sites.length >= 2 ? openRoad(terrain, seed, k, sites) : null;
       if (convoy) return { sites, convoy: { ...convoy, count: CONVOY_VEHICLES } };
     }
   }
-  return { sites: planSites(terrain, seed, { roles, sector, start }), convoy: null };
+  return { sites: yield* siteSteps(terrain, seed, { roles, sector, start }), convoy: null };
 }
 
 /**
