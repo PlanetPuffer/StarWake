@@ -9,8 +9,8 @@
 // whether it stood or was broken. Pure: the world calls these.
 import { recover } from './stops.js';
 
-export const DOME_BREAK = 300;  // the strain that breaks a dome, at sector 1's hull (scaled as the enemies' hull is)…
-export const DOME_LEAK = 85;    // …leaking away this much a second (unscaled: a maxed primary's few seconds stay a few)
+export const DOME_BREAK = 200;  // the strain that breaks a dome, at sector 1's hull (scaled as the enemies' hull is)…
+export const DOME_LEAK = 40;    // …leaking away this much a second (unscaled: a maxed primary's few seconds stay a few)
 export const DOME_CHARGE = 2.5; // the last seconds a broken dome is down it charges, flickering back
 export const LINE_DRAIN = 0.6;  // seconds a dead generator's line takes to go dark, out to its dome, before it falls
 

@@ -91,7 +91,7 @@ import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js'
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD } from './basedrops.js';
 import { FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { RAIDER_FIRE, bringsDestroyer } from './baseraiders.js';
-import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
+import { FLAK_GROUND, OWN_SHIELD, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { placeSkyGate } from '../gen/skygate.js';
 import { INCURSION_PAY, ROGUE_HELD, alienWorld, bloomHeld, homeGround, raiderSide, rogueHeld } from './territory.js';
@@ -1906,6 +1906,7 @@ export function createSim({
       e.required = required;
       e.caller = caller;
       e.up = up;
+      if (!e.friendly) partHull(e, e.dmg.hullMax);
       return e;
     },
     /** A float of `kind` (gen/gasfloats.js) over a gas giant's cloud at (x, z), by itself: for the encounters show. */
@@ -2930,8 +2931,8 @@ export function createSim({
     return createBaseFight({
       sim, emit, leave, unhand, ...made, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
-      hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
-      dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
+      hull: (e, times, { hull, shield } = e.role === 'generator' ? OWN_SHIELD : ROLE_STATS[e.role]) => grown(e, hull * times, shield * times), // the same whoever you fly for
+      dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }]), breakAt: OWN_SHIELD.breakAt * times, leak: OWN_SHIELD.leak, yours: true }),
       drawn: (kind) => ({ plan: planVehicle(looks, by, kind), paint: { ...VEHICLE_PAINTS[by] } }),
       vehicle(hull, x, z, yaw, body, paint) {
         const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, body, paint });
@@ -5722,7 +5723,7 @@ export function createSim({
     deliver(f.supply, 'freighter');
   }
 
-  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js). Every part's hull is set here. */
+  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js). Every part's hull is set here, and a ground defence's. */
   function partHull(part, hull) {
     part.dmg.hull = part.dmg.hullMax = hull;
     part.dmg.staying = partHold(part.role, hull, sim.sector ?? 1);
@@ -7080,7 +7081,7 @@ const at = new Vector3(), turn = new Quaternion();
     const whole = dealt > 0 && kind && ROLE_STATS[ship.role]?.whole === kind ? ship.dmg.hullMax * 10 : dealt; // (one of this kind is enough for it)
     const passed = pastShield ? whole : soakBubble(ship, whole, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : ship.plates && hitPos ? platesMeet(ship, hitPos) : null, by !== 'player' && ship.grounded && ship.dmg.staying?.part);
     if (ship === player) r = capitalOwn.spare(r);
     else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;

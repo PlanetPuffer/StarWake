@@ -10,6 +10,9 @@ export const PART_HOLDS = Object.freeze({ small: Object.freeze([0.1, 0.14]), big
 /** The size of each part that hardens, by role: a great walker's, the prison barge's and the rogues' cruiser's. */
 export const SIZES = Object.freeze({
   walkergun: 'small', walkerknee: 'big', walkercore: 'core',
+  // an enemy's ground defences, whole (world.js spawnGround), under your fire alone
+  flak: 'small', spitter: 'small', hive: 'small', eggsac: 'small', airfield: 'small', fieldgun: 'small', battery: 'small', beamtower: 'small', mortar: 'small', popup: 'small',
+  flakbattery: 'small', rocketcarrier: 'small', repairrig: 'small', smokegun: 'small', pointdef: 'small', radar: 'small',
   rocketdrum: 'small', catchbeam: 'big', scrapbank: 'big',
   sheathgun: 'small', sheathpeak: 'small', sheathfin: 'big', sheathpoint: 'big', sheathengine: 'big', sheath: 'hull',
 });

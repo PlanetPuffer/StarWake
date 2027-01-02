@@ -245,6 +245,7 @@ test("the lance fired from the dome's skin stops there, and an EMP there stuns n
   const sim = cityRun(8, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, { id: 'emp', level: 1 }, null], secondarySlots: 2 } });
   sim.invincible = true;
   const dome = sim.domes[0], target = required(sim, dome), before = hp(target), f = sim.player.flight;
+  dome.breakAt = Infinity; // (the lance would break it: this is of what it stops)
   f.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
   const aim = { aimDir: new Vector3(0, -1, 0), aimUp: new Vector3(0, 0, -1) }, at = over(dome, 0.5), events = [];
   for (let i = 0; i < Math.round(1.3 / DT) + 1; i++) {

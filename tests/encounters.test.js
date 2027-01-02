@@ -6,6 +6,7 @@ import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfact
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
+import { SIZES } from '../src/sim/parthold.js';
 import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM, RIDER_FROM } from '../src/sim/run.js';
 import { BLOOM_FROM, BORDER_FROM } from '../src/sim/territory.js';
@@ -448,12 +449,14 @@ test("the ovarch's entry names the shapes of its acid and their rings, its shoal
   assert.doesNotMatch(tip, /get behind it/, 'the stream sweeps; there is no safe side to get to');
 });
 
-test("a boss's page says its hull hardens, how that shows, and where it seals; a page whose parts harden says from which sector; no other says anything of it", () => {
+test("a boss's page says its hull hardens, how that shows, and where it seals; a page whose parts harden says from which sector; a ground defence's that it does; no other says anything of it", () => {
+  const GROUND_HARDENS = /^From sector 4 it gives way more slowly the harder you hit it at once/;
   for (const id of ENCOUNTER_IDS) {
     const { staying, section, class: cls } = encounterFacts(id);
     const partly = id === 'sheath' ? /From sector 4 its hull and its parts give way more slowly/ : /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore'].includes(id);
     if (hard) assert.match(staying, partly, id);
     else assert.doesNotMatch(staying ?? '', partly, id);
+    if (section === 'Ground' && !hard) { assert.equal(GROUND_HARDENS.test(staying ?? ''), id in SIZES, id); continue; }
     if (section !== 'Bosses') { assert.equal(staying !== null, hard, id); continue; }
     assert.equal(staying.includes('never harden'), !hard && !ROLE_STATS[id].bodies, id);
     assert.match(staying, /hull hardens/, id);

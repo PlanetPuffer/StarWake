@@ -16,6 +16,8 @@ import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 import { spotted } from './spotted.js';
 import { meets } from './stops.js';
 
+/** Your base's own shield generator, its hull and shield at level 1, and what its dome breaks at and leaks a second (domes.js): stouter than an enemy's. */
+export const OWN_SHIELD = Object.freeze({ hull: 320, shield: 120, breakAt: 300, leak: 85 });
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
 export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
 export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);

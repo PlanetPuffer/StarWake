@@ -568,7 +568,7 @@ export const ROLE_STATS = {
   },
   // Ground targets never fly (the world sets them on the ground).
   airfield: { class: 'structure', big: true, hull: 320, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (its fighters and the guns beside it are its attack: see airfield.js)
-  generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  generator: { class: 'structure', big: true, hull: 200, shield: 40, regenRate: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (an enemy's, whose shield never mends; your base's: baseguns.js OWN_SHIELD)
   reactor: { class: 'structure', big: true, hull: 440, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a yard's, which feeds the guns on a hull's back (its hull there: see yards.js)
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },

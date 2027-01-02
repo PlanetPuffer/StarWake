@@ -28,7 +28,7 @@ test('ten fighters at sector 4, one more each sector, twenty from 14', () => {
   assert.deepEqual([field.full, field.left, field.standing], [12, 12, STANDS.length]);
   assert.ok(sim.enemies.some((e) => e === field.e && e.required && e.objective));
   assert.deepEqual([ROLE_STATS.airfield.hull, field.e.dmg.shieldMax], [320, 0]);
-  assert.equal(field.e.dmg.hullMax, sim.enemies.find((e) => e.role === 'generator').dmg.hullMax);
+  assert.equal(field.e.dmg.hullMax, ROLE_STATS.airfield.hull * sim.difficulty.hull);
 });
 
 test('one off its count each, half and none said once; dry it is a target still, and none of those ships comes from anywhere', () => {
