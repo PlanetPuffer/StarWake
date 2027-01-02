@@ -25,7 +25,7 @@ function counted(step, within) {
 export function madeBy(step, enough = 0.1, within = null) {
   const ends = performance.now() + SETTLES;
   let least = Infinity;
-  for (let look = 0; (look < 30 || performance.now() < ends) && least > enough; look++) {
+  for (let look = 0; (look < 30 || performance.now() < ends) && !(look && least <= enough); look++) {
     for (let i = 0; i < 4000; i++) step(i);
     least = Math.min(least, counted(step, within));
   }

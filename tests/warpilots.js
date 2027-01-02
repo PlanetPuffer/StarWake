@@ -102,28 +102,29 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
 const SIDES = ['compact', 'hegemony'];
 /**
  * One battle to its end: `hands` (weak, average or good) by `plan`, in ship `hull` with first gun `gun`, all of it at `level` (the hands' own by default), alone or with a beacon's `wing`; `walker`: a great walker leads theirs, as from sector 5 it does.
- * `hired`: a pilot of no side flies it for the navy the seed would have them of. What came of it: `won`, `died`, `killer`, `seconds`, `dry`, `low` (the least shield and hull left, of the whole), `taken` (hull and shield lost a minute), the shares of their force broken by `you`, `wing` and `army`, `lost` (your army's vehicles), `held` (places yours at the end), `fell` (places that fell, `{ t, yours }`).
+ * `hired`: a pilot of no side flies it for the navy the seed would have them of. What came of it: `won`, `died`, `killer`, `seconds`, those of them its `ground` took and those its `last` fliers did after it, once it was won (null of a ground not won; src/sim/lastfliers.js), `dry`, `low` (the least shield and hull left, of the whole), `taken` (hull and shield lost a minute), the shares of their force broken by `you`, `wing` and `army`, `lost` (your army's vehicles), `held` (places yours at the end), `fell` (places that fell, `{ t, yours }`).
  */
 export function flyFront({ role = 'attack', sector = 5, seed = 1, hands = 'average', plan = 'all', hull = 'wayfarer', gun = 'pulse', secondary = 'seeker', level = HANDS[hands].level, wing = false, walker = true, above = null, biome = 'desert', seconds = 900, watch = null, hired = false }) {
   const side = SIDES[seed % 2], fit = fitted(level, { primary: gun, secondary }), start = startingProgress(seed);
   const ship = shipStats({ ...start, side: hired ? null : side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((k) => [k, level])) } } }, hull);
   const sim = warSim({ role, sector, seed, side, walker, above, biome, forces: null, ...fit, ship, hired: hired ? side : null }), { groundFight: g, player: p } = sim, h = HANDS[hands], sits = plan === 'idle' || plan === 'away';
   const fly = sits ? null : warrior({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, plan), idle = plan === 'idle' ? warrior(h, seed, 'none') : null;
-  const out = { seed, low: 1, taken: 0, seconds: 0, fell: [], lost: 0 }, mine = new Set(), whole = p.dmg.hullMax + p.dmg.shieldMax;
+  const out = { seed, low: 1, taken: 0, seconds: 0, ground: 0, fell: [], lost: 0 }, mine = new Set(), whole = p.dmg.hullMax + p.dmg.shieldMax;
   sim.invincible = plan === 'away';
   if (wing) { sim.callWing(); sim.beacon.left = seconds; }
   for (; out.seconds < seconds && p.alive && !g.over; out.seconds += DT) {
     if (plan === 'away') { p.flight.position.set(0, 1100, 0); p.flight.velocity.set(0, 0, 0); }
-    const had = p.dmg.hull + p.dmg.shield;
+    const had = p.dmg.hull + p.dmg.shield, decided = g.ended;
     sim.step(DT, fly ? fly(sim) : idle ? { ...idle(sim), fire: false, secondary: false } : controls(sim));
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
     out.low = Math.min(out.low, Math.max(0, p.dmg.hull + p.dmg.shield) / whole);
-    for (const e of sim.drainEvents()) if (e.type === 'placeTaken') out.fell.push({ t: Math.round(sim.time), n: e.n, yours: e.by === g.yours });
+    if (!decided) out.ground += DT;
+    for (const e of sim.drainEvents()) if (e.type === 'placeTaken' && !decided) out.fell.push({ t: Math.round(sim.time), n: e.n, yours: e.by === g.yours });
     for (const v of g.armies[0].driven.list) mine.add(v.ship);
     watch?.(sim, out);
   }
   for (const e of mine) if (!e.alive) out.lost++;
   if (g.over && p.alive) sim.step(DT, controls(sim)); // (the sector's clear is paid a step after)
   const { broken, force } = g.reckoning;
-  return { ...out, paid: Math.round(sim.score / 10), won: g.over === 'won', stuck: p.alive && !g.over, died: !p.alive, killer: p.alive ? null : sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash', dry: g.reckoning.dry, taken: (60 * out.taken) / out.seconds, you: broken.you / force, wing: broken.wing / force, army: broken.army / force, held: g.places.filter((q) => q.side === g.yours).length };
+  return { ...out, paid: Math.round(sim.score / 10), won: g.over === 'won', last: g.ended === 'won' ? out.seconds - out.ground : null, stuck: p.alive && !g.over, died: !p.alive, killer: p.alive ? null : sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash', dry: g.reckoning.dry, taken: (60 * out.taken) / out.seconds, you: broken.you / force, wing: broken.wing / force, army: broken.army / force, held: g.places.filter((q) => q.side === g.yours).length };
 }

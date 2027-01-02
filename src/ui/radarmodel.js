@@ -196,7 +196,7 @@ export const createFront = () => ({ x1: 0, y1: 0, x2: 0, y2: 0 });
 /** `out` (createFront's) filled with the line across the strip of a battle on the ground (sim/groundwar.js `front`) round `me`; null where there is none, or no more. */
 export function radarFront(sim, me, out) {
   const g = sim.groundFight;
-  if (!g?.places || g.over || !sim.player.alive || sim.snow) return null;
+  if (!g?.places || g.ended || !sim.player.alive || sim.snow) return null;
   const { at } = g.field, u = g.front;
   _inv.copy(me.quaternion).invert();
   _rel.set(at.x(u, -ACROSS), me.position.y, at.z(u, -ACROSS)).sub(me.position).applyQuaternion(_inv);

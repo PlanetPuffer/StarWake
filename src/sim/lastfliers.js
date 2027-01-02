@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 
 /**
- * The end of an attack on your base, asked by both its fights (basefight.js, basespace.js): with none of its force left it is won once nobody of theirs flies any more. Those left fight on for
+ * The end of a fight that ships of theirs may outlive, asked by both of an attack on your base (basefight.js, basespace.js) and by a battle between two armies (groundwar.js): with nothing else of it left to win it is won once nobody of theirs flies any more. Those left fight on for
  * `leaves` s, then turn and fly off, each gone once it is out of your view and `off` units from you, or a speck at `speck`; one that has not got away `gone` s after that is gone as soon as you look elsewhere.
  */
 export const LAST = Object.freeze({ leaves: 45, gone: 20, off: 1500, speck: 2600 });

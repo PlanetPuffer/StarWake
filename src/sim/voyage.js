@@ -114,8 +114,9 @@ export function voyageHere(run) {
 /** The kind of mission that is each chapter's sector, the first at index 0. */
 const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch', 'starwake'];
 
-/** Whether `sim` is the story's last sector, won (voyageend.js); a debug key's duel is not. */
-export const endsStory = (sim) => sim.mix?.story === true && sim.mission?.won === true;
+/** Whether `sim` is the story's last sector, and whether it is won (voyageend.js); a debug key's duel is not. */
+export const lastOfStory = (sim) => sim.mix?.story === true;
+export const endsStory = (sim) => lastOfStory(sim) && sim.mission?.won === true;
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after; and its last sector won again is one more ending. */
 export function voyageAfter({ voyage: had, sector, side }, sim, out = CHAPTERS_OUT) {

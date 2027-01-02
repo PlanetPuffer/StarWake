@@ -124,7 +124,7 @@ landing says whose: glass, iron or flesh.
 - Take A **drops** in with weight; B **cracks**: a hiss, then a whip.
 - **Near and far**: further is quieter and duller. **Left and right**: heard from its side.
 - **Your own jump** takes its beats from the smoother jump being built (its `JUMP` timings, not copied): 0.5 s drawn in as the
-  stars stretch, and the tunnel closes; a low air while you read the map; on the card, 0.3 s quickening, then the light takes every
+  stars stretch, and the tunnel closes; its hum, on the D and A of the music there, sinks over 2 s to lie under that music while you read the map; on the card it is back, with 0.3 s quickening, then the light takes every
   sound away; you drop out with a push of air and your engines come down over 0.8 s. From the
   dock it is the second half alone. *The page's Now is today's game; the smoother jump also brings today's arrival sound.*
 
@@ -347,7 +347,7 @@ plays the game's.
 - **What only flies off stays silent**: ships called by an ability letting go, a wing turning for home, a dart pack's
   end, and a fleet's fighters docking. `shoalRun` (§7) is a shoal turning in to attack, not leaving: silent, with its reason.
 - **Your jump is sounded part by part as it is drawn**, so a sector slow to make keeps the two together. The tunnel's hum is
-  held until the light takes it, your engine shut out with the sector. Less motion is no less sound. A fleet battle opens on your own
+  whole as it closes, 16 dB lower under the map, music or none, and whole again on the card until the light takes it; your engine is shut out with the sector, its idling too. Less motion is no less sound. A fleet battle opens on your own
   capital's arrival in place of your drop out; a jump trap's tear is as it was, bending down a hum of its own.
 - **A breach's chain is heard now.** No gap dropped it: all its pings played, 13 dB under the hit they start from. They are
   9.5 dB louder, and when there are too many hits at once the faintest give way to them.
@@ -356,7 +356,7 @@ plays the game's.
 **Measured**
 - Loudness (loudest 100 ms), from where they come in: small −26.5, an ally −24.6, an elite −21.7, a boss −16.5, a capital −13.7 (right
   beside you, the first three 3.7 dB more); leaving, beside you, −25 and −14.6. Your
-  jump: in −17.4, the tunnel −26, quickening −20, out −16.8.
+  jump: in −17.4, the tunnel −26 as it closes and −42 under the map, quickening −20, out −16.8.
 - `--budget`: 1.3 yardsticks, as before; no more than 6 ships' sounds at once however many come. Nothing in `src/sim/` changed.
 
 **Not**: heard by anyone; Safari, Firefox or Edge. On a machine under 30 frames a second the picture of the jump slows and its

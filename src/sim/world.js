@@ -3056,7 +3056,7 @@ export function createSim({
         e.ai.power = DROPSHIP_FIRE * (mine ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
         return e;
       },
-      arms, lob: arms.lob, open: isClearSpawn, leave, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
+      arms, lob: arms.lob, open: isClearSpawn, leave, unhand, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
         part.dmg = createDamageable({ hull: 1 });
@@ -5220,7 +5220,7 @@ export function createSim({
       needs: () => sim.enemies.filter((e) => e.alive && e.objective),
       room: (at, radius) => (_near.length = 0, obstacleGrid.query(at, radius + 8, _near), !_near.some((o) => o.alive && o.pos.distanceTo(at) < o.radius + radius + 8)) && !sim.clearings.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + radius),
       army: () => (front ? sim.enemies.filter((e) => e.role === 'vehicle' && e.friendly) : null),
-      done: () => !player.alive || Boolean(front ? sim.groundFight.over : sim.objective?.done),
+      done: () => !player.alive || Boolean(front ? sim.groundFight.ended : sim.objective?.done),
     }, left, createRng(seed).fork('satellite below'));
   }
 
@@ -6966,7 +6966,7 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     const { groundFight } = sim;
-    if ((groundFight?.over === 'won' || groundFight?.over === 'lost') && groundFight.holds(ship)) return; // it is held, or a battle on the ground is over: nothing of it breaks any more
+    if ((front ? groundFight?.ended : groundFight?.over === 'won') && groundFight.holds(ship)) return; // it is held, or a battle on the ground is decided: nothing of it breaks any more
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns

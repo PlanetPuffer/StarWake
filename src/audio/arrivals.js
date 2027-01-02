@@ -67,8 +67,10 @@ export function leave(k, t, out, kind) {
   k.burst(t, after, mid(0.1, 0.24, s), 'lowpass', 1500, 160, out, { a: 0.03 });
 }
 
-/** The tunnel's hum, held while you are in it (audio.js setTunnel): its notes, slowly beating, over a low air. */
-export const TUNNEL = Object.freeze({ notes: Object.freeze([82.5, 83.2, 124]), note: 0.055, air: 0.16, dull: 320 });
+/** The tunnel's hum, held while you are in it (audio.js setTunnel): its notes, the D and A of hyperspace's music, slowly beating, over a low air; `under`: its level under that music while you read the map. */
+export const TUNNEL = Object.freeze({ notes: Object.freeze([73.4, 74.1, 110]), note: 0.055, air: 0.16, dull: 320, under: 0.16 });
+/** The hum's level in each phase of your jump, 1 its whole: it swells as the tunnel closes, lies low under the map, and is back for the quickening, where the light takes both. */
+const HUM = Object.freeze({ enter: 1, tunnel: TUNNEL.under, through: 1, visit: 1, leave: 1 });
 
 const OUT = JUMP.leave * LIGHT.leave; // seconds till the light has the screen
 export const ARRIVAL_SOUNDS = Object.freeze({
@@ -101,13 +103,13 @@ export const ARRIVAL_SOUNDS = Object.freeze({
 
 /**
  * Your jump heard as it is seen, by the game's sound `audio`: asked every frame with the jump's `phase` (render/jump.js), it
- * sounds each part as it begins, and holds the tunnel's hum while you are in it. `opening`: a fleet battle's, which comes in
+ * sounds each part as it begins, and holds the tunnel's hum at the level of each (HUM). `opening`: a fleet battle's, which comes in
  * on your capital's own drop out of warp.
  */
 export function createJumpEar(audio) {
   let last = null;
   return (phase, opening = false) => {
-    audio.setTunnel(phase === 'tunnel' || phase === 'through' || phase === 'visit' || phase === 'leave'); // through the quickening: the light takes both
+    audio.setTunnel(HUM[phase] ?? 0);
     if (phase === last) return;
     last = phase;
     if (phase === 'enter') audio.jumpIn();

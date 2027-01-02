@@ -30,6 +30,15 @@ function whole(s, what, falls = 6) {
   assert.ok(sharp < CLICK, `${what}: a click of ${sharp.toFixed(4)}`);
   assert.ok(fall.dB <= falls, `${what}: falls ${fall.dB.toFixed(1)} dB at ${fall.at} s`);
 }
+/** A calm piece comes on bar `b`: it opens within its bed, each of its sounds on the one clock's bars, so that no beat of it is beside the fight's; heard at once, whole a bar later, and then one of the tune's quiet phrases. */
+function calmComes(s, b, what) {
+  const starts = s.ctx.starts.filter((x) => x.name.startsWith('calm') && s.bars.at(x.t) > b - 0.5), bed = tone(s, 'calm:bed'), loud = (bar) => bed[Math.round(s.bars.timeOf(bar) * 100)];
+  for (const { name, t, offset } of starts) { const own = s.bars.at(t - offset + made.calm.spare); near((own - Math.round(own)) * BAR, 0, 1e-6, `${what}: ${name} on a bar`); }
+  const first = (layer) => starts.find((x) => layer.test(x.name))?.t ?? Infinity;
+  near(first(/calm:bed/), s.bars.timeOf(b), 0.0101, `${what}: the calm piece`);
+  near(first(/calm:(first|second)/), s.bars.timeOf(b + 1), 0.0101, `${what}: its tune`);
+  assert.ok(loud(b + 0.1) > SILENT && loud(b + 0.5) > 0.4 * loud(b + 1.5) && loud(b + 1) > 0.9 * loud(b + 1.5) && loud(b + 1.5) > 0.03, `${what}: the calm piece rises over a bar`);
+}
 const levelled = (s) => s.levels.filter(({ level }) => level !== null).map(({ t, level }) => [Math.ceil(s.bars.at(t)), level]);
 /** What is heard at bar `b`, of the fight: by layer, in dB over the sound as it was made. */
 const LOUD = Object.fromEntries(Object.entries(made.fight.layers).map(([name, { pieces }]) => { const { channels: [a] } = made.sounds(pieces[0]); return [name, Math.hypot(...a.subarray(4000, 12000)) / Math.sqrt(8000)]; }));
@@ -108,7 +117,9 @@ test('over: the last chord on the next bar, the players leave one after another,
   for (const x of PHASES) for (const level of x * 16 % 4 ? [3] : [0, 1, 2, 4]) {
     const from = 21 + x, s = await play(at(32), fightAt(level, (t, g) => { g.over = t >= at(from); })), what = `level ${level}, over ${x} of a bar in`, end = x > 0.93 ? 23 : 22;
     for (const name of ['end', 'hold']) near((onset(s, `fight:${name}`, 20) - end) * BAR, 0, 0.0101, `${what}: ${name}`);
-    near((onset(s, 'calm:bed', end - 1) - end - 1) * BAR, 0, 0.0201, `${what}: the calm piece`);
+    calmComes(s, end + 1, what);
+    const quietest = Math.min(...halves(s).slice(Math.round(s.bars.timeOf(end) * 10), Math.round(s.bars.timeOf(end + 4) * 10)));
+    assert.ok(quietest > -30, `${what}: a hole between the chord and the calm piece, ${quietest.toFixed(1)} dB`);
     if (level === 4) assert.ok(heard(s, end + 0.6).tune === undefined && heard(s, end + 1.2).run > -14 && heard(s, end + 2).bed > -10, `${what}: the tune first, then the run, the bed last`);
     assert.deepEqual(heard(s, end + 5), {}, what);
     assert.deepEqual(s.ctx.playing().filter((p) => p.name.startsWith('fight')), [], `${what}: left over`);
@@ -196,11 +207,16 @@ test('a pack whose first sounds are slow: the calm piece plays on till they are 
   assert.ok(tone(broken, 'calm:bed')[Math.round(broken.bars.timeOf(10) * 100)] > 0.03);
 });
 
-test('called off, it is out within a second and a half and a calm piece comes; a new fight takes over from the last one\'s end', async () => {
-  const off = await play(at(26), fightAt(4, (t, g) => { if (t >= at(18.4)) g.pack = false; }));
+test('called off, it is out within a second and a half; with calm to follow it goes over two bars, under the calm piece; a new fight takes over from the last one\'s end', async () => {
+  const off = await play(at(22), fightAt(4, (t, g) => { if (t >= at(18.4)) [g.pack, g.silent] = [false, true]; }));
   assert.deepEqual(heard(off, 18.4 + 1.6 / BAR), {});
-  near(onset(off, 'calm:bed', 18) % 1 % 0.999, 0, 0.01, 'calm on a bar');
-  whole(off, 'called off', 7);
+  whole(off, 'called off, for nothing', Infinity);
+  for (const x of PHASES) { // as audio.js tells it when calm flight is next
+    const s = await play(at(26), fightAt(4, (t, g) => { if (t >= at(18 + x)) [g.pack, g.over] = [false, true]; })), what = `called off ${x} of a bar in, for calm`;
+    assert.deepEqual(heard(s, 20.1 + x), {}, what);
+    calmComes(s, x > 0.93 ? 20 : 19, what);
+    whole(s, what);
+  }
   for (const x of PHASES) {
     const s = await play(at(32), fightAt(2, (t, g) => { g.over = t >= at(16.5) && t < at(17 + x * 2); })), what = `again ${x * 2} bars after the chord`;
     atLevel(s, 28, made.fight.levels[2], what);
@@ -278,9 +294,8 @@ test('hurt in the last second before a bar that is laid out already: the heart o
 
 test('however short the fight, the calm piece comes a bar after its chord, whole; and none of a fight\'s sounds are kept once it is no more asked for', async () => {
   for (let long = 0; long < 8; long++) {
-    const s = await play(at(26), (t, g) => { g.pack = t >= at(6.5) && t < at(22); g.over = t >= at(8.5 + long); }), end = 9 + long, calm = s.ctx.starts.find((x) => x.name === 'calm:bed:0' && s.bars.at(x.t) > end - 0.5);
-    near(s.bars.at(calm.t) * BAR, (end + 1) * BAR, 0.0101, `over in bar ${8 + long}`);
-    near(calm.offset, made.calm.spare, 0.0101, `over in bar ${8 + long}: from its start`);
+    const s = await play(at(26), (t, g) => { g.pack = t >= at(6.5) && t < at(22); g.over = t >= at(8.5 + long); });
+    calmComes(s, 10 + long, `over in bar ${8 + long}`);
     assert.equal(s.fight.count(made.fight), 0);
     whole(s, `over in bar ${8 + long}`);
   }
