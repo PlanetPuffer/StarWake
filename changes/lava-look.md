@@ -9,3 +9,9 @@
   they fall, and plated beasts in its rivers, seas and the caldera's lake; herds and birds on the rock.
 - **War on lava:** the war still shows on the horizon, and the ground keeps the trenches and shell pits of its battles.
 - The small foundry that stood about lava planets is gone, and so are the loose spikes and vents strewn over the ground.
+- **From space a lava planet wears its own ground's colours:** dark crust, glowing flows and grey ash on its heights.
+
+### Fixed
+
+- **No ground target stands almost on top of your landing spot.** On a few landings on lava, ice, desert and ocean worlds
+  one did; every dealt site is now at least 500 away.
