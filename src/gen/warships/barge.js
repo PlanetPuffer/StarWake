@@ -171,7 +171,7 @@ function chute(k, long) {
 /** One of her ports, its mouth toward -z at the origin, `half` its opening: a short square chute of rusted plate with a worn lip, its throat black. */
 function portChute(k, half) {
   const at = (z, out, paint) => [z, (half + out) * Math.SQRT2, (half + out) * Math.SQRT2, paint]; // (four-sided, by its corners)
-  rolled(k, [0, 0, 0], TAU / 8, () => k.drum([0, 0], [[1.6, 0.01, 0.01, 'soot'], at(1.6, 0, 'soot'), at(0, 0, 'metal'), at(0, 0.5, 'mark'), at(0.8, 0.3, 'primer'), at(5, 0.3, 'primer')], { seg: 4, both: false }));
+  rolled(k, [0, 0, 0], TAU / 8, () => k.drum([0, 0], [[1.6, 0.01, 0.01, 'soot'], at(1.6, 0, 'soot'), at(0, 0, 'metal'), at(0, 0.5, 'mark'), at(0.8, 0.3, 'dark'), at(5, 0.3, 'dark')], { seg: 4, both: false }));
 }
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];

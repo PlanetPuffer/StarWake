@@ -830,6 +830,10 @@ export function createEffects(scene) {
     billow(p, x, y, z, sz, l) {
       smoke.spawn(p, x + off(1.5), y + off(1.5), z + off(1.5), STEAMS[2 + Math.floor(Math.random() * 5)], sz * (0.8 + Math.random() * 0.4), l * (0.8 + Math.random() * 0.4), 1.1, 0, 2.1);
     },
+    /** A thin dark puff at `p` going `v` along `way`, `sz` big as it leaves and spreading, for `l` seconds: off hot dirty steel. */
+    fume(p, way, v, sz, l) {
+      smoke.spawn(p, way.x * v + off(1.5), way.y * v + off(1.5), way.z * v + off(1.5), DAMAGE_SMOKE.black, sz * (0.8 + Math.random() * 0.4), l * (0.8 + Math.random() * 0.4), 1.1, 0, 1.5, 0.45);
+    },
     /** A puff of a smoke gun's soot, `sz` big, that spreads as it lingers `l` seconds: its bomb's thread. */
     soot(p, sz, l) {
       smoke.spawn(p, off(1.5), off(1.5), off(1.5), SOOT, sz * (0.8 + Math.random() * 0.4), l, 1.2, 0, 1.8);

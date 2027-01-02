@@ -25,6 +25,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
+import { UNIT } from '../src/gen/warships/bargelayout.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
@@ -5283,6 +5284,32 @@ export const SCENARIOS = {
         at(0.2, 't > 12', 14, [640, 330, 260]), { shot: 'last', say: 'Her last' },
         at(0.001, 't > 2.5', 3, [700, 260, -500]),
         { call: `(() => { const sim = starwake.sim, b = sim.boss; for (const x of [-170, 170]) sim.projectiles.spawn({ pos: b.flight.position.clone().add(new b.flight.position.constructor(x, 120, 0).applyQuaternion(b.flight.quaternion)), vel: new b.flight.position.constructor(0, -400, 0).applyQuaternion(b.flight.quaternion), damage: 1e6, owner: 'player', life: 1, radius: 40 }); for (let i = 0; i < 70; i++) starwake.advance(0.05); return 'ok'; })()` }, { shot: 'end', say: 'Her end' },
+      ];
+    },
+  },
+  'barge-scrap': {
+    describe: "the prison barge against who sits in her yard (`src/sim/bargeflak.js`): her port chutes glowing and the scrap as it leaves them, from a ship inside the yard, from 300 off outside it, from over her roof, and on Low; `BARE=1`: without the HUD",
+    steps({ side, sector, seed }) {
+      // You sit at `sits` (in the units she is drawn in) till her ports glow, then you are at `from`, looking at `to`; `after`: seconds past the throw, or, under 0, the glow's own clock.
+      const look = (sits, from, to, after) => ({ call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, b = sim.boss, { flak } = b.ai, unit = ${UNIT}, tilt = new Q(), dir = new V();
+        const world = (p) => new V(...p).multiplyScalar(unit).applyQuaternion(b.flight.quaternion).add(b.flight.position);
+        const hold = (at, to) => { f.position.copy(world(at)); f.velocity.copy(b.flight.velocity); dir.copy(world(to)).sub(f.position).normalize(); f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-dir.x, -dir.z)).multiply(tilt.setFromAxisAngle(new V(1, 0, 0), Math.asin(dir.y))); starwake.aim.reset(f.quaternion); };
+        b.dmg.hull = b.dmg.hullMax;
+        for (let t = 0; t < 40 && !(flak.mode === 'glows' && flak.t < 0.2); t += 0.1) { hold(${JSON.stringify(sits)}, ${JSON.stringify(to)}); starwake.advance(0.1); }
+        const thrown = flak.serial, there = () => (${after} < 0 ? flak.t >= ${-after} : flak.serial > thrown && flak.blasts.at(-1)?.t >= ${after});
+        for (let t = 0; t < 3 && !there(); t += 1 / 60) { hold(${after} < 0 || flak.serial > thrown ? ${JSON.stringify(from)} : ${JSON.stringify(sits)}, ${JSON.stringify(to)}); starwake.advance(1 / 60); }
+        return there() ? 'ok' : 'FAIL: ' + JSON.stringify({ mode: flak.mode, t: flak.t, ports: flak.ports, blasts: flak.blasts.length }); })()` });
+      const yard = [0, 5, 34], ahead = [0, 5, 0], off = [24, 34, 34], roof = [30, 30, 40], GLOWS = -1.2, BURST = 0.3;
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
+        { call: `(() => { starwake.loop.setPaused(true); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} starwake.rogueSpace(${seed ?? 3}, { leg: 'orbit' }); starwake.loop.setPaused(true); return starwake.run.boss === 'barge' ? 'ok' : 'FAIL: ' + starwake.run.boss; })()` }, { settle: 1 },
+        { call: `(() => { const sim = starwake.sim; for (let t = 0; t < 30 && !(sim.boss && sim.time > 9); t += 0.2) starwake.advance(0.2); return sim.boss ? 'ok' : 'FAIL: no barge'; })()` },
+        look(yard, yard, ahead, GLOWS), { shot: 'glow', say: 'In her yard, her ports about to throw' },
+        look(yard, yard, ahead, BURST), { shot: 'burst', say: 'The throw, 0.3 s on' },
+        look(yard, off, ahead, GLOWS), { shot: 'glow-off', say: 'About to throw, from 300 off' },
+        look(yard, off, ahead, BURST), { shot: 'burst-off', say: 'The throw from there' },
+        look(roof, roof, [30, 12, 20], GLOWS), { shot: 'glow-roof', say: 'Over her roof' },
+        QUALITY('low'), look(yard, yard, ahead, BURST), { shot: 'burst-low', say: 'The throw, on Low' },
       ];
     },
   },
