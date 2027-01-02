@@ -27,7 +27,7 @@ for (const sector of [5, 8, 12]) {
 }
 
 const ways = { 'its guns first': [{ plan: 'guns' }, 0.7], 'the Mattock': [{ ship: 'mattock' }, 0.6], 'the Ironclad': [{ ship: 'ironclad' }, 0.6], 'the Gunship': [{ ship: 'gunship' }, 0.6] };
-const tried = Object.entries(ways).map(([way, [more, least]]) => [way, least, flown('good', 8, 12, more)]);
+const tried = Object.entries(ways).map(([way, [more, least]]) => [way, least, flown('good', 8, FIGHTS, more)]); // (of 12 fights one more lost is 0.08)
 test('its nearer guns first, or a ship heavier or lighter: any of them wins', () => {
   for (const [way, least, runs] of tried) assert.ok(share(runs(), 'won') >= least, `${way}: ${share(runs(), 'won')}`);
 });
