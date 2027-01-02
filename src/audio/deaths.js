@@ -14,4 +14,4 @@ export function deathIn(ev, sim) {
   }
 }
 /** Whether `ev` is a cruiser or a destroyer come, maybe one its sector was not known to bring: her death is made ready then (audio.also). */
-export const bringsLoss = (ev) => ev.type === 'cruiserIn' || ev.type === 'crescentIn' || (ev.type === 'spawn' && isDestroyer(ev.role ?? ''));
+export const bringsLoss = (ev) => ev.type === 'cruiserIn' || ev.type === 'crescentIn' || (ev.type === 'sheath' && ev.what === 'comes') || (ev.type === 'spawn' && isDestroyer(ev.ship.role));

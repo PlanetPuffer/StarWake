@@ -353,7 +353,7 @@ test('the last duel has no death to hear: the Starwake is not killed', () => {
 
 test("a cruiser's and a destroyer's death is baked with its sector, or as it comes, and is the great ships' own a size smaller", () => {
   const lesser = (sim) => deathsDue(sim).filter((name) => name.endsWith('.lesser'));
-  const told = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents().some(bringsLoss); }; // the game hears of her, and makes her death ready
+  const told = (sim) => { for (let t = 0; t < 20; t += DT) { if (sim.drainEvents().some(bringsLoss)) return true; sim.step(DT, controls(sim)); } return false; }; // the game hears of her, and makes her death ready
   const due = (more) => lesser(createSim({ seed: 3, sector: { number: 8, curve: 8, boss: null, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } }));
   assert.deepEqual(due({}), [], 'none in a sector with none');
   for (const [design, kind] of [['vigil', 'steel'], ['bombard', 'steel'], ['crescent', 'living']]) {
