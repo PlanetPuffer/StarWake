@@ -4,7 +4,7 @@
 import { readPack } from './pack.js';
 import { PLACES } from './turns.js';
 
-const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAST = PLACES.won.file; // a run may be over at any moment, but won only in the story's last sector
+const ALWAYS = [PLACES.over.file, PLACES.jump.file], LAUNCH = [PLACES.launch.file, PLACES.hangar.file], LAST = PLACES.won.file; // a run may be over at any moment, but won only in the story's last sector
 
 const fromPage = (file) => globalThis.fetch(new URL(`music/${file}`, document.baseURI));
 
@@ -17,6 +17,7 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
   let here = null, next = null, last = null; // the files of this sector's piece, of the next one's, and of the run won's where this sector is the story's last
   let fights = []; // the files of the ordinary fights' styles, as they are wanted
   let screens = null; // between runs, and docked within one: the files of what its screens play; null, in flight
+  let leaving = false, first = null; // from a take-off till its music is over, when the next sector's piece waits, as there is no room for two; and the one calm piece there is, the first sector's
   const missing = new Set(); // files that are not there
   let came = false; // whether any pack has
   const ask = async (file, own) => {
@@ -27,10 +28,12 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
       came ||= answer.ok;
     } catch { /* broken */ }
     own.coming = false;
-    if (kept.get(file) === own) fetch(); // it had the line to itself
+    if (kept.get(file) !== own) return;
+    if (own.pack && !wanted().includes(file)) kept.delete(file); // wanted no more since it was sent for
+    fetch(); // it had the line to itself
   };
   /** The files wanted, the first to be fetched first. */
-  const wanted = () => (screens ? [...screens, here, ...ALWAYS, next] : [here, ...ALWAYS, ...fights, last, next]).filter(Boolean);
+  const wanted = () => (screens ? [...screens, here, ...ALWAYS, next] : leaving ? [...LAUNCH, first, ...ALWAYS, ...fights, last] : [here, ...ALWAYS, ...fights, last, next]).filter(Boolean);
   const lost = (file) => !get || missing.has(file) || (missing.size > 0 && !came);
   /** What is not wanted goes, and what was broken may be asked for once more. */
   function tidy() {
@@ -61,13 +64,25 @@ export function createPacks(get = globalThis.location?.protocol.startsWith('http
     drop({ file }) { kept.set(file, { coming: false, pack: null }); },
     /** A new sector, whose piece is `piece`, the next one's `coming`, and whether the run can be won in it: only those, the fights' and the places' are kept, and what was broken may be asked for once more. */
     turn({ file }, coming, winnable = false) {
-      [here, next, last] = [file, coming.file, winnable ? LAST : null];
+      [here, first, next, last] = [file, file, coming.file, winnable ? LAST : null];
       tidy();
     },
     /** Between runs, or docked within one, only what its screens play, `pieces`, is wanted beside the calm pieces, hyperspace and the run over; null, in flight again. */
     between(pieces) {
       screens = pieces?.map(({ file }) => file) ?? null;
       tidy();
+    },
+    /** You take off from your base: what the launch plays is wanted, and of the calm pieces only the one of the sector you fly to. */
+    takeOff() {
+      [leaving, first] = [true, next ?? here];
+      tidy();
+    },
+    /** Its music is over: whether it was not before. */
+    landed() {
+      if (!leaving) return false;
+      leaving = false;
+      tidy();
+      return true;
     },
     /** The ordinary fights' pieces, the first one's first. */
     fights(pieces) { fights = pieces.map(({ file }) => file); },

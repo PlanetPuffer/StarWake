@@ -15,7 +15,7 @@ export const FIGHTS = Object.freeze([
   { name: 'synth-fight', file: 'synth-fight.d62ef47a.pack', cards: 1 },
 ]);
 /** The places round the fights (places.js); the star map hangs in hyperspace, and the hangar is every screen between runs. */
-export const PLACES = Object.freeze({ title: { name: 'title', file: 'title.4c316828.pack' }, hangar: { name: 'hangar', file: 'hangar.5034b39c.pack' }, jump: { name: 'jump', file: 'jump.8ccf366e.pack' }, over: { name: 'over', file: 'over.39bc11ed.pack' }, won: { name: 'won', file: 'won.e8857274.pack' } });
+export const PLACES = Object.freeze({ title: { name: 'title', file: 'title.4c316828.pack' }, hangar: { name: 'hangar', file: 'hangar.5034b39c.pack' }, launch: { name: 'launch', file: 'launch.0e28ac41.pack' }, jump: { name: 'jump', file: 'jump.8ccf366e.pack' }, over: { name: 'over', file: 'over.39bc11ed.pack' }, won: { name: 'won', file: 'won.e8857274.pack' } });
 
 /** Enemies back within so many bars of the last are the same fight, in its style. */
 const SAME = 8;

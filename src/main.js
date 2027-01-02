@@ -239,6 +239,7 @@ function setMode(m) {
 
 /** Where you are round the fights, for the music (audio.js setPlace): told by setMode, and by each frame, as you may fall or shut the story's last page between two modes. */
 function placeNow() {
+  if (takeoff?.space && (mode === 'takeoff' || mode === 'jump' || mode === 'paused')) return 'launch'; // off your base till the first sector; the way in has no space over it
   if (mode === 'route') return endingPage.shown ? 'won' : 'jump'; // the star map hangs in the tunnel
   if (mode === 'jump' || (mode === 'docked' && defence)) return 'jump'; // and the build map before your base is defended
   if (mode === 'title') return 'title';

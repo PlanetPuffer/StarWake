@@ -11,7 +11,7 @@ import { bar, heard, packs, play } from './placeheard.js';
 
 const BEFORE = [-0.065, -0.11]; // just before a bar: 0.15 s, too late for it, and a quarter
 /** The leads that lie over what played may be cut to begin on a beat. */
-const CUTS = /^over:note$|^jump:(gather|go)$|-fight:fill$/;
+const CUTS = /^over:note$|^jump:(gather|go)$|^launch:out$|^hangar:lead$|-fight:fill$/;
 const moments = (n) => [...Array.from({ length: n }, (_, i) => i / n), ...BEFORE];
 const MOMENTS = moments(4);
 /** The moments a join is heard at: all 16 of a bar out of a fight, into one and into a run that is over. */
@@ -22,7 +22,7 @@ const SECTORS = { calm: { scene: 'sector', stage: SECTOR.calm }, 'a fight': { sc
 const fly = (scene, seed = 1) => [0, (audio) => { audio.setMusic(seed, 'belt'); audio.setScene(scene); audio.resume(); }];
 /** The quietest and the loudest half second of each place by itself, and the most that one falls to the next, heard over `seconds` once it has come. */
 const OWN = {};
-const ALONE = { calm: [[fly(SECTORS.calm)], [fly(SECTORS.calm, 2)], [fly(SECTORS.calm, 5)]], 'a fight': [[fly(SECTORS['a fight'])]], ...Object.fromEntries([['jump', 'jump'], ['run over', 'over'], ['run won', 'won']].map(([name, place]) => [name, [[fly(SECTORS.calm), [3, (audio) => audio.setPlace(place)]]]])),
+const ALONE = { calm: [[fly(SECTORS.calm)], [fly(SECTORS.calm, 2)], [fly(SECTORS.calm, 5)]], 'a fight': [[fly(SECTORS['a fight'])]], ...Object.fromEntries([['launch', 'launch'], ['jump', 'jump'], ['run over', 'over'], ['run won', 'won']].map(([name, place]) => [name, [[fly(SECTORS.calm), [3, (audio) => audio.setPlace(place)]]]])),
   'a pause': [[fly(SECTORS.calm), [3, (audio) => audio.pause()]]], 'the title': [open(1)], 'the dock': [[fly(SECTORS.calm), [1, (audio) => { audio.setPlace('hangar'); audio.suspend(); }]]] };
 for (const [name, scripts] of Object.entries(ALONE)) {
   const seconds = { 'run won': 36, 'the title': 46, 'the dock': 108 }[name] ?? 84, all = [];
@@ -170,7 +170,9 @@ const NEVER = {
   'you wake in calm flight, at a gate or a strip': ['jump to run won'],
   'the tunnel is behind the last page': ['run won to calm', 'run won to a fight', 'run won to a boss'],
   'the way out of a run that is over is the dock': ['calm', 'a fight', 'a boss', 'jump', 'run won'].map((to) => `run over to ${to}`),
-  'a run begins in calm flight or a jump': ['a fight', 'a boss', 'run over', 'run won'].flatMap((to) => [`the dock to ${to}`, `the title to ${to}`]),
+  'a run begins with its launch': ['calm', 'a fight', 'a boss', 'run over', 'run won'].flatMap((to) => [`the dock to ${to}`, `the title to ${to}`]).concat('the title to jump'),
+  'you launch from the dock': [...SCENE, 'jump', 'run over', 'run won'].map((from) => `${from} to launch`),
+  'you are in the first sector before it can end': ['launch to run over', 'launch to run won'],
   'the title is there once, as the page opens': [...SCENE, ...AROUND].filter((from) => from !== 'the title').map((from) => `${from} to the title`),
   'you dock at your own base, or turn back from a take-off, in calm flight; out of a fight or the tunnel the summary comes first': ['a fight to the dock', 'a boss to the dock'],
 };

@@ -245,7 +245,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     setPlace(next) {
       if (next === place) return;
       place = next;
-      packs.between(RESTING.has(place) ? [...((opening.due || opening.on) && place !== 'over' ? [PLACES.title] : []), PLACES.hangar] : null);
+      if (place === 'launch') packs.takeOff();
+      else if (!sound) packs.landed();
+      packs.between(RESTING.has(place) ? [...((opening.due || opening.on) && place !== 'over' ? [PLACES.title] : []), PLACES.hangar, PLACES.launch] : null);
       if (sound) fetchPack();
       sound?.setPlace(place);
       if (menu === 'ending') stir('ending', 0);
@@ -399,21 +401,22 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     if (pack) {
       if (at === 'hangar' && opening.on) { // played, and done with
         opening.on = false;
-        packs.between([PLACES.hangar]);
+        packs.between([PLACES.hangar, PLACES.launch]);
       }
-      places.tell(at, pack, clock);
+      places.tell(at, pack, clock, null, at === 'launch' ? packOf('hangar') : null);
       if (at === 'title') [opening.due, opening.on] = [false, true];
-    } else if (RESTING.has(place)) {
+    } else if (place === 'launch') return true; // late, or lost: what plays, plays on till you are there, and no calm music begins
+    else if (RESTING.has(place)) {
       if (places.now() !== 'over' || !packs.coming(PLACES[at])) places.tell(null, null, clock); // what sounds there goes on till it is there
       return true;
-    } else if (places.now() !== 'jump' || !asked) places.tell(null, null, clock);
+    } else if (!['jump', 'launch'].includes(places.now()) || !asked) places.tell(null, null, clock, places.now() === 'hangar' && asked && isQuiet() ? 'under' : null);
     else if (ordinary(asked) && (battle ?? startBattle()) === 'pack') { // its own lead comes over the run
       if (fight.holds(clock)) places.tell(null, null, clock);
       return false;
-    } else if (!isQuiet()) places.tell(null, null, clock, 'up');
+    } else if (!isQuiet()) places.tell(null, null, clock, packOf('jump') && 'up', packOf('jump'));
     else {
       const piece = packs.of(music.piece);
-      if (piece ? calm.ready(piece) : !packs.coming(music.piece)) places.tell(null, null, clock, 'go');
+      if (piece ? calm.ready(piece) : !packs.coming(music.piece)) places.tell(null, null, clock, places.now() === 'launch' ? 'out' : 'go');
     }
     if (places.strikes(clock + MUSIC_LOOKAHEAD)) return true;
     return places.now() !== null;
@@ -434,7 +437,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       settleBattle(null);
       stretch = since = null;
       rested = Infinity;
-      const now = RESTING.has(place) && places.now() !== 'hangar'; // the blow, or nothing to come: what played goes at once; else not before what comes
+      const now = places.now() === null || (RESTING.has(place) && places.now() !== 'hangar'); // the blow, or nothing to come: what played goes at once; else not before what comes
       fight.tell(null, 0, false, paused, !now, now ? 0 : bars.timeOf(places.begins())); // under what comes it goes more slowly than under the blow
       band.set(null, 0, true);
       if (now) calm.leave(clock);
@@ -468,6 +471,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     else if (stretch === 'pack' && band.resting(clock)) calm.play(packs.of(music.piece), places.lands());
     calm.run(clock);
     places.run(clock);
+    if (packs && place !== 'launch' && !places.holds(packOf('launch')) && packs.landed()) packs.fetch();
   };
   let faded = false; // whether all of it was faded out, and not woken since
   let stopTicking = null, falling = null, sinking = null; // cancels the music's timer; the sleep that follows a fade, till it sleeps or wakes; and the end of music left to sink, whatever wakes the rest

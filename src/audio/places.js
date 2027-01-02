@@ -11,6 +11,7 @@ const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3,
 const TURN = 8;       // bars that hyperspace's tune plays, and its bed after it, by turns, each there as the other begins to fall, over a bar: both loops are as long
 const LOUD = { gather: 0.8, run: 0.56, map: 2.2, go: 0.7, up: 0.7 }; // how loud hyperspace's layers play, as people read there: its tune no more than 2 dB over the calm flight before it (tests/places.test.js), its bed near it
 const LEADS = { title: 1, over: 0.8 }; // how loud the lead of each into the hangar plays: the piano's between its tune and the hangar, which is 3 dB softer
+const UNDER = [[1, 0.7], [2, 0.45], [3, 0.2], [4, 0]]; // bars, and what is left of a place that calm flight comes in over, where there is no lead out of it
 const RISE = 2;       // bars the hangar's slow pulse comes in over
 const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, a tick of the music's timer late
 
@@ -18,7 +19,7 @@ const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, 
 export function createPlaces(ctx, out, bars, unpack = unpackSound) {
   const { soundOf, take, feed, forgo, held, count } = createRecorded(ctx, bars, unpack, (name) => name === 'note', true);
   const all = []; // what is laid: `{ pack, name, takes }`, one take each
-  let now = null, begins = 0, since = 0, lands = 0, lead = null, turned = 0, ends = Infinity; // the bar of a place that is played once whose last it is; the place playing, the bar its first sound is for, the bar its own music begins on; the bar the last lead out of hyperspace leads to, and its name; and the turns of its tune and bed laid out
+  let now = null, begins = 0, since = 0, lands = 0, lead = null, calming = null, turned = 0, ends = Infinity; // the bar of a place that is played once whose last it is; the place playing, the bar its first sound is for, the bar its own music begins on; the bar the last lead out of hyperspace leads to, and its name, and what is laid of it if it is one into calm flight; and the turns of its tune and bed laid out
   const timeOf = (b) => bars.timeOf(b);
 
   /** Layer `name` of `pack` from bar `b`, `at` loud. */
@@ -27,11 +28,19 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     all.push({ pack, name, takes: [one] });
     return one;
   }
-  /** All that is laid, but for `but`, goes from `t` by `way`: s, and what is left. */
-  function sink(t, way, but = []) {
-    for (const { name, takes } of all) {
-      const end = bars.at(t + way.at(-1)[0]);
-      if (but.includes(name) || takes[0].out <= end) continue;
+  /** Whether `one` has not begun by `t`; then it never does. */
+  function forgone(one, t) {
+    if ((one.from ?? timeOf(one.start)) < t) return false;
+    one.to.go(ctx.currentTime, [[ctx.currentTime + SEAM, 0]]); // it may be on its way, or draw its breath
+    one.out = Math.min(one.out, one.start);
+    return true;
+  }
+  /** All that is laid, but for the last if `but`, goes from `t` by `way`: s, and what is left. What has not begun by then never does. */
+  function sink(t, way, but = false) {
+    const end = bars.at(t + way.at(-1)[0]);
+    for (const { takes } of but ? all.slice(0, -1) : all) {
+      const [one] = takes;
+      if (one.out <= end || forgone(one, t)) continue;
       takes[0].to.sink(t, way.map(([s, left]) => [t + s, left]));
       takes[0].out = end;
       forgo(takes);
@@ -72,13 +81,22 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
         sink(timeOf(b), [[bars.bar / 2, 0.35], [bars.bar, 0]]); // its lead is there: together they are no louder than either
         lay(old, 'out', b, LEADS[was]);
         since += old.before.out;
-      } else sink(clock + SEAM, SUNK);
+      } else if (was === 'launch') sink(timeOf(b), GONE); // turned back
+      else sink(clock + SEAM, SUNK);
       lay(pack, 'music', since);
       lay(pack, 'machine', since, 0).to.go(timeOf(since), [[timeOf(since + RISE), 1]]);
     },
+    /** Out of the hangar its pulse runs up into the chase, by the lead of its pack `by`; with nothing playing, or without that pack, the chase begins by itself. */
+    launch(pack, b, clock, was, by) {
+      since = b;
+      if (was && by) [begins, since] = run(by, 'lead', clock);
+      sink(timeOf(begins), over(2), Boolean(was && by));
+      lay(pack, 'start', since);
+      lay(pack, 'go', since + pack.before.start);
+    },
     jump(pack, _, clock) {
       [begins, since] = run(pack, 'gather', clock);
-      sink(timeOf(begins), over(2), ['gather']);
+      sink(timeOf(begins), over(2), true);
       lay(pack, 'run', since, LOUD.run);
       turned = 0;
     },
@@ -102,29 +120,41 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
   return {
     /** The run over's pack, whose D is kept unpacked from now on. */
     ready(pack) { if (pack) soundOf(pack, 'note', 0); },
-    /** What the place is, as often as wanted: its name and its pack; or null. Then what plays goes: by its lead `how`, hyperspace's 'go' into calm flight or 'up' into what strikes on the bar it leads to, or, without one, under what comes. */
-    tell(place, pack, clock, how = null) {
+    /** What the place is, as often as wanted: its name and its pack; or null. Then what plays goes: by its lead `how`, hyperspace's 'go' or the launch's 'out' into calm flight, or hyperspace's 'up' into what strikes on the bar it leads to, or, without one, under what comes, slowly if `how` is 'under'. `by`: the pack that lead is of, if it is not that of what plays. */
+    tell(place, pack, clock, how = null, by = null) {
       if (place === now) return;
       if (place !== null && bars.origin === null) bars.start(clock + NOTICE, pack.bar);
       const b = Math.ceil(bars.at(clock + NOTICE)), was = now;
       now = place;
       ends = Infinity;
       if (place !== null) {
-        [begins, lands, lead] = [b, 0, null];
-        return ENTER[place](pack, b, clock, was);
+        [begins, lands, lead, calming] = [b, 0, null, null];
+        return ENTER[place](pack, b, clock, was, by);
       }
-      if (!how) return sink(clock + SEAM, was === 'jump' || was === 'won' ? over(1) : GONE); // what comes is there; out of the title, the hangar and a run that is over there is silence first
-      const [from, to] = run(all.at(-1).pack, how, clock);
-      sink(timeOf(from), over(0.5), [how]);
-      [lands, lead] = [to, how];
+      if (how === 'under') return sink(clock + SEAM, UNDER.map(([n, left]) => [n * bars.bar, left]));
+      if (!how) return sink(clock + SEAM, was === 'jump' || was === 'launch' || was === 'won' ? over(1) : GONE); // what comes is there; out of the title, the hangar and a run that is over there is silence first
+      const from = by ?? all.at(-1).pack;
+      if (how === 'out' && since > b) { // gone before the chase began: this in its place
+        for (const { pack, takes: [one] } of all) if (pack === from) forgone(one, timeOf(since));
+        lay(from, how, since);
+        lands = since + from.before[how];
+      } else {
+        const [starts, to] = run(from, how, clock);
+        sink(timeOf(starts), over(0.5), true);
+        lands = to;
+      }
+      lead = how;
+      calming = how === 'up' ? null : all.at(-1);
     },
     /** Whether all else waits for the run up to what strikes. */
     strikes: (clock) => now === null && lead === 'up' && timeOf(lands) > clock,
     /** Whether the lead into calm flight is still heard: you have only just arrived. */
-    arriving: () => now === null && all.some(({ name }) => name === 'go'),
+    arriving: () => now === null && all.includes(calming),
+    /** Whether anything of `pack` is still laid. */
+    holds: (pack) => all.some((x) => x.pack === pack),
     /** That lead goes, under a fight. */
     yield(clock) {
-      if (lead !== 'go') return;
+      if (lead !== 'go' && lead !== 'out') return;
       sink(clock + SEAM, over(1));
       lead = null;
     },

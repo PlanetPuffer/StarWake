@@ -61,7 +61,7 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   ctx.deaf = deaf;
   const audio = createAudio(function Ctx() { return ctx; }, {
     volume: mergeVolume({ music: 1, effects: 0, off: false }), every, later, shelf, unpack,
-    packs: { fetch() {}, turn() {}, fights() {}, between() {}, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
+    packs: { fetch() {}, turn() {}, fights() {}, between() {}, takeOff() {}, landed: () => false, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
   });
   const [left, right] = [0, 1].map(() => new Float32Array(Math.ceil(seconds * rate))), said = [], todo = [...script];
   if (seed !== null) audio.setMusic(seed, 'belt');
@@ -98,7 +98,10 @@ const OPENING = 22 * 240 / 104;
 const CALMLY = /^[\w-]+-calm$/;
 /** What was fought is won at `t`, the gate open; and a new run begins at `t`. */
 const won = (t) => [[t, (audio) => audio.setScene({ scene: 'sector', stage: SECTOR.gate })]];
-export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.setPlace(null); audio.resume(); }]];
+export const launch = (t) => [[t, (audio) => { audio.setMusic(5, 'belt'); audio.setScene(quiet); audio.setPlace('launch'); audio.resume(); }]];
+/** A take-off at `t`, and `long` s after it you are in the first sector, in `scene`. */
+const away = (t, long, scene = quiet) => [...launch(t), [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
+const home = (t) => [fly(), pause(t - 31), dock(t - 30)];
 
 /** Every pair of places that the game goes between, of those round the fights: `script(t)` has it come at `t`, which is `at` s or a little after; `seconds`, how long it is heard from there. */
 export const JOINS = {
@@ -124,11 +127,18 @@ export const JOINS = {
   'run won to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 12, 'won'), fall(t), summary(t)] },
   'jump to the dock, the summary shut at once': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), place(t - 8, 'jump'), fall(t), summary(t), dock(t + 0.4)] },
   'the title to the dock': { ends: /^hangar$/, at: 2 + OPENING - 2 * 240 / 104, seconds: 16, script: (t) => [...open(t + 2 * 240 / 104 - OPENING), dock(t - 30)] },
-  'the title to calm': { ends: CALMLY, at: 20, seconds: 16, script: (t) => [...open(2), dock(8), ...launch(t)] },
-  'the title to jump': { ends: /^jump$/, at: 20, seconds: 9, script: (t) => [...open(2), dock(8), ...launch(t), place(t + 0.1, 'jump')] },
+  'the title to launch': { ends: /^launch$/, at: 20, seconds: 16, script: (t) => [...open(2), dock(8), ...launch(t)] },
+  'the dock to launch': { ends: /^launch$/, at: 40, seconds: 16, script: (t) => [...home(t), ...launch(t)] },
+  'launch to calm': { ends: CALMLY, at: 70, seconds: 16, script: (t) => [...home(t - 30), ...away(t - 30, 30)] },
+  'launch to calm, straight off the strip': { ends: CALMLY, at: 40, seconds: 20, script: (t) => [...home(t), ...away(t, 2)] },
+  'launch to a fight': { ends: /^chase-fight$/, at: 70, seconds: 14, script: (t) => [...home(t - 30), ...away(t - 30, 30, wave)] },
+  'launch to a fight, straight off the strip': { ends: /^chase-fight$/, at: 40, seconds: 14, script: (t) => [...home(t), ...away(t, 2, wave)] },
+  'launch to a boss': { ends: /^band$/, at: 70, seconds: 2.5, script: (t) => [...home(t - 30), ...away(t - 30, 30, boss)] },
+  'launch to jump': { ends: /^jump$/, at: 70, seconds: 9, script: (t) => [...home(t - 30), ...launch(t - 30), place(t, 'jump')] },
+  'launch to jump, straight off the strip': { ends: /^jump$/, at: 40, seconds: 12, script: (t) => [...home(t), ...launch(t), place(t + 2, 'jump')] },
+  'launch to the dock': { ends: /^hangar$/, at: 70, seconds: 14, script: (t) => [...home(t - 30), ...launch(t - 30), pause(t - 1), dock(t)] },
   'calm to the dock': { ends: /^hangar$/, at: 30, seconds: 14, script: (t) => [fly(), pause(t - 1), dock(t), summary(t)] },
-  'the dock to calm': { ends: CALMLY, at: 40, seconds: 16, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t)] },
-  'the dock to jump': { ends: /^jump$/, at: 40, seconds: 9, script: (t) => [fly(), fall(t - 18), summary(t - 15.5), dock(t - 2), ...launch(t), place(t + 0.1, 'jump')] },
+  'the dock to jump': { ends: /^jump$/, at: 40, seconds: 9, script: (t) => [...home(t), place(t, 'jump')] },
 };
 
 /** The two places of a join, by its name: 'calm to run over', 'jump to calm, boosted'. */
@@ -138,7 +148,8 @@ export const COMES = {
   calm: (t) => [place(t, null), [t, (audio) => { audio.setScene(quiet); audio.resume(); }]],
   'a fight': (t) => [place(t, null), [t, (audio) => audio.setScene(wave)]],
   'a boss': (t) => [place(t, null), [t, (audio) => audio.setScene(boss)]],
-  jump: (t, from) => (/^the/.test(from) ? [...launch(t), place(t + 0.1, 'jump')] : [place(t, 'jump')]),
+  launch,
+  jump: (t) => [place(t, 'jump')],
   'run over': (t) => [fall(t), summary(t + 2.5)],
   'run won': (t) => [place(t, 'won')],
   'the dock': (t) => [fall(t), summary(t), dock(t + 0.4)],
@@ -148,6 +159,7 @@ export const IS = {
   calm: { ends: CALMLY, layers: /^[\w-]+-calm:/ },
   'a fight': { ends: /^chase-fight$/, layers: /^chase-fight:/ },
   'a boss': { ends: /^band$/, layers: null },
+  launch: { ends: /^launch$/, layers: /^launch:go$/ },
   jump: { ends: /^jump$/, layers: /^jump:(run|map)$/ },
   'run over': { ends: /^over$/, layers: /^over:alone$/ },
   'run won': { ends: /^jump$/, layers: /^jump:(run|map)$/ },
