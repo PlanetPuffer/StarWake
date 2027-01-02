@@ -5323,21 +5323,22 @@ export const SCENARIOS = {
     describe: 'the nebula of its layout (src/gen/places/nebula.js, off in play) in its own look (src/render/places/nebula.js; --gpu), one of each stand from where you come in, down the lane, as lightning strikes (SEEDS=1,2,3: these, neighbours being alike; CLOSE=1: under the arch, at the lighthouse, by a pillar, and ships before the gas)',
     sheet: { columns: 2, kb: 900 },
     steps({ side }) {
-      const closes = [[0, 'arch'], [300, 'lighthouse'], [30, 'pillar'], [60, 'ships']];
+      const closes = [[0, 'arch'], [300, 'lighthouse'], [30, 'pillar'], [60, 'ships'], [300, 'ships']];
       const looks = process.env.CLOSE ? closes : (process.env.SEEDS?.split(',').map(Number) ?? [30, 60, 0, 300, 450, 150]).map((seed) => [seed, 'start']);
       return [
         ...launchRun(side, 6), ...invincible,
         ...looks.flatMap(([seed, look]) => [
           { call: `starwake.nebula(${seed})` }, { settle: 2 },
           { call: `(() => { const sw = starwake, { sim } = sw, place = sim.plan.place, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, look = '${look}'; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden';
-            const away = look === 'ships' ? [] : sim.enemies; for (const e of away) e.flight.position.set(0, -4000, 0);
+            for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
             const { points } = place.lane, at = new V(...points[0]), eye = new V(...points[2]), house = place.lighthouse;
             if (look === 'arch') { const top = place.pillars.flatMap((p) => p.spine).filter((c) => c[1] > 250).sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2]))[0]; eye.set(top[0], top[1] - 200, top[2]); at.set(top[0], 0, top[2] + 700); }
             if (look === 'lighthouse' && house) { eye.set(...house.at); at.copy(eye).add(new V(300, 60, 560).multiplyScalar(house.size)); eye.y += 130 * house.size; }
             if (look === 'pillar') { const c = place.pillars.map((p) => p.spine[1]).sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2]))[0]; eye.set(c[0], c[1] + 120, c[2]); at.copy(eye).add(new V(-c[0], 0, -c[2]).normalize().multiplyScalar(c[3] + 340)); }
-            if (look === 'ships') sim.enemies.forEach((e, i) => { const out = new V().copy(eye).sub(at).normalize(); e.flight.position.copy(at).addScaledVector(out, 160 + 90 * i).add(new V((i % 2 ? 1 : -1) * (20 + 14 * i), 10 * (i % 3) - 8, 0)); });
-            const strike = 1.6 - 0.05, hold = () => { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); };
-            sim.time = Math.ceil(sim.time / 5.3) * 5.3 + 5.3 - strike - 0.5; for (let i = 0; i < 35; i++) { hold(); sw.advance(1 / 60); } return place.stand + (house ? ' with a lighthouse' : ''); })()` },
+            const foes = look === 'ships' ? ['reaver', 'mimic', 'dart', 'burner', 'gunboat'].map((kind) => sim.spawnEnemy(kind, new V(), undefined, 5)) : [], out = new V().copy(eye).sub(at).normalize();
+            const strike = 1.6 - 0.05, hold = () => { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion);
+              foes.forEach((e, i) => { e.flight.position.copy(at).addScaledVector(out, 90 + 60 * i).add(new V(-out.z, 0, out.x).multiplyScalar([-34, 30, 64, -84, 8][i])).add(new V(0, [22, 26, 2, 6, 44][i], 0)); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion).multiply(new f.quaternion.constructor(0, 1, 0, 0)); }); };
+            sim.time = Math.ceil(sim.time / 5.3) * 5.3 + 5.3 - strike - 0.5; for (let i = 0; i < 35; i++) { hold(); sw.input.fire = look === 'ships'; sw.advance(1 / 60); } sw.input.fire = false; return place.stand + (house ? ' with a lighthouse' : ''); })()` },
           { shot: `${seed}-${look}`, say: `Seed ${seed}: ${look}` },
         ]),
       ];

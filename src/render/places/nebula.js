@@ -18,9 +18,9 @@ varying vec3 vDir; uniform vec3 uGlowWay, uSeaTint, uBodyTint, uEdgeTint;
 ${PARS}
 void main() {
   vec3 d = normalize(vDir), q = d * 1.9 + 8.0;
-  float f = fbm(q), g = fbm(q * 2.2 + f * 2.8), fine = fbm(q * 7.0 + g * 3.0), sun = max(dot(d, uGlowWay), 0.0), gas = smoothstep(0.36, 0.64, f * 0.5 + g * 0.55);
+  float f = fbm(q), g = fbm(q * 2.2 + f * 2.8), fine = fbm(q * 7.0 + g * 3.0), sun = dot(d, uGlowWay), gas = smoothstep(0.36, 0.64, f * 0.5 + g * 0.55);
   vec3 c = mix(vec3(0.006, 0.014, 0.035), uSeaTint * 0.3, gas * (0.3 + 1.3 * fine) * 0.75) + uBodyTint * 0.5 * smoothstep(0.45, 0.7, g) * fine;
-  c += mix(uBodyTint, uEdgeTint, 0.5) * 0.55 * pow(sun, 8.0) * (0.3 + 0.9 * smoothstep(0.35, 0.65, g * 0.6 + fine * 0.4)) + uEdgeTint * vec3(1.1, 1.15, 1.1) * 0.55 * pow(sun, 34.0) * (0.55 + 0.9 * fine);
+  c += mix(uBodyTint, uEdgeTint, 0.5) * 0.55 * pow(max(sun, 0.0), 8.0) * (0.3 + 0.9 * smoothstep(0.35, 0.65, g * 0.6 + fine * 0.4)) + uEdgeTint * vec3(1.1, 1.15, 1.1) * 0.55 * pow(max(sun, 0.0), 34.0) * (0.55 + 0.9 * fine);
   c = mix(c, uSeaTint * 0.32 + vec3(0.02, 0.025, 0.04), smoothstep(0.05, -0.4, d.y) * 0.8);
   vec2 star = vec2(n3(floor(d * 300.0)), n3(floor(d * 300.0) + 50.0));
   c += vec3(0.85, 0.92, 1.0) * step(0.9972, star.x) * (0.4 + 2.0 * star.y * star.y) * smoothstep(0.45, 0.05, length(fract(d * 300.0) - 0.5)) * smoothstep(0.0, 0.2, d.y);
@@ -42,7 +42,7 @@ const RAY_LIGHT = /* glsl */ `
 varying vec2 vOn; varying float vThin;
 void main() {
   float e = exp(-vOn.y * vOn.y * 1.6) + 0.16 * (exp(-abs(vOn.y) / 2.2) - 0.13);
-  gl_FragColor = vec4(vec3(0.8, 0.95, 1.0) * 0.8 * max(e, 0.0) * min(0.6 * 30.0 / (21.0 + vOn.x * 0.05) / max(vThin, 0.3) + 0.14, 1.4) * exp(-vOn.x / 1500.0) * smoothstep(4200.0, 3000.0, vOn.x), 1.0);
+  gl_FragColor = vec4(vec3(0.8, 0.95, 1.0) * 0.5 * max(e, 0.0) * min(0.6 * 30.0 / (21.0 + vOn.x * 0.05) / max(vThin, 0.3) + 0.14, 1.0) * exp(-vOn.x / 1500.0) * smoothstep(4200.0, 3000.0, vOn.x), 1.0);
 }`;
 // A bolt stands out of the gas it is in: it is drawn as if 350 nearer to you.
 const BOLT = 'uniform float uOn; void main() { vec4 p = viewMatrix * vec4(position, 1.0), q = projectionMatrix * vec4(p.xyz * max(0.1, 1.0 - 350.0 / length(p.xyz)), 1.0); gl_Position = projectionMatrix * p; gl_Position.z = q.z / q.w * gl_Position.w; }';
@@ -98,7 +98,7 @@ export function* buildNebulaPlace(sim, root, gfx) {
     return [x + Math.sin(a) * off, y + r.range(-60, 60), z + Math.cos(a) * off, r.range(0.7, 1.1)];
   });
   const size = house?.size ?? FAR_LAMP, lamp = new THREE.Vector3(...(house ? house.lamp : [Math.sin(far.toward) * far.away, far.up, -Math.cos(far.toward) * far.away])), beam = (house ?? far).beam, way = new THREE.Vector3();
-  const bolts = [0, 1].map(() => new THREE.Vector4()), uniforms = { uSky: { value: sky.texture }, uSunWay: { value: glowWay }, uTime: { value: 0 }, uLamp: { value: lamp }, uBeam: { value: way }, uLampSize: { value: size }, uBolts: { value: bolts } };
+  const bolts = [0, 1].map(() => new THREE.Vector4()), star = sim.plan.star, uniforms = { uStar: { value: new THREE.Vector4(...star.pos, star.radius) }, uStarTint: { value: new THREE.Color(star.color).lerp(tints[2], 0.5) }, uSky: { value: sky.texture }, uSunWay: { value: glowWay }, uTime: { value: 0 }, uLamp: { value: lamp }, uBeam: { value: way }, uLampSize: { value: size }, uBolts: { value: bolts } };
   const gas = keep(yield* buildGas(place, gfx, { tints, glowWay, young, uniforms }));
 
   const b = builder(), spot = new THREE.Matrix4();

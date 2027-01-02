@@ -7,7 +7,7 @@ import { PARS } from './kit.js';
 
 const SIDE = [256, 96, 256], SLAB = 32, SPINE = 160, YOUNG = 8; // the volume, the layers baked at a time, and the most its shaders hold
 const WIDE = 11200, AHEAD = -7000, TOP = 2150; // the box: its width, and where it begins ahead of you and ends above
-const WALKED = 960, LOW_WALKED = 480; // how wide the walk's own picture is, on High and on Low
+const WALKED = 1120, LOW_WALKED = 480; // how wide the walk's own picture is, on High and on Low
 const BOX = 'uniform vec3 uBoxLow, uBoxSize;';
 
 const BILLOW = /* glsl */ `
@@ -66,7 +66,7 @@ void main() {
 const WALK = /* glsl */ `
 layout(location = 0) out vec4 outColor; layout(location = 1) out vec4 outFar;
 varying vec2 vUv; ${BOX}
-uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea; uniform float uLampSize; uniform int uSteps;
+uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps;
 ${PARS}
 ${BILLOW}
 void main() {
@@ -80,17 +80,19 @@ void main() {
     vec4 g = textureLod(uGas, (p - uBoxLow) / uBoxSize, 0.0); // past its sides it comes mirrored, far off in the haze
     float deep = g.r, pace = clamp(-deep * 0.5, (9.0 + t * 0.0045) * coarse, 800.0) * (0.86 + 0.28 * dither);
     if (deep > -75.0) {
-      float fine = (billow(p * 0.013 + 3.0 * fbm(p * 0.006), 4) - 0.34) * 92.0 + (fbm(p * 0.09) - 0.47) * 34.0 * smoothstep(1900.0, 200.0, t);
-      float dense = smoothstep(0.0, 105.0, deep + fine) * smoothstep(50.0, 520.0, t); // thin about you, for a fight within it to be seen
+      vec3 q = p * 0.013 + 3.0 * fbm(p * 0.006); float lobes = billow(q, 2), near = smoothstep(3200.0, 500.0, t);
+      float fine = (lobes + 0.25 * billow(q * 4.3 + 35.0, 2) - 0.34) * 92.0 + (fbm(p * 0.09) - 0.47) * 34.0 * smoothstep(1900.0, 200.0, t);
+      float dense = smoothstep(0.0, mix(48.0, 105.0, smoothstep(300.0, 1800.0, t)), deep + fine - 170.0 * smoothstep(760.0, 140.0, t)) * smoothstep(60.0, 330.0, t); // open about you, for a fight within it to be seen
       if (dense > 0.002) {
         float much = fbm(p * 0.0016 + 2.0), high = smoothstep(0.0, 1900.0, p.y - uSea.x - dot(p.xz, uSea.yz)), crease = smoothstep(-34.0, 30.0, fine);
         vec3 tint = mix(uSeaTint, uBodyTint, smoothstep(0.36, 0.62, much * 0.55 + 0.5 * high));
-        vec3 light = tint * (0.07 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease);
+        vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease);
         light += mix(uBodyTint * vec3(2.6, 1.6, 0.9), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * 3.0 * (0.7 + 0.3 * crease);
         for (int k = 0; k < 2; k++) if (uBolts[k].w > 0.0) { vec3 f = p - uBolts[k].xyz; light += uBolts[k].w * (vec3(0.4, 0.5, 1.1) * 0.7 * exp(-dot(f, f) / 60000.0) + vec3(0.2, 0.25, 0.8) * 0.4 * exp(-length(f) / 260.0)) * (0.3 + 0.8 * crease); }
         vec3 v = p - uLamp, lit = vec3(0.0); float s = dot(v, uBeam), o = length(v - uBeam * s), r = 9.0 * uLampSize + max(s, 0.0) * 0.05;
         if (s > 0.0) lit = vec3(0.8, 1.0, 1.1) * 1.3 * (exp(-o * o / (r * r)) + 0.13 * exp(-o / (r * 2.6))) * exp(-s / (2200.0 * uLampSize)) * exp(-max(deep - 25.0, 0.0) / 55.0);
         light += vec3(1.0, 0.7, 0.4) * 0.3 / (1.0 + dot(v, v) / 9000.0);
+        light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
         c += light * took; glow += lit * took; far += t * took; all += took; clear -= took;
@@ -99,13 +101,15 @@ void main() {
     t += pace;
   }
   clear = clear < 0.02 ? 0.0 : clear;
+  vec3 star = uStar.xyz - uEye; float wide = length(star), past = max(acos(clamp(dot(d, star) / wide, -1.0, 1.0)) - asin(min(uStar.w / wide, 1.0)), 0.0);
+  c += uStarTint * (0.62 * exp(-past / 0.045) + 0.24 * exp(-past / 0.2)) * (0.12 + 0.88 * clear); // the star's own haze about it
   outColor = vec4(held(c) + glow, clear); outFar = vec4(all > 0.0 ? far / all : 20000.0);
 }`;
 const LAID = /* glsl */ `
 varying vec2 vUv; uniform sampler2D uSeen, uFar; uniform vec4 uLens; // half the view's tangents, near and far
 void main() {
-  vec4 c = texture2D(uSeen, vUv);
-  if (c.a > 0.995) discard;
+  vec2 o = 0.95 / vec2(textureSize(uSeen, 0)), q = vec2(-o.x, o.y); // four between its points: the walk's grain averaged out
+  vec4 c = 0.25 * (texture2D(uSeen, vUv + o) + texture2D(uSeen, vUv - o) + texture2D(uSeen, vUv + q) + texture2D(uSeen, vUv - q));
   float z = texture2D(uFar, vUv).r / length(vec3((vUv * 2.0 - 1.0) * uLens.xy, 1.0));
   gl_FragColor = c;
   gl_FragDepth = clamp(uLens.w / (uLens.w - uLens.z) * (1.0 - uLens.z / max(z, uLens.z)), 0.0, 0.999999);
@@ -130,7 +134,7 @@ export function* buildGas(place, gfx, { tints, glowWay, young, uniforms }) {
   const spine = place.pillars.flatMap((p) => p.spine.map(([x, y, z, w], i) => new THREE.Vector4(x, y, z, i ? w : -w))), points = spine.length;
   if (points > SPINE) throw new Error(`${points} points of gas, room for ${SPINE}`);
   const shape = volume(THREE.RedFormat), gas = volume(THREE.RGBAFormat), all = {
-    uNoise, ...uniforms, uBoxLow: { value: new THREE.Vector3(-WIDE / 2, low, AHEAD) }, uBoxSize: { value: new THREE.Vector3(WIDE, TOP - low, WIDE) }, uGlowWay: { value: glowWay },
+    uNoise, ...uniforms, uBoxLow: { value: new THREE.Vector3(-WIDE / 2, low, AHEAD) }, uBoxSize: { value: new THREE.Vector3(WIDE, TOP - low, WIDE) }, uGlowWay: { value: glowWay }, uGlowSide: { value: glowWay.clone().multiplyScalar(0.5).add(new THREE.Vector3(0, 0.8, 0)).setLength(0.24) },
     uSea: { value: new THREE.Vector4(level, slope * Math.sin(way), -slope * Math.cos(way), 0) }, uYoung: { value: pad(young.slice(0, YOUNG).map((y) => new THREE.Vector4(...y)), YOUNG) },
   };
   const layer = { value: 0 }, lens = new THREE.Camera(), made = [];
