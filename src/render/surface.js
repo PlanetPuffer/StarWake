@@ -94,7 +94,7 @@ function meetCoarser(terrain, i, j, h, g, cells) {
 /** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. `tear` lays it on `c` and says how much of the ground there is torn, 0 to 1. */
 const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
 /** …and on the kinds of planet whose torn ground has colours of its own (warland.js `warEarth`): those laid on `c`. A pit gone through lava's crust is not `torn` at its bottom: there it glows (grounddetail.js). */
-function tearInto(c, earth, soil) {
+export function tearInto(c, earth, soil) {
   _earth.copy(earth.low).lerp(earth.high, soil.grime).lerp(earth.turned, soil.turned * 0.7).lerp(earth.worn, soil.worn * 0.6).lerp(earth.black, soil.black * 0.92);
   const through = earth.molten ? soil.deep : 0;
   if (through > 0) _earth.lerp(earth.molten, 0.7 * through);

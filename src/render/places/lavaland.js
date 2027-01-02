@@ -1,9 +1,11 @@
 // The lava country's shapes (see lava.js), all worked out from the land's own heights, `heightAt(x, z)`, as the sim meets it: the ground,
 // the columns its cliffs stand in, the scree under them, the falls, and the pictures of where its fire lies and of its crust's plates.
 import * as THREE from 'three';
+import { tearInto } from '../surface.js';
 
 const NEAR = 2240, STEP = 10;         // the ground a ship can come near, and its points: the sheet's own (gen/places/heights.js)
 export const SPAN = 8320;             // how far across the picture of the fire lies: as far as the sheet is kept
+const MOLTEN = 0.75;                  // how hot the floor of a great pit is, gone through the crust
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
@@ -42,8 +44,8 @@ const across = ({ n, step, half, drawn }) => (x, z) => {
   return a + b < 1 ? drawn[k] + (drawn[k + 1] - drawn[k]) * a + (drawn[k + n] - drawn[k]) * b : drawn[k + n + 1] + (drawn[k + n] - drawn[k + n + 1]) * (1 - a) + (drawn[k + 1] - drawn[k + n + 1]) * (1 - b);
 };
 
-/** `grid` as meshes of `cells` a side, none within `hole` of the middle; its edge lies along the points of the next grid out, `coarse` times as far apart. */
-function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse = 1 }) {
+/** `grid` as meshes of `cells` a side, none within `hole` of the middle nor where it is `torn` (see dugUp); its edge lies along the points of the next grid out, `coarse` times as far apart. */
+function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse = 1, torn = () => false }) {
   const at = (i, j) => drawn[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))], out = [];
   const lined = (i, j, along, other) => { const k = Math.floor(along / coarse) * coarse, t = (along - k) / coarse; return other ? at(i, k) * (1 - t) + at(i, k + coarse) * t : at(k, j) * (1 - t) + at(k + coarse, j) * t; };
   for (let cj = 0; cj < n - 1; cj += cells) for (let ci = 0; ci < n - 1; ci += cells) {
@@ -53,7 +55,7 @@ function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse =
       position[o] = x; position[o + 2] = z; position[o + 1] = i === 0 || i === n - 1 ? lined(i, j, j, true) : j === 0 || j === n - 1 ? lined(i, j, i, false) : at(i, j);
       const gx = (at(i - 1, j) - at(i + 1, j)) / (2 * step), gz = (at(i, j - 1) - at(i, j + 1)) / (2 * step), l = Math.hypot(gx, 1, gz);
       normal[o] = gx / l; normal[o + 1] = 1 / l; normal[o + 2] = gz / l;
-      if (a === w || b === d || Math.max(Math.abs(x + step / 2), Math.abs(z + step / 2)) < hole) continue;
+      if (a === w || b === d || Math.max(Math.abs(x + step / 2), Math.abs(z + step / 2)) < hole || torn(i, j)) continue;
       const k = b * (w + 1) + a; index.push(k, k + w + 1, k + 1, k + 1, k + w + 1, k + w + 2);
     }
     if (index.length) {
@@ -65,13 +67,49 @@ function* sheets({ n, step, half, drawn }, material, { cells, hole = 0, coarse =
   return out;
 }
 
-/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid) }`. */
-export function* buildGround(heightAt, { cones, liquid }, material) {
+const PLOT = 32, TWICE = 2; // the ground a battle has dug up is drawn in plots of so many of the grid's cells, each so many a side: a trench is narrower than one
+const _soil = {}, _tone = new THREE.Color();
+/** Which cells of `near` lie in a plot `field` (gen/battlefield.js) has dug up. */
+function plotsOf({ n, step, half }, field) {
+  const side = (n - 1) / PLOT, plots = new Set(), mid = (k) => (k + 0.5) * PLOT * step - half;
+  for (let b = 0; b < side; b++) for (let a = 0; a < side; a++) if (field?.torn(mid(a), mid(b), PLOT * step * 0.72)) plots.add(b * side + a);
+  const of = (i, j) => plots.has(Math.floor(j / PLOT) * side + Math.floor(i / PLOT));
+  return { side, plots, torn: (i, j) => plots.size > 0 && i >= 0 && j >= 0 && i < n - 1 && j < n - 1 && of(i, j) };
+}
+/** Those plots as meshes, in the colours of a battle's `earth` (warland.js); a side that meets the grid lies along it. */
+function* dugUp(heightAt, near, drawnAt, { side, plots, torn }, field, earth, material) {
+  const { step, half } = near, fine = step / TWICE, n = PLOT * TWICE + 1, out = [];
+  for (const plot of plots) {
+    const ci = (plot % side) * PLOT, cj = Math.floor(plot / side) * PLOT, x0 = ci * step - half, z0 = cj * step - half;
+    const open = [torn(ci - 1, cj), torn(ci + PLOT, cj), torn(ci, cj - 1), torn(ci, cj + PLOT)], g = n + 2, high = new Float32Array(g * g); // (a border, for its normals)
+    for (let b = -1; b <= n; b++) for (let a = -1; a <= n; a++) {
+      const x = x0 + a * fine, z = z0 + b * fine, meets = (a === 0 && !open[0]) || (a === n - 1 && !open[1]) || (b === 0 && !open[2]) || (b === n - 1 && !open[3]);
+      high[(b + 1) * g + a + 1] = meets ? drawnAt(x, z) : heightAt(x, z);
+    }
+    const position = new Float32Array(n * n * 3), normal = new Float32Array(n * n * 3), on = new Float32Array(n * n * 4), tone = new Float32Array(n * n * 3), index = [];
+    for (let b = 0, k = 0; b < n; b++) for (let a = 0; a < n; a++, k++) {
+      const q = (b + 1) * g + a + 1, x = x0 + a * fine, z = z0 + b * fine, gx = (high[q - 1] - high[q + 1]) / (2 * fine), gz = (high[q - g] - high[q + g]) / (2 * fine), l = Math.hypot(gx, 1, gz);
+      position.set([x, high[q], z], k * 3); normal.set([gx / l, 1 / l, gz / l], k * 3);
+      const soil = field.soil(x, z, _soil); _tone.setRGB(0, 0, 0); if (soil.own > 0) tearInto(_tone, earth, soil);
+      on.set([soil.own, 0, soil.own * soil.deep * MOLTEN, 1], k * 4); tone.set([_tone.r, _tone.g, _tone.b], k * 3);
+      if (a < n - 1 && b < n - 1) index.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+    }
+    const shape = new THREE.BufferGeometry(); shape.setIndex(index);
+    for (const [name, array, size] of [['position', position, 3], ['normal', normal, 3], ['aOn', on, 4], ['aTone', tone, 3]]) shape.setAttribute(name, new THREE.BufferAttribute(array, size));
+    out.push(new THREE.Mesh(shape, material));
+    yield;
+  }
+  return out;
+}
+
+/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid) }`; `dug` ({ field, earth, material }): where a battle has torn it. */
+export function* buildGround(heightAt, { cones, liquid }, material, dug = null) {
   const near = yield* gridOf(heightAt, STEP, NEAR);
   yield* footed(near, cones, liquid.level);
   const mid = yield* gridOf(heightAt, STEP * 2, SPAN / 2), far = yield* gridOf(heightAt, 160, OUT);
-  const meshes = [...yield* sheets(near, material, { cells: 64, coarse: 2 }), ...yield* sheets(mid, material, { cells: 104, hole: NEAR, coarse: 8 }), ...yield* sheets(far, material, { cells: 75, hole: SPAN / 2 })];
-  return { meshes, drawnAt: across(near), near };
+  const plots = plotsOf(near, dug?.field), drawnAt = across(near);
+  const meshes = [...yield* sheets(near, material, { cells: 64, coarse: 2, torn: plots.torn }), ...(dug ? yield* dugUp(heightAt, near, drawnAt, plots, dug.field, dug.earth, dug.material) : []), ...yield* sheets(mid, material, { cells: 104, hole: NEAR, coarse: 8 }), ...yield* sheets(far, material, { cells: 75, hole: SPAN / 2 })];
+  return { meshes, drawnAt, near };
 }
 
 /** A six-sided post of radius 1 from y 0 down to -1, its upper edge worn off; flat faces. */

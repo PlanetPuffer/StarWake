@@ -70,7 +70,7 @@ vec3 plates(vec2 p) { return texture2D(uPlates, p / 16.0).rgb; }
  * before it is finer than a point of the screen. `vOn` is all 0 on the land; on what lies on it (lavaplain.js): loose cinders, how rusty, how hot.
  * `holed`: a tube, whose roof is open where `vOn.w` is over 2 (a unit from the middle of a hole to its edge), its bed (5) under it, `vOn.z` how near a hole.
  */
-export const LAND = (span, holed = false) => /* glsl */ `uniform vec3 uGlass;
+export const LAND = (span, holed = false, torn = false) => /* glsl */ `uniform vec3 uGlass;${torn ? ' varying vec3 vTone;' : ''}
 ${head(span)}
 void main() {
   vec2 p = vAt.xz; float l = distance(vAt, cameraPosition), mid = fbm(vAt * 0.018), broad = fbm(vec3(p * 0.0042, 3.0)), near = smoothstep(900.0, 200.0, l), off = smoothstep(500.0, 2600.0, l), fine = mix(fbm(vAt * 0.17), 0.48, off), g = fireAt(p);
@@ -91,7 +91,7 @@ void main() {
   vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);
   c = mix(c, mix(vec3(0.24, 0.15, 0.045), vec3(0.22, 0.2, 0.17), fine), 0.3 * smoothstep(0.64, 0.72, fbm(vec3(p * 0.021, 8.0)) + 0.1 * (fine - 0.5)) * (1.0 - steep)); // sulphur
   c = mix(c, vec3(0.017, 0.018, 0.026) * (0.7 + 0.6 * fine), glass);
-  float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + plain * 3.0);
+${torn ? '  c = c * (1.0 - vOn.x) + vTone * 0.27 * (0.5 + fine);\n' : ''}  float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + plain * 3.0);
   vec3 e = normalize(vAt - cameraPosition), back = reflect(e, f); back.y = abs(back.y); float rim = pow(1.0 - clamp(dot(f, -e), 0.0, 1.0), 4.0);
   vec3 lit = lightOn(c, sun, f) + c * fireOn(vAt, f) * 2.4 + crusted * textureLod(uSky, back, 3.0).rgb * (0.05 + 0.35 * rim) * (0.3 + b.y) * (1.0 - glass);
   if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.1 + 0.42 * rim) + vec3(0.95, 1.0, 0.9) * 0.22 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));

@@ -7,7 +7,11 @@ import { makeNoise, uNoise } from '../roguenoise.js';
 import { propsGeometry } from '../props.js';
 import { groundColors, sunDirection } from '../surface.js';
 import { roadCutting } from '../convoy.js';
+import { warEarth } from '../warland.js';
 import { createPlanetLife } from '../planetlife/index.js';
+import { createCloudSheet } from '../skybake.js';
+import { CLOUDS } from '../skyclouds.js';
+import { createFarWar } from '../farwar.js';
 import { paintedSky, sunPicture } from './kit.js';
 import { SPAN, buildColumns, buildFalls, buildGround, buildScree, fallsOf, glowOf, platesOf } from './lavaland.js';
 import { buildWorks } from './lavafoundry.js';
@@ -17,11 +21,14 @@ import { fromYard } from '../../gen/places/foundry.js';
 import { AIR, FALL, LAND, LAVA, PIPE, SKY } from './lavapaint.js';
 
 const AT = 'attribute vec4 aOn; varying vec3 vAt, vFace; varying vec4 vOn; void main() { vOn = aOn; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
+const TORN = AT.replace('attribute', 'attribute vec3 aTone; varying vec3 vTone; attribute').replace('{ vOn', '{ vTone = aTone; vOn'); // …with the earth's own colour where a battle has dug it up
 /** One of many: `vOn` its own number, the turn about it, and how far down it. */
 const SET = 'varying vec3 vAt, vFace; varying vec4 vOn; void main() { mat3 m = mat3(instanceMatrix); vec3 o = instanceMatrix[3].xyz; vAt = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vOn = vec4(fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453), atan(position.x, position.z) / 6.2832, 0.0, max(-position.y, 0.0)); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 const SUN_HIGH = [0.3, 0.48]; // how high its sun stands (the y of its way), low enough to draw the columns out and never so low that all lies in shade
 const FEET = 6;
 const ASH = { lit: new THREE.Color(0.3, 0.25, 0.27), shade: new THREE.Color(0.09, 0.075, 0.1) }; // what hangs in its air, as what lives here sees it
+
+const FAR = { uZenith: new THREE.Color(0.035, 0.03, 0.045), uHorizon: new THREE.Color(0.08, 0.085, 0.105) }; // what the smoke of a war is lost in with distance: its ash, overhead and low down
 
 /** The lava country of `sim` (whose `terrain` has one) under `root`, drawn by `gfx`, made in steps. */
 export function* buildLavaWorld(sim, root, scene, gfx) {
@@ -46,7 +53,8 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const paint = (fragment, vertexShader = AT, more = {}, side = THREE.FrontSide) => keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader: fragment(SPAN), side }));
 
   const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), holed = paint((span) => LAND(span, true), AT, { uGlass }, THREE.DoubleSide), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
-  const ground = yield* buildGround(heightAt, country, land), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear)], r.fork('plain'));
+  const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null, dug = terrain.field ? { field: terrain.field, earth: warEarth(terrain.plan), material: paint((span) => LAND(span, false, true), TORN, { uGlass }) } : null;
+  const ground = yield* buildGround(cut ? (x, z) => cut(x, z, heightAt(x, z)) : heightAt, country, land, dug), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear)], r.fork('plain'));
   uGlass.value.set(...plain.glass);
   const columns = yield* buildColumns(heightAt, ground.drawnAt, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
   const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), rock), broken = yield* plain.make(land, holed, rock);
@@ -69,10 +77,19 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const sun = new THREE.DirectionalLight(new THREE.Color(0.93, 1, 0.98), 2.8);
   sun.position.copy(sunWay).multiplyScalar(1000);
   root.add(sun, sun.target, new THREE.HemisphereLight(0xa9bfd6, 0xd0603a, 1.3));
-  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: ASH, stones: null, props: null, cut: sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null });
+  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: ASH, stones: null, props: null, cut });
+  const battle = Boolean(sim.groundFight?.places), fought = battle || Boolean(sim.objective), air = { uSunDir: { value: sunWay }, uZenith: { value: FAR.uZenith }, uHorizon: { value: FAR.uHorizon } };
+  const sheet = fought ? keep(createCloudSheet(CLOUDS.lava.kind)) : null, war = fought ? keep(createFarWar(terrain, sheet.texture, air, { air: battle })) : null;
+  if (fought) {
+    forget.push(gfx.bake(sheet.bake));
+    root.add(war.mesh);
+    yield;
+  }
   return {
     sky: sky.mesh, sun,
-    update(time, camera, quality) { life.update(time, sim.player.flight, quality); uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
+    /** What the smoke of two armies over it is drawn with (see surface.js); null where there is no war to smoke. */
+    smoke: fought ? { sheet: sheet.texture, air } : null,
+    update(time, camera, quality, dust = 0) { war?.update(time, 1 - dust); life.update(time, sim.player.flight, quality); uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
     dispose() {
       life.dispose();
       for (const f of forget) f();

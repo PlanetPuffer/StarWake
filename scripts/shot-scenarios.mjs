@@ -5296,7 +5296,7 @@ export const SCENARIOS = {
     },
   },
   'lava-country': {
-    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3; CLOSE=life: a fountain, a beast of the lake and a herd of each; CLOSE=1: the foundry of those with one, near, from two sides, and of the others the first and the last of what is left about; CLOSE=plain: the nearest tilted slab, heap and open tube too): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, in its own look (src/render/places/lava.js; --gpu; SEEDS=1,2,3; CLOSE=life: a fountain, a beast of the lake and a herd of each; CLOSE=war: the war on its horizon; CLOSE=1: the foundry of those with one, near, from two sides, and of the others the first and the last of what is left about; CLOSE=plain: the nearest tilted slab, heap and open tube too): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
     sheet: { columns: 2, kb: 900 },
     steps({ side }) {
       const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);
@@ -5304,7 +5304,7 @@ export const SCENARIOS = {
       const looks = `{ caldera: (c) => [c.views[0], 1000], rivers: (c) => [c.views[seen], 820], basalt: (c) => [c.views[0], 820], vents: (c) => [c.views[0], 760] }`;
       return [
         ...launchRun(side, 6), ...invincible,
-        ...seeds.flatMap((seed, i) => (process.env.CLOSE === 'life' ? ['fountain', 'beast', 'herd'] : process.env.CLOSE ? [[-120, 30, 330], [300, -45, 190], ...(process.env.CLOSE === 'plain' ? ['slab', 'heap', 'tube'] : [])] : [null]).flatMap((side, v) => {
+        ...seeds.flatMap((seed, i) => (process.env.CLOSE === 'war' ? ['war'] : process.env.CLOSE === 'life' ? ['fountain', 'beast', 'herd'] : process.env.CLOSE ? [[-120, 30, 330], [300, -45, 190], ...(process.env.CLOSE === 'plain' ? ['slab', 'heap', 'tube'] : [])] : [null]).flatMap((side, v) => {
           const { kind } = planLava(seed).region, seen = seeds.slice(0, i).filter((s) => planLava(s).region.kind === kind).length; // (a second of the rivers: where they meet, not where they end)
           return [
             { call: `starwake.country(${seed})` }, { settle: 2 },
@@ -5319,6 +5319,7 @@ export const SCENARIOS = {
                 if (side === 'beast') { at.set(b.x - 150, 70, b.z); held(() => life('lava beast').part.beast?.share > 0.95, 90); const o = life('lava beast').part.beast; b = o && { x: o.px, y: o.py, z: o.pz }; }
                 if (!b) return 'none came'; const d = Math.hypot(b.x, b.z), off = side === 'beast' ? 48 : 85; at.set(b.x - b.x / d * off, b.y + off * 0.34, b.z - b.z / d * off); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 12); eye.set(b.x, b.y + (side === 'beast' ? 2 : 10), b.z);
                 if (side === 'fountain') { held(() => false, 2); i = shown.findIndex((s) => s && Math.hypot(s.x - b.x, s.z - b.z) < 1); held(() => how()[i].x > 2.5 && how()[i].x < 4.5, 40); } }
+              else if (side === 'war') { const far = sw.gfx.scene.getObjectByName('far war')?.geometry.attributes.aAt; if (!far) return 'no far war'; eye.set(far.getX(0), 300, far.getZ(0)); at.set(eye.x * 0.3, 0, eye.z * 0.3); at.y = land.surfaceAt(at.x, at.z) + 170; held(() => false, 12); }
               else if (side === 'herd') { at.set(0, land.surfaceAt(0, 0) + 200, 0); const g = sw.gfx.scene.getObjectByName('herds').children[0].geometry; const all = g.attributes.aAt.array, met = () => { for (let i = 0; i < g.instanceCount; i++) if (all[i * 4 + 3] > 0) return i * 4; return -1; }; held(() => met() >= 0, 20); if (met() < 0) return 'no herd'; const [x, y, z] = all.slice(met()), b = { x, y, z }; at.set(b.x - 60, b.y + 26, b.z + 30); at.y = Math.max(at.y, land.surfaceAt(at.x, at.z) + 12); eye.set(b.x, b.y + 3, b.z); held(() => false, 2); }
               else if (typeof side === 'string') { let b = null; const go = (x, y, z) => { if (!b || Math.hypot(x, z) < Math.hypot(b.x, b.z)) b = { x, y, z }; }; // the nearest of what breaks the plain up (src/render/places/lavaplain.js)
                 sw.gfx.scene.traverse((o) => { const g = o.geometry?.attributes, own = o.material?.uniforms; if (side === 'slab' && o.isInstancedMesh && g.position.count === 72) for (let i = 0; i < o.count; i++) go(...o.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15)); else if (side !== 'slab' && own?.uGlass && g.aOn) for (let i = 0; i < g.aOn.count; i += 7) if (side === 'heap' ? g.aOn.getX(i) === 1 : Math.abs(g.aOn.getX(i) - 0.55) < 0.01 && g.aOn.getZ(i) > 0.2) go(g.position.getX(i), g.position.getY(i), g.position.getZ(i)); });
