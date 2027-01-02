@@ -1,6 +1,7 @@
 // A nebula sector's missions flown to their end with the nebula laid out by its seed (createSim's `place`) and without: when each ends, who runs into
 // the lighthouse, the buoys and the rocks, and how near the convoy, the courier, the great hulls, the station and the gate come to what is solid.
 //   node tests/tools/nebulamissions.mjs <kind,kind...> [--seeds 3] [--cap 480] [--dark]   (--dark: seeds without the lighthouse)
+// (A raid runs to the cap: this pilot fights the capital's fighters, never its parts.)
 // A kind: solo, squad, bloom, escort, defend, intercept, battle, raid, home, destroyers, planet, orbit, or a boss's role.
 import { Vector3 } from 'three';
 import { DT, controls } from '../simkit.js';
