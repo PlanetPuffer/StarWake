@@ -328,7 +328,7 @@ function show(next, made = null, place = null, other = null) {
   audio.expect(sectorSounds(...[sim, other?.sim].filter(Boolean))); // (one shown at once, or again after the other place of an attack)
   carried();
   timers = [];
-  passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
+  passage = null; // a new sector ends a passage; only the leg swap carries one on (see crossOver)
   aim.reset(sim.player.flight.quaternion);
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
@@ -2762,8 +2762,10 @@ window.starwake = {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
       for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
-      if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
-      for (let i = 0; i < steps; i++) step(dt);
+      for (let i = 0; i < steps; i++) {
+        if (crossing) crossOver(true); // (nothing is drawn meanwhile for it to wait on)
+        step(dt);
+      }
       frame(dt, 1);
     });
   },

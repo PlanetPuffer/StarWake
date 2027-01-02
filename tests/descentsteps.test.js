@@ -27,15 +27,18 @@ function taken(steps, each = () => {}) {
 }
 
 test('a ground\'s sim is made in steps, its plans and its props apart, and is the one made at once', () => {
+  let sited = 0;
   for (const biome of ['ice', 'desert', 'lava', 'city', 'gas']) {
     const { value: sim, n } = taken(simSteps(ground(biome))), whole = createSim(ground(biome));
     assert.ok(n >= (biome === 'gas' ? 5 : 20), `${biome}: ${n} steps`);
     assert.deepEqual(sim.props, whole.props, biome);
-    assert.deepEqual(sim.targets?.map((t) => t.pos), whole.targets?.map((t) => t.pos), biome);
+    assert.deepEqual(sim.sites, whole.sites, biome);
     assert.deepEqual(sim.player.flight.position, whole.player.flight.position, biome);
+    sited += sim.sites?.length ?? 0;
     for (const s of [sim, whole]) for (let i = 0; i < 60; i++) s.step(1 / 60, IDLE);
     assert.deepEqual(sim.enemies.map((e) => [e.role, e.flight.position.toArray()]), whole.enemies.map((e) => [e.role, e.flight.position.toArray()]), biome);
   }
+  assert.ok(sited > 0, 'no ground had a site to compare');
 });
 
 test('the ground in view is built a chunk a step, and is all there at the end', () => {
