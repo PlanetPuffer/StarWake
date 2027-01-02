@@ -38,7 +38,7 @@ const BARRED = Object.freeze({ after: 2.5, by: 14, most: 3, room: 12, near: 44, 
 const PASSED = Object.freeze({ short: 120, by: 5, after: 12, most: 75, aside: 2, further: 0.5, room: 40 }); // a squad so near where it may go, that has got on by less than so much in so long (s) with nobody to fire at while a gun or bunker there still stands, has gone by that on the other side, or others are in its way: it gives ground (s at the most) till it may cross to it, so many units for each it is off to the side (`further`: so much of that more each time in a row, for what lies there may keep it from crossing sooner) and some more
 const SKEW = 0.6, GLANCE = 1.1, GLANCES = [2, 6];  // how far one that stops swings its hull aside, and its idle turret looks round (radians), and how often (s)
 const CLOSE = 20;                                  // …but with nobody of its own this near
-const TRIES = 14;
+const TRIES = 14, STEPS = [0, 10, -10, 20, -20]; // places looked for a squad at once; and how far aside of its own one of it is set down instead, where that is taken or no ground: of six one nearly always is
 const FALLEN = 48;                                 // the last so many that fell here are driven round
 const LIES = 5.5;
 
@@ -92,11 +92,11 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
   const matesOf = (v) => v.war.squad.all.filter((o) => o !== v && o.ship.alive).map((o) => o.lane);
 
   /** The shape a squad of `kinds` keeps: how far `back` from its foremost each stands, and how far to one `side`. */
-  function shaped(kinds) {
+  function shaped(kinds, rooms = []) {
     const shape = kinds[0] === 'shield' ? BEHIND_WALL : SHAPES[rng.pick(Object.keys(SHAPES))], turned = rng.chance(0.5) ? 1 : -1, loose = rng.range(...LOOSE);
     const pairs = kinds.length > 3, wide = turned * loose * (pairs ? PAIRS.wide : 1);
     const spots = (pairs ? kinds.filter((_, i) => i % 2 === 0) : kinds).map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: shape[i][1] * wide + rng.range(-OFF, OFF) }));
-    return pairs ? kinds.map((kind, i) => { const { back, side } = spots[i >> 1]; return { back: back + rng.range(-PAIRS.back, PAIRS.back), side: side + (i % 2 ? -1 : 1) * rng.range(...PAIRS.aside) }; }) : spots;
+    return pairs ? kinds.map((kind, i) => { const { back, side } = spots[i >> 1]; return { back: back + rng.range(-PAIRS.back, PAIRS.back), side: side + (i % 2 ? -1 : 1) * Math.max(rng.range(...PAIRS.aside), (rooms[i] ?? 0) + CLEAR[1]) }; }) : spots;
   }
   /** A squad of `a` that starts at `starts`, `[[along, v]]`, its foremost `lead` along, for its place `v0` across, to fight about `across` (`goes`: wishOf's), round what `lies` about, each aside of the last ones' ways (null: with neither minded): `{ squad, wars }`, the ways of each in `a.paths`; null where one has none. */
   function formed(a, { lead, v0, across, spots, starts, goes = null }, lies = fallen) {
@@ -120,9 +120,15 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
    */
   function muster(a, lead, kinds, rooms) {
     for (let tries = 0; tries < TRIES; tries++) {
-      const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), spots = shaped(kinds);
-      const starts = spots.map(({ back, side }) => [Math.max(STRIP.from, lead - back), v0 + side]);
-      if (!starts.every(([u, v], i) => free(a, u, v, rooms[i]) && starts.every(([p, q], k) => k >= i || Math.hypot(p - u, q - v) > Math.max(ROOM - 6, rooms[i] + rooms[k] + CLEAR[1])))) continue;
+      const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), spots = shaped(kinds, rooms);
+      const starts = [];
+      for (const [i, { back, side }] of spots.entries()) {
+        const u = Math.max(STRIP.from, lead - back), stands = (v) => free(a, u, v, rooms[i]) && starts.every(([p, q], k) => Math.hypot(p - u, q - v) > Math.max(ROOM - 6, rooms[i] + rooms[k] + CLEAR[1]));
+        const step = STEPS.find((by) => stands(v0 + side + by));
+        if (step === undefined) break;
+        starts.push([u, v0 + side + step]);
+      }
+      if (starts.length < spots.length) continue;
       const its = formed(a, { lead, v0, across, spots, starts });
       if (its) return joins(a, its, a.driven.place(0, () => 0));
     }
