@@ -6,7 +6,7 @@
 //   --rounds N          rounds, interleaved (default 5)           --frames N           frames a round (default 6)
 //   --hour H            the hour at your base (default 12, noon), which stands still;   --passes   it goes on a sixtieth of a second a frame, its
 //                       light and shadows drawn anew for each, as in play (the CPU's part of that is in the reading, in every build alike)
-//   --draws             also print the draw calls of a frame, every pass of it counted
+//   --draws             also print the draw calls and the thousands of triangles of a frame, every pass of it counted
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
 //                       busy machine slows them alike; build the other with `npm run build` in its own checkout
@@ -71,7 +71,7 @@ const time = (tab, quality, frames, passes) => tab.evaluate(([quality, frames, p
   return (performance.now() - t) / frames;
 }, [quality, frames, passes]);
 
-/** The draw calls of a frame as the tab's scene stands at `quality`. */
+/** The draw calls and triangles of a frame as the tab's scene stands at `quality`. */
 const draws = (tab, quality) => tab.evaluate((quality) => {
   const { gfx, view } = starwake, { info } = gfx.renderer;
   if (gfx.quality !== quality) { gfx.setQuality(quality); view.redraw(); }
@@ -79,7 +79,7 @@ const draws = (tab, quality) => tab.evaluate((quality) => {
   info.reset();
   gfx.render();
   info.autoReset = true;
-  return info.render.calls;
+  return `${info.render.calls} ${Math.round(info.render.triangles / 1000)}k`;
 }, quality);
 
 const shoot = (tab, quality) => tab.evaluate((quality) => {
@@ -195,7 +195,7 @@ try {
       if (o.draws) {
         const counts = [];
         for (const { tab } of tabs) for (const q of o.quality) counts.push(await on('the draw calls', draws(tab, q)));
-        console.log([`${scene} draws`.padEnd(10), ...counts.map((n) => String(n).padStart(16))].join(''));
+        console.log([`${scene} draws`.padEnd(10), ...counts.map((n) => n.padStart(16))].join(''));
       }
       const times = new Map(columns.map((c) => [c, []]));
       for (let r = 0; r < o.rounds; r++) {

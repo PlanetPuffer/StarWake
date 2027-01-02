@@ -600,7 +600,7 @@ test('it neither plants where another body lies nor rolls into one', () => {
 });
 /** One guard down the whole of a real lane, planting wherever it sees the tower, which it does not from about where it last stood (nor at all with `never`): how often it stood. */
 function drives({ way, i, whole, garage = false, never = false }) {
-  const lane = laneFor(way, 'tank', i, false, garage ? WAYS_BY_GARAGE : WAYS), went = [0];
+  const lane = laneFor(way, 'pack', i, false, garage ? WAYS_BY_GARAGE : WAYS), went = [0];
   for (let k = 1; k < lane.points.length; k++) went.push(went[k - 1] + Math.hypot(lane.points[k].x - lane.points[k - 1].x, lane.points[k].z - lane.points[k - 1].z));
   let blind = never ? Infinity : 0, stood = 0, still = 0;
   const r = rig({ laid: { ...lane, went }, garage, whole, shut: () => r.sim.time < blind }), { b, p } = r, end = whole ? went[lane.breach] - 62 : went.at(-1);
@@ -622,7 +622,7 @@ function drives({ way, i, whole, garage = false, never = false }) {
 test('wherever it planted between the buildings, it comes back to its lane and goes on to the end of that', () => {
   for (const o of [{ way: 0, i: 0, whole: false }, { way: 1, i: 1, whole: false }, { way: 4, i: 0, whole: false }, { way: 5, i: 0, whole: false, garage: true }, { way: 7, i: 0, whole: false }]) assert.ok(drives(o) > 0, `way ${o.way}`);
 });
-test('no bend of a lane is too tight for it, though a lane is laid out for a tank', () => {
+test('no bend of a lane is too tight for it, though a lane is laid out for a soldier', () => {
   for (const way of [7, 9]) for (const i of [0, 1]) drives({ way, i, whole: false, never: true });
 });
 test('with its way back shut it plants itself again where it is, and leaves once that is free', () => {

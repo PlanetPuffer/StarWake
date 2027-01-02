@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Object3D, PerspectiveCamera, Vector3, Color, Quaternion } from 'three';
+import { Group, Object3D, PerspectiveCamera, Vector3, Color, Quaternion, Matrix4 } from 'three';
 import { createArc } from '../src/sim/arc.js';
 import { hullOf } from '../src/sim/boss.js';
 import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
@@ -208,6 +208,16 @@ test('a muzzle flash rides with the gun it came from, then goes out', () => {
   assert.ok(flash.position.distanceTo(want) < 1e-6, 'it stays on the gun as the ship moves and turns');
   fx.update(0.5, 720, camera);
   assert.equal(flash.visible, false);
+});
+
+test('a shot is drawn as large as it says, its core and its glow', () => {
+  const scene = new Group(), fx = createEffects(scene), pool = createProjectiles(4), m = new Matrix4();
+  for (const drawn of [undefined, 0.5]) pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -300), damage: 1, owner: 'enemy', life: 1, radius: 1, drawn });
+  fx.syncBolts(pool);
+  for (const layer of ['boltCore', 'boltGlow']) {
+    const wide = [0, 1].map((i) => { named(scene, layer)[0].getMatrixAt(i, m); return new Vector3().setFromMatrixScale(m); });
+    assert.ok(wide[0].distanceTo(wide[1].multiplyScalar(2)) < 1e-6, layer);
+  }
 });
 
 test('bolts draw a hot core and a glow per live shot', () => {

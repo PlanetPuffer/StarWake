@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LEVEL, gateAt, gateYaw, topAt } from '../../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
 import { DRIVE, bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
+import { SMALLER } from '../../sim/smallforce.js';
 import { hurtOf } from '../damagelook.js';
 import { parkedVehicle, wreck } from './garaged.js';
 
@@ -221,7 +222,7 @@ export function createDriving(group) {
         const [half, , back] = bodyOf(c.id), s = Math.sin(c.yaw), k = Math.cos(c.yaw), on = Math.sign(c.speed), b = (Math.random() < 0.5 ? -1 : 1) * half * (0.4 + 0.5 * Math.random()), d = -on * back * (0.55 + 0.35 * Math.random());
         const { x, y, z } = battle ? c : _at.copy(c.ship.position).setY(c.ship.position.y - c.foot);
         _tail.set(x + s * d + k * b, y + 0.6, z + k * d - s * b);
-        puff(_tail, -s * on, -k * on, Math.abs(c.speed) * 0.22, DUST.size * (0.6 + Math.abs(c.speed) / 40), _tint);
+        puff(_tail, -s * on, -k * on, Math.abs(c.speed) * 0.22, DUST.size * SMALLER * (0.6 + Math.abs(c.speed) / 40), _tint);
       }
     },
     /** What was heard of them since last asked: `{ wakes(at, id), rolls(at, id), lift(at), gate(at) }`, `at` a point [x, y, z]. */
