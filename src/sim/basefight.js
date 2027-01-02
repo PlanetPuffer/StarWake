@@ -178,7 +178,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   if (!both?.owed) lots.owe(raids);
   // …and one lot a wave beside a dropship: its first, or, where the raids come with that, its second if it has one.
   const escorts = !beside ? null : createEscorts({ roster, lots, fly: world.fly, most: FLIERS_MOST, which: (w) => (both || w === 0 ? 0 : Math.min(1, list[w].length - 1)), power: () => sim.difficulty.damage, from: both?.escorted, told: (roles) => emit({ type: 'dropEscort', roles }) });
-  const last = createLastFliers({ sim, emit, ships(out) { for (const e of fliers) if (e.alive) out.push(e); }, waiting: () => both?.raiders.length ?? 0, overhead: () => (both?.destroyer?.at === 'here' ? 1 : 0), leave: world.leave, unhand: world.unhand, state: both?.last, ground: true });
+  const last = createLastFliers({ sim, emit, ships(out) { for (const e of fliers) if (e.alive) out.push(e); }, waiting: () => both?.raiders.length ?? 0, overPlanet: () => (both?.destroyer?.at === 'here' ? 1 : 0), leave: world.leave, unhand: world.unhand, state: both?.last, ground: true });
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   if (both) stands.tower.dmg.hull = stands.tower.dmg.hullMax * both.tower;
   const telling = createTelling({ emit, base, broken, towerShare });
@@ -282,7 +282,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     /** How many of theirs still fly with nothing else of the attack left (lastfliers.js); 0 until then. */
     get flying() { return over ? 0 : last.up; },
     /** How many, if every one of them is over the planet; else 0. */
-    get overhead() { return over ? 0 : last.overhead; },
+    get overPlanet() { return over ? 0 : last.overPlanet; },
     /** Whether leaving now would lose the tower. */
     get lostIfLeft() { return lostIfLeft(over, last.state.told, towerShare()); },
     /** Which of its waves is on, or comes after the breath, from 0. */

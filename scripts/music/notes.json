@@ -15,6 +15,10 @@
    "from": "Brass/F Horn/sus/MOHorn_sus_C3_v4_1.wav",
    "sha256": "93214f2e2674dff563e7f94a529fcf2ada37124c88cf71b3cfb43945eb2e232f"
   },
+  "Brass_FHorn_sus_MOHorn_sus_D2_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_D2_v1_1.wav",
+   "sha256": "b8278a567f51e06977706280d300f5b6c994e9cae83c7570daf860b0f8c4b235"
+  },
   "Brass_FHorn_sus_MOHorn_sus_D4_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
    "sha256": "f3a9bcf457c299b0fe8bc157bb576c0471ed69e4ba4c3c3431a5155c97dd8597"
@@ -22,6 +26,10 @@
   "Brass_FHorn_sus_MOHorn_sus_F2_v1_1": {
    "from": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
    "sha256": "ce89d4dd00c74b04b46aaecb60f082b803f7a84d25df9d764c225130cedbefc8"
+  },
+  "Brass_FHorn_sus_MOHorn_sus_F4_v1_1": {
+   "from": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav",
+   "sha256": "3bb7c62556d8929313891f556280ac4ca47a42c5d67fe9fd80f035e1bc11f500"
   },
   "Brass_TenorTrombone_sus_tenortbn_sus_As1_v3_1": {
    "from": "Brass/Tenor Trombone/sus/tenortbn_sus_A#1_v3_1.wav",
@@ -99,6 +107,10 @@
    "from": "Strings/Cello Section/spic/spic_B3_v2_RR1.wav",
    "sha256": "aafe4fcf403f0f7ff42de5f974a0d88355ba8a9a72a80a3d903341c96d0a1ddf"
   },
+  "Strings_CelloSection_spic_spic_C1_v2_RR1": {
+   "from": "Strings/Cello Section/spic/spic_C1_v2_RR1.wav",
+   "sha256": "310a224adf8e01905972167de1122f26a0fe5a3b41fe0d44c146a337512696a4"
+  },
   "Strings_CelloSection_spic_spic_D2_v2_RR1": {
    "from": "Strings/Cello Section/spic/spic_D2_v2_RR1.wav",
    "sha256": "da74cec013447bed759b4bdf4ea227cf41a9a6d296c085c717617499ce1f1c5b"
@@ -163,6 +175,10 @@
    "from": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
    "sha256": "4a5aabf9b59dc5f1ef0d0fb645a219113916bc38a911ebe753efd3e71dc02ce8"
   },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_B4_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_B4_v2_rr1.wav",
+   "sha256": "9187d085044a4382e12c3b6b7dc75c18ad9e2e96a7bee173121dc83ab541415a"
+  },
   "Strings_ViolinSection_Spic_VlnEns_Spic_C4_v2_rr1": {
    "from": "Strings/Violin Section/Spic/VlnEns_Spic_C4_v2_rr1.wav",
    "sha256": "e61b38ad10a0d6fc02b148795c0196f2b3d285073f6643c09a0ee738abe3e18d"
@@ -170,6 +186,10 @@
   "Strings_ViolinSection_Spic_VlnEns_Spic_D3_v2_rr1": {
    "from": "Strings/Violin Section/Spic/VlnEns_Spic_D3_v2_rr1.wav",
    "sha256": "6dae923b7e0a83e1d107a8a49f9e2915545c2600d9d24ae3263efb8043a42747"
+  },
+  "Strings_ViolinSection_Spic_VlnEns_Spic_D5_v2_rr1": {
+   "from": "Strings/Violin Section/Spic/VlnEns_Spic_D5_v2_rr1.wav",
+   "sha256": "ba7a41b960f20db069b9912a553e4605c73eb916cad0cfdd414a6376ec237af3"
   },
   "Strings_ViolinSection_Spic_VlnEns_Spic_E4_v2_rr1": {
    "from": "Strings/Violin Section/Spic/VlnEns_Spic_E4_v2_rr1.wav",

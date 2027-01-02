@@ -60,11 +60,11 @@ function shieldBall(radius) {
 }
 
 /**
- * The satellite `sat` over the fight in space, under `root`: `sync(time)` each frame. In steps. `fight`: its part in the fight (sim/satellite.js), or null of one that has none: then its guns turn, its jaws shut, its shield shows, its great gun fires
+ * The satellite `sat` in the space over Cairn where it `stands`, in the fight there or as you take off (takeoff.js satOver), under `root`: `sync(time)` each frame. In steps. `fight`: its part in the fight (sim/satellite.js), or null of one that has none: then its guns turn, its jaws shut, its shield shows, its great gun fires
  * and it breaks as that says, through `handle(ev)` and `effects`. What it is broken is made here with it, never in the fight.
  */
-export function* createSatelliteOver(sat, root, fight = null, effects = null) {
-  const { place, up, faces } = SAT_STANDS, whole = yield* assembled(sat, true), wreck = fight ? yield* assembled({ ...sat, broken: true }, true) : null, at = new THREE.Group(), all = [whole, wreck].filter(Boolean);
+export function* createSatelliteOver(sat, root, fight = null, effects = null, stands = SAT_STANDS) {
+  const { place, up, faces } = stands, whole = yield* assembled(sat, true), wreck = fight ? yield* assembled({ ...sat, broken: true }, true) : null, at = new THREE.Group(), all = [whole, wreck].filter(Boolean);
   at.name = 'satellite';
   at.position.copy(place);
   at.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(place, new THREE.Vector3().copy(place).add(faces), up));

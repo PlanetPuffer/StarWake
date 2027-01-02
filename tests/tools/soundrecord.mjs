@@ -3,39 +3,36 @@
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
 //   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
-//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--balance]
+//                                    [--film] [--gain 6] [--only music|rest|warn|others] [--seed 10] [--calm piano-calm] [--fight synth-fight] [--page 3] [--balance]
 //
-// Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence,
+// Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence, its three largest falls in half a second,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
 //
 // The scenes `calm` (the recorded calm music, a wave, and back), `calmflight` (calm flight alone), `calmturns` (its pieces taking turns over five sectors), `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
-// --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --balance: no file, but the same flight recorded five times over,
-// whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
+// --only: the music alone, all but the music, the warnings alone or all but those, of the same fight. --calm: this piece in calm flight. --fight: this style in every ordinary fight. --page: the page's own chance from this number, so another bag of the fights' styles. --balance: no file, but the same flight recorded five times over,
+// whole, without its music, its music alone, its warnings alone and all but those, and from those how loud each is in calm flight and at each level of a fight, and how clear the warnings stand (soundbalance.mjs; `all,rest` after it: only those). `fightturns` (two fights, calm between) and `fightboss` (a fight, and its boss arriving) too; `fightmusic` (an ordinary fight to its recorded music, and calm again) flies the sector of --seed.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { chromeArgs, findChrome, seededRandomSource } from '../../scripts/shot-lib.mjs';
+import { halves } from '../fightscene.js';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
-import { CALM } from '../../src/audio/turns.js';
 import { seedFor } from '../../src/gen/scene.js';
 import { OFFLINE, RECORDED } from '../../scripts/film/sound.mjs';
-import { balance, MUTED, stages, table } from './soundbalance.mjs';
+import { RATE } from '../../src/audio/baked/dsp.js';
+import { balance, MUTED, samples, stages, table } from './soundbalance.mjs';
 import { pageScript } from './soundpage.mjs';
-import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
+import { SCENES, builtPage, launch, onlyPiece, openPage, root, setScene, toDock } from './gamepage.mjs';
 
-const SONGS = Object.fromEntries(CALM.map(({ name, file }) => [name, file]));
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
 for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
-if (opt.calm && !SONGS[opt.calm]) throw new Error(`no calm piece ${opt.calm}: ${Object.keys(SONGS).join(', ')}`);
-/** Page code: whichever calm piece a sector draws, this one comes. */
-const CALMED = (file) => `{ const { fetch } = window; window.fetch = (url, ...o) => fetch(/-calm\\.[^/]*pack/.test(url) ? new URL('music/${file}', document.baseURI) : url, ...o); }`;
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
@@ -50,6 +47,33 @@ const FALLS = (role) => `const ship = boss?.split?.bodies.find((s) => s.role ===
 const DOWN = "const foe = sw.sim.duel.squad.ships.find((e) => e.alive); if (foe) { Object.assign(foe.dmg, { shield: 0, hull: 1 }); strike(foe, 1e6); }";
 /** Page code: the sector of a show, with `changes` (page code), you unhurt in it. */
 const SECTOR = (n, changes) => `if (!sw.jumpToSector(${n}, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, ${changes} })) throw new Error('no sector'); sw.sim.invincible = true;`;
+/** Page code: you thick enough to live through a fight, and its music let up a level (`sw.letUp()`, asked often) only after `holds[level]` bars of the one before, from `first` on; `sw.again()`, another fight; `sw.say`, what is printed. A fill runs a bar into 3, two and to a phrase's start into 4. */
+const HELD = (holds, first = 1) => `const { sim, audio } = sw, { setHeat } = audio;
+  for (const k of ['hull', 'hullMax']) sim.player.dmg[k] *= 2; // thick enough to live through it
+  globalThis.told = [];
+  const from = sim.time, say = (what) => told.push((sim.time - from).toFixed(1) + ' s ' + what), HOLDS = ${JSON.stringify(holds)};
+  let may = ${first}, since = null, wanted = 0;
+  const heat = () => setHeat(sw.ended ? wanted : Math.min(wanted && 4, may)); // held at the level let in till the end
+  audio.setHeat = (level) => { wanted = level; heat(); };
+  sw.letUp = () => {
+    if (may === 4 || audio.fightLevel() !== may) return;
+    since ??= sim.time;
+    if (sim.time - since < HOLDS[may] * 2.308 - 0.6) return;
+    since = null;
+    say('level ' + ++may + ' let in, the fight asks for ' + wanted);
+    heat();
+  };
+  sw.say = say;
+  sw.again = () => { sw.ended = false; may = ${first}; since = null; heat(); };`;
+/** Page code: wave `left` from the last is called; and what is left of it shot down, only the nearest two in hearing, its music let go. */
+const CALLED = (left) => `{ const { sim } = starwake; sim.phase = 'breather'; sim.waveIndex = sim.waveTotal - 2 - ${left}; sim.phaseTimer = 0; starwake.say('a wave is called'); }`;
+const WON = `{ const { sim } = starwake, at = sim.player.flight.position, left = sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(at) - b.flight.position.distanceTo(at));
+  for (const e of left.slice(2)) e.flight.position.set(0, 0, 9e4).add(at); // no row of great blasts: only two are near enough to hear
+  starwake.say(left.length + ' left, shot down, the nearest two in hearing'); starwake.ended = true; sim.skipWave(); }`;
+/** Cues, ten a second for `seconds`: the music let up; you kept in the fight; no wave but at the `waves`, `[from, until]`, each called and then won. */
+const FOUGHT = (seconds, waves, more = '') => Array.from({ length: seconds * 10 }, (_, i) => [i / 10, `{ const { sim } = sw, me = sim.player.dmg; sw.letUp(); sim.invincible = false; if (me.hull < 0.4 * me.hullMax) Object.assign(me, { shield: 0, hull: 0.7 * me.hullMax });
+  ${waves.some(([from, until]) => i >= from * 10 && i < until * 10) ? '' : "if (!['wave', 'boss'].includes(sim.phase)) sim.phaseTimer = Math.max(sim.phaseTimer, 3); if (sim.gate) sim.gate.radius = 0;"}
+  ${waves.map(([from, until], n) => (i === from * 10 ? `sw.again(); ${CALLED(waves.length - 1 - n)}` : i === until * 10 ? WON : '')).join('')} ${more} }`]);
 /** Each scene: page code to set it, and for a show its length, what is playing as it opens, how many of its last seconds `fade`, and its `cues`, `[second, page code]`. */
 const FIGHTS = {
   dogfight: { set: SCENES.space },
@@ -75,33 +99,28 @@ const FIGHTS = {
   },
   fightmusic: { // the recorded music of an ordinary fight: calm flight, a sector's last wave fought for real and its music let up a level only after some bars of the one before, your hull set to a fifth for 7 s and mended, the last two near you shot down, calm again; what its music is told, as it is told
     seconds: 80, fade: 4,
-    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)} const { sim, audio } = sw, { setHeat, setHurt } = audio;
-      for (const k of ['hull', 'hullMax']) sim.player.dmg[k] *= 2; // thick enough to live through it
-      globalThis.told = [];
-      const from = sim.time, say = (what) => told.push((sim.time - from).toFixed(1) + ' s ' + what), HOLDS = [0, 4, 3, 3]; // bars of a level before the next may be asked for: a fill runs a bar into 3, two and to a phrase's start into 4
-      let may = 1, since = null, wanted = 0;
-      const heat = () => setHeat(sw.ended ? wanted : Math.min(wanted && 4, may)); // held at the level let in till the end
-      audio.setHeat = (level) => { wanted = level; heat(); };
-      sw.letUp = () => {
-        if (may === 4 || audio.fightLevel() !== may) return;
-        since ??= sim.time;
-        if (sim.time - since < HOLDS[may] * 2.308 - 0.6) return;
-        since = null;
-        say('level ' + ++may + ' let in, the fight asks for ' + wanted);
-        heat();
-      };
-      audio.setHurt = (on) => { say(on ? 'badly hurt' : 'well again'); setHurt(on); };
-      sw.say = say;`,
+    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)}
+      ${HELD([0, 4, 3, 3])}
+      const { setHurt } = audio;
+      audio.setHurt = (on) => { say(on ? 'badly hurt' : 'well again'); setHurt(on); };`,
     cues: Array.from({ length: 800 }, (_, i) => [i / 10, `sw.letUp(); const { sim } = sw, me = sim.player.dmg, set = (share, why) => { Object.assign(me, { shield: 0, hull: share * me.hullMax }); if (why) sw.say(why + ', hull set to ' + Math.round(100 * share) + ' %'); };
       ${i < 90 ? "sim.invincible = true; if (sim.phase !== 'wave') sim.phaseTimer = 3;" : ''}
       ${i === 90 ? "sim.invincible = false; sim.phase = 'breather'; sim.waveIndex = sim.waveTotal - 2; sim.phaseTimer = 0; sw.say('the last wave is called');" : ''}
       ${i > 90 && i < 550 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
       ${i === 550 ? "for (const k of ['hull', 'hullMax']) me[k] *= 3; set(0.2, 'badly hurt');" : i > 550 && i < 615 ? 'if (me.hull < 0.15 * me.hullMax || me.hull > 0.24 * me.hullMax) set(0.2);' : ''}
       ${i === 615 ? "set(0.8, 'mended');" : i > 615 ? "if (me.hull < 0.4 * me.hullMax) set(0.7, 'kept in the fight');" : ''}
-      ${i === 675 ? `const at = sim.player.flight.position, left = sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(at) - b.flight.position.distanceTo(at));
-        for (const e of left.slice(2)) e.flight.position.set(0, 0, 9e4).add(at); // no row of great blasts: only two are near enough to hear
-        sw.say(left.length + ' left, shot down, the nearest two in hearing'); sw.ended = true; sim.skipWave();` : ''}
+      ${i === 675 ? WON : ''}
       ${i > 675 ? 'if (sim.gate) sim.gate.radius = 0; /* no jump: calm to the end */' : ''}`]),
+  },
+  fightturns: { // two fights with calm flight between, each to the top level and won, as the page's bag has their styles (--page)
+    seconds: 102, fade: 4,
+    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)} ${HELD([0, 2, 2, 2])}`,
+    cues: FOUGHT(102, [[5, 41], [62, 95]]),
+  },
+  fightboss: { // a sector's last wave from the third level up, won, and 4 s after its boss arrives: out of the recorded fight and into the band
+    seconds: 50,
+    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`).replace('boss: null', "boss: 'carrier'")} ${HELD([0, 0, 0, 1], 3)}`,
+    cues: FOUGHT(50, [[4, 32]]),
   },
   calmturns: { // five sectors by the real way out and its jump, no jump trap on the way, each with its piece of the calm music: a fight of 15 s in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
     seconds: 280, fade: 3,
@@ -495,7 +514,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   for (const cut of (opt.balance ?? opt.only ?? 'all').split(',')) {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
     try {
-      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(opt.calm ? [CALMED(SONGS[opt.calm])] : []), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(opt.page ? [seededRandomSource(Number(opt.page))] : []), ...[opt.calm, opt.fight].filter(Boolean).map(onlyPiece), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
       const faults = new Set();
       tab.on('pageerror', (e) => faults.add(e.message));
       tab.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) faults.add(m.text()); }); // (the web fonts are refused)
@@ -527,14 +546,16 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
       if (reel) rmSync(picture);
       const heard = spawnSync('ffmpeg', ['-i', to, '-af', 'silencedetect=n=-60dB:d=0.2,volumedetect,ebur128=framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
       const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_duration: (\S+)/g)].map((m) => Number(m[1])));
+      const both = samples(pcm), ear = (n) => Float32Array.from({ length: both.length / 2 }, (_, i) => both[2 * i + n] / 32768), loudnesses = halves({ left: ear(0), right: ear(1), rate: RATE }, seconds - (show.fade ?? 0)), falls = [];
+      for (const fall of loudnesses.map((v, i) => ({ at: i / 10, dB: (loudnesses[i - 5] ?? v) - v })).sort((a, b) => b.dB - a.dB)) if (falls.length < 3 && falls.every(({ at }) => Math.abs(at - fall.at) > 1)) falls.push(fall);
       const wrong = peak >= -0.1 || gap >= 1 || faults.size > 0;
       if (wrong) bad++;
-      console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}
+      console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s, largest falls ${falls.map(({ at, dB }) => `${dB.toFixed(1)} dB at ${at.toFixed(1)} s`).join(', ')}${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}
     played, as the game has it: ${played.map(([t, phase, music]) => `${t.toFixed(1)} s ${music || 'nothing'} (${phase})`).join(', ')}${[...faults].map((x) => `\n  page error: ${x}`).join('')}`);
     } finally {
       await browser.close();
     }
   }
-  if (opt.balance) { const { spans, ...pcms } = cuts; console.log(`${scene} ${name}${opt.calm ? `, ${opt.calm}` : ''}\n${table(balance(pcms, spans))}`); }
+  if (opt.balance) { const { spans, ...pcms } = cuts; console.log(`${scene} ${name}${[opt.calm, opt.fight].filter(Boolean).map((x) => `, ${x}`).join('')}\n${table(balance(pcms, spans))}`); }
 }
 if (bad) process.exitCode = 1;
