@@ -453,11 +453,11 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * `walker` puts that great walker on it, and `airfield` an airfield (debug). `country`: its ground (see countryOf).
+ * `walker` puts that great walker on it, and `airfield` an airfield (debug). `country`: its ground, filled beforehand (see countryOf).
  */
 function sectorSim(r, { biome, walker, airfield, country } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  if (country) options.surface = { biome: country.place, ground: null, country };
+  if (country) options.surface = { ...options.surface, country };
   if (r.place && r.leg !== 'surface') options.place = true;
   const own = runShip(r), { front } = options.sector;
   const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
@@ -465,11 +465,12 @@ function sectorSim(r, { biome, walker, airfield, country } = {}) {
 }
 
 /**
- * The ground of `r`'s sector as a country laid out by its seed (gen/places/), its heights worked out a square at a time, for the sim to be
- * made on; null for the biome's own. Off in play: only a debug landing (`r.country`) has one.
+ * The land of `r`'s sector if it is down on a lava planet (gen/places/lava.js), its heights worked out a square at a time, for the sim
+ * to be made on; else null. A sim made without it (a fight restarted) plans the same land and works its heights out as they are asked.
  */
 function* countryOf(r) {
-  if (!r.country || r.leg !== 'surface') return null;
+  if (r.leg !== 'surface' || sectorOptions(r).surface?.biome !== 'lava') return null;
+  if (!r.both) audio.setMusic(r.sectorSeed, r.environment); // before the fill: the sound starts with the click
   const country = planLava(r.sectorSeed);
   for (const _ of country.sheet.fill()) yield;
   return country;
@@ -2077,8 +2078,10 @@ function debugRogueSpace(seed = randomSeed(), changes = {}) {
 
 /** Debug (`npm run shot -- lava-country`): down on the lava country `seed` lands on (gen/places/lava.js). */
 function debugCountry(seed) {
-  run = { ...foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null, front: null }, behind(), 'surface'), sectorSeed: seed, country: true };
-  buildSector({ country: inOneGo(countryOf(run)) });
+  run = { ...foldLeg({ ...run, planet: true, snared: false, deadShip: false, rogue: false, fight: null, both: null, front: null }, behind(), 'surface'), sectorSeed: seed };
+  const country = planLava(seed);
+  inOneGo(country.sheet.fill());
+  buildSector({ biome: 'lava', country });
   return sim.terrain.plan.country.region.kind;
 }
 

@@ -52,8 +52,13 @@ function scatter(r, count, [small, wide], clear, taken = []) {
   return out;
 }
 
-/** A cone: where, how wide (its foot's radius) and high, how wide its mouth, and the way its side has broken out (`open`: radians, or null). */
-const coneOf = (r) => ({ x, z, size }) => ({ x, z, size, high: size * r.range(0.62, 0.86), mouth: r.range(0.17, 0.25), open: r.next() < 0.45 ? r.range(0, TAU) : null });
+/** A cone: where, how wide (its foot's radius) and high, how wide its mouth, and the way its side has broken out (`open`: radians, or null).. One broken toward the start, near enough for its lava to reach it, breaks the other way. */
+const coneOf = (r) => ({ x, z, size }) => awayFromStart({ x, z, size, high: size * r.range(0.62, 0.86), mouth: r.range(0.17, 0.25), open: r.next() < 0.45 ? r.range(0, TAU) : null });
+const awayFromStart = (cone) => {
+  const { x, z, size, open } = cone;
+  if (open !== null && Math.hypot(x, z) < 2.3 * size + CALM[0] && Math.sin(open) * x - Math.cos(open) * z < 0) cone.open = open + Math.PI;
+  return cone;
+};
 
 /** The cones over ground `h`: cinder sides, steepest at the top, a mouth with lava in it, and on some a side broken down, the lava out through it and across the plain. */
 function withCones(cones, n, h, x, z) {

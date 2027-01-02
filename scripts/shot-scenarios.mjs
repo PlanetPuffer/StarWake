@@ -5255,7 +5255,7 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu; PLACE=ring|canyon|moon|ice|belt|lava|city|bloomworld|twilight|cloudsea|mirror|harvest|pillars|wrecks|ocean|forest|rocky|blackhole|comet|twins): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,third,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
+    describe: 'rough pictures of richer places beside today (--gpu; PLACE=ring|canyon|moon|ice|belt|city|bloomworld|twilight|cloudsea|mirror|harvest|pillars|wrecks|ocean|forest|rocky|blackhole|comet|twins): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,third,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
       const place = process.env.PLACE ?? 'harvest', only = (process.env.ONLY ?? 'today,first,near,third,within').split(',');

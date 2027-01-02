@@ -12,7 +12,6 @@ import { createComet } from './comet.js';
 import { createForest } from './forest.js';
 import { createHarvest } from './harvest.js';
 import { createIce } from './ice.js';
-import { createLava } from './lava.js';
 import { createMirror } from './mirror.js';
 import { createMoon } from './moon.js';
 import { createOcean } from './ocean.js';
@@ -23,7 +22,7 @@ import { createTwilight } from './twilight.js';
 import { createTwins } from './twins.js';
 import { createWrecks } from './wrecks.js';
 
-const PLACES = { ring: createRing, canyon: createCanyon, moon: createMoon, ice: createIce, belt: createBelt, lava: createLava, city: createCity, bloomworld: createBloomworld, twilight: createTwilight, cloudsea: createCloudsea, mirror: createMirror, harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky, blackhole: createBlackhole, comet: createComet, twins: createTwins };
+const PLACES = { ring: createRing, canyon: createCanyon, moon: createMoon, ice: createIce, belt: createBelt, city: createCity, bloomworld: createBloomworld, twilight: createTwilight, cloudsea: createCloudsea, mirror: createMirror, harvest: createHarvest, pillars: createPillars, ocean: createOcean, forest: createForest, wrecks: createWrecks, rocky: createRocky, blackhole: createBlackhole, comet: createComet, twins: createTwins };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {

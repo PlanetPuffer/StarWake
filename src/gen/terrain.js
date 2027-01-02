@@ -1,6 +1,7 @@
 // A planet's surface: a heightfield of layered noise shaped by the biome, the liquid over its lows (an ocean's
 // water, a lava plain's lava), and its sky. Heights are defined everywhere, not only inside the arena, so the
 // camera past the edge still has ground under it.
+import { planLava } from './places/lava.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { SHAPING, overlaid, planOverlay } from './overlays.js';
@@ -118,8 +119,8 @@ export const groundPalettes = (biome) => BIOME[biome].ground;
 /**
  * The surface for `seed` and `biome`: its sky, ground colours (palette `ground` of the biome's, matching the planet
  * seen from space, or the seed's pick), liquid, sun and overlay (see overlays.js; null for none). A river brings
- * its water to a biome with no liquid of its own. `country`: a land of its own in place of the biome's (places/lava.js
- * planLava), with its own liquid and no overlay; the sky, the sun, the wind and the colours are the seed's all the same.
+ * its water to a biome with no liquid of its own. A lava planet's land is a country of its own by the seed (`country`, places/lava.js
+ * planLava, planned here unless handed in filled), with its own liquid and no overlay; the sky, sun, wind and colours are the seed's all the same.
  */
 export function planSurface(seed, biome, ground = null, country = null) {
   const kind = BIOME[biome];
@@ -138,6 +139,7 @@ export function planSurface(seed, biome, ground = null, country = null) {
     const shore = planShore(seed), [x, y, z] = SHORE_SUN;
     return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
   }
+  if (biome === 'lava') country ??= planLava(seed);
   if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid });
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
