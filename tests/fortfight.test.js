@@ -154,6 +154,7 @@ test('its beam follows you, stands, burns down to the ground and comes round aft
     for (const g of fort.guns) g.alive = false; // (its beam alone)
     fort.turrets.forEach((g) => { g.alive = false; }); fort.flak.alive = false;
     stay(sim, 9, () => {
+      for (const k of Object.keys(fort.attacks.rests)) if (k !== 'beam') fort.attacks.rests[k] = 5; // (nor its missiles, which home in seconds later: a hit counted here is its beam's)
       const { beam } = fort.attacks;
       if (!beam && !burnt) return place();
       from ??= sim.time;
