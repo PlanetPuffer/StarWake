@@ -56,7 +56,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), holed = paint((span) => LAND(span, true), AT, { uGlass }, THREE.DoubleSide), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
   const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null, dug = terrain.field ? { field: terrain.field, earth: warEarth(terrain.plan), material: paint((span) => LAND(span, false, true), TORN, { uGlass }) } : null;
   const small = sim.clearings.filter((c) => c.r <= SPOT_CLEAR); // a vent's glow and a buried creature: nothing loose lies over them
-  const ground = yield* buildGround(cut ? (x, z) => cut(x, z, heightAt(x, z)) : heightAt, country, land, dug), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear), ...small], r.fork('plain'));
+  const ground = yield* buildGround(cut ? (x, z) => cut(x, z, heightAt(x, z)) : heightAt, country, land, dug, small), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear), ...small], r.fork('plain'));
   uGlass.value.set(...plain.glass);
   const columns = yield* buildColumns(heightAt, ground.drawnAt, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
   const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, small, r.fork('scree'), rock), broken = yield* plain.make(land, holed, rock);

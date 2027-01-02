@@ -266,9 +266,9 @@ function createPlates(n, wide) {
   };
 }
 
-/** The mean height of each region's ground, its stairs and crests with it: what its ceiling and its clouds are measured from. */
 /** Its ground's colours (low, high, steep), for what is painted to lie on it or rise from it: ash-grey basalt, as render/places/lavapaint.js draws it. */
 const GROUND = Object.freeze([0x8a848c, 0xb0a8ac, 0x4a4650]);
+/** The mean height of each region's ground, its stairs and crests with it: what its ceiling and its clouds are measured from. */
 const MEAN = Object.freeze({ caldera: 55, basalt: 122, rivers: 32, vents: 55 });
 
 /**

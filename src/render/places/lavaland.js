@@ -8,7 +8,7 @@ import { thinned } from './thin.js';
 const NEAR = 2240, STEP = 10;         // the ground a ship can come near, and its points: the sheet's own (gen/places/heights.js)
 export const SPAN = 8320;             // how far across the picture of the fire lies: as far as the sheet is kept
 const MOLTEN = 0.75;                  // how hot the floor of a great pit is, gone through the crust
-const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low may draw it, in units: near, out to the fire's picture, and beyond
+const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low may leave out a point (see thinned), in units: near, out to the fire's picture, and beyond
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
@@ -109,8 +109,15 @@ function* dugUp(heightAt, near, drawnAt, { side, plots, torn }, field, earth, ma
   return out;
 }
 
-/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid), draw(few) }`; `dug` ({ field, earth, material }): where a battle has torn it. */
-export function* buildGround(heightAt, { cones, liquid }, material, dug = null) {
+/** The points of a grid under `circles`, and those next to them. */
+function under({ n, step, half }, circles) {
+  const out = [], of = (v) => Math.min(n - 1, Math.max(0, Math.round((v + half) / step)));
+  for (const { x, z, r } of circles) for (let j = of(z - r - step); j <= of(z + r + step); j++) for (let i = of(x - r - step); i <= of(x + r + step); i++) out.push(j * n + i);
+  return out;
+}
+
+/** The whole ground: `{ meshes, drawnAt(x, z), near (its grid), draw(few) }`; `dug` ({ field, earth, material }): where a battle has torn it; `flat` ([{ x, z, r }]): what lies flat on it, and would be buried were it drawn there with fewer points. */
+export function* buildGround(heightAt, { cones, liquid }, material, dug = null, flat = []) {
   const near = yield* gridOf(heightAt, STEP, NEAR);
   yield* footed(near, cones, liquid.level);
   const mid = yield* gridOf(heightAt, STEP * 2, SPAN / 2), far = yield* gridOf(heightAt, 160, OUT);
@@ -118,11 +125,11 @@ export function* buildGround(heightAt, { cones, liquid }, material, dug = null) 
   const parts = [yield* sheets(near, material, { cells: 64, coarse: 2, torn: plots.torn }), yield* sheets(mid, material, { cells: 96, hole: NEAR, coarse: 8 }), yield* sheets(far, material, { cells: 75, hole: SPAN / 2 })];
   const torn = dug ? yield* dugUp(heightAt, near, drawnAt, plots, dug.field, dug.earth, dug.material) : [], whole = parts.map((p) => p.meshes.map((m) => m.geometry.index));
   let fewer = null, drawn = false;
-  /** Draws it with the points its shape needs (`few`) or with all of them: nothing moves by more than FLAT says. */
+  /** Draws it with the points its shape needs (`few`) or with all of them: a point is left out by FLAT, and none by what lies `flat`. */
   function* draw(few) {
     if (few === drawn) return;
     drawn = few;
-    if (few && !fewer) { fewer = []; for (const [i, p] of parts.entries()) fewer.push((yield* thinned(p.grid, p.there, p.tiles, FLAT[i])).map((index) => new THREE.Uint16BufferAttribute(index, 1))); }
+    if (few && !fewer) { fewer = []; for (const [i, p] of parts.entries()) fewer.push((yield* thinned(p.grid, p.there, p.tiles, FLAT[i], i ? [] : under(near, flat))).map((index) => new THREE.Uint16BufferAttribute(index, 1))); }
     parts.forEach((p, i) => p.meshes.forEach((m, k) => m.geometry.setIndex((few ? fewer : whole)[i][k])));
   }
   return { meshes: [...parts.flatMap((p) => p.meshes), ...torn], drawnAt, near, draw };

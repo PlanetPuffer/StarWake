@@ -10,12 +10,14 @@ const SPLIT = (() => {
 
 /**
  * For each of `tiles` ([i, j, w, d]: its first point and its cells each way) of a sheet `n` points a side with heights `high`, the corners to draw, numbered
- * within the tile, so that no point left out stands more than `off` from what is drawn. `there`: which cells are drawn at all. What lies beside a cell that is not
+ * within the tile, so that no point left out stands more than `off` from the middle of the long side it would have halved (each halving may add as much
+ * again: a little more than `off` from what is drawn, here and there). `there`: which cells are drawn at all; `exact`: points (by number) that are drawn whatever their shape. What lies beside a cell that is not
  * keeps all its points, and so does the sheet's edge: it meets its neighbours without a gap.
  */
-export function* thinned({ n, high }, there, tiles, off) {
+export function* thinned({ n, high }, there, tiles, off, exact = []) {
   const need = new Float32Array(n * n), cells = n - 1, blocks = [], whole = (i, j) => { for (let b = 0; b < BLOCK; b++) for (let a = 0; a < BLOCK; a++) if (!there[(j + b) * cells + i + a]) return false; return true; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!i || !j || i === cells || j === cells) need[j * n + i] = Infinity;
+  for (const k of exact) need[k] = Infinity;
   const kept = tiles.map(([i0, j0, w, d]) => {
     const own = [];
     for (let j = 0; j < d; j += BLOCK) for (let i = 0; i < w; i += BLOCK) {
