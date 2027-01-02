@@ -98,7 +98,7 @@ export function createOffline(rate) {
     return Object.assign(own, { frequency: param(ctx, 350), detune: param(ctx, 0), Q: param(ctx, 1) });
   };
   ctx.createBufferSource = () => {
-    let when = Infinity, from = 0;
+    let when = Infinity, from = 0, start = null;
     const own = node(({ out: [l, r] }) => {
       const t = ctx.currentTime, { sampleRate, channels } = own.buffer ?? {};
       if (own.ended || t + BLOCK / rate <= when) return;
@@ -108,6 +108,7 @@ export function createOffline(rate) {
         return;
       }
       own.quiet = false;
+      start.first ??= loudness(own);
       for (let i = 0; i < BLOCK; i++) {
         const now = t + i / rate - when;
         if (now < 0) continue;
@@ -120,7 +121,7 @@ export function createOffline(rate) {
     own.start = (t, offset = 0) => {
       if (offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`);
       [when, from] = [Math.max(t, ctx.currentTime), offset];
-      ctx.starts.push({ name: own.buffer.name, t, offset, late: t < ctx.currentTime });
+      ctx.starts.push(start = { name: own.buffer.name, t, offset, late: t < ctx.currentTime }); // and `first`, how loud it is as it is first heard
       live.add(own);
     };
     own.stop = () => { if (!own.ended) ctx.cuts.push({ name: own.buffer.name, t: ctx.currentTime, loud: loudness(own) }); own.ended = true; };

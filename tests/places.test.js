@@ -6,7 +6,7 @@ import { SCENES, SECTOR, calmly, ordinary } from '../src/audio/score.js';
 import { PLACES } from '../src/audio/turns.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { halves, largestFall } from './fightscene.js';
-import { COMES, IS, JOINS, away, endsOf, hide, home, launch, open } from './placescene.js';
+import { COMES, IS, JOINS, PAGES, away, endsOf, hide, home, launch, open } from './placescene.js';
 import { bar, heard, packs, play } from './placeheard.js';
 
 const BEFORE = [-0.065, -0.11]; // just before a bar: 0.15 s, too late for it, and a quarter
@@ -22,20 +22,25 @@ const SECTORS = { calm: { scene: 'sector', stage: SECTOR.calm }, 'a fight': { sc
 const fly = (scene, seed = 1) => [0, (audio) => { audio.setMusic(seed, 'belt'); audio.setScene(scene); audio.resume(); }];
 /** The quietest and the loudest half second of each place by itself, and the most that one falls to the next, heard over `seconds` once it has come. */
 const OWN = {};
-const ALONE = { calm: [[fly(SECTORS.calm)], [fly(SECTORS.calm, 2)], [fly(SECTORS.calm, 5)]], 'a fight': [[fly(SECTORS['a fight'])]], ...Object.fromEntries([['launch', 'launch'], ['jump', 'jump'], ['run over', 'over'], ['run won', 'won']].map(([name, place]) => [name, [[fly(SECTORS.calm), [3, (audio) => audio.setPlace(place)]]]])),
+const ALONE = { // the scripts, or each with its page's seed
+  calm: Object.values(PAGES).map((page) => [[fly(SECTORS.calm)], page]), 'a fight': [[fly(SECTORS['a fight'])]], ...Object.fromEntries([['launch', 'launch'], ['jump', 'jump'], ['run over', 'over'], ['run won', 'won']].map(([name, place]) => [name, [[fly(SECTORS.calm), [3, (audio) => audio.setPlace(place)]]]])),
   'a pause': [[fly(SECTORS.calm), [3, (audio) => audio.pause()]]], 'the title': [open(1)], 'the dock': [[fly(SECTORS.calm), [1, (audio) => { audio.setPlace('hangar'); audio.suspend(); }]]] };
 for (const [name, scripts] of Object.entries(ALONE)) {
   const seconds = { 'run won': 36, 'the title': 46, 'the dock': 108 }[name] ?? 84, all = [];
-  for (const script of scripts) all.push(halves(await play(script, seconds, { deaf: 11 })).slice(120));
+  for (const one of scripts) {
+    const [script, page] = typeof one[1] === 'number' ? one : [one, 1];
+    all.push(halves(await play(script, seconds, { deaf: 11, page })).slice(120));
+  }
   OWN[name] = { low: Math.min(...all.flat()), high: Math.max(...all.flat()), fall: Math.max(...all.map((x) => largestFall(x).dB)) };
 }
 
 test('every join of the places, at any moment of a bar: it ends in the right place, nothing is cut, late or falls away, and there is no hole and no heap', async () => {
-  const wrong = [], hear = async (name, ends, x) => {
-    const at = `${name}, ${x.toFixed(2)} of a bar in`, { said, ctx, go, slept, all, from } = await heard(name, x, 3), [was, is] = endsOf(name);
+  const wrong = [], wholeBars = (offset) => { const at = offset + 0.01 - packs.jump.spare; return Math.abs(at - Math.round(at / bar) * bar) < 0.001; }; // (every sound of it starts a hundredth of a second early) // a calm piece opens in its bed, a bar before its tune, and rises from nothing
+  const hear = async (name, ends, x, [calm, page]) => {
+    const at = `${name}, ${x.toFixed(2)} of a bar in, ${calm} first`, { said, ctx, go, slept, all, from } = await heard(name, x, 3, page), [was, is] = endsOf(name);
     assert.match(said.at(-1)[1], ends, at);
     assert.deepEqual(ctx.cuts.filter(({ loud }) => loud > CUT), [], at);
-    assert.deepEqual(ctx.starts.filter(({ name: of, t, offset }) => t + slept > go && offset > packs.jump.spare + 0.001 && !CUTS.test(of)), [], `${at}: begun in its middle`);
+    assert.deepEqual(ctx.starts.filter(({ name: of, t, offset, first }) => t + slept > go && offset > packs.jump.spare + 0.001 && !CUTS.test(of) && !(of.endsWith('-calm:bed') && first < CUT && wholeBars(offset))), [], `${at}: begun in its middle`);
     if (/boss/.test(name)) return; // the band is silent here
     // in the piano's own phrases a half second falls by more; and a run that is left sinks by 6 dB each, whatever it plays
     const loud = all.slice(from), own = Math.max(6, ...[was, is].filter((place) => PIANO.includes(place)).map((place) => OWN[place].fall + 0.5));
@@ -45,7 +50,7 @@ test('every join of the places, at any moment of a bar: it ends in the right pla
     const low = Math.min(OWN[was].low, OWN[is].low, short) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
     for (const [i, dB] of loud.entries()) assert.ok(dB >= low && dB <= high, `${at}: ${dB.toFixed(1)} dB ${(i / 10 - 0.5).toFixed(1)} s after, of ${low.toFixed(1)} to ${high.toFixed(1)}`);
   };
-  for (const [name, { ends }] of Object.entries(JOINS)) for (const x of momentsOf(name)) await hear(name, ends, x).catch(({ message }) => wrong.push(message));
+  for (const [name, { ends }] of Object.entries(JOINS)) for (const [i, x] of momentsOf(name).entries()) await hear(name, ends, x, Object.entries(PAGES)[i % 4]).catch(({ message }) => wrong.push(message));
   assert.equal(wrong.join('\n'), '');
 });
 
@@ -118,10 +123,10 @@ test('the launch is louder than the hangar, and no more than 5 dB over any calm 
   const mean = (game, a, z) => { const loud = halves(game).slice(a * 10, z * 10); return 10 * Math.log10(loud.reduce((sum, dB) => sum + 10 ** (dB / 10), 0) / loud.length); };
   const game = await play([...home(40), ...launch(40)], 90), chase = mean(game, 58, 88), hangar = mean(game, 14, 38);
   assert.ok(chase > hangar + 3, `${chase.toFixed(1)} dB, and the hangar ${hangar.toFixed(1)}`);
-  for (const [seed, name] of [[1, 'piano'], [2, 'synth'], [6, 'title']]) {
-    const flown = await play([fly(SECTORS.calm, seed)], 150, { seed }), calm = mean(flown, 20, 149);
-    assert.equal(flown.said.at(-1)[1], `${name}-calm`);
-    assert.ok(chase <= calm + 5, `${chase.toFixed(1)} dB, and ${name}-calm ${calm.toFixed(1)}`);
+  for (const name of ['piano-calm', 'synth-calm', 'title-calm']) {
+    const flown = await play([fly(SECTORS.calm)], 104, { page: PAGES[name] }), calm = mean(flown, 20, 103); // before the next one's turn
+    assert.equal(flown.said.at(-1)[1], name);
+    assert.ok(chase <= calm + 5, `${chase.toFixed(1)} dB, and ${name} ${calm.toFixed(1)}`);
   }
 });
 

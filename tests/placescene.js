@@ -47,9 +47,10 @@ function contextOf(rate) {
  * Plays `seconds` of the game: `script`, what happens, `[t, (audio, ctx) => …]` by time. `packs`, by the names of turns.js; one that is not there never comes, and `late`, by name, is when one does.
  * `seed`: the first sector's; null, none is made yet, as where a page opens. `wait`: the seconds a sound takes to unpack. `each(t, { ctx, audio })` is asked at every step of `step` s.
  * Nothing is put in the ears till `deaf` s, which is the quicker; all else goes its way.
+ * `seed`: the run's first sector's; `page`: the page's own, which orders its calm pieces (PAGES).
  * Gives both ears; `said`: `[t, what is heard]` whenever that changes; and `slept`, the seconds it was asleep.
  */
-export async function playGame({ packs, late = {}, sounds, rate, seconds, script, step = 0.025, wait = 0.05, each = null, seed = 1, deaf = 0 }) {
+export async function playGame({ packs, late = {}, sounds, rate, seconds, script, step = 0.025, wait = 0.05, each = null, seed = 1, page = 1, deaf = 0 }) {
   const ctx = contextOf(rate), ticks = new Set(), due = [], waiting = [], broken = new Set();
   const every = (fn) => { ticks.add(fn); return () => ticks.delete(fn); };
   let t = 0, slept = 0; // s gone by, and those of them asleep, through which the context's own time stands
@@ -60,9 +61,9 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   const shelf = { of: () => null, want() {}, get: () => null };
   ctx.deaf = deaf;
   const audio = createAudio(function Ctx() { return ctx; }, {
-    seed: 1,
+    seed: page,
     volume: mergeVolume({ music: 1, effects: 0, off: false }), every, later, shelf, unpack,
-    packs: { fetch() {}, turn() {}, fights() {}, between() {}, takeOff() {}, landed: () => false, of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
+    packs: { fetch() {}, turn() {}, calms() {}, fights() {}, between() {}, takeOff() {}, landed: () => false, broken: ({ file }) => broken.has(file), of: here, coming: (piece) => !here(piece) && late[names.get(piece.file)] > ctx.currentTime, drop: ({ file }) => broken.add(file) },
   });
   const [left, right] = [0, 1].map(() => new Float32Array(Math.ceil(seconds * rate))), said = [], todo = [...script];
   if (seed !== null) audio.setMusic(seed, 'belt');
@@ -84,6 +85,8 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
 
 const quiet = { scene: 'sector', stage: SECTOR.calm }, wave = { scene: 'sector', stage: SECTOR.first }, boss = { scene: 'iron', stage: 1, theirs: 'hegemony' };
 const fly = (scene = quiet) => [0, (audio) => { audio.setScene(scene); audio.resume(); }], place = (t, name) => [t, (audio) => audio.setPlace(name)];
+/** The page's seed by the calm piece it opens with; each has another one second, so that all four are left and come to. */
+export const PAGES = { 'piano-calm': 4, 'synth-calm': 9, 'bloom-calm': 19, 'title-calm': 10 };
 /** A jump at `t` that is over in `long` s, into `scene`. */
 const jump = (t, long, scene, seed = 2) => [[t, (audio) => { audio.setPlace('jump'); audio.setMusic(seed, 'belt'); }], [t + long, (audio) => { audio.setPlace(null); audio.setScene(scene); }]];
 const fall = (t) => [t, (audio) => { audio.setScene(null); audio.setPlace('over'); }];

@@ -15,16 +15,17 @@ export const noises = new Map(Object.entries(packs).flatMap(([pack, { layers }])
 export const play = (script, seconds, more = {}) => playGame({ packs, sounds: (bytes) => noises.get(bytes), rate: RATE, seconds, script, ...more });
 /** The first bar at or after the time join `name` is for: recorded music's bars count from its first sound; the band has none. */
 const origins = new Map();
-async function barOf(name) {
+async function barOf(name, page) {
   const { at, script } = JOINS[name];
-  if (!origins.has(name)) {
-    const [{ t, offset } = { t: 0, offset: 0 }] = (await play(script(at), 6, { deaf: 9 })).ctx.starts;
-    origins.set(name, t - offset + packs.jump.spare);
+  const key = `${name} ${page}`;
+  if (!origins.has(key)) {
+    const [{ t, offset } = { t: 0, offset: 0 }] = (await play(script(at), 6, { deaf: 9, page })).ctx.starts;
+    origins.set(key, t - offset + packs.jump.spare);
   }
-  return origins.get(name) + Math.ceil((at - origins.get(name)) / bar) * bar;
+  return origins.get(key) + Math.ceil((at - origins.get(key)) / bar) * bar;
 }
-/** The join `name`, asked for `x` of a bar after one begins, and heard for `more` s longer: what playGame gives, when it was asked for, and `all`, the loudness of each half second, by tenths; that at `from` is the last before the join. */
-export async function heard(name, x, more = 0) {
-  const { script, seconds } = JOINS[name], go = await barOf(name) + x * bar, game = await play(script(go), go + seconds + more, { deaf: go - 1.5 });
+/** The join `name`, on a page of seed `page`, asked for `x` of a bar after one begins, and heard for `more` s longer: what playGame gives, when it was asked for, and `all`, the loudness of each half second, by tenths; that at `from` is the last before the join. */
+export async function heard(name, x, more = 0, page = 1) {
+  const { script, seconds } = JOINS[name], go = await barOf(name, page) + x * bar, game = await play(script(go), go + seconds + more, { deaf: go - 1.5, page });
   return { ...game, go, all: halves(game, go + seconds), from: Math.round(go * 10) - 5 };
 }

@@ -141,7 +141,7 @@ Without the folder, or opened straight from disk, the game plays on and the band
 | Title | the orchestra, starting small: harp, far violins, then the horn | (Plan told) |
 | Hangar, and its pages | piano and cellos, warm, over a slow pulse | (Plan told) |
 | Launch | the chase, its riff running up out of the hangar's pulse | (Plan told) |
-| Flying, no enemy near | the four calm pieces, another each sector (section 5) | (Owner) |
+| Flying, no enemy near | the four calm pieces, another after every fight and after about two minutes of one calm (section 5) | (Owner) |
 | Near something great: planet, wreck, giant ship | the calm piece's swell opens with nearness | (Plan told) |
 | On a planet's ground or in the air | the same calm piece, swell shut; fights as in space | (Proposed) |
 | The gate open, sector done | the calm piece, its tune let in at once, swell half open | (Proposed) |
@@ -190,12 +190,12 @@ the Hegemony's players without its tune until then **(Proposed)**. Bloom: G F | 
 
 ## 5. Taking turns
 
-**Calm (Built; Owner: all four, alternating).** The bag is the page's, shuffled from the seed of the first scene shown, and goes on over runs and the hangar, whose scene draws a card too.
+**Calm (Built; Owner: all four, alternating).** The bag is the page's, shuffled from a seed of its own, another each visit, and goes on over runs and the hangar.
 
-1. The game keeps a **bag** of five cards: the Bloom's tune twice, the synth theme's, the title's and the piano's once each. So the Bloom's is the commonest.
-2. Entering a sector draws the next card. A planet, a fight or a pause in that sector does not draw.
+1. The game keeps a **bag** of four cards: the Bloom's tune, the synth theme's, the title's and the piano's, once each.
+2. The next card's turn comes when a calm is over (a fight, a jump, the hangar) and after about two minutes (46 bars) of one calm. A planet or a pause does not turn it. While the next piece is not loaded, the last one comes back.
 3. An empty bag is filled and shuffled. A shuffle is done again until no two neighbours are the same and its first is not the last one played.
-4. So: never one piece in two sectors running, and every piece within nine sectors, within one run. A visit to the hangar between draws cards of its own.
+4. So: never one piece in two calms running, and every piece within seven calms.
 
 **Inside a calm piece (Built, in place of rounds of ten bars).** The owner loved one flight of 102 s, so the piece is that flight itself, cut where it breathes. Every part is played from its start to
 its own end and may ring over the next; a part that comes again starts beside its own last bars. What differs from the flight, so that it can go on for any length:
