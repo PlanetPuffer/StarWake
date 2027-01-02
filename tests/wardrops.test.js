@@ -7,7 +7,7 @@ import { LARGER } from '../src/sim/groundwar.js';
 import { GUARD } from '../src/sim/warair.js';
 import { DROPS_MOST, LANDS } from '../src/sim/wardrops.js';
 import { SAID } from '../src/sim/warwords.js';
-import { hullGap, warSim } from './groundwarkit.js';
+import { clearSky, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 /** Waves that come at once and by dropship alone, one after another. */
@@ -104,7 +104,7 @@ test('an army with one of its squads still in the air is not spent', () => {
   for (const p of g.places) for (const e of [p.gun, p.bunker]) if (e && p.side === g.theirs) e.alive = false;
   fly(sim, 1);
   assert.equal(g.over, null);
-  k.ship.alive = false;
+  clearSky(g); // (it, and its darts too: won on the ground, it is over only once nobody of theirs flies)
   g.fell(k.ship, 'player');
   fly(sim, 1);
   assert.equal(g.over, 'won');

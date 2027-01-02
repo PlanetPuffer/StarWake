@@ -4,6 +4,7 @@
 // view compiles them all when it is built and nothing compiles mid-fight; nothing is allocated per event; when
 // a pool is full new particles are dropped, never grown.
 import * as THREE from 'three';
+import { HARD_GLOW } from './tells.js';
 import { NAVY, SHOTS } from './warshots.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
@@ -227,6 +228,8 @@ const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a 
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
+const HARD_HIT = { size: 7, life: 0.3 }; // wider than the flash and its sparks, and there after them
+const _hot = new THREE.Color(); // the glow of a hit on a hardened part
 const GLANCING = [new THREE.Color(0.85, 0.5, 0.2), new THREE.Color(0.5, 0.36, 0.24)]; // the dull sparks of a hit on a boss's sealed hull
 const SHIELD_SPARKS = [SHIELD_SPARK];
 const REPAIR_SPARKS = [new THREE.Color(0.4, 2.0, 0.6), new THREE.Color(0.8, 1.8, 0.9)]; // an ace's repair at work
@@ -780,8 +783,10 @@ export function createEffects(scene) {
     /**
      * A shot striking a hull: a white flash, orange sparks and a puff of dark smoke (strong or weak as `sparks`; on a
      * boss's `sealed` one, no flash and no smoke, only a few dull sparks skidding wide).
+     * `heat`: how hard a part that hardens is there, 0 to 1, which glows over the flash in the colour of a hardened hull's seams.
      */
-    hullHit(p, effect = null) {
+    hullHit(p, effect = null, heat = 0) {
+      if (heat > 0) light.spawn(p, 0, 0, 0, _hot.copy(HARD_GLOW).multiplyScalar(heat), HARD_HIT.size, HARD_HIT.life, 0);
       if (effect === 'weak') return dud(p);
       if (effect === 'sealed') return burst(light, p, 6, 48, GLANCING, 0.5, 0.22, 3);
       const strong = effect === 'strong';

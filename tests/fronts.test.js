@@ -14,6 +14,7 @@ import { MOVES } from '../src/sim/campaign.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
+import { clearSky } from './groundwarkit.js';
 import { DT, controls, killPlayer } from './simkit.js';
 
 const NAVIES = ['compact', 'hegemony'], other = { compact: 'hegemony', hegemony: 'compact' };
@@ -118,11 +119,12 @@ function down(run) {
   assert.ok(all.some(has('atmosphere')));
   return { sim, all, run: foldLeg(run, sim, 'surface') };
 }
-/** `sim`'s battle a moment under way, high over it, then every place whoever's `side` it is. */
+/** `sim`'s battle a moment under way, high over it, then every place whoever's `side` it is, and nobody of theirs left in the air (won, it waits for them: frontsky.test.js). */
 function ends(sim, side) {
   const g = sim.groundFight, { at } = g.field, stay = () => { sim.player.flight.position.set(at.x(0, 0), 900, at.z(0, 0)); sim.player.flight.velocity.set(0, 0, 0); };
   fly(sim, 1, undefined, stay);
   for (const p of g.places) p.side = side;
+  clearSky(g);
   const score = sim.score, drops = sim.pickups.length;
   return { all: fly(sim, 0.2, undefined, stay), score, dropped: () => sim.pickups.length - drops };
 }

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, GUARD_TEARS } from '../src/sim/boss.js';
+import { FADES, SIZES } from '../src/sim/parthold.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { guardsNow } from '../src/sim/stages.js';
 import { DT, arena, controls, landed, openDoors, run } from './simkit.js';
@@ -28,7 +29,7 @@ function stage(role) {
 const bare = (guards) => { for (const g of guards) g.alive = false; };
 const share = (boss) => boss.dmg.hull / boss.dmg.hullMax;
 
-test('every boss carries what makes it last: its knee, its marks where its phases change; nothing else in the sim does', () => {
+test('every boss carries what makes it last: its knee, its marks where its phases change; in the early sectors nothing else in the sim does', () => {
   for (const role of BOSSES) {
     const { sim, boss } = stage(role);
     assert.ok(boss.dmg.staying.knee > 0, role);
@@ -39,7 +40,30 @@ test('every boss carries what makes it last: its knee, its marks where its phase
   const sim = arena();
   const cap = sim.warpCapital(new Vector3(0, 0, -900), sim.player.flight.quaternion.clone(), 'meridian', { parts: true, arrived: true });
   assert.ok(cap.parts.length > 0);
-  for (const p of cap.parts) assert.equal(p.dmg.staying, null, "a capital's parts never harden");
+  for (const p of cap.parts) assert.equal(p.dmg.staying, null, "a capital's parts");
+});
+
+test('from sector 4 on the parts parthold.js names harden too, with no marks to seal at; the other parts of bosses, and a capital\'s, in no sector', () => {
+  const hard = new Set();
+  for (const sector of [FADES.none, FADES.none + 1, FADES.whole, 12]) {
+    for (const role of BOSSES) {
+      const sim = arena();
+      sim.sector = sector;
+      const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), role));
+      for (const p of boss.split ? [] : boss.parts) {
+        const s = p.dmg.staying, which = `${role}: its ${p.role} at sector ${sector}`;
+        assert.equal(s !== null, p.role in SIZES && sector > FADES.none, which);
+        if (!s) continue;
+        assert.deepEqual([s.full, s.marks.length, s.part], [p.dmg.hullMax, 0, true], which);
+        hard.add(role);
+      }
+    }
+    const sim = arena();
+    sim.sector = sector;
+    const cap = sim.warpCapital(new Vector3(0, 0, -900), sim.player.flight.quaternion.clone(), 'meridian', { parts: true, arrived: true });
+    for (const p of cap.parts) assert.equal(p.dmg.staying !== null, p.role in SIZES && sector > FADES.none, `a capital's ${p.role} at sector ${sector}`);
+  }
+  assert.ok(hard.has('barge'));
 });
 
 test('a burst that would have taken the carrier down stops at its mark, and the hull is sealed there', () => {

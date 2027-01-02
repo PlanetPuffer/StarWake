@@ -13,6 +13,7 @@ import { PLACES_OF, createVehicles, roomOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { createWarDrops } from './wardrops.js';
 import { createForces, forcesOf, stageOf } from './warforces.js';
+import { createLastFliers } from './lastfliers.js';
 import { createReckoning, worthOf } from './warend.js';
 import { GUARD, CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
@@ -341,18 +342,19 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     },
   });
   const reckoning = createReckoning({ yours, theirs, ...theirForce(counts, places.filter((p) => p.side === theirs).length, sector) });
-  let over = null;
+  const sky = createLastFliers({ sim, emit, ships(out) { for (const e of air.theirs) if (e.alive) out.push(e); for (const { a, ship } of drops.landings) if (a === armies[1] && ship.alive) out.push(ship); }, leave: world.leave, unhand: world.unhand, ground: true });
+  let ended = null, over = null; // how it went on the ground, and, once nobody of theirs flies any more if that is won, the battle
   words.say(SAID[role]);
   if (first) for (const line of SAID.first) words.say(line, false, 4 * APART_BY);
   const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null, next: null, lasts: false };
-  /** Whether it has just ended: then nobody on the ground fires any more or can be shot, and who lost drives back to its end. */
+  /** Whether it has just ended on the ground: then nobody on the ground fires any more or can be shot, and who lost drives back to its end. */
   function ends() {
     asked.guarded = places.some((p) => p.side === theirs && guarded(p));
     asked.home = places[0].side;
     asked.next = goal(armies[0]);
     asked.lasts = armies[0].lasts;
-    over = reckoning.settle(sim.time, asked);
-    if (!over) return;
+    ended = reckoning.settle(sim.time, asked);
+    if (!ended) return;
     for (const a of armies) {
       a.shaken = Infinity;
       a.marks.length = 0;
@@ -360,22 +362,31 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     }
     for (const p of places) for (const e of [p.gun, p.bunker]) if (e) e.beaten = true;
     for (const c of crawlers?.list ?? []) for (const e of [c.ship, ...c.parts, ...c.guard.map((v) => v.ship)]) e.beaten = true;
-    squads.yields(armies[over === 'won' ? 1 : 0], Infinity);
+    squads.yields(armies[ended === 'won' ? 1 : 0], Infinity);
     walker?.ends();
-    air.ends(over);
+    air.ends(ended);
     drops.ends();
     after = TURNS;
+  }
+  /** The ground is decided: lost, it is over; won, once the last of theirs in the air are shot down or away (lastfliers.js). */
+  function clears(dt) {
+    if (ended === 'won' && !sky.step(dt)) return;
+    over = ended;
     emit({ type: 'warOver', how: over, share: reckoning.share, broken: { ...reckoning.broken }, force: reckoning.force });
   }
 
-  let after = Infinity; // s since the last place turned, the battle over, till the last line is said
-  /** Over: the places that nobody holds any more turn to whoever has it, one after another from their side of the line, and the last line is said after the last. With both armies spent there is nobody to go there. */
+  let after = Infinity; // s since the last place turned, the ground decided, till the last line is said
+  let turning = true; // whether a place is still to turn then
+  const nextTurn = () => { const p = reckoning.dry ? null : goal(armies[ended === 'won' ? 0 : 1]); return p && !guarded(p) ? p : null; };
+  /** The ground decided: the places that nobody holds any more turn to whoever has it, one after another from their side of the line, and the last line is said after the last, once it is over. With both armies spent there is nobody to go there. */
   function settles(dt) {
     if (after === Infinity || (after += dt) < TURNS) return;
-    const a = armies[over === 'won' ? 0 : 1], left = () => { const p = reckoning.dry ? null : goal(a); return p && !guarded(p) ? p : null; }, p = left();
-    if (p) turns(p, a);
-    after = 0;
-    if (left()) return;
+    if (turning) {
+      const p = nextTurn();
+      if (p) { turns(p, armies[ended === 'won' ? 0 : 1]); after = 0; }
+      turning = nextTurn() !== null;
+    }
+    if (turning || !over) return;
     words.last(reckoning.dry ? (over === 'won' ? SAID.dryWon : SAID.dryLost) : over === 'won' ? SAID.won : SAID.lostAll);
     after = Infinity;
   }
@@ -402,13 +413,15 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     brings: [...armies.flatMap(({ side }) => ['tank', ...thirds, 'bunker', ...(crawlers ? ['crawler'] : [])].map((vehicle) => ({ vehicle, side }))), ...[yours, theirs].map((side) => ({ role: 'lander', side })), ...air.brings],
     /** 'won' or 'lost' once it has ended, else null; and what became of their force (warend.js). */
     get over() { return over; },
+    /** The same of the ground alone: from then on nothing on it fires or breaks, though the last of theirs may still fly. */
+    get ended() { return ended; },
     reckoning,
     /** Where the way out opens: over your end. */
     get wayOut() { const x = at.x(0, 0), z = at.z(0, 0); return new Vector3(x, sim.terrain.surfaceAt(x, z) + GATE_UP, z); },
     dropsLeft: () => 0,
     solid: [],
     /** What the goal line says; who holds what stands under it (ui/hud.js). */
-    goal: frontGoal(role),
+    get goal() { return ended === 'won' && !over ? `CLEAR THE SKY · ${sky.up} STILL FLYING` : frontGoal(role); },
     /** How far along the strip the line between the two armies runs: half way between their foremost tanks, and never past the foremost place of either. */
     get front() {
       const [a, b] = armies, long = (PLACES - 1) * APART;
@@ -476,7 +489,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
         for (const { a, ship } of drops.landings) if (a.prey && ship.alive) flying.push(ship);
         for (const p of places) {
           if (!p.gun?.alive) continue;
-          if (p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
+          if (p.gun.friendly) p.gun.ai.quarry = ended ? null : nearestOf(prey, p.gun, POST_GUN.reach);
           else { // theirs: held while their army is shaken, and with their walker at you by it, at your fliers and not at you
             const shaken = armies[1].shaken > 0, holds = shaken || kept(p.gun);
             if (holds || p.gun.ai.waits) p.gun.ai.quarry = holds && !shaken ? nearestOf(flying, p.gun, POST_GUN.reach) : null;
@@ -498,10 +511,16 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       gone(bunkers, isDown);
       air.step(dt);
       drops.step(dt);
-      if (over) { settles(dt); return; }
+      if (ended) {
+        settles(dt);
+        if (!over && sim.player.alive) clears(dt);
+        return;
+      }
       hold(dt);
       for (const a of armies) { const n = taken(a) + drops.aboard(a); a.forces.step(dt, n, ARMY - n); }
-      if (sim.player.alive) ends(); // (nothing is decided once you are down)
+      if (!sim.player.alive) return; // (nothing is decided once you are down)
+      ends();
+      if (ended) clears(0);
     },
   };
 }

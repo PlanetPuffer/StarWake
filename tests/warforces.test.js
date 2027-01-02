@@ -8,7 +8,7 @@ import { warShareOf } from '../src/sim/smallforce.js';
 import { VEHICLES, thirdsAt } from '../src/sim/vehicles.js';
 import { ARMY, BUNKER, FIRE, LAST_ONES, MORE, OPENED, POSTS, TAKES, TOUGH } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
-import { placesOf, warSim } from './groundwarkit.js';
+import { clearSky, placesOf, warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -142,6 +142,7 @@ test('over, nobody on the ground fires or can be shot, who lost drives back, and
   const run = (seconds) => { const all = []; for (let i = 0; i < seconds / DT; i++) { sim.player.flight.position.set(at.x(0, 0), 900, at.z(0, 0)); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); all.push(...sim.drainEvents()); } return all; };
   run(20);
   for (const p of g.places) p.side = g.yours;
+  clearSky(g);
   const first = run(0.1), they = g.armies[1].driven.list.map((v) => [v, u(v)]);
   assert.equal(first.filter((e) => e.type === 'warOver' && e.how === 'won').length, 1);
   assert.equal(g.over, 'won');
@@ -167,6 +168,7 @@ test('over, their walker is out of it too, whoever won: it lets you go, walks ho
     high(0.1);
     assert.equal(w.mode, 'fight');
     for (const p of g.places) p.side = won ? g.yours : g.theirs;
+    clearSky(g);
     high(0.1);
     assert.equal(g.over, won ? 'won' : 'lost');
     assert.equal(w.mode, 'work');
@@ -269,6 +271,7 @@ test('won by breaking their army, the places nobody holds turn yours one after a
   run(1);
   for (const v of g.armies[1].driven.list) v.ship.alive = false;
   for (const p of g.places) if (p.side === g.theirs) for (const e of [p.gun, p.bunker]) e.alive = false;
+  clearSky(g);
   run(20);
   const { at: over, how } = all.find((e) => e.type === 'warOver'), turned = all.filter((e) => e.type === 'placeTaken'), said = all.find((e) => e.type === 'callout' && e.text === SAID.won);
   assert.equal(how, 'won');

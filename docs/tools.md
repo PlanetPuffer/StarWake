@@ -99,6 +99,9 @@ whole. Each tool's own header says more.
   [--back 0,1:energy,3:energy] [--guns pulse,rail] [--second seeker|penetrator|none]`, or `--held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good]`: how strong the rogues' cruiser is: the sectors it comes to beside the same without it
   (won, died, destroyed, escaped, lost, neither, and when), by how often it has got away and what it is plated against (`--back`), by your weapons, and by stage what it does to you: harm and attacks a minute, the share that land, the most one did, by attack (`--by`). For a change
   to its hull, its rests, its attacks, their choice or what it comes back with. Many seeds: `npm run remote -- roguecruiserfight`.
+  Both it and `rogueboss.mjs` take `--gear half|full`, a whole outfit of `tests/gearkit.js` (`full`: a fully upgraded gunship with a rail driver,
+  three missiles, a nova shield, flares and a drone, all of it used); `rogueboss.mjs` also hands that hang at one place by the boss and
+  shoot, dodging nothing (`--hands above,under,abeam,behind,ahead`, `--off 60,140` units off), and `--by`: what hurt you, by attack.
 - `node tests/tools/cruiserruns.mjs [--runs 500] [--sectors 12] [--sides compact,hegemony,bloom,none]`: how many runs in a hundred have met
   the rogues' cruiser by that sector, by who flies, where first, and how it came. 1,200 runs take about a minute. For a change to `SHEATH_*`,
   the raids' odds or what makes a sector an ordinary one.
@@ -276,8 +279,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/bossframes.mjs [barge,organ] [--seconds 30] [--late 25] [--quality high,low] [--keep 'code']`: the frames that come late as a boss is
   warned of, comes and first does each of its attacks, in the built game on the real GPU, for a new boss or a new attack (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--cairn] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
-  down to a planet's ground (`--descent`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
+  [--ground] [--cairn] [--descent gas,ice [--up]] [--launch] [--visit] [--trap] [--wreck] [--rogue] [--why]`: the frames that come late in the jump between sectors, the way
+  down to a planet's ground (`--descent`), and up to orbit again (`--up`), up from Cairn and down again in an attack fought in both places (`--cairn`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the

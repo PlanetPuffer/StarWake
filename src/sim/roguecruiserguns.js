@@ -371,10 +371,10 @@ export function createRogueGuns(world) {
     },
     /** A blob of attack `a`'s spit, if there is anybody and its way is clear. */
     spits(c, a) {
-      const { to } = c.arms.guns[a.gun], wild = () => rng.range(-SPIT.wild, SPIT.wild);
+      const { to } = c.arms.guns[a.gun], { wild } = SPIT;
       if (!a.who?.alive) return;
       const from = io.muzzle(c, a.gun, to, _from), far = _way.copy(to).sub(from).length();
-      const at = _side.set(wild(), wild(), wild()).multiplyScalar(far).add(to);
+      const at = _side.set(rng.range(-wild, wild), rng.range(-wild, wild), rng.range(-wild, wild)).multiplyScalar(far).add(to);
       if (!io.clear(c, a.gun, at)) return;
       if (!a.struck) { a.struck = true; emit({ type: 'sheath', what: 'spit', id: c.id, gun: a.gun, time: SPIT.time, pos: from.clone() }); }
       io.fires(c, from, _way.copy(at).sub(from).setLength(SPIT.speed), { damage: a.mates > 0 ? SPIT.joined : SPIT.damage, radius: SPIT.radius, life: SPIT.reach / SPIT.speed, kind: 'rogueacid' });
@@ -519,19 +519,32 @@ export function createRogueGuns(world) {
     c.look = SHOOTS_DOWN.look;
     if (free && able) lookOut(c);
   }
+  // What the lamp that looks out has found. Kept here, with one function for every look, so that a look makes nothing.
+  const sight = { c: null, lamp: null, best: null, near: 0 };
+  const sees = (o) => {
+    const { c } = sight;
+    if (o.kind !== 'missile' || !o.target || (o.target !== c && o.target.mount?.host !== c) || !hostile(c.side, o.side ?? sim.player.side)) return;
+    const d = o.pos.distanceTo(c.flight.position);
+    if (d >= sight.near || !io.clear(c, sight.lamp.gun, o.pos)) return;
+    sight.best = o;
+    sight.near = d;
+  };
   /** The first lamp with nothing to do that sees a missile after it takes the nearest. */
   function lookOut(c) {
     const { arms } = c;
-    for (const l of c.lamps) {
+    sight.c = c;
+    for (let i = 0; i < c.lamps.length; i++) {
+      const l = c.lamps[i];
       if (!l.part.alive || arms.guns[l.gun].on) continue;
-      let best = null, near = SHOOTS_DOWN.reach;
-      sim.ordnance.forEachActive((o) => {
-        if (o.kind !== 'missile' || !o.target || (o.target !== c && o.target.mount?.host !== c) || !hostile(c.side, o.side ?? sim.player.side)) return;
-        const d = o.pos.distanceTo(c.flight.position);
-        if (d < near && io.clear(c, l.gun, o.pos)) [best, near] = [o, d];
-      });
+      sight.lamp = l;
+      sight.best = null;
+      sight.near = SHOOTS_DOWN.reach;
+      sim.ordnance.forEachActive(sees);
+      const { best } = sight;
       if (!best) continue;
-      Object.assign(l, { shot: best, serial: best.serial, lit: SHOOTS_DOWN.light });
+      l.shot = best;
+      l.serial = best.serial;
+      l.lit = SHOOTS_DOWN.light;
       c.burns = SHOOTS_DOWN.every;
       arms.guns[l.gun].on = true;
       io.aims(c, l.gun, best.pos);

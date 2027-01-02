@@ -5,6 +5,7 @@ import { createArc } from '../src/sim/arc.js';
 import { hullOf } from '../src/sim/boss.js';
 import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
 import { POD_LONG } from '../src/gen/shipkit/bloomarmy.js';
+import { HARD_GLOW } from '../src/render/tells.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createProjectiles } from '../src/sim/projectiles.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
@@ -85,6 +86,23 @@ test('a strong hit throws more and bigger sparks than a plain one, and a weak hi
   sealed.hullHit(new Vector3(), 'sealed');
   assert.ok(sealed.liveParticles > 0 && sealed.liveParticles < count((fx, p) => fx.hullHit(p, null)), "a boss's sealed hull: fewer than a plain one…");
   assert.equal(sealed.liveSmoke, 0, '…and no smoke: nothing gave');
+});
+
+test('a hit on a hardened part glows in the seams\' colour over its own flash, the more the harder it is; a soft one not at all', () => {
+  const glowOf = (heat, effect) => {
+    const root = new Group(), fx = createEffects(root), plain = createEffects(new Group());
+    fx.hullHit(new Vector3(), effect, heat);
+    plain.hullHit(new Vector3(), effect);
+    const { array } = root.getObjectByName('light').geometry.attributes.aColor, reds = [];
+    for (let i = 0; i < array.length; i += 3) if (array[i] > 0 && Math.abs(array[i] / array[i + 2] - HARD_GLOW.r / HARD_GLOW.b) < 1e-3) reds.push(array[i]);
+    return { more: fx.liveParticles - plain.liveParticles, red: reds[0] ?? 0 };
+  };
+  for (const effect of [null, 'strong', 'weak']) {
+    assert.deepEqual(glowOf(0, effect), { more: 0, red: 0 });
+    const some = glowOf(0.3, effect), most = glowOf(0.9, effect);
+    assert.deepEqual([some.more, most.more], [1, 1], 'one particle of the pool, no more');
+    assert.ok(most.red > some.red && some.red > 0, `${some.red} ${most.red}`);
+  }
 });
 
 test('one explosion stays in budget; a bigger one is bigger and smokes', () => {
