@@ -65,12 +65,12 @@ varying vec3 vDir;
 ${PARS}
 void main() {
   vec3 d = normalize(vDir); float sun = max(dot(d, ${glsl(SUN)}), 0.0), up = max(d.y, 0.0);
-  vec3 c = mix(vec3(0.42, 0.5, 0.28), vec3(0.3, 0.52, 0.58), smoothstep(0.0, 0.7, up)) + vec3(0.8, 0.6, 0.25) * pow(sun, 5.0) * 0.6;
+  vec3 c = mix(vec3(0.42, 0.5, 0.28), vec3(0.3, 0.52, 0.58), smoothstep(0.0, 0.7, up)) + vec3(0.8, 0.6, 0.25) * pow(max(sun, 0.0), 5.0) * 0.6;
   // Crowns past the real ones, in two heights, light through their holes.
   vec2 on = d.xz / (up + 0.22);
   for (int i = 0; i < 2; i++) {
     float k = 1.0 + 1.3 * float(1 - i), n = fbm(vec3(on * 1.5 * k, 3.0 + k)) * 0.55 + fbm(vec3(on * 6.0 * k, 7.0)) * 0.3 + fbm(vec3(on * 19.0 * k, 2.0)) * 0.15, leaf = smoothstep(0.46, 0.5, n + 0.1 * smoothstep(0.1, 0.6, up));
-    c = mix(c, mix(vec3(0.3, 0.42, 0.14), vec3(0.07, 0.16, 0.06), float(i)) * (0.5 + 1.1 * fbm(vec3(on * 9.0 * k, 5.0))) + vec3(0.3, 0.3, 0.05) * pow(sun, 4.0), leaf * smoothstep(0.02, 0.35, up) * 0.9);
+    c = mix(c, mix(vec3(0.3, 0.42, 0.14), vec3(0.07, 0.16, 0.06), float(i)) * (0.5 + 1.1 * fbm(vec3(on * 9.0 * k, 5.0))) + vec3(0.3, 0.3, 0.05) * pow(max(sun, 0.0), 4.0), leaf * smoothstep(0.02, 0.35, up) * 0.9);
   }
   // Trunks far off, each row paler.
   float side = atan(d.x, -d.z);
