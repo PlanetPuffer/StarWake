@@ -46,7 +46,7 @@ test('who leaves while it glows is met by nothing, and passing by sets nothing o
 test('every plate leaves the mouth of a port, no wider than it, and flies clear of her', () => {
   for (const at of [ABOVE, V(-180, 170, -250), V(150, 190, 260), V(-20, -200, 200), V(330, 30, -60)]) {
     const m = close(at), { boss } = m, home = new Quaternion();
-    assert.ok(on(m, 8, () => m.ai.flak.blasts.length > 0), `${at.toArray()}`);
+    assert.ok(on(m, FLAK.stays.over + FLAK.tell + 0.5, () => m.ai.flak.blasts.length > 0), `${at.toArray()}`);
     home.copy(boss.flight.quaternion).invert();
     for (const p of m.ai.flak.blasts[0].pieces) {
       const own = p.at.clone().sub(boss.flight.position).applyQuaternion(home);
