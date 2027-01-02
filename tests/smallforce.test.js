@@ -8,7 +8,7 @@ import { VEHICLES } from '../src/sim/vehicles.js';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, arena, controls } from './simkit.js';
-import { baseSim, baseWith } from './basefightkit.js';
+import { BASES, baseSim, baseWith } from './basefightkit.js';
 import { outlineOf, overlap } from './vehiclekit.js';
 
 const SQUADS = [['tank', 'tank', 'siegegun'], ['tank', 'tank', 'flaktank'], ['shield', 'siegegun'], ['shield', 'flaktank']];
@@ -116,4 +116,20 @@ test('a kill of a share of one has that share of the chance of a pickup, and ref
   const refund = (of) => { const sim = arena(); sim.ship = { ...sim.ship, slipstream: 0.2 }; return { got: shareKill(sim, of).boost, max: sim.player.params.boostMax }; };
   const one = refund(1), some = refund(share);
   assert.ok(Math.abs(one.got - some.got - 0.2 * (1 - share) * one.max) < 1e-9, `${one.got} and ${some.got}`);
+});
+
+test('a gun of your base is worth as much less on one of many as its hull is thinner, a siege mortar\'s shell, which reaches most of them, under half of that; one you have marked is had as it is', () => {
+  const sim = baseSim({ base: BASES.full, size: 'assault', seed: 101, sector: 8 }), { baseFight: fight } = sim;
+  for (let t = 0; t < 120 && !fight.vehicles.some((v) => v.kind === 'tank'); t += DT) sim.step(DT, controls(sim));
+  const { ship } = fight.vehicles.find((v) => v.kind === 'tank'), by = (role) => fight.takes(ship, sim.enemies.concat(sim.wing, sim.standing).find((e) => e.role === role).id), all = () => ['fieldgun', 'mortar'].map(by);
+  ship.spottedAt = undefined;
+  const many = all(), { landedShare } = ship;
+  ship.spottedAt = sim.time;
+  const marked = all();
+  ship.landedShare = undefined;
+  assert.deepEqual(marked, all());
+  ship.spottedAt = undefined;
+  const one = all();
+  ship.landedShare = landedShare;
+  assert.ok(Math.abs(many[0] / one[0] - THINNER) < 1e-9 && many[1] / one[1] < THINNER / 2, `${many} of ${one}`);
 });

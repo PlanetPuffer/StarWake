@@ -14,6 +14,12 @@ export const SELDOM = 1.5;
  * land only: what you bought for your Garage has its own hull (garagefight.js), and a shield vehicle, which comes alone, all of it.
  */
 export const THINNER = 0.75;
+/**
+ * What of its worth on one of full size a hit by gun `role` of your base's is on one that lands for a share of one: a gun that is laid misses a smaller mark no more than a large one, so
+ * as much less as the hull is thinner; and of a siege mortar's, whose one shell reaches most of a landing where it reached one or two, as much less again (so for the Bloom's packs: ON_CROWD,
+ * basepods.js). Not on one you have marked, which it has as it is: there it is you who would miss. Without this a base fighting alone had them in two thirds of the time, and won 31 sieges of 36 where it had won 19.
+ */
+export const gunsOnMany = (role) => THINNER * (role === 'mortar' ? 0.45 : 1);
 
 const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0);
 /** Who lands for a squad of three, `few`: of two tanks and one other five and two, in rows of two; of a shield vehicle and who shelters by it that one, and four. */

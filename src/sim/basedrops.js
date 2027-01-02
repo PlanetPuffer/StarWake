@@ -12,7 +12,7 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { LANDS, STALKERS, SMALLER, landedOf, landingOf, shareOf } from './smallforce.js';
+import { LANDS, STALKERS, SMALLER, gunsOnMany, landedOf, landingOf, shareOf } from './smallforce.js';
 import { COUNTS, lies, stalkersAmong } from './stalkers.js';
 import { PLACES_OF, VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
@@ -31,6 +31,7 @@ const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: n
 export const LANDED_HULL = LIGHT.reduce((n, kind) => n + VEHICLES[kind].hull, ROLE_STATS.dropship.hull * DROPSHIP_HULL);
 const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
 const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
+const onMany = (role) => Object.freeze({ ...ARMOUR, gun: BASE_FIRE * gunsOnMany(role), ship: SHIP_ON_FORCE * gunsOnMany(null) }), ON_MANY = onMany(null), SHELL_ON_MANY = onMany('mortar');
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 /** …and first over one of your Garage's vehicles that is out, for so long (s), so high over it (units). */
 const HARRIES = 45;
@@ -241,8 +242,8 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
         Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time, cars)) ?? null, stands: up ? standsAt(ship, sim.time) : null, ...(cars && { byCar: Boolean(k.byCar) }), ...(k.harries !== undefined && { harries: k.harries - sim.time }) });
       }
     },
-    /** What a hit by the base takes of any of it: by a gun, by one on whom you have hit, by a ship of its own. */
-    armour: () => ARMOUR,
+    /** What a hit by the base takes of `ship`: by a gun, by one on whom you have hit, by a ship of its own; `source`: the id of who fired. */
+    armour: (ship, source) => (!ship.landedShare ? ARMOUR : world.gunOf(source) === 'mortar' ? SHELL_ON_MANY : ON_MANY),
     /** What is on the ground: it drives and fires. */
     drive(dt) { driven.step(dt); },
     /** What comes down, and what of it is over the ground. */
