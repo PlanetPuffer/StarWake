@@ -4,6 +4,7 @@ export const SOON = 0.1; // s from something being ready to its first note
 export const SEAM = 0.02;       // s two pieces of a layer cross over in
 const AHEAD = 2;         // bars before it is heard that a piece is unpacked
 const LATE = 0.3;        // s a piece comes in that was not ready for its bar, and a layer goes in whose next piece is not
+export const LET_GO = 1; // s after a layer is out that its sounds are let go of
 const NIGH = 0.35;       // s before its bar that a piece is given up
 
 /** The clock of bars that whatever plays recorded music shares: it starts with the first to play and runs on. `bar`, a bar's seconds. */
@@ -119,7 +120,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
     feed(takes, pack, clock) {
       for (let i = 0; i < takes.length; i++) feedOne(takes[i], pack, clock);
       for (let i = takes.length - 1; i >= 0; i--) {
-        if (clock <= bars.timeOf(takes[i].out) + 1) continue;
+        if (clock <= bars.timeOf(takes[i].out) + LET_GO) continue;
         takes[i].to.node.disconnect();
         for (const source of takes[i].sources.keys()) source.stop(); // it would hold its sound to the end of it
         takes.splice(i, 1);

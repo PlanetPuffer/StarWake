@@ -142,6 +142,11 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     settle();
     forget = left === Infinity ? NOOP : later(() => { menu = null; settle(); }, Math.max(seconds + LINGER, left) * 1000);
   }
+  /** Seen again, from a hidden tab or the settings page: what a menu's sound had left is heard from where it was. */
+  function goOn() {
+    if (menu && !paged) stir(menu, 0);
+    else settle();
+  }
   function setPlaying(on, pause = false) {
     forget();
     menu = null;
@@ -176,7 +181,11 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
     },
     setHidden(on) {
       hidden = on;
-      settle();
+      if (!on) goOn();
+      else {
+        forget(); // asleep, nothing of it is played out meanwhile
+        settle();
+      }
       settleExample();
     },
     /** The settings page is open, or shut again. A menu's sound it was opened over (a run's ending) goes on from where it was. */
@@ -188,8 +197,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
         return;
       }
       endExample();
-      if (menu) stir(menu, 0);
-      else settle();
+      goOn();
     },
     /** This sector's music, from its seed and environment, kept for a sound built later in the sector. */
     setMusic(seed, environment) {

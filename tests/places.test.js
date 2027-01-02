@@ -59,8 +59,15 @@ test('the run is over: its high D is there in a tenth of a second and does not r
 });
 
 test('out of a run that is over its music sinks, and flying again brings the calm music back', async () => {
-  const { said } = await play([...JOINS['run over to the dock'].script(40), [50, (audio) => { audio.setMusic(5, 'belt'); audio.setScene({ scene: 'sector', stage: 0 }); audio.resume(); }]], 62);
-  assert.match(said.at(-1)[1], JOINS['map to calm'].ends);
+  const again = [50, (audio) => { audio.setMusic(5, 'belt'); audio.setScene({ scene: 'sector', stage: 0 }); audio.resume(); }];
+  for (const away of [[], hide(40.5, 6)]) { // hidden as it sinks, the rest of it is heard once the tab is looked at, and not in the next run
+    let scrap = 0;
+    const { said } = await play([...JOINS['run over to the dock'].script(40), ...away, again], 62, { deaf: Infinity, each(t, { ctx }) {
+      if (t > again[0]) scrap = Math.max(scrap, ...ctx.playing().filter(({ name }) => /^over/.test(name)).map(({ loud }) => loud));
+    } });
+    assert.match(said.at(-1)[1], JOINS['map to calm'].ends);
+    assert.equal(scrap, 0, 'of the run that is over, in the next');
+  }
 });
 
 test('a place whose pack is not there: what played goes on, and after a run there is silence', async () => {
@@ -95,42 +102,57 @@ test('every pair of places the game goes between has its join here, and main.js 
   assert.deepEqual(never.filter((pair) => played.has(pair) || !pairs.includes(pair)), [], 'never, and yet it is played or is no pair');
 });
 
-/** A join cut into at `x` bars by what `cut(t)` says: how it stands `seconds` after. */
-async function cutInto(name, x, cut, seconds) {
-  const { at, script } = JOINS[name], t = at + x * bar;
-  return play([...script(at), ...cut(t)].sort(([a], [b]) => a - b), t + seconds, { deaf: Infinity });
+const INTO = [0.5, 1.6]; // bars into a join that it is cut into at
+/** Seconds from coming to a place till it alone is heard: the won run's theme is played out, and a fight rests and ends on its chord. */
+const settled = (is) => ({ 'run won': 40, calm: 24 })[is] ?? 16;
+/** A join cut into at `t` by what `cut(t)` says, in place of all that it was to say from there: how it stands `seconds` after. */
+const cutInto = ({ at, script }, t, cut, seconds) => play([...script(at).filter(([when]) => when < t), ...cut(t)], t + seconds, { deaf: Infinity });
+/** What is wrong with a game that is to be in place `is`: what is heard, its layers and no other source. */
+function faults({ said, ctx, ticking, slept }, is, { ends = IS[is].ends, away = 0 } = {}) {
+  const { layers } = IS[is], sounds = ctx.playing(), left = sounds.filter(({ name }) => !layers?.test(name)), all = [];
+  if (!ends.test(said.at(-1)[1])) all.push(`heard is '${said.at(-1)[1]}'`);
+  if (left.length) all.push(`left over: ${left.map(({ name, loud }) => `${name} at ${loud.toFixed(3)}`).join(', ')}`);
+  if (layers && !sounds.some(({ loud }) => loud > 0.05)) all.push('nothing sounds');
+  if (is === 'the dock' && (ticking || ctx.state !== 'suspended')) all.push('awake');
+  if (slept < away) all.push(`slept ${slept.toFixed(1)} s`);
+  return all.join('; ');
 }
-/** It is in place `is`: what is heard, its layers and no other source. */
-function stands({ said, ctx, ticking }, is, at, ends = IS[is].ends) {
-  const { layers } = IS[is], sounds = ctx.playing().map(({ name }) => name);
-  assert.match(said.at(-1)[1], ends, at);
-  assert.deepEqual(sounds.filter((name) => !layers?.test(name)), [], `${at}: left over`);
-  if (layers) assert.ok(ctx.playing().some(({ loud }) => loud > 0.05), `${at}: nothing sounds`);
-  if (is === 'the dock') assert.deepEqual([ticking, ctx.state], [0, 'suspended'], `${at}: awake`);
+/** Every cut is heard, and all that is wrong is told together. */
+async function none(cuts) {
+  const wrong = [];
+  for (const [at, game, is, more] of cuts) {
+    const fault = faults(await game(), is, more);
+    if (fault) wrong.push(`${at}: ${fault}`);
+  }
+  assert.ok(cuts.length);
+  assert.equal(wrong.join('\n'), '');
 }
-const INTO = [0.5, 1.6]; // bars
 
 test('dying or quitting in the middle of any join ends in the run over, or in silence and sleep', async () => {
-  for (const name of Object.keys(JOINS)) for (const x of INTO) for (const is of ['run over', 'the dock']) {
+  const cuts = [];
+  for (const [name, join] of Object.entries(JOINS)) for (const x of INTO) for (const is of ['run over', 'the dock']) {
     const [, to] = endsOf(name);
     if (to === 'the dock' || (to === 'run over' && is === 'run over')) continue; // there is no run to lose
-    stands(await cutInto(name, x, COMES[is], 16), is, `${name}, ${x} bars in: ${is}`);
+    cuts.push([`${name}, ${x} bars in: ${is}`, () => cutInto(join, join.at + x * bar, COMES[is], 16), is]);
   }
+  await none(cuts);
 });
 
 test('a tab hidden in the middle of any join sleeps, and it ends where it was to once the tab is looked at', async () => {
-  for (const [name, { ends, seconds }] of Object.entries(JOINS)) for (const x of INTO) {
-    const game = await cutInto(name, x, (t) => hide(t, 6), 6 + Math.max(16, seconds)), [, is] = endsOf(name), at = `${name}, hidden ${x} bars in`;
-    assert.ok(game.slept > 5, `${at}: slept ${game.slept} s`);
-    stands(game, is, at, ends);
+  const cuts = [], away = 6;
+  for (const [name, { at, script, ends }] of Object.entries(JOINS)) for (const x of INTO) {
+    const t = at + x * bar, [, is] = endsOf(name), held = script(at).map(([when, what]) => [when < t ? when : when + away, what]); // the game stands still meanwhile
+    cuts.push([`${name}, hidden ${x} bars in`, () => play([...held, ...hide(t, away)].sort(([a], [b]) => a - b), t + away + settled(is), { deaf: Infinity }), is, { ends, away: away - 1 }]);
   }
+  await none(cuts);
 });
 
 test('a second change in the middle of any join ends in the last place asked for', async () => {
-  const pairs = new Set(Object.keys(JOINS).map((name) => endsOf(name).join(' to ')));
-  for (const name of Object.keys(JOINS)) for (const next of EVERY) {
-    const [, is] = endsOf(name);
+  const cuts = [], pairs = new Set(Object.keys(JOINS).map((name) => endsOf(name).join(' to ')));
+  for (const [name, join] of Object.entries(JOINS)) for (const next of EVERY) {
+    const [, is] = endsOf(name), come = Math.max(...join.script(join.at).map(([t]) => t)); // a jump ends before you go on
     if (/run over|the dock/.test(next) || !pairs.has(`${is} to ${next}`)) continue; // dying and quitting are above
-    for (const x of INTO) stands(await cutInto(name, x, COMES[next], next === 'run won' ? 40 : 16), next, `${name}, ${x} bars in: ${next}`);
+    for (const x of INTO) cuts.push([`${name}, ${x} bars in: ${next}`, () => cutInto(join, come + x * bar, (t) => COMES[next](t, is), settled(next)), next]);
   }
+  await none(cuts);
 });

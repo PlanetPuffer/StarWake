@@ -1,13 +1,14 @@
 // The player of the places round the fights (the music design, §6): star map, hyperspace, run over and run won, each a pack (pack.js) of loops and of leads that are played once, on the clock of
 // bars all recorded music shares (recorded.js). What comes, comes on a bar; only the run's end does not wait for one: its high D is there at the blow. What goes, falls.
 import { unpackSound } from './pack.js';
-import { SEAM, createRecorded } from './recorded.js';
+import { LET_GO, SEAM, createRecorded } from './recorded.js';
 
 const NOTICE = 0.25;  // s from now to the earliest bar: a lead draws breath 0.1 before its own, and is unpacked before that
 const STRUCK = 0.035; // s the D comes in over at the blow,
 const ALONE = 1.25;   // and bars after it at the least that the piano begins
 const SUNK = [[0.5, 0.6], [1, 0.25], [1.5, 0]]; // s, and what is left of a place under the blow
 const GONE = [[0.5, 0.5], [1, 0.25], [1.5, 0.125], [2, 0.063], [2.5, 0.032], [3, 0.016], [3.5, 0]]; // and of the run over as you leave it: 6 dB each half second
+const CLEAR = LET_GO + 0.2; // s after a layer is out that its sounds are gone, a tick of the music's timer late
 
 /** The player on `ctx`, out to `out`, on the clock `bars`. `unpack(bytes, rate)` gives a promise of a piece's sound. */
 export function createPlaces(ctx, out, bars, unpack = unpackSound) {
@@ -92,8 +93,8 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     done: (clock) => now === 'won' && bars.at(clock + NOTICE) >= since + all.at(-1).pack.before.whole - 1,
     /** The bar the last lead out of hyperspace leads to. */
     lands: () => lands,
-    /** The seconds from `clock` till all of it is silent, once the run over is left: what goes round still goes then. */
-    left: (clock) => all.reduce((most, { takes: [one] }) => Math.max(most, one.out === Infinity ? GONE.at(-1)[0] : timeOf(one.out) - clock), 0),
+    /** The seconds from `clock` till all of it is silent and let go of, once the run over is left: what goes round still goes then. */
+    left: (clock) => all.reduce((most, { takes: [one] }) => Math.max(most, (one.out === Infinity ? GONE.at(-1)[0] : timeOf(one.out) - clock) + CLEAR), 0),
     /** Starts all that is due; asked every few ms, `clock` the context's time. */
     run(clock) {
       if (bars.origin === null) return;

@@ -130,13 +130,13 @@ export const JOINS = {
 
 /** The two places of a join, by its name: 'calm to run over', 'jump to calm, boosted'. */
 export const endsOf = (name) => name.split(',')[0].replace(' flight by itself', ' to calm').split(' to ');
-/** What the game says as it comes to each at `t`, from anywhere that leads there. */
+/** What the game says as it comes to each at `t`, out of `from`: a jump out of the dock is a run begun. */
 export const COMES = {
   calm: (t) => [dock(t), [t, (audio) => { audio.setScene(quiet); audio.resume(); }]],
   'a fight': (t) => [dock(t), [t, (audio) => audio.setScene(wave)]],
   'a boss': (t) => [dock(t), [t, (audio) => audio.setScene(boss)]],
   map: (t) => [place(t, 'map')],
-  jump: (t) => [place(t, 'jump')],
+  jump: (t, from) => (from === 'the dock' ? [...launch(t), place(t + 0.1, 'jump')] : [place(t, 'jump')]),
   'run over': (t) => [fall(t), summary(t + 2.5)],
   'run won': (t) => [place(t, 'won')],
   'the dock': (t) => [fall(t), summary(t), dock(t + 0.4)],
