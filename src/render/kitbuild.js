@@ -373,7 +373,7 @@ export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true
 export function wantRaiders(groups, holder) {
   for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
   for (const { role, side } of groups) {
-    const ground = role === 'relay' ? `${side} relay` : role;
+    const ground = role === 'relay' || role === 'station' ? `${side} ${role}` : role;
     if (GROUND[ground]?.afloat) for (const fine of [false, true]) want({ ground }, fine);
   }
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {

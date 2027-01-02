@@ -214,6 +214,7 @@ function heave(ship, mesh, t) {
 /** How a brood's creature is drawn: at its stage, in your own light (see ships.js buildShipMesh). */
 const broodLook = (ship) => (ship.brood ? { stage: ship.brood.stage, own: true } : undefined);
 
+const _foeAt = new THREE.Vector3(), _homeward = new THREE.Quaternion();
 const THORN_BLAZE = 9; // how bright the living hull on the old guard burns as its thorns are due
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
@@ -364,6 +365,13 @@ const LOOKS = {
   relay(ship, mesh, t) {
     mesh.userData.setTurn(t * DISH_TURN); // its head turns; its lamps flash each time it calls
     mesh.userData.setGlow(0.25 + 0.75 * Math.min(1, ship.ai.flash / RELAY_FLASH));
+  },
+  station(ship, mesh, t, time, dt) { // each light turret turns to what it last fired at
+    ship.turrets.forEach(({ pos, up, foe }, i) => {
+      if (!foe?.alive) return;
+      const to = _foeAt.copy(foe.flight.position).sub(ship.flight.position).applyQuaternion(_homeward.copy(ship.flight.quaternion).invert()).sub(pos);
+      mesh.userData.swingGun(i, Math.sign(up.y) * (Math.atan2(-to.x, -to.z) - Math.atan2(-up.x, -up.z)), dt);
+    });
   },
   tender(ship, mesh) {
     mesh.userData.setGlow(ship.ai.timer < TENDER_TELL ? 0.95 : 0.15); // its rack light, lit before each mine leaves

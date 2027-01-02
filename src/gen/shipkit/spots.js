@@ -51,9 +51,10 @@ function open(geometry, at, eye) {
 }
 
 const TURNED = { yaw: 1, pitch: 1, kick: 1, load: 1 };
+const guns = (way) => Array.from({ length: 8 }, () => ({ yaw: way, pitch: way, kick: way })); // as many as a station has
 /** All a ship can do, one thing at a time. */
-const STATES = [{ jab: [1, 1, 1, 1, 1] }, { stride: 1 }, { feed: 0.5 }, { boost: 1, speed: 1 }, { speed: 0 }, { brake: 1 }, { act: 1, time: 0.7 }, { act: 1, time: 1.9 }, { hurt: 1 }, { kick: 1 }, { spin: 1 }, { pitch: 1 }, { pitch: -1 }, ...[0.2, 0.35, 0.5].map((breath) => ({ breath })), { tornR: 6, tornL: 6 }, { yaw: 1 }, { yaw: -1 }, { roll: 1 }, { roll: -1 }, { turrets: [TURNED, TURNED, TURNED, TURNED] }]
-  .map((s) => ({ ...restState(), ...DRIVEN(), ...s }));
+const STATES = [{ jab: [1, 1, 1, 1, 1] }, { stride: 1 }, { feed: 0.5 }, { boost: 1, speed: 1 }, { speed: 0 }, { brake: 1 }, { act: 1, time: 0.7 }, { act: 1, time: 1.9 }, { hurt: 1 }, { kick: 1 }, { spin: 1 }, { pitch: 1 }, { pitch: -1 }, ...[0.2, 0.35, 0.5].map((breath) => ({ breath })), { tornR: 6, tornL: 6 }, { yaw: 1 }, { yaw: -1 }, { roll: 1 }, { roll: -1 }, { turrets: [TURNED, TURNED, TURNED, TURNED] }, { guns: guns(1) }]
+  .map((s) => ({ ...restState(), ...DRIVEN(), guns: guns(0), ...s }));
 const HARDLY = 0.3; // radians and units of the kit: a part that never moves more than this carries a wound, whose smoke stays where it is at rest
 const small = (v) => !v || Math.hypot(...v) <= HARDLY;
 /** Whether moving part `k` of `parts` (kit.js), and all it rides on, hardly moves whatever the ship does, and cannot come off (`name`). */

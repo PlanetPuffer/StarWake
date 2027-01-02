@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { DESIGNS_OF_AIRFIELD, planAirfieldFor, planShip, planVehicle } from '../src/gen/shipplan.js';
+import { DESIGNS_OF_AIRFIELD, planAirfieldFor, planShip, planStation, planVehicle } from '../src/gen/shipplan.js';
 import { DEFENCE_PAINTS } from '../src/gen/palettes.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
 import { SLOTS } from '../src/gen/shipkit/kit.js';
@@ -24,6 +24,7 @@ const PLANS = (() => {
   }
   for (const side of DESIGNS_OF_AIRFIELD) for (const falls of [false, true]) { const plan = planAirfieldFor(side, falls); found[plan.design] = plan; }
   for (const side of ['hegemony', 'compact', 'rogue']) { const plan = planShip(createRng(1), 'relay', null, null, 1, side); found[groundOf(plan)] = plan; }
+  for (const side of ['hegemony', 'compact']) { const plan = planStation(createRng(1), side); found[groundOf(plan)] = plan; }
   for (const id of Object.keys(ATTACKERS)) { const [side, kind] = id.split(' '); found[id] = planVehicle(createRng(1), side, kind); }
   return found;
 })();
@@ -144,6 +145,22 @@ test("each navy's relay is its own, on the same parts, inside its reach; its hea
     assert.ok(moved(at, stood(mesh)) > 0 && moved(at, stood(mesh)) < at.length, `${id}: its head turns, its mast does not`);
     const { uLamp } = hull(mesh).material.userData.u, lit = (level) => { mesh.userData.setGlow(level); mesh.userData.setEngines(0); return uLamp.value; };
     assert.ok(lit(1) > lit(0.25) * 2, `${id}: it does not flash as it calls`);
+  }
+});
+
+test("a station's light turrets each turn on their own, the short way round, and nothing else of it does", () => {
+  for (const id of ['hegemony station', 'compact station']) {
+    const mesh = build(id), before = stood(mesh);
+    mesh.userData.swingGun(1, 3, 0.1);
+    const one = stood(mesh), turned = before.map((p, v) => p.distanceTo(one[v]) > 1e-4), middle = new THREE.Box3().setFromPoints(before.filter((_, v) => turned[v])).getCenter(new THREE.Vector3());
+    assert.ok(turned.some(Boolean) && middle.distanceTo(new THREE.Vector3(...PLANS[id].mounts[1].pos)) < 4, `${id}: another turret than its second turned`);
+    for (let n = 0; n < 60; n++) mesh.userData.swingGun(1, 3, 0.1);
+    const there = stood(mesh);
+    for (let n = 0; n < 60; n++) mesh.userData.swingGun(1, 3 - 2 * Math.PI, 0.1);
+    assert.equal(moved(there, stood(mesh)), 0, `${id}: a whole turn is no turn`);
+    for (const i of PLANS[id].mounts.keys()) mesh.userData.swingGun(i, 1, 1);
+    const mounts = PLANS[id].mounts.map(({ pos }) => new THREE.Vector3(...pos));
+    stood(mesh).forEach((p, v) => { if (p.distanceTo(before[v]) > 1e-4) assert.ok(mounts.some((at) => at.distanceTo(p) < 8), `${id}: more than its turrets turned`); });
   }
 });
 

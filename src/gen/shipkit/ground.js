@@ -10,6 +10,8 @@ import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
 import { ATTACKERS } from './vehicles.js';
 import { greatDish, signalTower } from './relays.js';
+import { greatGate, wheelPort } from './stations.js';
+import { STATIONS } from '../stationplan.js';
 import { REPAIR_RIG, ROCKET_CARRIER } from './groundcrew.js';
 import { FLAK_BATTERY, POPUP_GUN } from './groundguns.js';
 import { SMOKE_GUN } from './smokegun.js';
@@ -432,6 +434,8 @@ const MORTAR_REST = 58 * DEG, BEAM_SIZE = 1.62, BEAM_AT = 7.3 - 7.95 * BEAM_SIZE
 const field = (draw) => ({ foot: MIDDLE[1] / FIELD_UNIT, reach: AIRFIELD_REACH / FIELD_UNIT, rest: 0, guns: [], field: true, draw });
 /** A relay, adrift: 10 of its units are its radius. */
 const relay = (draw) => ({ afloat: true, foot: 0, reach: 10, rest: 0, guns: [], draw });
+/** `side`'s station, with its light `turrets` (stationplan.js). */
+const station = (side, draw) => ({ afloat: true, foot: 0, reach: STATIONS[side].reach, rest: 0, guns: [], turrets: STATIONS[side].mounts.length, draw });
 /** How far round its middle an airfield reaches, in the world's units (ROLE_RADIUS). */
 export const AIRFIELD_REACH = 112;
 
@@ -485,12 +489,13 @@ export const GROUND = Object.freeze({
   ...VEHICLES,
   ...ATTACKERS,
   'hegemony relay': relay(signalTower), 'compact relay': relay(greatDish), 'rogue relay': relay(signalTower), // (the rogues' is one they took)
+  'hegemony station': station('hegemony', greatGate), 'compact station': station('compact', wheelPort),
   ...Object.fromEntries(['hegemony', 'compact', 'rogue'].flatMap((side) => [[`${side} airfield`, field(drawField(side))], [`${side} airfield falls`, field(drawFalls(side))]])),
 });
 
 /** Which of GROUND `plan` is, or null for any other plan. */
 export function groundOf({ role, design }) {
-  if (role === 'airfield' || role === 'relay' || role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
+  if (role === 'airfield' || role === 'relay' || role === 'station' || role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
   if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';

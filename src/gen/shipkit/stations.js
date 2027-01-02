@@ -1,5 +1,5 @@
-// The station you hold, as each navy builds it: the Compact's wheel port and the Hegemony's great gate. 10 units are its radius; its boxes
-// and turrets are gen/shipplan.js's. In a stood part -z is outward.
+// The station you hold, as each navy builds it: the Compact's wheel port and the Hegemony's great gate. What is hit of it and
+// where its turrets stand is gen/stationplan.js's: what is drawn here is moved there too. In a stood part -z is outward.
 import { TAU, beam, block, loft, ngon, pipe, plate, rect, run, stack } from './groundparts.js';
 import { band, createRig, pane, polar, tiles, turret } from './satparts.js';
 
