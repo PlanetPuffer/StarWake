@@ -94,8 +94,8 @@ void main() {
 #else
   vec3 rough = vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)); float grit = fbm(vec3(p * 0.06, vAt.y * 0.002));
 #endif
-  crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
-  f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (rough - 0.48));
+  crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass; float split = crusted + 0.8 * steep * (1.0 - vOn.x); // (a rock face is jointed as the crust is)
+  f = normalize(plain + split * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (rough - 0.48));
   if (vOn.x > 0.9) { float n = smoothstep(260.0, 40.0, l); f = normalize(f + n * 0.7 * (vec3(n3(vAt * 1.7), 0.5, n3(vAt * 1.7 + 19.0)) - 0.5) + n * 0.4 * (vec3(n3(vAt * 4.1), 0.5, n3(vAt * 4.1 + 7.0)) - 0.5)); } // grains
   float rope = sin(dot(p, vec2(0.2, 0.13)) + 30.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.3 * smoothstep(450.0, 80.0, l) * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
@@ -106,7 +106,7 @@ ${torn ? '  c = c * (1.0 - vOn.x) + vTone * 0.27 * (0.5 + fine);\n' : ''}  float
   vec3 e = normalize(vAt - cameraPosition), back = reflect(e, f); back.y = abs(back.y); float rim = pow(1.0 - clamp(dot(f, -e), 0.0, 1.0), 4.0);
   vec3 lit = lightOn(c, sun, f) + c * fireOn(vAt, f) * 2.4 + crusted * textureLod(uSky, back, 3.0).rgb * (0.05 + 0.35 * rim) * (0.3 + b.y) * (1.0 - glass);
   if (glass > 0.0) lit += glass * (textureLod(uSky, back, 2.0).rgb * (0.1 + 0.42 * rim) + vec3(0.95, 1.0, 0.9) * 0.22 * sun * pow(max(dot(back, uSunWay), 0.0), 24.0));
-  lit *= 1.0 - crusted * 0.62 * max(crack, small * 0.5);
+  lit *= 1.0 - split * 0.62 * max(crack, small * 0.5);
   float warm = smoothstep(0.02, 0.32, g + 0.5 * (broad - 0.47) + 0.3 * (mid - 0.47)), bank = smoothstep(17.0, 11.0, vAt.y + 6.0 * (fine - 0.5));
   vec3 burn = heat(crusted * warm * (crack * 1.1 + small * 0.5 * smoothstep(0.45, 0.6, mid))) + heat(0.75 * bank) * bank * 0.8 + ${holed ? /* glsl */ `vec3(1.0, 0.27, 0.05) * vOn.z * (gl_FrontFacing ? 0.16 * smoothstep(-0.16, -0.01, hole) : 0.3 * (0.5 + fine))` : 'heat(vOn.z * (0.55 + 0.9 * fine)) * vOn.z'}; // (a broken roof is lit from under)
   gl_FragColor = vec4(held(hazed(lit, vAt)) + burn * exp(-l / 5200.0), 1.0); ${OUT}

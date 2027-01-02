@@ -12,6 +12,7 @@ const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low ma
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 11, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
+const LEDGE = [11, 16];               // …and so does ground that falls this far for each step to a point beside it, however low the face
 const SQUARE = 640;                   // columns and scree are kept by squares of this side, so those behind you are not drawn
 
 /** A square grid of heights `step` apart out to `half` each way: `{ step, half, n (points a side), high, drawn }`. */
@@ -26,14 +27,17 @@ function* footed(grid, cones, level) {
   const { n, step, half, high } = grid, drawn = high.slice(), R = 2;
   for (let j = R; j < n - R; j++) {
     for (let i = R; i < n - R; i++) {
-      const k = j * n + i; let low = high[k];
+      const k = j * n + i, top = high[k]; let low = top;
       if (low < level) continue;
       for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) if (high[k + b * n + a] < low) low = high[k + b * n + a];
-      const drop = high[k] - low;
-      if (drop < CLIFF[0]) continue;
+      const drop = top - low;
+      if (drop < LEDGE[0]) continue;
+      const beside = Math.min(high[k - 1], high[k + 1], high[k - n], high[k + n]), corner = Math.min(high[k - n - 1], high[k - n + 1], high[k + n - 1], high[k + n + 1]);
+      const stands = Math.max(smooth(...CLIFF, drop), smooth(...LEDGE, Math.max(top - beside, (top - corner) * Math.SQRT1_2)));
+      if (stands === 0) continue;
       const x = i * step - half, z = j * step - half;
       if (cones.some((c) => Math.hypot(x - c.x, z - c.z) < c.size)) continue;
-      drawn[k] = high[k] - drop * smooth(...CLIFF, drop);
+      drawn[k] = top - drop * stands;
     }
     if (j % 24 === 0) yield;
   }
