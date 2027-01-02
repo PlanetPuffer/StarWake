@@ -177,7 +177,7 @@ test('the next sector\'s piece is fetched while this one is flown, after this on
   line = false; // from here on nothing more comes
   audio.setMusic(8, 'belt');
   await to(40);
-  assert.equal(audio.music(), CALM.find(({ file }) => file === asked.filter((sent) => !isFight(sent))[1]).name);
+  assert.equal(audio.music(), CALM.find(({ file }) => file === asked.filter((sent) => CALM.some((piece) => piece.file === sent))[1]).name);
   for (let at = 21; at < 39; at += 0.5) assert.ok(calm(at) > 0.1 && band(at) === 0, `a hole, or the band, at ${at}`);
 });
 
