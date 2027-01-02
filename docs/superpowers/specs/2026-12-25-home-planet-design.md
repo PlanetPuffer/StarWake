@@ -321,15 +321,15 @@ room waits.
   target, vehicles on the way the next; killing only fliers does not win.
 - **It ends** when every dropship and vehicle is destroyed and nobody of theirs flies any more: a gate opens, the fight is won. 3 to 5 minutes.
   *(Built 1 January 2027, `src/sim/lastfliers.js`, after the owner saw the gate with enemy ships still about, in all three kinds of
-  attack: with the force gone nobody new comes, a raid under way goes on, and the base counts as held. After 45 s those left fly off.)*
+  attack: with the force gone nobody new comes, a raid under way goes on, and can still fell the tower; leaving then counts the base as held. After 45 s those left fly off.)*
 
 **In space.** Over the planet, facing where they come from. Dropships in twos, 35 s apart, behind raiders, cross 1,800 to the way
 down (43 s at their speed). A cruiser of theirs comes at 60 s, holds 900 from the way down and from 90 s fires on the base every
 20 s: 6 s of warning, and a quarter of that gun's hull lost in them spoils the shot. The Hegemony's Bombard has the gun for it
 (`GREAT_GUN`, its lane lit); the Compact's Vigil has only lamps against missiles and gets one: a long lens under its keel that
 gathers light, then burns down. Every shot that lands breaks one thing and takes an eighth of the tower's whole hull, so the
-**eighth** fells it; each dropship that gets down breaks one thing. Won when the dropships are settled and the cruiser and raiders
-are destroyed. 3 to 4 minutes.
+**eighth** fells it; each dropship that gets down breaks one thing. Won when the dropships are settled, the cruiser is destroyed and no raider flies any more
+(shot down, or flown off after 45 s, as above). 3 to 4 minutes.
 
 **Your defending ships fly up to space to help you** *(Owner)*, here and in the space part of "both". 5 s after you arrive up to
 eight rise from the planet below in one group, engines lit, and pass you on their way to the fight; the comms say `Cairn's ships
@@ -346,7 +346,7 @@ whole fights. The two orders are as strong as each other: one dropship more than
 on the ground at the ground's pace, the same pay (the more dropships it is shared over, the less for each, as ever).
 
 - **Space first.** Two waves of raiders and all the dropships; then down through the clouds, where only those that got past you land.
-  None got past: it is won there and then.
+  None got past: it is won as soon as none of their ships flies any more.
 - **Ground first.** You come out of the clouds as in a ground attack, and half the dropships, the odd one with them, are already on
   their way down; the others wait in orbit until you come:
 
@@ -364,7 +364,7 @@ on the ground at the ground's pace, the same pay (the more dropships it is share
     first wave of raiders, the rest in twos 35 s apart, the second wave 35 s after the first.
   - **One that gets past you up there breaks one thing** of the base, as in a space attack: nobody goes down again. The things are
     drawn as §5 draws them, but never the tower, so once the ground is held no dropship can take it from you. *(Ruling.)*
-  - **Won** when every dropship is shot down or past and the raiders are destroyed.
+  - **Won** when every dropship is shot down or past and none of their ships flies any more.
 - **What crosses with you**, either way: hull, shield, charges, what is recharging, and your wing (`foldLeg`, as on any planet).
 - **The base's ships** still flying go with you, down or up: down, they come after you through the clouds and those below are there
   already; up, those flying and those at rest rise as in the space attack, 5 s after you, up to eight. From there the planet is their
