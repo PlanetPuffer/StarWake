@@ -58,11 +58,12 @@ import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
-import { createSurfaceWorld, sunDirection } from './surface.js';
+import { buildSurfaceWorld, sunDirection } from './surface.js';
 import { createGasWorld } from './gasgiant/world.js';
 import { buildShoreWorld } from './shore/world.js';
 import { GAS, SHORE } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
+import { readyRelic } from './relics.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
 import { createWeather } from './weather.js';
@@ -233,8 +234,9 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? yield* buildSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
+  if (sim.landmark?.relic) yield* readyRelic(sim.landmark.relic);
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards && !sim.hazards.bolt ? createHazards(sim, root, scene) : null;
   const burners = sim.landing ? createBurnerFlames(sim, root, sim.landing.most) : null;

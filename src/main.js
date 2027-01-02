@@ -26,14 +26,14 @@ import { ROMAN } from './ui/basemodel.js';
 import { createCityView } from './ui/cityview.js';
 import { CITY, SKY_ROUND, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
-import { warmUp, workOn } from './render/warmup.js';
+import { UNSEEN_AT_A_TIME, warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
-import { createSim } from './sim/world.js';
+import { createSim, simSteps } from './sim/world.js';
 import { createTitleScene } from './render/titlescene.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
@@ -358,7 +358,7 @@ function dropCrossing() {
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
-const CROSS_MS = 8; // ms of a frame that the next leg of a planet sector, or the other place of an attack on your base, takes to make, nothing else being drawn but cloud
+const CROSS_MS = 13; // ms of a frame that the next leg of a planet sector, or the other place of an attack on your base, takes to make, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
@@ -468,10 +468,13 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker, airfield } = {}) {
+const sectorSim = (r, options) => inOneGo(sectorSteps(r, options));
+
+/** sectorSim in steps (see world.js simSteps). */
+function* sectorSteps(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
   const own = runShip(r), { front } = options.sector;
-  const made = createSim({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const made = yield* simSteps({ tuning, ...own, ...(r.both && { ship: { ...own.ship, side: r.side } }), ...options, sector: { ...options.sector, ...(front && { front: { ...front, first: !progress.fronts } }), communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
   return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
@@ -519,8 +522,8 @@ function announceSector() {
  * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
  * sim, made already, its music to come later. `beside`: the sim of an attack's other place, while this one is made. An attack on your base fought in two places has a view of the `other` with it, to be kept as `spare`: the first way over is then as smooth as the next.
  */
-function* makeSector(r, known = null, beside = null) {
-  const next = known ?? sectorSim(r);
+function* makeSector(r, { known = null, beside = null, atATime } = {}) {
+  const next = known ?? (yield* sectorSteps(r));
   audio.expect(sectorSounds(...[next, beside].filter(Boolean))); // the jump covers their making
   if (!known && !r.both) setMusic(next); // from here, for the sound starts with the click
   yield;
@@ -532,8 +535,8 @@ function* makeSector(r, known = null, beside = null) {
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
-  yield* warmUp(gfx, made);
-  const other = r.fight?.kind === 'both' && !r.both ? otherPlace(yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'), null, next)) : null;
+  yield* warmUp(gfx, made, atATime);
+  const other = r.fight?.kind === 'both' && !r.both ? otherPlace(yield* makeSector(crossLeg(r, next, next.baseFight.inSpace ? 'surface' : 'space'), { beside: next })) : null;
   return { run: r, sim: next, view: made, other };
 }
 
@@ -896,8 +899,8 @@ function route(ev, cleared, arrivals) {
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
         crossing = sim.baseFight // …made a part of a frame at a time, all of it standing still until the clouds clear over it (see crossOver)
-          ? makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), null, sim) // over your base in an attack fought above and below at once
-          : makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'orbit'));
+          ? makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), { beside: sim, atATime: UNSEEN_AT_A_TIME }) // over your base in an attack fought above and below at once
+          : makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'orbit'), { atATime: UNSEEN_AT_A_TIME });
       });
       break;
     case 'gateOpen': audio.gateChime(); break;
@@ -1512,7 +1515,7 @@ function stepTakeoff(dt) {
   jump.gather(flown.gathered);
 }
 
-const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.next, takeoff.first)) : makeNext(null, null));
+const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.next, { known: takeoff.first })) : makeNext(null, null));
 
 const TAKEOFF_EVENTS = {
   dash: makeFirst, // Boost held on the strip: straight to the first sector, or back to the warp
@@ -1544,7 +1547,7 @@ function startRun() {
   const { next, first, steps } = takeoff;
   setMusic(first);
   view.setWarp();
-  jumpTo(next, 'through', steps ?? makeSector(next, first));
+  jumpTo(next, 'through', steps ?? makeSector(next, { known: first }));
 }
 
 /** Give up what is being made: a view half made is made whole, to be freed. */
@@ -2024,7 +2027,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
     base.settle(FIGHT_START);
   }
   show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
-  if (kind === 'both') spare = otherPlace(workOn(makeSector(crossLeg(run, made, 'space'), null, made), 0, { hurry: true }).value); // (the way up is as smooth the first time)
+  if (kind === 'both') spare = otherPlace(workOn(makeSector(crossLeg(run, made, 'space'), { beside: made }), 0, { hurry: true }).value); // (the way up is as smooth the first time)
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }

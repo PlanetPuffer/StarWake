@@ -89,17 +89,18 @@ test('what draws with a program never drawn with waits to be hurried: the first 
 });
 
 test('the GPU is sent no more than a few new programs a frame: its own time for them is not in ours, and holds up what the frame draws', () => {
-  for (const each of [1, 2, 3]) {
-    const gfx = stubGfx(), { view, all } = stage(), steps = warmUp(gfx, view);
+  for (const [each, most] of [[1], [2], [3], [1, 4]]) { // (`most`: as the caller asks, where nothing on screen moves)
+    const gfx = stubGfx(), { view, all } = stage(), steps = warmUp(gfx, view, most), limit = most ?? AT_A_TIME;
     gfx.fresh = (part) => (part === gfx.camera ? 0 : each);
     let sent = 0, frames = 0;
     while (gfx.asked.length < all.length) {
       const had = gfx.asked.length, { value } = steps.next();
       sent += each * (gfx.asked.length - had);
-      assert.ok(sent < AT_A_TIME + each, `${sent} in a frame`);
+      assert.ok(sent < limit + each, `${sent} in a frame`);
       if (value === WAIT) { sent = 0; frames++; }
     }
-    assert.ok(frames >= Math.floor((all.length * each) / (AT_A_TIME + each - 1)) - 1, `${frames} frames`);
+    assert.ok(frames >= Math.floor((all.length * each) / (limit + each - 1)) - 1, `${frames} frames`);
+    if (most) assert.ok(frames <= Math.ceil((all.length * each) / most), `${frames} frames`);
   }
 });
 

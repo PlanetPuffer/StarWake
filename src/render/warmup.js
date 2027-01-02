@@ -8,6 +8,8 @@ export const WAIT = 'wait';
 export const READY = 'ready';
 /** The new programs the GPU is sent in one frame. Its process takes some 2 ms over each, which no clock here sees, and draws nothing meanwhile. */
 export const AT_A_TIME = 2;
+/** …and where nothing on screen is seen to stop, as under the clouds of a planet's air: as many as still leave the frame on time. */
+export const UNSEEN_AT_A_TIME = 9;
 const AT_ONCE = 6; // how many parts a warming draw takes: a draw has a cost of its own
 
 /** What `scene` holds in pieces of a like size: its groups' children, a big group's (the actors') each on its own, without the lights. */
@@ -74,11 +76,11 @@ function* readied(gfx) {
  * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
  * WAIT while the GPU is still at work on its programs, and READY before what has to come last: the first draws of any it has
  * never drawn with. `next(true)` waits no more, and takes it past READY: from there on too it goes in steps, for where nothing is
- * seen to stop for longer than a frame.
+ * seen to stop for longer than a frame. `atATime`: the new programs sent in a frame.
  */
-export function* warmUp(gfx, view) {
+export function* warmUp(gfx, view, atATime = AT_A_TIME) {
   yield* view.settle();
-  yield* warmed(gfx, view.scene, partsOf(view.scene));
+  yield* warmed(gfx, view.scene, partsOf(view.scene), atATime);
 }
 
 /** What waits unseen in `scene` (`userData.waits`: made for what is still to come) made ready as warmUp does, in steps, while the rest of it is on screen. */
@@ -88,12 +90,12 @@ export function* warmWaiting(gfx, scene) {
 }
 
 /** `parts` of `scene` (partsOf) made ready: warmUp's steps. What waits unseen is drawn with the rest, and is unseen again after. */
-function* warmed(gfx, scene, parts) {
+function* warmed(gfx, scene, parts, atATime = AT_A_TIME) {
   let sent = 0;
   for (const part of parts) {
     sent += gfx.compile(scene, part);
-    yield sent >= AT_A_TIME ? WAIT : undefined;
-    if (sent >= AT_A_TIME) sent = 0;
+    yield sent >= atATime ? WAIT : undefined;
+    if (sent >= atATime) sent = 0;
   }
   yield* readied(gfx);
   const unseen = () => { const out = []; scene.traverse((o) => { if (o.userData.waits && !o.visible) out.push(o); }); return out; };
