@@ -131,13 +131,13 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     forget.push(gfx.bake(bake));
     yield WAIT;
   }
-  const star = createStar(sim.plan.star);
-  root.add(star.object);
+  const star = place ? null : createStar(sim.plan.star); // (a place draws its own)
+  if (star) root.add(star.object);
 
-  const sun = new THREE.DirectionalLight(star.color, 2.6);
-  sun.position.fromArray(sim.plan.star.pos);
+  const sun = new THREE.DirectionalLight(place?.light.color ?? star.color, 2.6);
+  if (place) sun.position.copy(place.light.way).multiplyScalar(1000); else sun.position.fromArray(sim.plan.star.pos);
   root.add(sun, sun.target);
-  const round = new THREE.AmbientLight(0x2a3550, 0.9), over = new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6), lights = [sun, round, over].map((light) => [light, light.intensity]);
+  const round = new THREE.AmbientLight(0x2a3550, 0.9), over = place ? new THREE.HemisphereLight(place.light.sky, place.light.ground, 2.5) : new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6), lights = [sun, round, over].map((light) => [light, light.intensity]);
   root.add(round, over);
 
   yield;
@@ -158,7 +158,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
-  const far = [clouds, star, ...planets, ...rings, ...(place?.far ?? [])];
+  const far = [clouds, ...(star ? [star] : []), ...planets, ...rings, ...(place?.far ?? [])];
   return {
     /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. In the `tunnel` of the jump the dust, which stands still, is not. */
     hide(hidden, emptied, tunnel) {
@@ -176,7 +176,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
     bend(bends) { if (!bends(backdrop.object.position, backdrop.bend)) backdrop.bend.w = 0; },
     update(time, camera) {
       backdrop.object.position.copy(camera.position);
-      star.update(time);
+      star?.update(time);
       if (gas?.lost()) gfx.bake(gas.bake)();
       for (const r of rings) r.update(time, camera, sim.player.flight.position);
       asteroids.update(time, camera);

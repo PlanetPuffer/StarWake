@@ -28,8 +28,8 @@ void main() {
     vec3 v = b.xyz - a.xyz; float t = clamp(dot(p - a.xyz, v) / dot(v, v), 0.0, 1.0), w = mix(abs(a.w), b.w, t), d = w - length(p - a.xyz - v * t);
     if (d > deep) { deep = d; thick = w; }
   }
-  float calm = uLake.z > 0.0 ? smoothstep(uLake.z - 160.0, uLake.z + 240.0, length(p.xz - uLake.xy)) : 1.0;
-  float sea = uSea.x + dot(p.xz, uSea.yz) + 210.0 * (fbm(vec3(p.xz * 0.0016, 1.0)) - 0.45) * mix(0.1, 1.0, calm) - p.y;
+  float calm = uLake.z > 0.0 ? smoothstep(uLake.z - 160.0, uLake.z + 240.0, length(p.xz - uLake.xy) + 420.0 * smoothstep(0.35, 0.65, fbm(vec3(p.xz * 0.0024, 4.0)))) : 1.0; // its shore in bays
+  float sea = uSea.x + dot(p.xz, uSea.yz) + 210.0 * (fbm(vec3(p.xz * 0.0016, 1.0)) - 0.45) * mix(0.1, 1.0, calm) - 200.0 * (1.0 - calm) - p.y; // the lake's own bed lies under its mirror (WALK)
   if (uOpen.z > 0.0) sea = min(sea, length(p.xz - uOpen.xy) - uOpen.z);
   float size = mix(clamp(thick / 360.0, 0.55, 1.1), 1.0, step(deep, sea)), still = mix(1.0, mix(0.13, 1.0, calm), smoothstep(-60.0, 60.0, sea - deep));
   float d = max(deep, sea * 0.85);
@@ -66,17 +66,29 @@ void main() {
 const WALK = /* glsl */ `
 layout(location = 0) out vec4 outColor; layout(location = 1) out vec4 outFar;
 varying vec2 vUv; ${BOX}
-uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps;
+uniform sampler3D uGas; uniform mat4 uBack; uniform vec3 uEye, uSeaTint, uBodyTint, uEdgeTint, uLamp, uBeam; uniform vec4 uBolts[2], uSea, uLake; uniform vec4 uStar; uniform vec3 uStarTint, uGlowSide; uniform float uLampSize; uniform int uSteps; uniform float uDeep;
 ${PARS}
 ${BILLOW}
+// The light goes on from hit, far along it, off the lake: as if it came from your own image under it.
+void mirrored(vec3 hit, float far, inout vec3 from, inout vec3 way, out vec3 sheen) {
+  vec3 up = normalize(vec3(-uSea.y, 1.0, -uSea.z) + 0.05 * smoothstep(2600.0, 300.0, far) * (vec3(fbm(hit * 0.011), 0.5, fbm(hit * 0.011 + 7.0)) - 0.5));
+  sheen = mix(uSeaTint * 0.25 + 0.12, uSeaTint * 0.7 + 0.45, pow(1.0 - clamp(-dot(way, up), 0.0, 1.0), 3.0));
+  way = reflect(way, up); way.y = max(way.y, 0.004); way = normalize(way); from = hit - way * far;
+}
 void main() {
   vec4 a = uBack * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-  vec3 d = normalize(a.xyz / a.w - uEye), c = vec3(0.0), glow = vec3(0.0), sky = textureLod(uSky, d, 4.0).rgb;
+  vec3 d = normalize(a.xyz / a.w - uEye), c = vec3(0.0), glow = vec3(0.0), from = uEye, sheen = vec3(1.0), sky = textureLod(uSky, d, 4.0).rgb;
   float end = d.y > 0.0 ? min((uBoxLow.y + uBoxSize.y - uEye.y) / max(d.y, 1e-4), 13000.0) : 13000.0;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), coarse = 170.0 / float(uSteps), t = 12.0 + 16.0 * dither, clear = 1.0, far = 0.0, all = 0.0;
+  float over = uEye.y + 100.0 - uSea.x - dot(uEye.xz, uSea.yz), sinks = dot(d.xz, uSea.yz) - d.y, lake = uLake.z > 0.0 && over > 0.0 && sinks > 0.0 ? over / sinks : -1.0, met = 0.0;
+  if (lake > 0.0 && length(uEye.xz + d.xz * lake - uLake.xy) > uLake.z + 240.0) lake = -1.0;
   for (int i = 0; i < uSteps; i++) {
+    if (lake > 0.0 && t >= lake) {
+      mirrored(uEye + d * lake, lake, from, d, sheen);
+      met = lake; lake = -1.0; sky = textureLod(uSky, d, 4.0).rgb; end = min(met + (uBoxLow.y + uBoxSize.y - from.y - d.y * met) / d.y, 13000.0);
+    }
     if (t >= end || clear < 0.015) break;
-    vec3 p = uEye + d * t;
+    vec3 p = from + d * t;
     vec4 g = textureLod(uGas, (p - uBoxLow) / uBoxSize, 0.0); // past its sides it comes mirrored, far off in the haze
     float deep = g.r, pace = clamp(-deep * 0.5, (9.0 + t * 0.0045) * coarse, 800.0) * (0.86 + 0.28 * dither);
     if (deep > -75.0) {
@@ -86,7 +98,7 @@ void main() {
       if (dense > 0.002) {
         float much = fbm(p * 0.0016 + 2.0), high = smoothstep(0.0, 1900.0, p.y - uSea.x - dot(p.xz, uSea.yz)), crease = smoothstep(-34.0, 30.0, fine);
         vec3 tint = mix(uSeaTint, uBodyTint, smoothstep(0.36, 0.62, much * 0.55 + 0.5 * high));
-        vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease);
+        vec3 light = tint * (0.11 + 0.8 * g.a * g.a) * (0.45 + 0.65 * crease) + uEdgeTint * pow(max(g.g, 0.0), 2.6) * (0.5 + 0.5 * crease) * mix(1.0, 0.12 + 0.88 * smoothstep(0.55, 0.4, much), uDeep * (1.0 - high)); // uDeep: clouds' shadows on a wide open sea
         light += mix(uBodyTint * vec3(2.6, 1.6, 0.9), vec3(1.0, 0.66, 0.3), min(g.b * 1.8, 1.0)) * pow(max(g.b, 0.0), 1.25) * 3.0 * (0.7 + 0.3 * crease);
         for (int k = 0; k < 2; k++) if (uBolts[k].w > 0.0) { vec3 f = p - uBolts[k].xyz; light += uBolts[k].w * (vec3(0.4, 0.5, 1.1) * 0.7 * exp(-dot(f, f) / 60000.0) + vec3(0.2, 0.25, 0.8) * 0.4 * exp(-length(f) / 260.0)) * (0.3 + 0.8 * crease); }
         vec3 v = p - uLamp, lit = vec3(0.0); float s = dot(v, uBeam), o = length(v - uBeam * s), r = 9.0 * uLampSize + max(s, 0.0) * 0.05;
@@ -95,14 +107,16 @@ void main() {
         light *= mix(1.0, 0.3 + 1.4 * clamp(0.5 + 1.9 * (lobes - billow(q + uGlowSide, 2)), 0.0, 1.0), near); // each lobe round: lit on the side of the light
         light = mix(light, sky * 1.1, 1.0 - exp(-t / 5600.0));
         float took = (1.0 - exp(-dense * pace / 26.0)) * clear;
-        c += light * took; glow += lit * took; far += t * took; all += took; clear -= took;
+        c += light * took * sheen; glow += lit * took * sheen; far += (met > 0.0 ? met : t) * took; all += took; clear -= took;
       }
     }
-    t += pace;
+    t = lake > 0.0 ? min(t + pace, lake) : t + pace;
   }
+  if (lake > 0.0 && clear > 0.02) { mirrored(uEye + d * lake, lake, from, d, sheen); met = lake; }
   clear = clear < 0.02 ? 0.0 : clear;
-  vec3 star = uStar.xyz - uEye; float wide = length(star), past = max(acos(clamp(dot(d, star) / wide, -1.0, 1.0)) - asin(min(uStar.w / wide, 1.0)), 0.0);
-  c += uStarTint * (0.62 * exp(-past / 0.045) + 0.24 * exp(-past / 0.2)) * (0.12 + 0.88 * clear); // the star's own haze about it
+  vec3 star = uStar.xyz - from; float wide = length(star), off = acos(clamp(dot(d, star) / wide, -1.0, 1.0)) / asin(min(uStar.w / wide, 1.0)), veil = smoothstep(0.3, 0.62, fbm(d * 9.0 + 3.0));
+  c += sheen * uStarTint * (0.85 * exp(-off * off * 3.2) * (0.45 + 0.55 * veil) + 0.34 * exp(-off * 1.1) * (0.6 + 0.4 * veil)) * (0.12 + 0.88 * clear); // the star: no disc, a glow behind the cloud
+  if (met > 0.0) { c += textureLod(uSky, d, 2.0).rgb * sheen * clear; far += met * clear; all += clear; clear = 0.0; }
   outColor = vec4(held(c) + glow, clear); outFar = vec4(all > 0.0 ? far / all : 20000.0);
 }`;
 const LAID = /* glsl */ `
@@ -127,9 +141,9 @@ function volume(format) {
 
 /**
  * The gas of `place`, made in steps: `mesh`, laid over what is built; `update(camera, quality)` before each frame, the walk. `tints`: the sea's, the
- * bodies' and the edges' colors; `glowWay`: the great light's; `young`: its new stars, `[x, y, z, strength]`; `uniforms`: `uSky`, `uLamp`, `uBeam`, `uLampSize`, `uBolts`.
+ * bodies' and the edges' colors; `glowWay`: the great light's; `young`: its new stars, `[x, y, z, strength]`; `deep`: how far clouds shade its sea, 0 to 1; `uniforms`: `uSky`, `uLamp`, `uBeam`, `uLampSize`, `uBolts`.
  */
-export function* buildGas(place, gfx, { tints, glowWay, young, uniforms }) {
+export function* buildGas(place, gfx, { tints, glowWay, young, uniforms, deep }) {
   const { level, way, slope, lake, open } = place.sea, low = level - slope * WIDE * 0.6 - 260, forget = [];
   const spine = place.pillars.flatMap((p) => p.spine.map(([x, y, z, w], i) => new THREE.Vector4(x, y, z, i ? w : -w))), points = spine.length;
   if (points > SPINE) throw new Error(`${points} points of gas, room for ${SPINE}`);
@@ -157,7 +171,7 @@ export function* buildGas(place, gfx, { tints, glowWay, young, uniforms }) {
     }
   }
   const seen = new THREE.WebGLRenderTarget(WALKED, 540, { count: 2, type: THREE.HalfFloatType, depthBuffer: false }), back = { value: new THREE.Matrix4() }, eye = { value: new THREE.Vector3() }, steps = { value: 150 }, view = { value: new THREE.Vector4() };
-  const walk = quad(WALK, { uGas: { value: gas.texture }, uBack: back, uEye: eye, uSteps: steps, uSeaTint: { value: tints[0] }, uBodyTint: { value: tints[1] }, uEdgeTint: { value: tints[2] } }, { glslVersion: THREE.GLSL3 });
+  const walk = quad(WALK, { uGas: { value: gas.texture }, uBack: back, uEye: eye, uSteps: steps, uLake: ring(lake), uDeep: { value: deep }, uSeaTint: { value: tints[0] }, uBodyTint: { value: tints[1] }, uEdgeTint: { value: tints[2] } }, { glslVersion: THREE.GLSL3 });
   const mesh = full(new THREE.ShaderMaterial({
     vertexShader: FLAT, fragmentShader: LAID, uniforms: { uSeen: { value: seen.textures[0] }, uFar: { value: seen.textures[1] }, uLens: view },
     transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
