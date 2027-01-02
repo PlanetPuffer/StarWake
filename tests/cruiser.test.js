@@ -343,7 +343,7 @@ test('each brings its cruiser in as it jumps in, the opening skipped or not', ()
 test('a planet over a capital, its cruiser holds its place under it', () => {
   const { sim, ours, theirs, vigil } = battle(), up = new Vector3(0, 1, 0).applyQuaternion(ours.flight.quaternion);
   const planet = { pos: ours.flight.position.clone().addScaledVector(up, 900), harm: 700, radius: 690 };
-  const made = createCruisers({ sim: { ...sim, cruisers: [] }, seed: 1, emit() {}, bodies: [planet], newId: () => 1, addPart: () => ({ flight: ours.flight, dmg: {} }) }).stand(ours, theirs);
+  const made = createCruisers({ sim: { ...sim, cruisers: [] }, seed: 1, emit() {}, bodies: [planet], newId: () => 1, addPart: () => ({ flight: ours.flight, dmg: {} }), partHull: (part, hull) => Object.assign(part.dmg, { hull, hullMax: hull }) }).stand(ours, theirs);
   assert.equal(made.over, -1);
   assert.ok(made.flight.position.clone().sub(ours.flight.position).dot(up) < -200 && vigil.over === 1);
   assert.ok(made.flight.position.distanceTo(planet.pos) > planet.harm);
