@@ -51,7 +51,7 @@ const FOG_NEAR = { alien: 800, forest: 620, base: 700 }, FOG_FAR = { base: 2150 
 /** The surface fog's [near, far] for `biome`. */
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
-// Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
+// Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one (lava's only under the Crucible's core, on show: show.js).
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], forest: [-25, 135], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
 const WOODED = [145, 183]; // over the mean ground, where a wood's floor gives way to open heights
 

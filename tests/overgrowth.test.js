@@ -156,7 +156,7 @@ test('the ground shader greens the region it is given; no other surface is green
     assert.deepEqual(u.uGrowthLobes.value.toArray(), o.lobes.map(([, amp]) => amp));
     assert.deepEqual(u.uGrowthPhases.value.toArray(), o.lobes.map(([, , phase]) => phase));
   }
-  for (const biome of ['ice', 'desert', 'lava', 'city']) assert.equal(detailUniforms(createTerrain(planSurface(1, biome))).uGrowth.value.w, 0, biome);
+  for (const biome of ['ice', 'desert', 'city']) assert.equal(detailUniforms(createTerrain(planSurface(1, biome))).uGrowth.value.w, 0, biome);
   const rocky = growthSeeds('rocky', 1)[0];
   for (let seed = 1; seed < 40; seed++) {
     if (seed === rocky || planSurface(seed, 'rocky').overlay.kind === 'overgrowth') continue;

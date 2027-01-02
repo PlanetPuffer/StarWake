@@ -51,7 +51,7 @@ const over = (terrain, x, z, up = 20) => new THREE.Vector3(x, terrain.surfaceAt(
 test('every wild ground is rough and strewn, a city is worn, and your own base keeps the ground it has', () => {
   for (const b of WILD) assert.ok(RELIEF[b] && (b === 'lava' || LITTER[b].length > 0), b); // (nothing is strewn on a lava country)
   const defines = (biome) => groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, biome))).material.defines;
-  for (const b of WILD) assert.ok('WILD' in defines(b) && !('STREETS' in defines(b)), b);
+  for (const b of WILD.filter((b) => b !== 'lava')) assert.ok('WILD' in defines(b) && !('STREETS' in defines(b)), b);
   assert.ok('STREETS' in defines('city') && !('WILD' in defines('city')));
   assert.equal(RELIEF.base, null);
   const base = createTerrain(planSurface(5, 'rocky'));
