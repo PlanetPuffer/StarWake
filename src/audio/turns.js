@@ -34,7 +34,7 @@ export function createTurns(pieces, rng) {
 }
 
 /** The calm pieces' turns, for as long as the page is open: each calm has the next card's, and one that lasts goes on in another. Two packs are wanted at a time, `now`'s and the next
- *  card's, which is drawn once what played is out; while that one is not there, what played comes back. */
+ *  card's, which is drawn once what played is out and `now` is heard; while that one is not there, what played comes back. */
 export function createCalmTurns(packs, rng) {
   const draw = createTurns(CALM, rng), others = (p) => p !== now && !packs.broken(p);
   let now = draw(), next = draw(), played = false, left = false; // whether `now` has been heard; whether `next` is no new card but what played before it, till that is out and `now` is heard: should `now` not be unpacked, it comes back

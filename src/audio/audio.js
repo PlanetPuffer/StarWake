@@ -452,10 +452,10 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     if (!quiet && (battle === 'pack' ? fight.holds(clock) : battle === 'band' || !ordinary(asked))) places.yield(clock);
     if (fightHasIt(clock)) return;
     fight.tell(null, 0, false, paused, quiet);
-    if (quiet && stretch !== 'pack') { // the band gives way to a pack that comes late
+    if (quiet && stretch !== 'pack') { // the band gives way to a pack that comes late, once it can sound
       const piece = packs && music?.calms.now(), pack = piece && packs.of(piece);
       if (pack && asked.stage === SECTOR.calm && rested < REST) return band.set(asked); // only a breath between two waves
-      if (pack) stretch = 'pack';
+      if (pack && (stretch === null || calm.ready(pack))) stretch = 'pack';
       else if (!piece || !waits(piece, clock)) stretch = 'band';
       else return band.set(band.resting(clock) ? null : asked); // what plays, plays on
     }

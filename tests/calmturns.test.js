@@ -91,13 +91,15 @@ test('the next piece cannot be unpacked while the third is still on its way: wha
   assert.equal(after, before);
 });
 
-test('a pack that comes late in a calm the band has begun: the band gives way to it', async () => {
+test('a pack that comes late in a calm the band has begun: the band gives way to it once it can sound', async () => {
   let come = null;
-  const { to } = await flown(1, (file) => (isCalm(file) && !come ? new Promise((r) => { come = () => r(there(file)); }) : there(file)));
+  const slow = async () => { for (let i = 0; i < 100; i++) await new Promise(setImmediate); return { duration: 9.5 }; }; // 5 s to unpack
+  const { to } = await flown(1, (file) => (isCalm(file) && !come ? new Promise((r) => { come = () => r(there(file)); }) : there(file)), slow);
   assert.equal((await to(8)).at(-1), 'band');
   come();
   const then = await to(24);
   assert.ok(CALM.some(({ name }) => name === then.at(-1)), then.join(' | '));
+  assert.ok(then.every(Boolean), `silence while it is unpacked: ${then.join(' | ')}`);
 });
 
 test('a calm opens on its bed and a phrase of its tune within 3 s, the tick after them; of three beds running at most one has no phrase', async () => {
