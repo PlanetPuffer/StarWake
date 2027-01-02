@@ -5187,24 +5187,25 @@ export const SCENARIOS = {
     },
   },
   richer: {
-    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice; the moon is new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
+    describe: 'rough pictures of richer places beside today (--gpu --sheet; PLACE=ring|canyon|moon|ice|belt|lava; the moon is new): today from the first eye, then the draft (render/drafts/) from three sides; ONLY=first,near,third,today for some',
     sheet: { columns: 2, kb: 900 },
     steps({ side, seed }) {
-      const place = process.env.PLACE ?? 'ring', ring = place === 'ring', only = (process.env.ONLY ?? 'today,first,near,third').split(',');
+      const place = process.env.PLACE ?? 'ring', space = { ring: 'ringed', belt: 'belt' }[place], only = (process.env.ONLY ?? 'today,first,near,third').split(',');
       const views = {
         ring: [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [330, 40, -560], [-420, -60, -600], 'From a third side']],
         canyon: [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [130, 190, 290], [-25, -10, -30], 'At the pumping town'], ['third', [-285, 42, -660], [-255, 86, -260], 'From a third side']],
         moon: [['first', [-130, 215, 760], [-345, 160, -300], 'As you arrive'], ['near', [222, 70, 232], [-60, 42, -95], 'At the moon base'], ['third', [10, 66, -545], [-395, 190, -1190], 'Up the launch rail']],
         ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
+        belt: [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']],
       }[place];
-      const today = ring
-        ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('ringed', seed ?? 5) }), "starwake.sim.plan.environment === 'ringed'") }]
-        : [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, '${place === 'ice' ? 'ice' : 'desert'}') ? 'ok' : 'FAIL'; })()` }];
-      const face = ring ? 'new V(...sim.plan.planets[0].pos)' : 'at.clone().add(new V(-60, -80, -1100))';
+      const today = space
+        ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(space, seed ?? 5) }), `starwake.sim.plan.environment === '${space}'`) }]
+        : [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, '${{ ice: 'ice', lava: 'lava' }[place] ?? 'desert'}') ? 'ok' : 'FAIL'; })()` }];
+      const face = space ? 'new V(...(sim.plan.planets[0]?.pos ?? [0, 0, -9000]))' : 'at.clone().add(new V(-60, -80, -1100))';
       return [
         ...launchRun(side, 6), ...invincible, ...today, { settle: 5 },
         { call: `(() => { const sw = starwake, { sim } = sw; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden'; const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; for (const e of [...sim.enemies]) e.flight.position.set(0, -4000, 0);
-          const at = f.position.clone(); ${ring ? 'at.y += 12;' : 'at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;'} const to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
+          const at = f.position.clone(); ${space ? 'at.y += 12;' : 'at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;'} const to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
         ...(only.includes('today') && place !== 'moon' ? [{ shot: 'today', say: 'Today' }] : []),
         { call: `(window.__draft = starwake.draft('${place}'), 'ok')` },
         ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${name === 'first'}); console.log(said); return said; })()` }, { shot: name, say }]),

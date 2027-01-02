@@ -46,15 +46,15 @@ ${PARS}
 float many(vec3 p) { return fbm(p) * 0.8 + 0.2 * fbm(p * 5.1 + 3.0); }
 void main() {
   vec3 d = normalize(vDir); float s = max(dot(d, uSunWay), 0.0), up = max(d.y, 0.0), by = max(0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSunWay.xz)), 0.0);
-  vec3 low = mix(vec3(0.15, 0.13, 0.33), vec3(1.15, 0.5, 0.27), pow(by, 2.4)), mid = mix(vec3(0.05, 0.065, 0.2), vec3(0.34, 0.2, 0.36), pow(by, 1.8)), c = mix(low, mid, smoothstep(0.0, 0.26, up)); c = mix(c, vec3(0.011, 0.02, 0.075), smoothstep(0.12, 0.8, up)); c += vec3(0.4, 0.16, 0.22) * exp(-pow((up - 0.1) / 0.07, 2.0)) * (1.0 - by) * 0.35;
-  vec3 p = d * 120.0, i = floor(p), o = vec3(n3(i), n3(i.zxy + 9.0), n3(i.yzx + 21.0)); c += step(0.8, n3(i.yxz + 33.0)) * smoothstep(0.11, 0.0, length(cross(normalize(i + 0.2 + 0.6 * o), d)) * 120.0) * (0.2 + 2.0 * pow(o.x, 4.0)) * smoothstep(0.1, 0.5, up) * (1.0 - 0.8 * by) * vec3(0.8, 0.88, 1.0);
+  vec3 low = mix(vec3(0.15, 0.13, 0.33), vec3(1.15, 0.5, 0.27), pow(max(by, 0.0), 2.4)), mid = mix(vec3(0.05, 0.065, 0.2), vec3(0.34, 0.2, 0.36), pow(max(by, 0.0), 1.8)), c = mix(low, mid, smoothstep(0.0, 0.26, up)); c = mix(c, vec3(0.011, 0.02, 0.075), smoothstep(0.12, 0.8, up)); c += vec3(0.4, 0.16, 0.22) * exp(-pow(max((up - 0.1) / 0.07, 0.0), 2.0)) * (1.0 - by) * 0.35;
+  vec3 p = d * 120.0, i = floor(p), o = vec3(n3(i), n3(i.zxy + 9.0), n3(i.yzx + 21.0)); c += step(0.8, n3(i.yxz + 33.0)) * smoothstep(0.11, 0.0, length(cross(normalize(i + 0.2 + 0.6 * o), d)) * 120.0) * (0.2 + 2.0 * pow(max(o.x, 0.0), 4.0)) * smoothstep(0.1, 0.5, up) * (1.0 - 0.8 * by) * vec3(0.8, 0.88, 1.0);
   // the northern lights: curtains hung in the high air, looked through step by step
   if (d.y > 0.02) { vec3 a = vec3(0.0); for (int k = 0; k < 72; k++) { float h = 1.0 + 1.5 * float(k) / 72.0, t = (h - 1.0) / 1.5; vec2 q = d.xz * h / (d.y + 0.05);
-      for (int w = 0; w < 3; w++) { float n = float(w), x = q.x + n * 2.3, wave = 1.3 * (many(vec3(x * 0.3, n * 1.7, 0.5)) - 0.5) + 0.2 * sin(x * 1.5 + n * 2.0 + 1.1 * sin(x * 0.7)) + 0.07 * sin(x * 5.0 + n), e = (q.y + 2.1 + n * 1.5 + 0.3 * q.x + wave) / (0.085 + 0.03 * n), ray = 0.25 + 1.5 * pow(fbm(vec3(x * 2.6, n * 3.0, 0.2)), 1.6) * (0.5 + fbm(vec3(x * 11.0, n, 0.7)));
+      for (int w = 0; w < 3; w++) { float n = float(w), x = q.x + n * 2.3, wave = 1.3 * (many(vec3(x * 0.3, n * 1.7, 0.5)) - 0.5) + 0.2 * sin(x * 1.5 + n * 2.0 + 1.1 * sin(x * 0.7)) + 0.07 * sin(x * 5.0 + n), e = (q.y + 2.1 + n * 1.5 + 0.3 * q.x + wave) / (0.085 + 0.03 * n), ray = 0.25 + 1.5 * pow(max(fbm(vec3(x * 2.6, n * 3.0, 0.2)), 0.0), 1.6) * (0.5 + fbm(vec3(x * 11.0, n, 0.7)));
         a += exp(-e * e) * ray * (1.0 - 0.27 * n) * smoothstep(0.0, 0.05, t) * exp(-t * 3.0) * mix(mix(vec3(0.1, 1.0, 0.45), vec3(0.08, 0.75, 0.75), smoothstep(0.0, 0.35, t)), vec3(0.62, 0.22, 0.95), smoothstep(0.2, 0.75, t)); } }
     c += (1.0 - exp(-a * 0.11)) * vec3(0.72, 0.8, 0.85) * smoothstep(0.02, 0.16, d.y) * (1.0 - 0.75 * smoothstep(0.5, 0.95, by)) * smoothstep(0.95, 0.4, d.y); }
-  float veil = many(vec3(d.x * 2.2, d.y * 17.0, d.z * 2.2)); c = mix(c, mix(vec3(0.2, 0.15, 0.34), vec3(1.5, 0.66, 0.42), pow(by, 2.0)), smoothstep(0.52, 0.72, veil) * smoothstep(0.02, 0.07, up) * smoothstep(0.3, 0.12, up) * 0.6);
-  c += vec3(1.5, 0.78, 0.4) * (0.3 * pow(s, 14.0) + 0.9 * pow(s, 220.0) + 8.0 * smoothstep(0.9993, 0.9996, s));
+  float veil = many(vec3(d.x * 2.2, d.y * 17.0, d.z * 2.2)); c = mix(c, mix(vec3(0.2, 0.15, 0.34), vec3(1.5, 0.66, 0.42), pow(max(by, 0.0), 2.0)), smoothstep(0.52, 0.72, veil) * smoothstep(0.02, 0.07, up) * smoothstep(0.3, 0.12, up) * 0.6);
+  c += vec3(1.5, 0.78, 0.4) * (0.3 * pow(max(s, 0.0), 14.0) + 0.9 * pow(max(s, 0.0), 220.0) + 8.0 * smoothstep(0.9993, 0.9996, s));
   gl_FragColor = vec4(c, 1.0);
 }`;
 const AIR = /* glsl */ `
@@ -74,10 +74,10 @@ void main() {
   vec2 w = vec2(p.x + 0.35 * p.y, p.y - 0.2 * p.x); float near = smoothstep(1500.0, 200.0, l); vec3 cut = vec3(fbm(vec3(w * vec2(0.02, 0.13), 1.0)), 0.0, fbm(vec3(w * vec2(0.016, 0.16), 4.0))) * 1.5 + vec3(fbm(vec3(w * vec2(0.08, 0.5), 2.0)), 0.0, fbm(vec3(w * vec2(0.07, 0.6), 6.0))) * 0.7 * near - vec3(1.1 - 0.35 * (1.0 - near), 0.0, 1.1 - 0.35 * (1.0 - near));
   f = normalize(f + cut * 0.5 * (1.0 - steep) + steep * 1.7 * (0.5 * vec3(fine, 0.48, fbm(vAt * 0.13 + 8.0)) - 0.24) + steep * 1.3 * (vec3(fbm(vec3(p * 0.03, vAt.y * 0.02)), fbm(vAt * 0.05), fbm(vec3(p.yx * 0.03, vAt.y * 0.02 + 5.0))) - 0.48));
   vec3 snow = vec3(0.42, 0.455, 0.53) * (0.84 + 0.34 * mid) * mix(vec3(0.93), vec3(1.2, 0.86, 0.86), peak), rock = mix(vec3(0.03, 0.045, 0.085), vec3(0.085, 0.1, 0.145), fbm(vec3(p * 0.006, vAt.y * 0.035))) * (0.6 + 0.8 * fine);
-  float band = fbm(vec3(p * 0.004, vAt.y * 0.11)), down = clamp(-vAt.y / 190.0, 0.0, 1.0); vec3 ice = mix(vec3(0.07, 0.29, 0.42), vec3(0.008, 0.045, 0.16), pow(down, 0.6)) * (0.55 + 0.9 * band);
+  float band = fbm(vec3(p * 0.004, vAt.y * 0.11)), down = clamp(-vAt.y / 190.0, 0.0, 1.0); vec3 ice = mix(vec3(0.07, 0.29, 0.42), vec3(0.008, 0.045, 0.16), pow(max(down, 0.0), 0.6)) * (0.55 + 0.9 * band);
   float under = wallIn, frost = smoothstep(0.52, 0.68, fbm(vec3(p * 0.012, vAt.y * 0.28)) + 0.25 * (fine - 0.5)); f = normalize(mix(f, normalize(plain + 1.5 * (vec3(fbm(vAt * vec3(0.05, 0.13, 0.05)), fbm(vAt * 0.17 + 3.0), fbm(vAt * vec3(0.06, 0.1, 0.06) + 5.0)) - 0.48) + 0.8 * (vec3(fine, fbm(vAt * 0.5), fbm(vAt * 0.33 + 7.0)) - 0.48)), under)); ice = mix(ice, vec3(0.3, 0.46, 0.55) * (1.0 - 0.6 * down), frost * 0.55); vec3 c = mix(mix(snow, rock, steep), ice, under); float sun = max(dot(f, uSunWay), 0.0) * smoothstep(-0.02, 0.1, dot(plain, uSunWay)); if (sun > 0.0) sun *= sunAt(vAt + normalize(vFace) * 4.0);
   vec3 lit = lightOn(c, sun, f) * (1.0 - 0.5 * deep * down) + c * lampOn(vAt, f); vec3 e = normalize(vAt - cameraPosition);
-  lit += under * (ice * vec3(0.25, 0.6, 0.7) * (0.12 + 0.75 * pow(1.0 - down, 2.5)) * (0.3 + 1.2 * smoothstep(0.35, 0.65, fbm(vAt * 0.014 + 9.0))) * (0.5 + band) + textureLod(uSky, reflect(e, f), 4.0).rgb * 0.35 * pow(max(1.0 - abs(dot(e, f)), 0.0), 3.0));
+  lit += under * (ice * vec3(0.25, 0.6, 0.7) * (0.12 + 0.75 * pow(max(1.0 - down, 0.0), 2.5)) * (0.3 + 1.2 * smoothstep(0.35, 0.65, fbm(vAt * 0.014 + 9.0))) * (0.5 + band) + textureLod(uSky, reflect(e, f), 4.0).rgb * 0.35 * pow(max(1.0 - min(abs(dot(e, f)), 1.0), 0.0), 3.0));
   lit += sun * (1.0 - steep) * (1.0 - deep) * vec3(1.0, 0.8, 0.65) * smoothstep(0.8, 0.9, n3(vAt * 4.1)) * 0.35 * smoothstep(260.0, 40.0, l);
   gl_FragColor = vec4(held(hazed(lit, vAt)), 1.0); ${OUT}
 }`;

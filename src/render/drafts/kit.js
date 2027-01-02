@@ -79,6 +79,8 @@ export function builder() {
     /** Any other shape, not indexed, set down by `matrix`. */
     part(shape, matrix, color, glow = 0) { put(shape, matrix, color, glow); return self; },
     at(x, y, z, yaw = 0, pitch = 0, roll = 0) { frame.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), new THREE.Vector3(1, 1, 1)); return self; },
+    /** As `at`, by a matrix. */
+    on(matrix) { frame.copy(matrix); return self; },
     box([x, y, z], [w, h, d], color, glow = 0) { put(BOX, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(w, h, d)), color, glow); return self; },
     ball([x, y, z], r, color, glow = 0, flat = 1) { put(r > 18 ? FINE : BALL, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(r, r * flat, r)), color, glow); return self; },
     rim([x, y, z], r, color, glow = 0) { put(RIM, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.identity(), new THREE.Vector3(r, r, r)), color, glow); return self; },

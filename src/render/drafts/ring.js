@@ -62,15 +62,15 @@ vec3 giant(vec3 n, vec3 d) {
   if (t > 0.0) { vec3 o = n + uSunWay * t; shade = ring(length(o - N * dot(o, N))); }
   float face = clamp(dot(-d, n), 0.0, 1.0);
   c *= day * (1.0 - 0.86 * shade) * 1.05 + 0.012;
-  return mix(c, vec3(0.5, 0.78, 0.95) * smoothstep(-0.2, 0.5, sun), 0.75 * pow(1.0 - face, 3.2));
+  return mix(c, vec3(0.5, 0.78, 0.95) * smoothstep(-0.2, 0.5, sun), 0.75 * pow(max(1.0 - face, 0.0), 3.2));
 }
 void main() {
   vec3 d = normalize(vDir), q = d * 2.0 + 9.0;
   float f = many(q), g = many(q * 2.2 + f * 2.5), s = max(dot(d, uSunWay), 0.0);
-  vec3 c = vec3(0.006, 0.012, 0.03) + vec3(0.02, 0.07, 0.1) * smoothstep(0.38, 0.7, f * 0.5 + g * 0.5) + vec3(0.13, 0.05, 0.1) * pow(smoothstep(0.42, 0.72, g), 2.0) * smoothstep(0.4, 0.6, f);
+  vec3 c = vec3(0.006, 0.012, 0.03) + vec3(0.02, 0.07, 0.1) * smoothstep(0.38, 0.7, f * 0.5 + g * 0.5) + vec3(0.13, 0.05, 0.1) * pow(max(smoothstep(0.42, 0.72, g), 0.0), 2.0) * smoothstep(0.4, 0.6, f);
   vec3 cell = floor(d * 260.0); float star = n3(cell * 1.37 + 0.5);
   c += vec3(0.8, 0.9, 1.0) * smoothstep(0.985, 1.0, star) * smoothstep(0.5, 0.1, length(fract(d * 260.0) - 0.5)) * 1.2;
-  c += vec3(1.0, 0.93, 0.8) * (0.05 * pow(s, 5.0) + 0.3 * pow(s, 60.0) + 9.0 * smoothstep(0.99985, 0.99993, s));
+  c += vec3(1.0, 0.93, 0.8) * (0.05 * pow(max(s, 0.0), 5.0) + 0.3 * pow(max(s, 0.0), 60.0) + 9.0 * smoothstep(0.99985, 0.99993, s));
   float b = dot(d, C), h = b * b - dot(C, C) + 1.0, far = 1e9;
   if (h > 0.0 && b > 0.0) { far = b - sqrt(h); c = mix(c, giant(normalize(d * far - C), d), exp(min(dot(d, N), 0.0) * 22.0)); } // lost in the dust under the plane
   else if (b > 0.0 && dot(d, N) > 0.0) { float e = sqrt(dot(C, C) - b * b) - 1.0; vec3 rim = normalize(d * b - C); c += vec3(0.3, 0.7, 0.95) * smoothstep(-0.2, 0.5, dot(rim, uSunWay)) * (0.7 * exp(-e * 90.0) + 0.2 * exp(-e * 16.0)); }
@@ -86,7 +86,7 @@ void main() {
       vec3 o = p - N * dot(p, N); float back = -dot(o, uSunWay), off = length(o + uSunWay * back), night = back > 0.0 ? smoothstep(1.03, 0.97, off) : 0.0;
       vec3 tone = mix(vec3(0.62, 0.72, 0.8), vec3(0.86, 0.76, 0.64), fbm(vec3(r * 11.0, 9.0, 2.0)));
       float a = hid ? 0.0 : clamp(k * (0.5 + 0.5 * slant) * 1.15, 0.0, 0.97);
-      c = mix(c, tone * grain * (0.72 * (1.0 - 0.94 * night) + 0.35 * pow(s, 6.0) + 0.02), a);
+      c = mix(c, tone * grain * (0.72 * (1.0 - 0.94 * night) + 0.35 * pow(max(s, 0.0), 6.0) + 0.02), a);
     }
   }
   gl_FragColor = vec4(held(c) + max(vec3(0.0), c - 2.0) , 1.0);
@@ -95,7 +95,7 @@ void main() {
 const AIR = /* glsl */ `
 vec3 hazed(vec3 lit, vec3 at) {
   vec3 d = at - cameraPosition; float l = length(d), s = max(dot(d / l, uSunWay), 0.0);
-  return mix(lit, textureLod(uSky, d, 5.0).rgb * 0.8 + vec3(0.1, 0.14, 0.17) + vec3(0.5, 0.42, 0.32) * pow(s, 5.0), 1.0 - exp(-l * l / 9.0e6 - l / 9000.0));
+  return mix(lit, textureLod(uSky, d, 5.0).rgb * 0.8 + vec3(0.1, 0.14, 0.17) + vec3(0.5, 0.42, 0.32) * pow(max(s, 0.0), 5.0), 1.0 - exp(-l * l / 9.0e6 - l / 9000.0));
 }
 const vec3 WORLD = ${glsl(AWAY)};
 vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(1.25, 1.14, 0.98) * sun + vec3(0.3, 0.27, 0.23) * max(dot(f, WORLD) * 0.5 + 0.5, 0.0) * 0.6 + vec3(0.03, 0.05, 0.08)); }`;
@@ -116,7 +116,7 @@ void main() {
   c = mix(c, vec3(0.3, 0.27, 0.27), dirt * 0.7 * ice); c = mix(c, vec3(0.16, 0.5, 0.64), crack * 0.55 * ice);
   float sun = max(dot(f, uSunWay), 0.0), open = sunAt(vAt + normalize(vFace) * 1.2); vec3 eye = normalize(vAt - cameraPosition);
   vec3 lit = lightOn(c, sun * open, f);
-  float through = pow(max(dot(eye, uSunWay), 0.0), 3.0) * pow(1.0 - abs(dot(eye, normalize(vFace))), 1.5);
+  float through = pow(max(dot(eye, uSunWay), 0.0), 3.0) * pow(max(1.0 - min(abs(dot(eye, normalize(vFace))), 1.0), 0.0), 1.5);
   lit += ice * (vec3(0.2, 0.62, 0.8) * through * 0.9 * (0.3 + 0.7 * open) + vec3(1.0, 0.95, 0.85) * 0.5 * open * pow(max(dot(reflect(eye, f), uSunWay), 0.0), 26.0)) ;
   gl_FragColor = vec4(held(hazed(lit, vAt)), 1.0);
   ${OUT}

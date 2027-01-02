@@ -54,7 +54,7 @@ varying vec3 vDir;
 uniform vec3 uWorld;
 ${PARS}
 float many(vec3 p) { return fbm(p) * 0.78 + 0.16 * fbm(p * 5.3 + 3.0) + 0.06 * fbm(p * 21.0 + 1.0); }
-vec3 stars(vec3 d, float size, float share, float seed) { vec3 p = d * size, i = floor(p), o = vec3(n3(i + seed), n3(i.zxy + seed + 9.0), n3(i.yzx + seed + 21.0)); float w = n3(i.yxz * 1.0 + seed + 33.0), q = length(cross(normalize(i + 0.2 + 0.6 * o), d)) * size; return step(1.0 - share, w) * smoothstep(0.1, 0.0, q) * (0.35 + 4.0 * pow(o.x, 4.0)) * mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.82, 0.62), o.y); }
+vec3 stars(vec3 d, float size, float share, float seed) { vec3 p = d * size, i = floor(p), o = vec3(n3(i + seed), n3(i.zxy + seed + 9.0), n3(i.yzx + seed + 21.0)); float w = n3(i.yxz * 1.0 + seed + 33.0), q = length(cross(normalize(i + 0.2 + 0.6 * o), d)) * size; return step(1.0 - share, w) * smoothstep(0.1, 0.0, q) * (0.35 + 4.0 * pow(max(o.x, 0.0), 4.0)) * mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.82, 0.62), o.y); }
 void main() {
   vec3 d = normalize(vDir); float s = max(dot(d, uSunWay), 0.0);
   vec3 pole = normalize(vec3(0.55, 0.62, -0.2)); float river = dot(d, pole) + 0.1 * (many(d * 3.0) - 0.5), milk = exp(-river * river * 22.0), dust = many(d * 6.0 + 4.0);
@@ -64,16 +64,16 @@ void main() {
   const float R = 0.37; float along = dot(d, uWorld), off = sqrt(max(1.0 - along * along, 0.0)), inside = R * R - off * off; vec3 rim = normalize(d - uWorld * along + 1e-5);
   if (along > 0.0) c += vec3(0.16, 0.42, 1.0) * exp(-max(off - R, 0.0) * 95.0) * smoothstep(-0.25, 0.5, dot(rim, uSunWay)) * 0.75;
   if (along > 0.0 && inside > 0.0) {
-    vec3 n = normalize((d * (along - sqrt(inside)) - uWorld) / R), q = n * 1.9 + vec3(7.1, 1.4, 5.2); float day = dot(n, uSunWay), lit = smoothstep(-0.07, 0.5, day) * (0.25 + 0.85 * max(day, 0.0) + 0.1), edge = 1.0 - max(dot(n, -d), 0.0);
+    vec3 n = normalize((d * (along - sqrt(inside)) - uWorld) / R), q = n * 1.9 + vec3(7.1, 1.4, 5.2); float day = dot(n, uSunWay), lit = smoothstep(-0.07, 0.5, day) * (0.25 + 0.85 * max(day, 0.0) + 0.1), edge = 1.0 - min(max(dot(n, -d), 0.0), 1.0);
     float land = many(q + 0.6 * many(q * 1.7)) + 0.06 * (many(q * 7.0) - 0.5), dry = smoothstep(0.55, 0.562, land);
     vec3 sea = mix(vec3(0.008, 0.05, 0.16), vec3(0.03, 0.24, 0.34), smoothstep(0.47, 0.552, land)), soil = mix(vec3(0.34, 0.24, 0.13), vec3(0.08, 0.17, 0.07), smoothstep(0.4, 0.62, many(q * 2.3 + 9.0))) * (0.6 + 0.8 * many(q * 9.0));
     vec3 w = q * 1.5 + vec3(2.6, 0.5, 2.6) * (many(q * 1.1 + 5.0) - 0.5), w2 = w * vec3(2.0, 4.2, 2.0) + 2.2 * many(w * 2.2); float cloud = smoothstep(0.47, 0.66, many(w) * 0.55 + many(w2) * 0.55 + 0.06 * sin(n.y * 9.0)), thin = smoothstep(0.4, 0.8, many(w2 * 1.3 + 4.0));
     float shade = smoothstep(0.5, 0.74, many(w + uSunWay * 0.09) * 0.55 + many(w2 + uSunWay * 0.3) * 0.55);
     vec3 g = mix(mix(sea, soil, dry), vec3(0.8, 0.84, 0.9) * (1.06 - 0.5 * shade), clamp(cloud + 0.25 * thin, 0.0, 1.0)); vec3 glint = reflect(d, n); g += vec3(0.5, 0.45, 0.35) * pow(max(dot(glint, uSunWay), 0.0), 26.0) * (1.0 - dry) * (1.0 - cloud);
     g = g * lit * vec3(1.05, 1.0, 0.96) * 0.95 + vec3(0.9, 0.5, 0.2) * smoothstep(0.02, -0.16, day) * dry * (1.0 - cloud) * smoothstep(0.62, 0.8, n3(q * 46.0)) * smoothstep(0.45, 0.6, many(q * 5.0)) * 0.7;
-    g += mix(vec3(0.7, 0.3, 0.12), vec3(0.14, 0.38, 0.85), smoothstep(-0.05, 0.25, day)) * pow(edge, 2.6) * smoothstep(-0.2, 0.25, day) * 0.9; c = mix(c, g, smoothstep(0.0, 0.002, inside));
+    g += mix(vec3(0.7, 0.3, 0.12), vec3(0.14, 0.38, 0.85), smoothstep(-0.05, 0.25, day)) * pow(max(edge, 0.0), 2.6) * smoothstep(-0.2, 0.25, day) * 0.9; c = mix(c, g, smoothstep(0.0, 0.002, inside));
   }
-  c += vec3(1.0, 0.95, 0.86) * (0.05 * pow(s, 60.0) + 0.5 * pow(s, 900.0) + 9.0 * smoothstep(0.9997, 0.9998, s));
+  c += vec3(1.0, 0.95, 0.86) * (0.05 * pow(max(s, 0.0), 60.0) + 0.5 * pow(max(s, 0.0), 900.0) + 9.0 * smoothstep(0.9997, 0.9998, s));
   gl_FragColor = vec4(c, 1.0);
 }`;
 // No air: `hazed` changes nothing. In shadow there is the planet's blue, and a little of the lit ground's own warmth on what faces down.
@@ -116,7 +116,7 @@ varying vec3 vAt, vFace;
 ${PARS}
 ${SHADOW_TWO}
 void main() {
-  vec3 f = normalize(vFace), e = normalize(vAt - cameraPosition); float away = 1.0 - abs(dot(e, f)), skin = 0.05 + 0.95 * pow(away, 4.0); vec3 back = reflect(e, f);
+  vec3 f = normalize(vFace), e = normalize(vAt - cameraPosition); float away = 1.0 - min(abs(dot(e, f)), 1.0), skin = 0.05 + 0.95 * pow(max(away, 0.0), 4.0); vec3 back = reflect(e, f);
   vec3 c = textureLod(uSky, vec3(back.x, abs(back.y), back.z), 1.0).rgb * 1.6 + vec3(0.03, 0.09, 0.12) + vec3(1.0, 0.94, 0.84) * (pow(max(dot(back, uSunWay), 0.0), 240.0) * 1.4 + 0.1 * pow(max(dot(back, uSunWay), 0.0), 8.0)) * sunAt(vAt + f * 2.0);
   c += vec3(0.3, 0.16, 0.05) * smoothstep(34.0, 0.0, vAt.y) * 0.5;
   gl_FragColor = vec4(held(c), clamp(0.2 + skin * 0.75, 0.0, 0.92)); ${OUT}

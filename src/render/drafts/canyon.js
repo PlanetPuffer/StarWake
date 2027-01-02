@@ -41,7 +41,7 @@ void main() {
   vec3 q = vec3(d.x, e * 1.25, d.z) * 9.0; float b = many(q), b2 = many(q * 2.6 + b * 2.5), lump = b * 0.6 + b2 * 0.5, edge = top * where + (lump - 0.5) * 0.17;
   float body = smoothstep(0.0, 0.02, edge - e) * smoothstep(0.02, 0.2, where), lit = clamp((lump - many(q + uSunWay * 0.5) * 0.6 - many(q * 2.6 + b * 2.5 + uSunWay * 0.7) * 0.5) * 2.2 + 0.42, 0.0, 1.0);
   c = mix(c, mix(vec3(0.2, 0.09, 0.1), vec3(0.86, 0.46, 0.25), lit) * (0.5 + 0.7 * smoothstep(0.0, top, e)), body * (0.96 - 0.5 * exp(-up * 34.0)));
-  c += vec3(1.0, 0.86, 0.62) * (0.22 * pow(s, 7.0) + 0.4 * pow(s, 90.0) + 7.0 * smoothstep(0.9995, 0.9997, s));
+  c += vec3(1.0, 0.86, 0.62) * (0.22 * pow(max(s, 0.0), 7.0) + 0.4 * pow(max(s, 0.0), 90.0) + 7.0 * smoothstep(0.9995, 0.9997, s));
   gl_FragColor = vec4(held(c) + max(vec3(0.0), c - 2.0), 1.0);
 }`;
 const AIR = /* glsl */ `
