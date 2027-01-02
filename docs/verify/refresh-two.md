@@ -10,7 +10,7 @@ anything you have not destroyed yet.
 - [ ] The great gate's hangar way: fly and shoot through the gate from both ends. Fire at the two aerials on its bridge:
       each stops the shot where it stands.
 - [ ] Relays, each navy's: they turn up among a sector's satellites; their page is on Encounters, Satellites.
-- [ ] Wingman drone in flight and docked: buy the Wingman drone module in the dock (Tab+C for credits), fit it, then
+- [ ] Wingman drone in flight and docked: buy the Wingman drone module in the dock (Shift+C in the dock for credits), fit it, then
       run it with its module key; docked in its cradle on the ship while it is not running.
 - [ ] Needlefin, the shelled dart: a Bloom creature (Y cycles to Bloom space); its page is on Encounters, Creatures.
 - [ ] The bud over a wreck: Tab+K wrecks a gunboat and a dart ahead for the Bloom. Look at 0 s (plates open round the
