@@ -193,7 +193,7 @@ test('sites stand exactly as they did when the overlay reaches none of them, and
   const opts = { roles: ROLES, sector: 6, start: { x: 0, z: 0 } };
   const SAMPLED = 150; // a site judges its ground out past its pads, its walks along a ridge or a canyon and its targets' approaches
   let untouched = 0, moved = 0;
-  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 10)) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 12)) {
     const plan = planSurface(seed, biome);
     const before = planSites(createTerrain(bare(plan)), seed, opts), after = planSites(createTerrain(plan), seed, opts);
     const where = `${biome} seed ${seed}`;

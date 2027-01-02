@@ -12,6 +12,7 @@ const FLAT = [1.5, 4, 20];            // how far off the land's own shape Low ma
 const OUT = 12000;                    // …and where the ground ends, in the haze
 const PITCH = 9.5, ROW = PITCH * 0.866; // from one column to the next, and from one row of them to the next: what a ship meets is the land's slope, so the wider, the further off it they stand
 const RISE = 0.6, UNEVEN = [-2, 4];   // a column's top: so far from the land's height at its middle to the highest under it, then by chance so much lower or higher
+const OVER = 2;                      // a column hides the side of the one beside it that is at least this much lower: the worn edges of the two leave a gap between them
 const BARE = 5, FOOT = 19;            // a column stands where the ground is drawn this much under the land, or so much at a corner uphill of its middle
 const CLIFF = [30, 46];               // ground that falls this far within two of its points stands in columns: a little, all of it
 const LEDGE = [11, 16];               // …and so does ground that falls this far for each step to a point beside it, however low the face
@@ -162,19 +163,26 @@ export function* strewn(shape, list, material) {
 export function* buildColumns(heightAt, { near, drawnAt }, r, material) {
   const whole = [], backed = [], radius = PITCH / Math.sqrt(3) * 0.985, { n, step, half, high, drawn } = near, corner = [0, 1, 2, 3, 4, 5].map((k) => [Math.sin(k * Math.PI / 3), Math.cos(k * Math.PI / 3)]);
   const lowered = (x, z) => { const i = Math.floor((x + half) / step), j = Math.floor((z + half) / step); for (let b = j - 1; b < j + 3; b++) for (let a = i - 1; a < i + 3; a++) if (drawn[b * n + a] < high[b * n + a]) return true; return false; };
-  /** Whether a column stands beside (x, z), on the side whose way is `turn`, well over `h`. */
-  const over = (x, z, turn, h) => { const a = x + PITCH * Math.sin(turn), b = z + PITCH * Math.cos(turn), q = heightAt(a, b); return q - h > 6 && q - drawnAt(a, b) >= BARE; };
+  // Every column and its top first, by its place (a row, and how many half pitches along it): which two sides one can leave out is read from how high those beside it came out.
+  const stand = new Map(), place = (half, row) => row * 4096 + half;
   for (let j = 0, z = 30 - NEAR; z < NEAR - 30; z += ROW, j++) {
     for (let x = 30 - NEAR + (j % 2) * PITCH / 2; x < NEAR - 30; x += PITCH) {
       if (!lowered(x, z)) continue;
       const h = heightAt(x, z), up = Math.max(0, h - drawnAt(x, z)); let stands = up >= BARE, most = h, back = 0;
       corner.forEach(([a, b], k) => { const cx = x + a * radius, cz = z + b * radius, q = heightAt(cx, cz), gap = q - drawnAt(cx, cz); if (gap >= (q < h ? BARE : FOOT)) stands = true; if (q > most) { most = q; back = k; } });
       if (!stands) continue;
-      const top = h + (most - h) * RISE + (UNEVEN[0] + r.next() * (UNEVEN[1] - UNEVEN[0])) * Math.min(1, up / 15), turn = back * Math.PI / 3, hid = over(x, z, turn - Math.PI / 6, h) && over(x, z, turn + Math.PI / 6, h); // (on a steep face two of its sides are behind higher ones)
-      (hid ? backed : whole).push([x, z, new THREE.Matrix4().makeRotationY(hid ? turn : 0).scale(new THREE.Vector3(radius, top - h + up + 30, radius)).setPosition(x, top, z)]);
+      const top = h + (most - h) * RISE + (UNEVEN[0] + r.next() * (UNEVEN[1] - UNEVEN[0])) * Math.min(1, up / 15), along = Math.round((x - 30 + NEAR) / PITCH * 2);
+      stand.set(place(along, j), { x, z, along, j, top, tall: top - h + up + 30, back });
     }
     if (j % 12 === 0) yield;
   }
+  /** Whether the column beside `c`, on the side `k` and a half sixths of a turn round from +z, hides that side of it. */
+  const over = (c, k) => { const t = (k + 0.5) * Math.PI / 3, by = stand.get(place(c.along + Math.round(2 * Math.sin(t)), c.j + Math.round(Math.cos(t) * PITCH / ROW))); return by !== undefined && by.top >= c.top + OVER; };
+  for (const c of stand.values()) { // (on a steep face two of its sides are behind higher ones)
+    const hid = over(c, c.back - 1) && over(c, c.back);
+    (hid ? backed : whole).push([c.x, c.z, new THREE.Matrix4().makeRotationY(hid ? c.back * Math.PI / 3 : 0).scale(new THREE.Vector3(radius, c.tall, radius)).setPosition(c.x, c.top, c.z)]);
+  }
+  yield;
   return [...(yield* strewn(post(false), whole, material)), ...(yield* strewn(post(true), backed, material))];
 }
 
