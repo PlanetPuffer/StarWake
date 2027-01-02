@@ -101,7 +101,11 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     /** Whether the lead into calm flight is still heard: you have only just arrived. */
     arriving: () => now === null && all.some(({ name }) => name === 'go'),
     /** That lead goes, under a fight. */
-    yield(clock) { if (lead === 'go') sink(clock + SEAM, over(1)); },
+    yield(clock) {
+      if (lead !== 'go') return;
+      sink(clock + SEAM, over(1));
+      lead = null;
+    },
     /** The place playing, by name. */
     now: () => now,
     /** The bar the last place to come began on. */

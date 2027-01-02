@@ -141,12 +141,17 @@ const FIGHTS = {
     ].sort(([a], [b]) => a - b),
   },
   places: { // the music round the fights, and every join between: calm flight, a gate flown through, the star map, its jump, calm, the next gate, map and jump, a wave met for real by the same hand, your end by their fire, the run over and its summary, the hangar, silent once the run over has sunk (`rests`: the last seconds, where a silence is no fault). Led by where the game is, not by the clock; the game's own loop runs, and what loads and waits keeps the page's own time
-    seconds: 106, rests: 6, real: true,
+    seconds: 112, rests: 6, real: true,
     set: `${SECTOR(6, 'deadShip: false, territory: { kind: \"open\", sides: [\"rogue\"] }')} globalThis.told = [];
-      const stage = { at: 0, since: 0 }, CALM = [10, 7], MAP = 8, KEPT = 18, OVER = 15; // s: of calm flight before each gate opens, at the map, of the fight before you can fall, and of the run over
+      const stage = { at: 0, since: 0 }, CALM = [10, 7], MAP = [14, 7], KEPT = 18, OVER = 15; // s: of calm flight before each gate opens, at each map (the first long enough to hear hyperspace's tune), of the fight before you can fall, and of the run over
       const say = (what) => told.push(sw.heardAt.toFixed(1) + ' s ' + what), on = () => { stage.at++; stage.since = sw.heardAt; };
       const share = () => { const { shield, shieldMax, hull, hullMax } = sw.sim.player.dmg; return 'shield ' + Math.round(shield) + ' of ' + Math.round(shieldMax) + ', hull ' + Math.round(hull) + ' of ' + Math.round(hullMax); };
       let mode = null, struck = 0, left = Infinity; // (your shield's points: they wear down, they do not come back)
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (when = 0, from = 0, ...a) { // the tunnel's recorded pieces as they are laid: the lead in, the tune and the bed, and the lead out
+        if (this.buffer?.duration > 3 && !this.loop && /jump/.test(sw.audio.music())) say('laid: ' + (this.buffer.duration - from).toFixed(2) + ' s of sound from ' + when.toFixed(2) + ' s');
+        return start.call(this, when, from, ...a);
+      };
       sw.lead = () => {
         const { sim } = sw, me = sim.player, lasted = sw.heardAt - stage.since, leg = Math.floor(stage.at / 4), step = stage.at % 4;
         if (sw.mode !== mode) say((mode = sw.mode) + (mode === 'playing' ? ', sector ' + sw.run.sector : ''));
@@ -167,7 +172,7 @@ const FIGHTS = {
             sw.warpToRoute([{ index: 9, sectorSeed: 14 - leg, environment: 'belt', planet: false, biome: null, boss: null, twist: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 3 }]);
             sw.run.lastTrap = sw.run.sector;
             on();
-          } else if (step === 2 && lasted >= MAP) {
+          } else if (step === 2 && lasted >= MAP[leg]) {
             const cards = document.querySelectorAll('.route-dest:not([data-base])');
             cards[cards.length - 1].click();
             say('the card picked');
@@ -189,7 +194,7 @@ const FIGHTS = {
           on();
         }
       };`,
-    cues: Array.from({ length: 106 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]),
+    cues: Array.from({ length: 112 * 60 }, (_, i) => [i / 60, `sw.heardAt = ${i / 60}; sw.lead();`]),
   },
   battlemusic: {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],

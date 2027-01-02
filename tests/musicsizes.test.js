@@ -12,6 +12,8 @@ import { fakeContext, fakeTimer } from './audiokit.js';
 import { madeBy } from './madekit.js';
 
 setFlagsFromString('--expose-gc');
+// The code runs as it is written: an optimising compiler leaves out an object here and there, which ones by chance of when it came to a function, and the count would differ by one or two from run to run.
+for (const flag of ['--no-opt', '--no-maglev']) setFlagsFromString(flag);
 const gc = runInNewContext('gc');
 
 const EVERY = [...new Map([...CALM, ...FIGHTS, ...Object.values(PLACES)].map((piece) => [piece.file, piece])).values()];
@@ -73,9 +75,9 @@ function flight() {
   const stay = async (name, seconds) => {
     where = name;
     await to(4);
-    const early = madeBy(step, 2.5);
+    const early = madeBy(step, Infinity); // one look: it is the same each time
     await to(seconds - 4);
-    const late = madeBy(step, early + 0.5);
+    const late = madeBy(step, Infinity);
     assert.ok(late <= early + 0.5, `${name}: ${late} objects a step late, ${early} early`);
   };
   return { audio, most, stay };
