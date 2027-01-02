@@ -19,6 +19,10 @@ import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { AIRFIELD } from './airfield.js';
+import { OPENS } from './bigmissile.js';
+import { DRONES } from './deckdrones.js';
+import { SALVO, SNOW } from './destroyercompact.js';
+import { RAILGUN } from './hegemonyattacks.js';
 import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix, SHEATH_FROM } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
@@ -138,12 +142,12 @@ const ENTRIES = {
     tip: `Boost hard against the pull: ${ROLE_STATS.tether.tractor.strain} second of boost breaks you free. Or shoot an arm off: it lets go at once and never takes hold again. A stun breaks its hold, and loses an aim it is charging.`,
   },
   destroyerhegemony: {
-    name: 'Destroyer', description: 'A Hegemony warship between a cruiser and a frigate, three armour plates down either flank. It comes slowly in, holds its distance and keeps its nose on you, four small guns firing from ports in its hull.',
-    tip: 'Hold a heavy weapon on one flank: a strong blow throws a plate off, and the bare place behind it takes more. An engine gone halves its turn, and with both gone it cannot turn at all.',
+    name: 'Destroyer', description: `A Hegemony warship between a cruiser and a frigate, three armour plates down either flank. It comes slowly in, holds its distance and keeps its nose on you, four small guns firing from its hull. Railgun: its tip slides apart and an orange lane follows its nose, then lies still for ${RAILGUN.hold} seconds; the slug goes through everything, and its line burns for ${RAILGUN.burn} seconds. Seismic charge: with you close astern it drops a charge, then a flat ring spreads out that cuts whatever it crosses. Big missile: the cradle under it lights, and one great missile comes round at you and opens into ${countWords(OPENS.count)}. The slug and the ring hurt its own friends too.`,
+    tip: `Step out of the lane once it stops, and climb or dive out of the ring's plane. Shoot the big missile before it opens. The gun shot off its nose ends the railgun. A strong blow throws a plate off and the bare place takes more. One engine gone halves its turn; both, and it cannot turn and barely moves.`,
   },
   destroyercompact: {
-    name: 'Destroyer', description: 'A Compact warship between a cruiser and a frigate, a fan dish folded on its back. It holds far off with its nose on you. Four pairs of hatches lift on its deck and eight missiles go up and come round at you and your wing, each jumping ahead once on its way.',
-    tip: 'Shoot its missiles down, or turn hard late: they follow for four seconds only. Blow its dish off and they follow for one.',
+    name: 'Destroyer', description: `A Compact warship between a cruiser and a frigate, a fan dish folded on its back. It holds far off with its nose on you, four small guns firing. Eight missiles: hatches lift in pairs, the missile warning sounds, and each jumps ahead once. Penetrating missile: the great hatch opens with a blue rim; it goes past your shield. Turned back: its dish lights and a missile of yours comes round at you. Jamming: within ${SNOW.range} your radar is snow. Drones: lamps light on its racks, and ${countWords(DRONES.cells.length)} from each hang round it firing at whoever is near.`,
+    tip: `Shoot its missiles down, use flares, or turn hard late: the eight follow for ${countWords(SALVO.steers)} seconds only. With the dish shot off they and the penetrating one follow for ${countWords(SALVO.blind)}, and it turns nothing back and jams nothing, but comes closer and lets its drones out sooner. Shoot a rack off and it sends no more drones. One engine gone halves its turn; both, and it cannot turn and barely moves.`,
   },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
