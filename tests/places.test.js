@@ -271,6 +271,33 @@ test('the first click wakes the title\'s piece, once a page: its intro, its loop
   }
 });
 
+test('a key that does not let the sound start, as Escape in a browser, is not the page\'s first: the next one is, and the title\'s piece is heard whole', async () => {
+  const page = new EventTarget(), press = (kind) => [() => page.dispatchEvent(new Event(kind))];
+  let locked = true, runs = 0;
+  const lock = (ctx) => {
+    const { resume } = ctx;
+    ctx.state = 'suspended';
+    ctx.resume = () => { if (locked) return new Promise(() => {}); runs++; return resume(); };
+  };
+  const script = [[0, (audio, ctx) => { lock(ctx); audio.setPlace('title'); audio.wakenBy(page); }], [2, ...press('keydown')], [3, ...press('keydown')], [5, () => { locked = false; }], [5, ...press('keydown')], [8, ...press('keydown')]];
+  const { said, ctx } = await play(script, 12, { deaf: Infinity, seed: null });
+  assert.ok(runs > 0, 'never asked again once it may run');
+  assert.deepEqual(said.map(([, is]) => is).filter(Boolean), ['title']);
+  const intro = ctx.starts.filter((s) => s.name === 'title:intro');
+  assert.ok(intro[0].t < 0.5, `its first sound at ${intro[0].t} s of the context's time`);
+  assert.equal(ctx.state, 'running');
+});
+
+test('docked at your base within a run, out of the tunnel: the hangar\'s music, never the title\'s, till you take off', async () => {
+  const page = [[0, (audio) => audio.setPlace('title')]], calm = { scene: 'sector', stage: SECTOR.calm }; // no click woke the title's piece: it is still due
+  const script = [...page, [1, (audio) => { audio.setPlace(null); audio.setScene(calm); audio.resume(); }], [12, (audio) => audio.setPlace('jump')], [20, (audio) => audio.setPlace(null)], [22, (audio) => audio.setPlace('hangar')], [50, (audio) => audio.setPlace(null)]];
+  const { said } = await play(script, 62, { deaf: Infinity }), last = (t) => said.filter(([at]) => at <= t).at(-1)[1];
+  assert.ok(!said.some(([, is]) => /title$/.test(is)), said.join(' | '));
+  assert.equal(last(30), 'hangar');
+  assert.equal(last(49), 'hangar');
+  assert.match(last(62), /-calm$/);
+});
+
 test('the hangar\'s pack late: the piano alone, or the title\'s loop, plays on till it is there, and there is no hole', async () => {
   for (const [name, more] of [['run over to the dock', 20], ['the title to the dock', 20]]) for (const x of MOMENTS) {
     const { at, script } = JOINS[name], t = at + x * bar, end = t + more + 12, game = await play(script(t), end, { late: { hangar: t + more - 8 }, deaf: t - 3 });

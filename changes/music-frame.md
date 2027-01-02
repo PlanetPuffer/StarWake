@@ -1,6 +1,7 @@
 ### Added
 
 - **New music for hyperspace and its star map.** As the gate takes you, the calm piece gathers into a tune for synthesizers, which takes turns with a quieter part for as long as you read the map. It leads you into whatever waits: calm flight, a fight or a boss.
+- **New music for the title and the hangar.** Your first click or key starts a piece for harp, far violins and a horn, once each time you open the game. It leads into the hangar's own music: a piano and cellos over a slow pulse, on every screen between runs and while you are docked at your base.
 - **New music for the end of a run.** When your ship is lost everything stops on one high, held note, and a piano plays on alone. When the last sector of the story is won, the whole orchestra plays the game's tune through once.
 
 ### Changed

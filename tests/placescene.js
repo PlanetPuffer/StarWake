@@ -44,7 +44,7 @@ function contextOf(rate) {
 }
 
 /**
- * Plays `seconds` of the game: `script`, what happens, `[t, (audio) => …]` by time. `packs`, by the names of turns.js; one that is not there never comes, and `late`, by name, is when one does.
+ * Plays `seconds` of the game: `script`, what happens, `[t, (audio, ctx) => …]` by time. `packs`, by the names of turns.js; one that is not there never comes, and `late`, by name, is when one does.
  * `seed`: the first sector's; null, none is made yet, as where a page opens. `wait`: the seconds a sound takes to unpack. `each(t, { ctx, audio })` is asked at every step of `step` s.
  * Nothing is put in the ears till `deaf` s, which is the quicker; all else goes its way.
  * Gives both ears; `said`: `[t, what is heard]` whenever that changes; and `slept`, the seconds it was asleep.
@@ -66,7 +66,7 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   const [left, right] = [0, 1].map(() => new Float32Array(Math.ceil(seconds * rate))), said = [], todo = [...script];
   if (seed !== null) audio.setMusic(seed, 'belt');
   while (t < seconds) {
-    while (todo.length && todo[0][0] <= t + 1e-9) todo.shift()[1](audio);
+    while (todo.length && todo[0][0] <= t + 1e-9) todo.shift()[1](audio, ctx);
     for (const list of [due, waiting]) for (const one of list.filter((x) => x.at <= t)) { list.splice(list.indexOf(one), 1); (one.fn ?? one.done)(); }
     await null; await null; await null;
     for (const tick of [...ticks]) tick();
@@ -88,7 +88,10 @@ const jump = (t, long, scene, seed = 2) => [[t, (audio) => { audio.setPlace('jum
 const fall = (t) => [t, (audio) => { audio.setScene(null); audio.setPlace('over'); }];
 const summary = (t) => [t, (audio) => audio.finish()], dock = (t) => [t, (audio) => audio.setPlace('hangar')], pause = (t) => [t, (audio) => audio.pause()];
 /** The page is open, and its first click wakes the sound at `t`. */
-export const open = (t, place = 'title') => [[0, (audio) => audio.setPlace(place)], [t, (audio) => audio.waken()]];
+export const open = (t, place = 'title') => {
+  const page = new EventTarget();
+  return [[0, (audio) => { audio.setPlace(place); audio.wakenBy(page); }], [t, () => page.dispatchEvent(new Event('pointerdown'))]];
+};
 /** The title's piece, from its first bar to the hangar's: its intro, its loop, its lead. */
 const OPENING = 22 * 240 / 104;
 

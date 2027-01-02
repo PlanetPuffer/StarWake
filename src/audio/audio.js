@@ -179,10 +179,15 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       near = recipesOf(names);
       sound?.expect(near);
     },
-    /** The page's first click or key, from which a browser lets sound start: what the screen that is up plays is heard. */
-    waken() {
-      start();
-      rest();
+    /** From the first click or key in `page` that a browser lets sound start from, which not every key is (Escape): what the screen that is up plays is heard. */
+    wakenBy(page) {
+      const kinds = ['pointerdown', 'keydown'];
+      const press = () => {
+        if (sound?.running()) return kinds.forEach((kind) => page.removeEventListener(kind, press));
+        start();
+        rest();
+      };
+      for (const kind of kinds) page.addEventListener(kind, press);
     },
     resume: () => setPlaying(true),
     suspend: () => setPlaying(false),
@@ -748,6 +753,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       mix.fade(ctx.currentTime, over);
       faded = true;
     },
+    /** Whether the browser lets it play, and it is not asleep. */
+    running: () => ctx.state === 'running',
     /** The game is paused, or is not: its music dark and quiet. */
     dim(on) {
       paused = on;

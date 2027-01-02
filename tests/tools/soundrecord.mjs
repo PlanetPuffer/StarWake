@@ -34,6 +34,7 @@ import { SCENES, builtPage, launch, onlyPiece, openPage, root, setScene, toDock 
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
 for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--film' || args[i] === '--samples' ? true : args[i] === '--balance' && !/^[a-z]+(,|$)/.test(args[i + 1] ?? '') ? 'all,rest,music,warn,others' : args[++i];
 if (opt.only && !(opt.only in MUTED)) throw new Error(`no such part ${opt.only}: ${Object.keys(MUTED).join(', ')}`);
+const silenced = (kinds) => Object.fromEntries((kinds ?? []).map((kind) => [kind, 0])); // `kinds` of the player's volume at nothing
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
@@ -361,7 +362,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   else for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyM' }));
   const { off } = __sound;
   if (!off) throw new Error('M built no sound');
-  if (mute) sw.audio.setVolume({ ...sw.audio.volume, ...Object.fromEntries(mute.map((kind) => [kind, 0])) });
+  if (mute) sw.audio.setVolume({ ...sw.audio.volume, ...mute });
   if (!fresh) await __sound.baked(); // (a fresh page has asked for none yet)
   for (const [name, fn] of Object.entries(sw.audio)) if (typeof fn === 'function' && !name.startsWith('set')) sw.audio[name] = (...a) => { asked[name] = (asked[name] ?? 0) + 1; return fn(...a); };
   if (opens || captions) words(opens);
@@ -638,7 +639,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   for (const cut of (opt.balance ?? opt.only ?? 'all').split(',')) {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
     try {
-      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(show.fresh ? ["localStorage.setItem('starwake:volume', JSON.stringify({ off: false }));"] : []), ...(opt.page ? [seededRandomSource(Number(opt.page))] : []), ...[opt.calm, opt.fight].filter(Boolean).map(onlyPiece), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+      const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(show.fresh ? [`localStorage.setItem('starwake:volume', '${JSON.stringify({ off: false, ...silenced(MUTED[cut]) })}');`] : []), ...(opt.page ? [seededRandomSource(Number(opt.page))] : []), ...[opt.calm, opt.fight].filter(Boolean).map(onlyPiece), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
       const faults = new Set();
       tab.on('pageerror', (e) => faults.add(e.message));
       tab.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) faults.add(m.text()); }); // (the web fonts are refused)
@@ -654,7 +655,8 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
         await tab.exposeFunction('filmFrame', async () => { reel.stdin.write(await tab.screenshot({ type: 'jpeg', quality: 88 })); });
       }
       await tab.evaluate(`globalThis.words = ${words}`);
-      const { pcm, asked, played, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), mute: MUTED[cut], film: opt.film && FILM_RATE });
+      const { pcm, asked, played, told } = await tab.evaluate(record, { ...show, seconds, gain: Number(opt.gain), mute: show.fresh ? null : MUTED[cut] && silenced(MUTED[cut]), // (a fresh page opens with its volume so: to set it wakes its music)
+        film: opt.film && FILM_RATE });
       if (opt.balance) {
         cuts[cut] = pcm;
         if (cut === 'all') {

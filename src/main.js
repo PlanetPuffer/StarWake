@@ -248,7 +248,7 @@ function placeNow() {
 
 const setMusic = (of) => audio.setMusic(of.seed, of.plan.environment, lastOfStory(of)); // the music of a sector's sim
 
-for (const kind of ['pointerdown', 'keydown']) globalThis.addEventListener(kind, audio.waken, { once: true }); // a browser lets sound start from here
+audio.wakenBy(globalThis);
 
 const liveRun = () => run !== null && !run.over;
 

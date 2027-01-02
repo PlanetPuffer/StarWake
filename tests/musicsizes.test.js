@@ -99,7 +99,9 @@ function flight() {
 async function run({ hot = false } = {}) {
   const { audio, most, stay, to } = flight();
   audio.setPlace('title');
-  audio.waken();
+  const page = new EventTarget();
+  audio.wakenBy(page);
+  page.dispatchEvent(new Event('pointerdown'));
   await stay('the title', 30);
   audio.setPlace('hangar');
   await to(12); // the title's piece is heard out
