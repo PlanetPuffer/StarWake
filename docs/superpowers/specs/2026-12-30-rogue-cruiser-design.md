@@ -299,6 +299,7 @@ What differs from the plan, and the rulings:
 - **The charge with the lightning brings both about 8 times in 10** (82 of 104). The lightning is left out where its thread cannot be laid beside you (15 of 104).
 - **The lightning's thread lies still 1.1 s, always,** not 0.7; with a charge it lies until the beams burn.
 - **With nothing left to combine,** the last stage uses what it has one at a time, every 2.5 s. With nothing it can begin after 6 s of a glide, it charges or ends the glide.
+- **Against a fully upgraded ship its last stage hurts least** (33 to 56 a minute, 71 to 101 in the second), since most of its guns are off by then: with three or more left it does 69 to 105. With half the gear it keeps them, and the last stage is the worst. Figures: `docs/verify/cruiser-presses.md`.
 - **"No shot crosses its own nose" is judged by what is drawn,** not by the sim's box for its hull. A line stops at the first ship on it and is not stopped by its own hull.
 - **In play it is to be made ready only while a sector loads** (section 7). Ordinary play does not bring it yet; the test key makes it ready a little each frame, then brings it.
 

@@ -5,6 +5,7 @@
 //   node tests/tools/roguecruiserfight.mjs [--sectors 7,9,12] [--hands weak,average,good] [--ways raid,edge] (how it comes) [--seeds 48] [--from 1] [--whole] (every wave, not from the one it comes in on)
 //     [--dodge] (they pull up or down out of what is laid on them, as a person does; without, they never dodge) [--wing 0] [--aim all|hull|engines|guns] (what of it they shoot; `engines`: those till two are off and it cannot leave, then all) [--without 0] (only those with it) [--rival hegemony] (that navy's cruiser instead, in its own space, not the Compact's: they fly for it; without: broken up as it comes) [--rows] (a line a fight)
 //     [--back 0,1:explosive,3:explosive] (its meetings: how often it has got away and what it is plated against, `:none` for nothing; the same sectors for each) [--guns pulse,rail,beamcarbine] [--second seeker|penetrator|none]
+// --by: each stage's attacks by kind, and in real flights what it did with its time by how much it had left to fight with.
 //   node tests/tools/roguecruiserfight.mjs --held [--stages 1,2,3] [--pilots straight,circles,weaves,weak,average,good] [--sectors 9] (whose harm and weapons it has) [--seeds 8] [--seconds 150] [--dodge] [--by] [--back 0] [--guns pulse]
 //     [--gear half|full] (either way: a whole outfit of tests/gearkit.js for every hand instead of their own level's, all of it used; `--guns` then only for another gun than its own; says too when it lost its engines and its guns)
 import { Vector3 } from 'three';
@@ -15,6 +16,7 @@ import { mergeLoadout } from '../../src/sim/loadout.js';
 import { SHEATH_FROM, createRun, difficulty, sectorOptions } from '../../src/sim/run.js';
 import { FRESH, mergeSheath } from '../../src/sim/roguecruiserback.js';
 import { STAGES, stageOf } from '../../src/sim/roguecruiserguns.js';
+import { PEAKS } from '../../src/gen/roguecruiserplan.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
 import { DT, controls, openSpace } from '../simkit.js';
@@ -87,20 +89,28 @@ function awake(pilot, who, seed) {
   };
 }
 
+/** What is left of it to fight with. */
+const leftOf = (c) => { const n = c.parts.filter((p) => p.role === 'sheathgun' && p.alive).length; return n > 2 ? '3 to 6 guns' : n > 0 ? '1 or 2 guns' : !c.gone.has('prow') || PEAKS.some((p) => !c.gone.has(p.name)) ? 'no gun' : 'nothing'; };
 /** What it does to you, by its stage: `each(sim, before)` after every step, `before` your hull and shield as it began. */
 function watch() {
   const by = STAGES.map(() => ({ time: 0, harm: 0, n: 0, yours: 0, hit: 0, most: 0, kinds: {}, gap: 0, gaps: 0 }));
-  let count = 0, now = null, over = 0, ended = null, was = false;
+  let count = 0, now = null, over = 0, ended = null, was = false, idle = false, rest = 0;
   return { by, each(sim, before) {
     const c = sim.waveCruiser, d = sim.player.dmg, hurt = before - d.hull - d.shield;
     if (!c?.alive || !c.arms || !c.rogue || c.fly.leaving) return; // (going, it fires nothing)
     const s = by[stageOf(c)];
     s.time += DT;
+    const left = leftOf(c), has = ((s.left ??= {})[left] ??= { time: 0, harm: 0, n: 0 });
+    idle = !c.arms.now.length && (idle || (!was && c.arms.rest > rest)); // (its rest is over, and it has looked in vain for one to begin)
+    rest = c.arms.rest;
+    const does = left === 'nothing' ? 'has nothing left' : c.arms.now.length ? 'attacks' : c.fly.state !== 'glide' ? 'shut or opening' : idle ? 'finds none' : 'rests';
+    for (const at of [s, has]) (at.spent ??= {})[does] = (at.spent[does] ?? 0) + DT;
+    has.time += DT;
     if (c.arms.count !== count) {
       count = c.arms.count;
       if (now?.yours && now.harm > 0) now.in.hit++;
       now = { in: s, key: c.arms.last, yours: c.arms.yours, harm: 0 };
-      s.n++;
+      s.n++; has.n++;
       if (ended !== null) { s.gap += sim.time - ended; s.gaps++; }
       if (now.yours) { s.yours++; (s.kinds[now.key] ??= { n: 0, hit: 0, harm: 0 }).n++; }
     }
@@ -108,7 +118,7 @@ function watch() {
     was = c.arms.now.length > 0;
     over = was ? 0 : over + DT;
     if (hurt <= 1e-6 || (sim.hurtYou.by !== c.id && !c.parts.some((p) => p.id === sim.hurtYou.by))) return;
-    s.harm += hurt;
+    s.harm += hurt; has.harm += hurt;
     if (!now?.yours || over > LANDS) return void ((s.kinds['(other)'] ??= { n: 0, hit: 0, harm: 0 }).harm += hurt);
     const k = now.in.kinds[now.key];
     if (now.harm === 0) k.hit++;
@@ -120,6 +130,8 @@ function watch() {
 const add = (into, from) => { for (const [k, v] of Object.entries(from)) if (k === 'most') into.most = Math.max(into.most ?? 0, v); else if (typeof v === 'number') into[k] = (into[k] ?? 0) + v; else add(into[k] ??= {}, v); return into; };
 const pc = (a, b) => (b ? Math.round((100 * a) / b) : 0), mid = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : NaN);
 const said = (s) => (s.time ? `${(s.harm * 60 / s.time).toFixed(0)} a min, ${(s.n * 60 / s.time).toFixed(1)} att/min, ${(s.gaps ? s.gap / s.gaps : 0).toFixed(1)} s between, ${pc(s.hit, s.yours)}% land of ${s.yours}, most ${pc(s.most, 1)}%` : '-');
+const spends = (s) => Object.entries(s.spent ?? {}).map(([k, v]) => `${k} ${pc(v, s.time)}%`).join(', ');
+const lefts = (s) => Object.entries(s.left ?? {}).map(([k, v]) => `${k}, ${pc(v.time, s.time)}% of it: ${(v.harm * 60 / v.time).toFixed(0)} a min, ${(v.n * 60 / v.time).toFixed(1)} att/min (${spends(v)})`).join('; ');
 const kinds = (s) => Object.entries(s.kinds ?? {}).sort((a, b) => b[1].harm - a[1].harm).map(([k, v]) => `${k} ${v.n ? `${v.n}x ${pc(v.hit, v.n)}% ${(v.harm / v.n).toFixed(0)} most ${pc(v.most ?? 0, 1)}%` : `Σ${v.harm.toFixed(0)}`}`).join('; ');
 
 const shipAt = (number, level, seed) => squadronSim({ side: 'compact', number, wing: 0, level, seed }).ship;
@@ -229,6 +241,6 @@ if (flag('held')) {
       const at = (f) => { const xs = met.map(f).filter((x) => x !== null && x !== undefined); return `${mid(xs).toFixed(0)} s in ${xs.length}`; };
       console.log(`     ${GEAR}, of ${met.length}, middle: your first hit ${at((r) => r.met)}, one engine off ${at((r) => r.off[0]?.[0])}, two (it cannot leave) ${at((r) => r.off[1]?.[0])}, its last gun ${at((r) => r.bare)}, destroyed ${at((r) => r.down && r.down - r.came)}; it did you ${mid(met.map((r) => r.its)).toFixed(0)}, others meanwhile ${mid(met.map((r) => r.others)).toFixed(0)}, your hull left at the sector's end ${(100 * (1 - mid(met.map((r) => r.hurt)))).toFixed(0)}%`);
     }
-    for (const k of [0, 1, 2]) console.log(`     stage ${k + 1}: ${((all[k].time ?? 0) / runs.length).toFixed(0)} s a fight, ${said(all[k])}${flag('by') ? `\n        ${kinds(all[k])}` : ''}`);
+    for (const k of [0, 1, 2]) console.log(`     stage ${k + 1}: ${((all[k].time ?? 0) / runs.length).toFixed(0)} s a fight, ${said(all[k])}${flag('by') ? `\n        ${lefts(all[k])}\n        ${kinds(all[k])}` : ''}`);
   }
 }
