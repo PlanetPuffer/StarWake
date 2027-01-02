@@ -31,7 +31,10 @@ const WHEEL = [
   ...halves(0, 4).map((t) => box(t, [-0.55, 0.55], [-0.4, 0.4], [1.7, 7.9])), // the spokes, and the tanks under two of them
   ...halves(0.25, 2).map((t) => box(t, [-0.9, 0.9], [-1.35, -0.5], [2.7, 6.4])),
   ...halves(0.25, 2).flatMap((at) => Array.from({ length: RIM.pieces }, (_, i) => box(at + RIM.gap + (i + 0.5) * PIECE, [-WIDE, WIDE], [-0.72, 0.72], [7.72, 9.25]))),
-  ...halves(0.25, 2).flatMap((t) => [box(t, [-2.12, 2.12], [-1.4, 1.4], [6.85, 10]), box(t, [-0.85, 0.85], [1.4, 1.7], [7.6, 9.5])]), // the hangars, each with its bridge
+  ...halves(0.25, 2).flatMap((t) => [ // the hangars, each open at its mouth with its bridge over it: walls, roof, floor and back
+    ...[-1, 1].flatMap((s) => [box(t, [s * 1.91 - 0.21, s * 1.91 + 0.21], [-1.4, 1.4], [6.85, 10]), box(t, [-1.7, 1.7], [s * 1.275 - 0.125, s * 1.275 + 0.125], [6.85, 10])]),
+    box(t, [-1.7, 1.7], [-1.15, 1.15], [6.85, 7.15]), box(t, [-0.85, 0.85], [1.4, 1.7], [7.6, 9.5]),
+  ]),
   ...[1, 5, 7, 11].map((n) => box(n / 12, [-0.5, 0.5], [-0.5, 0.5], [9.1, 10.2])), // the docking arms
 ];
 const wheelGuns = Array.from({ length: 6 }, (_, i) => gun(i / 6, 8.5, i % 2 ? -0.86 : 0.86, i % 2 ? -1 : 1, 0.55));
@@ -41,7 +44,7 @@ const GATE = [
   ...[-1, 1].map((s) => box(0, [s * 2.55 - 0.93, s * 2.55 + 0.93], [-1.3, 2.6], [-3.85, 3.85])), // the keep's two walls, the gate between them
   ...cut(7.25, 7.65, 0.9, 2.5, 3.35), ...cut(5.75, 6.05, 0.9, 3.35, 4.1), // its roof
   ...cut(6.45, 6.6, 1, -3, -1.2), post(-3.9, -3, 2.1), post(-4.6, -3.9, 1.5), // what is under it
-  box(0, [-2.5, 0.1], [4.1, 5.95], [-2, 0.4]), post(5.9, 7.45, 0.27, 0.604, 1.968), post(5.9, 6.9, 0.25, 0.617, 1.094), // the bridge and its aerials
+  box(0, [-2.5, 0.1], [4.1, 5.95], [-2, 0.4]), post(5.9, 7.45, 0.27, 0.654, 1.966), post(5.9, 6.9, 0.25, 0.617, 1.094), // the bridge and its aerials
   box(0, [0.42, 2.48], [4.05, 4.97], [-2, 2]), // the tanks
   ...halves(0, 2).flatMap((t) => [box(t, [-1.5, 1.5], [-0.95, -0.5], [2.2, 8.2]), ...[-1, 1].map((s) => box(t, [s - 0.17, s + 0.17], [-1.9, -1.5], [2.67, 6.73], Math.atan2(1.4, 3.8)))]), // the strips on their girders
   ...halves(0.25, 2).flatMap((t) => [box(t, [-1, 1], [-0.88, 0.88], [2.9, 7.4]), ...[-1, 1].flatMap((s) => [4.4, 5.9].map((z) => box(t, [s * 1.75 - 0.95, s * 1.75 + 0.95], [-0.48, 0.48], [z - 0.48, z + 0.48])))]), // the piers and their docking arms
