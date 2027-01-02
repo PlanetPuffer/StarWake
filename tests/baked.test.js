@@ -22,6 +22,7 @@ import { SOLO } from '../src/sim/sectormix.js';
 import { SPLIT } from '../src/audio/baked/recipes.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
+import { createHearing } from '../src/audio/hearing.js';
 import { createSim } from '../src/sim/world.js';
 import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
 import { BOSS_WEIGHT } from '../src/sim/bosspay.js';
@@ -654,6 +655,17 @@ test("a great gun's charge goes on after a pause too, its ticks and its lock wit
   audio.cut('gun');
   await still();
   assert.equal(baked().length, 2, 'stopped');
+});
+
+test("the charge held is the one asked for, whatever is heard after it from the hearing's one place", async () => {
+  const { audio, baked, still, clock } = atWar(1), heard = createHearing({ position: new Vector3(), quaternion: new Quaternion() });
+  audio.rogueGreat(3, heard(new Vector3(0, 0, -10), { of: 'gun' }));
+  heard(new Vector3(0, 0, -900)); // a shot, nobody's
+  clock().currentTime += 1;
+  await still();
+  assert.equal(baked().length, 2, 'it goes on');
+  await still(() => { audio.pause(); audio.cut('gun'); });
+  assert.equal(baked().length, 2, 'and is still cut by its own name');
 });
 
 test("a great ship's death is heard from as far into it as makes it split as she does", () => {

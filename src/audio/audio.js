@@ -744,8 +744,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
     const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
     const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
-    const kept = IN_STEP.has(name) && Boolean(place?.of);
-    if (!begin({ name, recipe, a, b, place: place ?? {}, bus, user, voice: voice && kept ? voices.one(voice) : voice, rate, level, long, duck, kept }, t)) return;
+    const kept = IN_STEP.has(name) && Boolean(place?.of); // kept past this call, so copied: a hearing fills its one place anew each time
+    if (!begin({ name, recipe, a, b, place: kept ? { ...place } : place ?? {}, bus, user, voice: voice && kept ? voices.one(voice) : voice, rate, level, long, duck, kept }, t)) return;
     last[name] = t;
     if (!place?.theirs) own[user ?? name] = t;
     if (name === 'missileWarn') waiting.warned(t + long);
