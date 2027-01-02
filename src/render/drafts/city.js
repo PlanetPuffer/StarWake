@@ -286,7 +286,7 @@ function flyers(r, material) {
   const lanes = [], off = [], g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 3);
   const lane = (radius, high, n, speed) => { for (let i = 0; i < n; i++) { lanes.push(radius, high, (i + r.range(-0.35, 0.35)) / n, speed); off.push(r.range(-9, 9), r.range(-5, 5), r.range(0.7, 1.5)); } };
   const mid = (k) => PLAN.first + k * (PLAN.deep + PLAN.street) - PLAN.street / 2; for (const [k, h, n, s] of [[0, 272, 46, 0.018], [0, 296, 40, -0.016], [1, 250, 90, 0.012], [2, 300, 110, -0.009], [3, 330, 130, 0.008], [4, 290, 130, -0.006], [5, 360, 150, 0.006]]) lane(mid(k), h, n, s);
-  lane(2300, 470, 150, -0.005); lane(1150, 520, 120, 0.009); lane(1700, 480, 140, -0.006); for (const [a, h, n, s] of [[0.0001, 270, 24, 0.03], [0.0002, 292, 24, -0.03], [0.62, 400, 130, 0.01], [5.55, 430, 130, -0.01], [2.2, 380, 110, 0.01], [3.9, 420, 110, -0.01]]) lane(-a, h, n, s);
+  lane(2300, 470, 150, -0.005); lane(1150, 520, 120, 0.009); lane(1700, 480, 140, -0.006); for (const [a, h, n, s] of [[0.0001, 270, 24, 0.03], [0.0002, 292, 24, -0.03], [0.62, 400, 130, 0.01], [5.2, 430, 130, -0.01], [2.2, 380, 110, 0.01], [3.9, 420, 110, -0.01]]) lane(-a, h, n, s);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const front = p.getZ(i) > 0.1, top = p.getY(i) > 0; p.setX(i, p.getX(i) * (front ? 0.6 : 1) * (top ? 0.7 : 1)); if (top) p.setY(i, Math.abs(p.getZ(i)) < 0.2 ? 0.62 : front ? 0.05 : 0.3); } g.computeVertexNormals();
   const m = new THREE.InstancedMesh(g, material, lanes.length / 4); g.setAttribute('aLane', new THREE.InstancedBufferAttribute(new Float32Array(lanes), 4)); g.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(off), 3)); return m;
 }

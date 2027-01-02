@@ -5198,7 +5198,7 @@ export const SCENARIOS = {
         ice: [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']],
         belt: [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']],
         lava: [['first', [25, 150, 500], [50, 135, -420], 'As you arrive'], ['near', [262, 208, -125], [18, 150, -450], 'At the foundry'], ['third', [375, 62, -600], [-60, 165, -400], 'From beside the falls']],
-        city: [['first', [-30, 128, 800], [-110, 560, -1250], 'As you arrive'], ['near', [-470, 330, -560], [60, 560, -1250], 'At the great tower'], ['third', [560, 150, -820], [-60, 260, -1300], 'From the ring road']],
+        city: [['first', [-30, 128, 800], [-110, 560, -1250], 'As you arrive'], ['near', [-470, 330, -560], [60, 560, -1250], 'At the great tower'], ['third', [560, 150, -820], [-60, 260, -1300], 'From the ring road']], bloomworld: [['first', [0, 150, 860], [0, 250, -1380], 'As you arrive'], ['near', [-330, 300, -420], [60, 430, -1380], 'At the great shell'], ['third', [615, 320, -790], [-80, 400, -1230], 'Beside it, over the pools']],
       }[place];
       const today = space
         ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(space, seed ?? 5) }), `starwake.sim.plan.environment === '${space}'`) }]
