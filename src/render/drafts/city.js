@@ -1,10 +1,9 @@
 // Draft only (see index.js): the city planet at evening, after rain. Blocks stand in rings round one tower that goes up through
 // the cloud; one avenue is left open to it. Every block, height and bridge comes from PLAN's numbers and one seed.
 import * as THREE from 'three';
-import { createCubeBake } from '../cubebake.js';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW, paintedSky, sunPicture } from './kit.js';
 import { V, ease, folds, groundPicture, pool } from './shapes.js';
 
 const SUN = V(-0.72, 0.13, 0.5).normalize(), TAU = Math.PI * 2;
@@ -293,8 +292,8 @@ function flyers(r, material) {
 
 /** Everything under one group: `object`, `update(time, camera)`; `bake(renderer)` once before. */
 export function createCity() {
-  const r = createRng(PLAN.seed).fork('draft city'), object = new THREE.Group(), uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(PLAN.seed).fork('draft city'), object = new THREE.Group(), uTime = { value: 0 };
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 2048, after: 'c = clouded(c, d, 1e6);', pars: `${PARS}\n${SHADOW}\n${AIR}` });
   const sun = sunPicture(SUN, V(PLAN.x, 1500, PLAN.z), 1100), mirror = new THREE.WebGLRenderTarget(1200, 675, { type: THREE.HalfFloatType }), uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...sun.uniforms };
   const paint = (fragmentShader, vertexShader = PUT, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader }), walls = paint(WALL), y = yardOf(), ways = roads(), blocks = town(y, r), great = tower(y, r, ways, walls);
   // a road on legs round the second ring, and a garden bridge over the avenue
@@ -311,7 +310,7 @@ export function createCity() {
     ctx.setLineDash([]); ctx.lineWidth = 4; for (const q of [436, 300, 292]) { ctx.beginPath(); ctx.arc(PLAN.x, PLAN.z, q, 0, TAU); ctx.stroke(); } for (let R = 577; R < 3000; R += 34) for (const e of [-1, 1]) pool(ctx, PLAN.x + e * (PLAN.avenue - 46), PLAN.z + R, 44, [0, 0, 255], 0.8);
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), paint(WET, 'varying vec3 vAt, vFace; varying vec2 vU, vSize; varying vec4 vOn, vClip; void main() { vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; vU = uv; vSize = vec2(1.0); vOn = vec4(0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); vClip = gl_Position; }', { uMirror: { value: mirror.texture }, uMarks: { value: marks } }));
-  const over = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir;\n${PARS}\n${SHADOW}\n${AIR}\nvoid main() { vec3 d = normalize(vDir); gl_FragColor = vec4(clouded(textureLod(uSky, d, 0.0).rgb, d, 1e6), 1.0); ${OUT} }` })); over.renderOrder = 100;
+  const over = sky.wear(uniforms);
   // what the wet ground gives back: the same scene from as far under it
   const eye = new THREE.PerspectiveCamera(), flip = new THREE.Matrix4().makeScale(1, -1, 1); eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false; let busy = false;
   ground.onBeforeRender = (renderer, scene, camera) => {

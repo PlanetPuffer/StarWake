@@ -4,10 +4,9 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { hullPalette } from '../../gen/palettes.js';
 import { planShip } from '../../gen/shipplan.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
 import { V, ease, folds, groundOf, groundPicture, offLine, pool, reliefOf } from './shapes.js';
 
 const SUN = V(0.84, 0.235, 0.49).normalize(), WIDE = 3000, TOP = 470, BASE = [235, -500];
@@ -127,15 +126,15 @@ function grown(b, r) {
 
 /** As createRing. */
 export function createIce() {
-  const r = createRng(9).fork('draft ice'), object = new THREE.Group(), uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 1536, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(9).fork('draft ice'), object = new THREE.Group(), uTime = { value: 0 };
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 1536 });
   const near = sunPicture(SUN, V(40, 120, -420), 760), wide = sunPicture(SUN, V(0, 300, -500), 3600, 'Wide');
   const lamps = groundPicture(1024, 1200, (ctx) => { const [x, z] = BASE; pool(ctx, x, z, 150, [255, 170, 85], 1); pool(ctx, x + 60, z - 30, 110, [255, 170, 85], 0.8); pool(ctx, x + 98, z + 47, 70, [255, 190, 120], 0.8); pool(ctx, x - 190, z + 20, 80, [255, 130, 80], 0.6); for (const [px, pz] of POLES) pool(ctx, px, pz, 44, [255, 180, 95], 0.9); for (const [px, pz] of DEEP) pool(ctx, px, pz, 40, [255, 175, 95], 0.9); });
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...near.uniforms, ...wide.uniforms, uLamps: { value: lamps }, uRelief: { value: reliefOf(heightAt, 1536, WIDE) } };
   const paint = (fragmentShader, lump, side = THREE.FrontSide) => new THREE.ShaderMaterial({ side, uniforms: { ...uniforms, uLump: { value: lump } }, vertexShader: AT, fragmentShader });
   const land = new THREE.Mesh(groundOf(heightAt, 600, 900, 9500), paint(LAND, 0)), sheet = new THREE.Mesh(falls(), paint(ICE, 0, THREE.DoubleSide)), a = builder(), b = builder(); station(a); grown(b, r);
   const built = a.mesh(builtPaint(AIR, uniforms, [0.42, 0.46, 0.54], { stain: 'c = mix(c, c * vec3(0.62, 0.66, 0.74), smoothstep(0.48, 0.7, streak) * 0.6); c = mix(c, vec3(0.42, 0.46, 0.54), smoothstep(0.45, 0.85, f.y + 0.5 * (wear - 0.5)) * 0.9);', lamps: LAMPS, shadow: SHADOW_TWO })), over = b.mesh(paint(ICE, 0.5));
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; uniform samplerCube uSky; void main() { gl_FragColor = vec4(textureLod(uSky, vDir, 0.0).rgb, 1.0); ${OUT} }` })); dome.renderOrder = 100;
+  const dome = sky.mesh;
   // snow off the crests: one draw of soft streamers, down the wind
   const spots = []; for (let i = 0; i < 14000 && spots.length < 60; i++) { const x = r.range(-3000, 3000), z = r.range(-3200, -500), h = heightAt(x, z); if (h > 380 && h - heightAt(x + 50, z + 10) > 24 && h - heightAt(x - 50, z - 10) > -8) spots.push([x, h, z]); }
   const snow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 8, 1), new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 vOn; varying vec3 vAt; varying float vSeed; void main() { vOn = uv; vec3 o = instanceMatrix[3].xyz; vSeed = fract(o.x * 0.137 + o.z * 0.071); float s = 220.0 + 330.0 * vSeed; vAt = o + normalize(vec3(1.0, 0.05, 0.2)) * uv.x * s + vec3(0.0, (uv.y - 0.3) * s * (0.08 + 0.3 * uv.x), 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',

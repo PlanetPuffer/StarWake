@@ -2,10 +2,9 @@
 // bright lake, black glass on the shelves beside the river that leaves it, and a foundry hung over the lake by chains from four
 // pylons. Every shape comes from the numbers in HOLE, FALLS, PIPES and the two lines of the river, so a seed can move them.
 import * as THREE from 'three';
-import { createCubeBake } from '../cubebake.js';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
 import { V, ease, folds, groundOf, hash, reliefOf } from './shapes.js';
 
 const SUN = V(-0.78, 0.3, 0.42).normalize(), WIDE = 1600, GRID = 800, DEEP = 330, PITCH = 10.5;
@@ -258,8 +257,8 @@ function hung(b, grid) {
 
 /** Everything under one group: `object`, `update(time, camera)`; `bake(renderer)` once before. */
 export function createLava() {
-  const r = createRng(17).fork('draft lava'), object = new THREE.Group(), uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24), grid = gridOf(), ground = (x, z) => (Math.max(Math.abs(x), Math.abs(z)) < WIDE - 20 ? grid.low(x, z) : heightOf(x, z));
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(17).fork('draft lava'), object = new THREE.Group(), uTime = { value: 0 }, grid = gridOf(), ground = (x, z) => (Math.max(Math.abs(x), Math.abs(z)) < WIDE - 20 ? grid.low(x, z) : heightOf(x, z));
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 2048, turn: 'd.xy += 0.0035 * smoothstep(0.16, 0.0, d.y) * (texture(uNoise, vec3(d.xz * 5.0, d.y * 9.0 - uTime * 0.05)).gr - 0.5);', pars: PARS });
   const near = sunPicture(SUN, V(20, 120, -120), 820), wide = sunPicture(SUN, V(0, 200, -300), 3000, 'Wide'), uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...near.uniforms, ...wide.uniforms, uGlow: { value: glowOf(grid) }, uRelief: { value: reliefOf(grid.low, 1024, WIDE) } };
   const paint = (fragmentShader, vertexShader = AT, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader, side: fragmentShader === FALL ? THREE.DoubleSide : THREE.FrontSide }), set = (shape, list, glass) => { const m = new THREE.InstancedMesh(shape, paint(PIPE, SET, { uGlass: { value: glass } }), list.length); list.forEach((t, i) => m.setMatrixAt(i, t)); return m; };
   const land = new THREE.Mesh(groundOf(ground, 560, 950, 9500), paint(LAND)), pipes = set(post(0.12, 0.004), columns(grid), 0), glass = set(post(0.08, 0.2), slabs(grid, r), 1), lake = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3400).rotateX(-Math.PI / 2).translate(0, 0, 300), paint(LAKE)), run = new THREE.Mesh(falls(grid), paint(FALL));
@@ -267,7 +266,7 @@ export function createLava() {
   const lamp = (x, y, z, reach, [R, G, B]) => { const p = inYard(x, y, z); return `d = vec3(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) - at; l = length(d); sum += vec3(${R}, ${G}, ${B}) * max(0.25 + 0.75 * dot(f, d / l), 0.0) / (1.0 + l * l / ${(reach * reach * YARD.size ** 2).toFixed(1)});`; };
   const LAMPS = `vec3 lampOn(vec3 at, vec3 f) { vec3 d, sum = fireOn(at, f) * 1.5; float l; ${[lamp(0, 14, 66, 26, [5, 1.7, 0.4]), lamp(-60, 16, 84, 22, [3, 1.1, 0.3]), lamp(60, 16, 84, 22, [3, 1.1, 0.3]), lamp(0, 138, 0, 24, [3, 1, 0.25]), lamp(0, 60, 120, 60, [0.9, 0.65, 0.4]), lamp(-100, 74, 0, 34, [1.3, 0.9, 0.5]), lamp(100, 74, 0, 34, [1.3, 0.9, 0.5])].join(' ')} return sum; }`;
   const built = b.mesh(builtPaint(AIR, uniforms, [0.1, 0.095, 0.1], { lamps: LAMPS, shadow: SHADOW_TWO }));
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `precision highp sampler3D; varying vec3 vDir; uniform samplerCube uSky; uniform sampler3D uNoise; uniform float uTime; void main() { vec3 d = normalize(vDir); d.xy += 0.0035 * smoothstep(0.16, 0.0, d.y) * (texture(uNoise, vec3(d.xz * 5.0, d.y * 9.0 - uTime * 0.05)).gr - 0.5); gl_FragColor = vec4(textureLod(uSky, d, 0.0).rgb, 1.0); ${OUT} }` })); dome.renderOrder = 100;
+  const dome = sky.wear(uniforms);
   // smoke: soft sheets that stand over the falls' feet, the stacks and the vents; embers: sparks that rise and go out
   const puffs = []; for (const f of FALLS) for (let k = 0; k < 7; k++) { const q = HOLE.r - 75 - 14 * r.next(), t = f.turn + r.range(-1, 1) * f.wide / q; puffs.push([HOLE.x + Math.sin(t) * q, 24 + k * 16, HOLE.z - Math.cos(t) * q, 50 + f.wide * 1.1 + k * 9, 1]); } for (const [x, h, z] of [[-44, 176, -66], [46, 204, -64], [-16, 138, -72]]) for (let k = 0; k < 6; k++) { const p = inYard(x, h, z); puffs.push([p.x + 11 * k * (1 + 0.25 * k), p.y + 12 + 17 * k, p.z - 4 * k, 26 + 17 * k, 0]); }
   const soft = (list, fragmentShader, vertexShader, blending) => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending, vertexShader, fragmentShader }), list.length); list.forEach(([x, y, z, s, k], i) => m.setMatrixAt(i, new THREE.Matrix4().makeScale(s, k, 1).setPosition(x, y, z))); m.renderOrder = 120; return m; };

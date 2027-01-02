@@ -1,17 +1,25 @@
-// Drafts only (see index.js): the shaping of ground that the moon, the ice and the lava country share.
+// Drafts only (see index.js): the shaping of ground that the rough places share.
 import * as THREE from 'three';
 
 export const V = (...a) => new THREE.Vector3(...a);
 export const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** As GLSL. */
+export const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`;
+export const hash = (i, j = 0, k = 0) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 export const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ease(0, 1, x - i), v = ease(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
 export const folds = (x, z) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.27 + noise(x * 4.3, z * 4.3 + 5) * 0.13 + noise(x * 9.1, z * 9.1) * 0.05;
+/** Smooth noise of a place in space, 0 to 1. */
+export function noise3(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => ease(0, 1, t), u = s(x - i), v = s(y - j), w = s(z - k), row = (b, c) => hash(i, b, c) * (1 - u) + hash(i + 1, b, c) * u;
+  return (row(j, k) * (1 - v) + row(j + 1, k) * v) * (1 - w) + (row(j, k + 1) * (1 - v) + row(j + 1, k + 1) * v) * w;
+}
+export const folds3 = (x, y, z) => noise3(x, y, z) * 0.55 + noise3(x * 2.1 + 7, y * 2.1, z * 2.1 + 3) * 0.27 + noise3(x * 4.3, z * 4.3 + 5, y * 4.3) * 0.13 + noise3(x * 9.1, y * 9.1, z * 9.1) * 0.05;
 /** How far (x, z) lies from the line a to b, each [x, z]. */
 export const offLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 
-/** A ground of `heightAt(x, z)`, fine about the middle (`near` units out to it) and coarse toward the edge. */
-export function groundOf(heightAt, n, near, far) {
-  const land = new THREE.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), p = land.attributes.position, wide = (u) => u * near + Math.sign(u) * Math.abs(u) ** 4 * far;
+/** A ground of `heightAt(x, z)`, fine about the middle (`near` units out to it) and coarse toward the edge, the later the higher `power`. */
+export function groundOf(heightAt, n, near, far, power = 4) {
+  const land = new THREE.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), p = land.attributes.position, wide = (u) => u * near + Math.sign(u) * Math.abs(u) ** power * far;
   for (let i = 0; i < p.count; i++) { const x = wide(p.getX(i)), z = wide(p.getZ(i)); p.setXYZ(i, x, heightAt(x, z), z); }
   land.computeVertexNormals();
   return land;
@@ -66,4 +74,11 @@ export function pool(ctx, x, z, r, [a, b, c], by = 1) {
   const g = ctx.createRadialGradient(x, z, 0, x, z, r); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(${a},${b},${c},${by * (1 - i / 8) ** 2.2})`);
   ctx.fillStyle = g; ctx.fillRect(x - r, z - r, r * 2, r * 2);
+}
+/** A broken stone of about one across its half, by `seed`. */
+export function boulder(seed, detail) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = V();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let k = 0.62 + 0.62 * folds(v.x * 1.1 + 5 + seed, v.z * 1.1 + v.y * 0.9 + 5); for (let j = 0; j < 7; j++) { const n = V(hash(j, seed) - 0.5, hash(seed, j) - 0.5, hash(j + 9, seed) - 0.5).normalize(), q = v.dot(n); if (q > 0.55) k = Math.min(k, 0.66 / q); } p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
+  g.computeVertexNormals();
+  return g;
 }

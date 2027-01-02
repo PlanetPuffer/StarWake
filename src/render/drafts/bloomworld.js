@@ -2,9 +2,8 @@
 // green light it from below, and at its end one vast shell standing open, chamber within chamber.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW_TWO, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW_TWO, paintedSky, sunPicture } from './kit.js';
 import { V, ease, folds, groundOf, hash, noise } from './shapes.js';
 
 const SUN = V(-0.82, 0.4, 0.36).normalize(), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t;
@@ -212,8 +211,8 @@ const LAMP = `varying vec2 vU; varying float vBy; void main() { float d = length
 
 /** Everything under one group: `object`, `update(time, camera)`; `bake(renderer)` once before. */
 export function createBloomworld() {
-  const r = createRng(PLAN.seed).fork('draft bloom world'), object = new THREE.Group(), uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(PLAN.seed).fork('draft bloom world'), object = new THREE.Group(), uTime = { value: 0 };
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 2048 });
   const sun = sunPicture(SUN, V(0, 250, 100), 620), wide = sunPicture(SUN, V(0, 350, -900), 1500, 'Wide');
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, uLand: { value: landMap() }, uIn: { value: IN }, ...sun.uniforms, ...wide.uniforms }, paint = (fragmentShader, vertexShader = PUT, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more }), bone = paint(BONE, PUT, { side: THREE.DoubleSide });
   const shell = greatShell(r, bone), { meshes, tips } = wood(r, bone), light = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending };
@@ -221,7 +220,7 @@ export function createBloomworld() {
   // the air it draws in, over its lip and round into it
   const air = lines(); for (let k = 0; k < 18; k++) { const a = r.range(0.45, 0.95), out = r.range(0.3, 1.1), w0 = r.range(90, 260), seed = r.next(); air.add(Array.from({ length: 70 }, (_, i) => { const t = i / 69, T = mix(END + out, END - 2.5, t), R = wall(T) * mix(a, 0.68, t); return shellAt(T, R, mix(w0, -0.14 * wall(T), ease(0, 0.85, t))); }), r.range(26, 60), seed, 1); }
   const seeds = new Float32Array(1500 * 4).map(() => r.next()), motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uTime }, vertexShader: MOTE, fragmentShader: LAMP, ...light }), 1500); motes.geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4)); motes.renderOrder = 121;
-  const over = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir;\n${PARS}\nvoid main() { gl_FragColor = vec4(textureLod(uSky, normalize(vDir), 0.0).rgb, 1.0); ${OUT} }` })); over.renderOrder = 100;
+  const over = sky.mesh;
   object.add(shell, ...meshes, land, webs(tips, r).mesh(paint(THREAD, LINE, light)), air.mesh(paint(BREATH, LINE, light)), motes, over); object.traverse((o) => { o.frustumCulled = false; });
   return { object, sun: SUN, bake(renderer) { sky.bake(renderer); sun.draw(renderer, [shell, ...meshes.filter((m) => m.userData.near)]); wide.draw(renderer, [shell, ...meshes]); }, update(time) { uTime.value = time; } };
 }

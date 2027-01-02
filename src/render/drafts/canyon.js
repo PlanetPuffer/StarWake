@@ -2,15 +2,11 @@
 // far off (painted once with the sky), and a pumping town on stilts about the hole it drank dry, its pipes to the horizon.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
+import { V, ease, folds, hash, noise } from './shapes.js';
 
-const V = (...a) => new THREE.Vector3(...a), SUN = V(0.84, 0.31, 0.24).normalize(), HOLE = 120, DEPTH = 190;
-const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ease(0, 1, x - i), v = ease(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
-const folds = (x, z) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.27 + noise(x * 4.3, z * 4.3 + 5) * 0.13 + noise(x * 9.1, z * 9.1) * 0.05;
+const SUN = V(0.84, 0.31, 0.24).normalize(), HOLE = 120, DEPTH = 190;
 
 /** The ground: a flat sea bed, its hole in the middle, and mesas in steps about it, cut by a canyon to the north. */
 function heightAt(x, z) {
@@ -123,11 +119,11 @@ function town(r, paint) {
 
 /** As createRing. */
 export function createCanyon() {
-  const r = createRng(9).fork('draft canyon'), object = new THREE.Group(), uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 1536, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(9).fork('draft canyon'), object = new THREE.Group(), uTime = { value: 0 };
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 1536 });
   const sun = sunPicture(SUN, V(0, 40, -250), 1500), uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...sun.uniforms }, rock = new THREE.ShaderMaterial({ uniforms, vertexShader: AT, fragmentShader: LAND, side: THREE.DoubleSide });
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; uniform samplerCube uSky; void main() { gl_FragColor = vec4(textureLod(uSky, vDir, 0.0).rgb, 1.0); ${OUT} }` }));
-  dome.renderOrder = 100;
+  const dome = sky.mesh;
+
   const n = 620, land = new THREE.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), p = land.attributes.position, wide = (u) => u * 900 + Math.sign(u) * Math.abs(u) ** 4 * 8000;
   for (let i = 0; i < p.count; i++) { const x = wide(p.getX(i)), z = wide(p.getZ(i)); p.setXYZ(i, x, heightAt(x, z), z); }
   land.computeVertexNormals();

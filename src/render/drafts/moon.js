@@ -5,10 +5,9 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { DROPSHIP_PAINTS, hullPalette, tenderPalette } from '../../gen/palettes.js';
 import { planLander, planShip } from '../../gen/shipplan.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
 import { V, ease, folds, groundOf, groundPicture, hash, offLine, pitted, pool, reliefOf } from './shapes.js';
 
 const SUN = V(0.9, 0.37, -0.1).normalize(), WORLD = V(-0.4, 0.2, -0.88).normalize(), ROUND = 26000, WIDE = 1900;
@@ -211,8 +210,8 @@ function works(b) {
 
 /** As createRing. */
 export function createMoon() {
-  const r = createRng(9).fork('draft moon'), object = new THREE.Group(), uTime = { value: 0 }, uWorld = { value: WORLD }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uWorld, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const r = createRng(9).fork('draft moon'), object = new THREE.Group(), uTime = { value: 0 }, uWorld = { value: WORLD };
+  const sky = paintedSky(SKY, { uWorld, uSunWay: { value: SUN } }, { face: 2048 });
   const near = sunPicture(SUN, V(-60, 30, -140), 800), wide = sunPicture(SUN, V(-100, 200, -300), 2900, 'Wide');
   const lamps = groundPicture(1024, 1000, (ctx) => {
     pool(ctx, 0, 0, 150, [255, 170, 80], 1); for (const [x, z, R] of HALLS) pool(ctx, x, z, R * 2.3, [255, 165, 75], 0.85); for (const [p, q] of TUNNELS) { const a = spot(p), c = spot(q); for (let k = 1; k < 6; k++) pool(ctx, a[0] + ((c[0] - a[0]) * k) / 6, a[1] + ((c[1] - a[1]) * k) / 6, 30, [255, 165, 75], 0.5); }
@@ -237,7 +236,7 @@ export function createMoon() {
   const stones = builder(), shape = new THREE.IcosahedronGeometry(1, 2), sp = shape.attributes.position; for (let i = 0; i < sp.count; i++) { const k = 0.68 + 0.6 * folds(sp.getX(i) * 1.4 + 5, sp.getZ(i) * 1.4 + sp.getY(i) * 1.1 + 5); sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) * k * 0.8, sp.getZ(i) * k); } shape.computeVertexNormals();
   for (let i = 0; i < 620; i++) { const a = r.next() * 6.283, d = i < 160 ? 250 + 500 * r.next() : 520 + 1000 * r.next(), x = Math.cos(a) * d, z = Math.sin(a) * d - 40, s = (1.2 + 15 * r.next() ** 6) * (d > 950 ? 1.3 : 1); if ([...PADS, ...OUT_THERE].some(([px, pz]) => Math.hypot(x - px, z - pz) < 72)) continue; stones.at(x, heightAt(x, z) + s * 0.15, z, r.next() * 6, r.next(), r.next()).part(shape, new THREE.Matrix4().makeScale(s, s, s), 0xffffff); }
   const rocks = stones.mesh(ground(1));
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; uniform samplerCube uSky; void main() { gl_FragColor = vec4(textureLod(uSky, vDir, 0.0).rgb, 1.0); ${OUT} }` })); dome.renderOrder = 100;
+  const dome = sky.mesh;
   const glass = new THREE.Mesh(new THREE.SphereGeometry(81, 72, 30, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.82, 1), new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vAt, vFace; void main() { vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }', fragmentShader: GLASS })); glass.position.y = 4; glass.renderOrder = 120;
   object.add(land, built, rocks, dome, glass);
   object.traverse((o) => { o.frustumCulled = false; });

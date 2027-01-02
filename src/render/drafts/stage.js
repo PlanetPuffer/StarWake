@@ -1,9 +1,8 @@
 // Drafts only (see index.js): what a place under one painted sky is set up with. The sky baked once, two sun pictures, and
 // makers of painted ground, repeated things and soft sheets that all share them.
 import * as THREE from 'three';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, sunPicture } from './kit.js';
+import { OUT, PARS, paintedSky, sunPicture } from './kit.js';
 
 export const AT = 'attribute vec4 aOn; varying vec3 vAt, vFace; varying vec4 vOn; void main() { vOn = aOn; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 /** One of many: `vOn` its own number, the turn about it, how far under its middle, and `aPart` of its shape. */
@@ -12,12 +11,12 @@ const PUFF = 'varying vec2 vOn; varying vec3 vAt; varying float vSeed, vNear; vo
 
 /** `sky` (GLSL main of `vDir`), `sun` its way, `near` and `wide` the sun pictures' [middle, half]. */
 export function stage({ sky: painted, sun, near: [nearAt, nearHalf], wide: [wideAt, wideHalf] }) {
-  const uTime = { value: 0 }, ball = new THREE.SphereGeometry(1000, 48, 24);
-  const sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: painted, uniforms: { uNoise, uSunWay: { value: sun }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const uTime = { value: 0 };
+  const sky = paintedSky(painted, { uSunWay: { value: sun } }, { face: 2048 });
   const near = sunPicture(sun, nearAt, nearHalf), wide = sunPicture(sun, wideAt, wideHalf, 'Wide');
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sun }, uTime, ...near.uniforms, ...wide.uniforms };
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; uniform samplerCube uSky; void main() { gl_FragColor = vec4(textureLod(uSky, normalize(vDir), 0.0).rgb, 1.0); ${OUT} }` }));
-  dome.renderOrder = 100;
+  const dome = sky.mesh;
+
   const paint = (fragmentShader, vertexShader = AT, more = {}, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader, side });
   return {
     uniforms, dome, paint,

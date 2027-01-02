@@ -3,16 +3,14 @@
 // Each half is a function of a few numbers (`half`), so a seed can lay out another.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, sunPicture } from './kit.js';
-import { V, ease } from './shapes.js';
-import { folds3, noise3, rolled } from './lumps.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
+import { V, ease, folds3, glsl, noise3 } from './shapes.js';
+import { rolled } from './lumps.js';
 
 const SUN = V(0.74, 0.56, 0.4).normalize(), WIDE = 700, STEPS = 8, DEEP = 320;
 const LEFT = { at: V(-430, 20, -500), way: V(0.95, 0.16, 0.24).normalize(), seed: 1, heart: 48 }, RIGHT = { at: V(650, -20, -690), way: V(-0.66, -0.1, 0.74).normalize(), seed: 2, heart: 128 };
 const BORER = V(20, -60, -340), BORER_WAY = V(0.5, 0.1, 0.78).normalize(), MIDDLE = V(30, -20, -380);
-const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`;
 for (const h of [LEFT, RIGHT]) {
   const x = V(0, 1, 0).cross(h.way).normalize();
   h.frame = new THREE.Matrix4().makeBasis(x, h.way, x.clone().cross(h.way)).setPosition(h.at);
@@ -301,11 +299,11 @@ function borer(b, r) {
 /** Everything under one group: `object`, `update(time, camera)`; `bake(renderer)` once before. */
 export function createBelt() {
   const r = createRng(9).fork('draft belt'), object = new THREE.Group(), uTime = { value: 0 };
-  const ball = new THREE.SphereGeometry(1000, 48, 24), sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 2048, after: 'c = dusty(c, cameraPosition + d * 9000.0);', pars: `${PARS}\n${SHADOW}\n${AIR}` });
   const sun = sunPicture(SUN, MIDDLE, 1350), uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...sun.uniforms }, casts = [];
   const add = (mesh, cast = true) => { mesh.frustumCulled = false; object.add(mesh); if (cast) casts.push(mesh); return mesh; };
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; ${PARS}\n${SHADOW}\n${AIR}\nvoid main() { gl_FragColor = vec4(dusty(textureLod(uSky, vDir, 0.0).rgb, cameraPosition + normalize(vDir) * 9000.0), 1.0); ${OUT} }` }));
-  dome.renderOrder = 100; add(dome, false);
+  const dome = sky.wear(uniforms);
+  add(dome, false);
   const works = builder();
   for (const h of [LEFT, RIGHT]) {
     const turn = new THREE.Matrix3().setFromMatrix4(h.frame), paint = new THREE.ShaderMaterial({ uniforms: { ...uniforms, uTurn: { value: turn } }, vertexShader: SET, fragmentShader: HALF(h.bore) });

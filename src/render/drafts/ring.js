@@ -3,17 +3,15 @@
 // it has ploughed, and an ice-cutting works on a berg.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, sunPicture } from './kit.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
+import { V, glsl } from './shapes.js';
 
-const V = (...a) => new THREE.Vector3(...a);
 const AWAY = V(0.42, 0.13, -0.9).normalize();               // to the middle of the world
 const SUN = V(-0.8, 0.33, 0.2).normalize();
 const OUTWARD = V(-AWAY.x, 0, -AWAY.z).normalize(), ALONG = V(-OUTWARD.z, 0, OUTWARD.x);
 const FURROW = -900, MOON = OUTWARD.clone().multiplyScalar(FURROW).addScaledVector(ALONG, 900).setY(-40), MOON_WIDE = 190;
 const BERG = V(-330, -60, -620), BERG_LONG = 240;
-const glsl = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5)).join(',')})`;
 
 /** How thick the ring is, `o` outward of the field's middle and `a` along: lanes, clean gaps, and the moon's furrow with its waves. */
 const LANES = /* glsl */ `
@@ -173,10 +171,9 @@ function works(paint) {
 /** Everything under one group: `object`, `update(time, camera)`; `bake(renderer)` once before. */
 export function createRing() {
   const r = createRng(5).fork('draft ring'), object = new THREE.Group(), uTime = { value: 0 };
-  const ball = new THREE.SphereGeometry(1000, 48, 24), sky = createCubeBake(ball, { vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY, uniforms: { uNoise, uSunWay: { value: SUN }, uSky: { value: null }, uTime } }, null, { face: 2048, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const sky = paintedSky(SKY, { uSunWay: { value: SUN } }, { face: 2048 });
   const sun = sunPicture(SUN, V(-100, -80, -300), 1500), uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: SUN }, uTime, ...sun.uniforms }, paint = rockPaint(uniforms);
-  const dome = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }', fragmentShader: `varying vec3 vDir; uniform samplerCube uSky; void main() { gl_FragColor = vec4(textureLod(uSky, vDir, 0.0).rgb, 1.0); ${OUT} }` }));
-  dome.frustumCulled = false; dome.renderOrder = 100;
+  const dome = sky.mesh;
   object.add(dome);
   const casts = [], stand = (geometry, list) => {
     const mesh = new THREE.InstancedMesh(geometry, paint, list.length), look = new Float32Array(list.length * 4), m = new THREE.Matrix4(), q = new THREE.Quaternion();
