@@ -22,6 +22,7 @@ export function groundSim({ seed = 1, sector = 6, side = 'bloom', territory = HO
 /** Down `ship` with one overwhelming shot: yours, or the attackers' at what is on your side. Returns the events. */
 export function kill(sim, ship) {
   const events = [];
+  ship.dmg.staying = null; // (one blow is to do it: nothing of its hardening, see parthold.js)
   const shot = ship.friendly ? { owner: 'enemy', side: 'compact', source: -1 } : { owner: 'player' };
   sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 4, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, ...shot });
   for (let i = 0; i < 30 && ship.alive; i++) {
