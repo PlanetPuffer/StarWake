@@ -33,10 +33,11 @@ export const SILENT_SOUNDS = Object.freeze({
       k.clang(f, t + d, 0.6, 0.06, out);
     } } },
   section: { bus: 'blasts', takes: 0, dur: 2.2, play: section },
-  /** A capital breaking up: the blast, then the rest of her, groaning. Everything else gives way. */
-  capitalBreaks: { bus: 'blasts', takes: 0, dur: 3, duck: 'big', hold: 2, play(k, t, out) {
-    blast(k, t, out, 60);
-    section(k, t + 0.55, out);
+  /** A great ship's death, from when she is lost: her hull straining till she splits, `split` seconds on, the blast of it, then the rest of her falling away. `kind`, what she is of: steel, living or scrap. Everything else gives way as she splits. */
+  shipDies: { bus: 'blasts', takes: 2, dur: (split) => split + 3, duck: (split) => ({ kind: 'big', wait: split, hold: 2 }), play(k, t, out, split) {
+    if (split > 0.5) groan(k, t, split - 0.3, out);
+    blast(k, t + split, out, 60);
+    section(k, t + split + 0.55, out);
   } },
   /** A squadmate, or a ship you guard: the two notes a friend arrives on, falling. */
   lost: { bus: 'warn', takes: 0, dur: 1.2, gap: 1, play(k, t, out) {
@@ -93,11 +94,6 @@ export const SILENT_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 390, 300, 2.3, 1.4, t + 0.8, 0.8, 0.06, out, { a: 0.1 });
     k.tone('thump', 120, 50, t + 1.6, 0.3, 0.28, out);
     k.clang(190, t + 1.6, 0.35, 0.07, out); } },
-  /** An Arsenal's end, under its magazines' blasts: the crack of its back as the last goes, then only the air getting out. */
-  arsenalEnds: { bus: 'blasts', takes: 0, dur: 4.52, duck: 'big', hold: 2, play(k, t, out) {
-    k.burst(t + 2.3, 0.08, 0.34, 'highpass', 2600, 900, out);
-    k.tone('square', 190, 40, t + 2.3, 0.2, 0.16, out);
-    k.burst(t + 2.5, 2, 0.07, 'highpass', 3200, 1800, out, { a: 0.4 }); } },
   /** A dead ship's hull giving as you pass: a section's groan, slower and with no blast. */
   hullGroan: { bus: 'ships', takes: 0, dur: 2.7, play(k, t, out) { groan(k, t, 2.6, out); } },
 });

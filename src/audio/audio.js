@@ -811,7 +811,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       if (!recipe.message || !waiting.keep(ctx.currentTime, name, recipe, a, b, c, gap)) play(name, recipe, a, b, c, gap);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */
-    cut: (id) => mix.cut(id, ctx.currentTime),
+    cut: (id, fade) => mix.cut(id, ctx.currentTime, fade),
     /** Your engine, `speed` 0 (it idles) to 1; `open`, how much of it reaches you, 0 in the tunnel of your jump. */
     setEngine(speed, boosting, open = 1) {
       const b = boosting ? 1 : 0;

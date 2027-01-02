@@ -18,7 +18,7 @@ const METHODS = [
   'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'setPage', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'shieldTears', 'jetsTell', 'jetLeap', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'engineStart', 'liftOff', 'intoCloud', 'setTunnel', 'heatRoar', 'pickup',
-  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
+  'broadside', 'broadsideHit', 'section', 'shipDies', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
   'setMusic', 'setScene', 'setHurt', 'drumFill', 'endMusic', 'finish', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail', 'sayWaiting',
 ];
 
@@ -256,7 +256,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     shieldHit: () => audio.hit('shield'), hullHit: () => audio.hit('light'), fleshHit: () => audio.hit('creature'), explosion: () => audio.explosion(1),
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
     sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), youPlate: () => audio.plateHit(), plateOff: () => audio.plateOff(), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
-    broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
+    broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.shipDies(5, 'steel'), lost: () => audio.lost(), refused: () => audio.refused(),
     buy: () => audio.buy(), fit: () => audio.fit(), level2: () => audio.levelUp(2), level5: () => audio.levelUp(5), ship: () => audio.shipBought(), rank: () => audio.rankUp('compact'), order: () => audio.order(), mend: () => audio.mend(), arm: () => audio.arm(),
     inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), snared: () => audio.snared('compact'), tell: () => audio.tell(1),
     jumpIn: () => audio.jumpIn(), jumpOut: () => audio.jumpOut(), dropOut: () => audio.dropOut(), iron: () => audio.arrival('small', 'hegemony'), glass: () => audio.arrival('small', 'compact'),
@@ -681,7 +681,7 @@ test('shutting the page fades its example out, then closes its context', async (
 test('noise lasts as long as its sound, however long that is, and a big ship is not heard breaking up for ever', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar'], ['section'], ['capitalBreaks']]) {
+  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar'], ['section'], ['shipDies']]) {
     fake.nodes.length = 0;
     audio[name](...args);
     const { dur } = SOUNDS[name], lasts = typeof dur === 'function' ? dur(...args) : dur;

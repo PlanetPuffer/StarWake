@@ -155,12 +155,16 @@ export const USERS = Object.freeze({
   'gateFire.deep': use('gateBlow'),
   'gateFire.thin': use('gateBlow', 1.5),
   gateClaps: { ...use('gateBlow', 0.8), after: 0 }, // as its wheels meet, and its rush as it is by you
+  'shipDies.steel': { ...use('wreckSteel'), after: 5 }, // a great ship's death: it splits 5 s into the recipe (recipes.js `SPLIT`), and that is when the eye sees it
+  'shipDies.living': { ...use('wreckLiving'), after: 5 },
+  'shipDies.scrap': { ...use('wreckScrap'), after: 5 },
   gateRush: { ...use('wave', 0.75), after: 0.09 },
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
 const struck = (surface, effect) => (effect === 'weak' || effect === 'sealed' || surface === 'creature' ? null : surface === 'shield' ? 'hit.shield' : effect === 'strong' ? 'hit.heavy' : 'hit.light');
 const KINDS = {
+  shipDies: (split, kind) => `shipDies.${kind}`,
   broadside: (side) => (side === 'bloom' ? 'broadside.bloom' : 'broadside.navy'),
   gateFire: (seconds, high) => (high > 0.5 ? 'gateFire.thin' : 'gateFire.deep'),
   soundLeaves: (great) => (great ? 'soundLeaves.great' : null), // its small one is a puff, not a gun

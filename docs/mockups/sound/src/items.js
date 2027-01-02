@@ -115,7 +115,7 @@ const killRow = (id, name, size, { last = false, capital = false } = {}) => ({
   id, name, group: 'hits',
   build(h, which) {
     if (which === 'now') {
-      return { length: size > 20 ? 5 : 2.4, cues: [[0, (t) => { if (capital) return h.now.call(t, 'capitalBreaks'); h.now.call(t, 'explosion', size); if (size < 20) h.now.call(t, 'killed', last); }]] };
+      return { length: size > 20 ? 5 : 2.4, cues: [[0, (t) => { if (capital) return h.now.call(t, 'shipDies', 0, 'steel'); h.now.call(t, 'explosion', size); if (size < 20) h.now.call(t, 'killed', last); }]] };
     }
     const cues = [[0, (t) => {
       if (size > 20) h.fresh.mix.duck('big', t, 1.2);

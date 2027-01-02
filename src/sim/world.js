@@ -6348,7 +6348,7 @@ export function createSim({
     const hauls = !razing && !terrain ? crescents.hauls(ship) : null; // left whole for the Crescent, a burnt hull adrift
     if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
     const wreck = !hauls && bodily(ship) && !ship.stand && ship.role !== 'airfield' ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: sim.gangs?.isHauler(ship) ? HAULER_BLAST : ship.radius * (ROLE_STATS[ship.role]?.blast ?? 1), id: ship.id, role: ship.role, wreck, ...(wreck?.fall && { side: ship.side }), ...(ship.dark && { dark: true }), ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
     if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
@@ -6726,7 +6726,7 @@ export function createSim({
   function stepWrecks(dt) {
     for (let i = falling.length - 1; i >= 0; i--) {
       const { ship, fall } = falling[i];
-      const blast = (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role });
+      const blast = (pos, size, splits) => emit({ type: 'explode', pos, size, id: -1, role: ship.role, ...(splits && { splits }) }); // splits: it breaks up in this one
       if (ship.role === 'barge') lastBursts(ship.ai.block, sim.time, blast);
       if (stepFall(ship, fall, sim.time, blast)) continue;
       falling.splice(i, 1);

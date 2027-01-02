@@ -14,14 +14,16 @@ const many = (run, x = 0) => (!run ? 1 : Array.isArray(run.n) ? Math.round(run.n
 
 export function createVoices(ctx, mix, shelf, rnd = Math.random) {
   const turn = {}, over = new Set();
-  /** `b` through a gain of `level` into `out` from `t`, let go after `hold`. */
-  const start = (b, t, rate, level, out, hold) => {
+  /** `b` through a gain of `level` into `out` from `t`, let go after `hold`; from `skip` seconds into it, risen to over `rise`. */
+  const start = (b, t, rate, level, out, { hold, skip = 0, rise = 0 } = {}) => {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = b;
     s.playbackRate.value = rate;
     g.gain.value = level;
+    if (skip > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + rise); }
     s.connect(g).connect(out);
-    s.start(t);
+    if (skip > 0) s.start(t, skip);
+    else s.start(t);
     if (!hold) return;
     g.gain.setTargetAtTime(0, t + hold, LET_GO);
     s.stop(t + hold + LET_GO * 6);
@@ -46,15 +48,16 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
     /** How fast `voice` runs for a weapon of level `x`, 0 (1) to 1 (5). */
     rate: ({ rate, sink, exact }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (exact ? 1 : 1 + (rnd() * 2 - 1) * SPREAD),
     /** Seconds of its blow, without the tail. */
-    long: ({ run, takes, after }, rate, x) => (after === undefined ? 0 : x - after) + (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
-    play({ recipe, run, takes, tail, rapid, after }, now, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {
-      const t = after === undefined ? now : now + Math.max(0, x - after);
+    long: ({ run, takes, after }, rate, x) => (after === undefined ? 0 : x - after / rate) + (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
+    play({ recipe, run, takes, tail, rapid, after }, now, rate, x, out, bus, level, { near = 1, side = 0, of = null } = {}) {
+      const early = after === undefined ? 0 : x - after / rate, t = now + Math.max(0, early); // where its blow falls `x` from now…
+      const from = { skip: Math.max(0, -early) * rate, rise: Math.min(0.2, Math.max(0.004, x * 0.1)) }; // …and, of one with more before it than there is time for, the last of that
       for (let i = 0; i < many(run, x); i++) {
         const stray = i === 0 ? 0 : (rnd() - 0.5) * 2 * DRIFT * run.gap;
-        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, run?.hold);
+        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, { hold: run?.hold, ...from });
       }
-      const end = mix.tail(bus, t, tail.duration / rate, { near, side: side * TAIL_SIDE, level: level * near ** TAIL_FAR, gun: rapid ? `${recipe} ${Math.sign(side)}` : null });
-      if (end) start(tail, t, rate, 1, end);
+      const end = mix.tail(bus, t, tail.duration / rate, { near, side: side * TAIL_SIDE, level: level * near ** TAIL_FAR, gun: rapid ? `${recipe} ${Math.sign(side)}` : null, of });
+      if (end) start(tail, t, rate, 1, end, from);
     },
   };
 }

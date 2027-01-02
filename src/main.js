@@ -14,6 +14,8 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
+import { FALLS } from './sim/breakup.js';
+import { BREAKUP_TIME } from './sim/capitalbreak.js';
 import { Quaternion, Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { inOneGo } from './core/steps.js';
@@ -145,6 +147,10 @@ const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
+/** What a side's great ships are of, by how they die (audio.shipDies); the navies' are steel. */
+const MADE_OF = Object.freeze({ bloom: 'living', rogue: 'scrap' });
+/** A great ship of `side` is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (audio.cut). */
+const dies = (side, split, pos) => audio.shipDies(split, MADE_OF[side] ?? 'steel', { ...heard(pos, FULL), of: 'death' });
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
@@ -615,7 +621,11 @@ function route(ev, cleared, arrivals) {
     case 'explode':
       audio.cut(ev.id);
       if (ev.dark) break; // it only goes dark
-      if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      if (ev.splits) break; // heard in its death (shipDies), which began as it was lost
+      if (ev.wreck?.fall) {
+        dies(ev.side, FALLS, ev.pos);
+        if (ev.role !== 'arsenal') audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); // the first of its small blasts (an Arsenal's magazines are its own)
+      }
       else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
@@ -734,7 +744,8 @@ function route(ev, cleared, arrivals) {
     }
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
-    case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
+    case 'capitalDown': case 'capitalFinished': dies(sim.capitals.find((c) => c.id === ev.id)?.side, BREAKUP_TIME, ev.pos); break;
+    case 'coreExposed': audio.section(heard(ev.pos, FULL)); break;
     case 'satSees': audio.armsGear(heard(ev.pos, FULL)); break; // their satellite's dish comes round to you…
     case 'satCalls': audio.siren(heard(ev.pos, FULL)); break; // …and it calls
     case 'satSilenced': case 'satPart': audio.explosion(4, heard(ev.pos, FULL)); break;
@@ -759,8 +770,7 @@ function route(ev, cleared, arrivals) {
       else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
       break;
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
-    case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
-    case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
+    case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (her death does, as she splits)
     case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
     case 'bossWarning': audio.inbound(ev.side); break;
     case 'lastStand': audio.stand(ev.side); break;

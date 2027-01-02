@@ -159,13 +159,12 @@ export const SHEET = Object.freeze({
   broadside: 1.47,
   broadsideHit: 1.42,
   section: 0.833,
-  capitalBreaks: 1,
+  shipDies: 1,
   lost: 0.741,
   doorsOpen: 1.6,
   frameBlows: 1,
   torpedoRun: 1.3,
   doorsJam: 1,
-  arsenalEnds: 1,
   communionOpens: 1,
   communionBreath: 1.2,
   communionName: 2.3,
@@ -596,6 +595,9 @@ export const BAKED_SHEET = Object.freeze({
   'gateFire.thin': 0.822,
   gateClaps: 1.19,
   gateRush: 0.74,
+  'shipDies.steel': 1,
+  'shipDies.living': 1,
+  'shipDies.scrap': 1,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {

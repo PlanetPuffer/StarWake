@@ -60,6 +60,7 @@ export const WAYS = {
   gateFire: { wall: [2.6, 0], arms: [3.9, 0.25], lid: [4.2, 0.45], hollow: [2.8, 1], filled: [2.3, 0], petals: [3.8, 0.8] },
   gateIsWhole: { bursts: [1.3, 2.6] },
   gateOpenSide: { level: [0], above: [1], below: [-1] },
+  shipDies: { steel: [2.5, 'steel'], living: [2.5, 'living'], scrap: [2.5, 'scrap'], capital: [5, 'steel'] },
   gateRush: { star: [2.4, 1], door: [2.2, 0.8], ship: [2, 0.7], heart: [0.5, 0] },
   gateShipDies: { burns: [2.6] },
   gateSignBlade: { tell: [1.75] },

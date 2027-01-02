@@ -81,6 +81,6 @@ export function stepFall(ship, fall, time, blast) {
   }
   if (since < FALLS) return true;
   const last = falls?.at ?? breaks.slice(1).map((b, n) => [0, 0, (breaks[n].center[2] + b.center[2]) / 2]);
-  for (const at of last) blast(point(at), falls?.large ?? LARGE);
+  for (const at of last) blast(point(at), falls?.large ?? LARGE, true);
   return false;
 }
