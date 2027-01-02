@@ -209,10 +209,10 @@ for (const role of ['attack', 'push']) for (const side of ['compact', 'hegemony'
   sim.benchPilot = warrior(hands, seed);
   return sim;
 }, WHOLE);
-// The Bloom's siege of Cairn to its end, on the ground, above, and both (from below and from above), the walls worn so that some fall.
+// The Bloom's siege of Cairn to its end, on the ground, above, and both (from below and from above), the walls worn so that some fall; at sector 12 with a Garage and its vehicles, which the soldiers go round.
 for (const [words, kind, above] of [['ground', 'ground', false], ['space', 'space', false], ['both from below', 'both', false], ['both from above', 'both', true]]) for (const sector of [5, 8, 12]) add(`bloom on Cairn ${words} ${sector}`, (k, seed) => {
-  const { HANDS, baseSim, usualAt, defender, skyDefender } = k.attack, side = sector === 8 ? 'hegemony' : 'compact';
-  const sim = baseSim({ seed, sector, side, by: 'bloom', size: 'siege', kind, above, base: usualAt(sector) }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
+  const { HANDS, baseSim, usualAt, withLoad, defender, skyDefender } = k.attack, side = sector === 8 ? 'hegemony' : 'compact';
+  const sim = baseSim({ seed, sector, side, by: 'bloom', size: 'siege', kind, above, base: sector === 12 ? withLoad(usualAt(sector), 'light') : usualAt(sector) }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
   for (const { stand, dmg: d } of sim.standing) if (stand.kind === 'wall') d.hull /= 4;
   sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
   return sim;
