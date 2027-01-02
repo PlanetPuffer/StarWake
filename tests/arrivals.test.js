@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { KINDS, arriveTime, comingIn, createArrivalEar, createJumpEar } from '../src/audio/arrivals.js';
+import { KINDS, TUNNEL, arriveTime, comingIn, createArrivalEar, createJumpEar } from '../src/audio/arrivals.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { createAudio } from '../src/audio/audio.js';
 import { BUSES } from '../src/audio/mix.js';
@@ -131,13 +131,13 @@ test('a ship is heard landing as it arrives, after a breath of nothing', () => {
   assert.ok(arriveTime('capital', 'hegemony') > arriveTime('boss', 'hegemony') && arriveTime('boss', 'hegemony') > arriveTime('small', 'hegemony'));
 });
 
-/** A jump flown from `begin` (given the jump), `seconds` long: what it asked of the sound, `[seconds, name, argument]`, the tunnel's hum when it changed. */
+/** A jump flown from `begin` (given the jump), `seconds` long: what it asked of the sound, `[seconds, name, argument]`, the tunnel's hum (whole, under the map's music, or gone) when it changed. */
 function ride(begin, seconds, opening = false) {
   const asked = [], camera = new PerspectiveCamera(), jump = createJump({ camera, quality: 'high' }, { now: () => 0 });
-  let t = 0, hum = false;
+  let t = 0, hum = 0;
   const audio = new Proxy({}, { get: (_, name) => (a) => {
     if (name !== 'setTunnel') asked.push([t, name, a]);
-    else if (a !== hum) asked.push([t, (hum = a) ? 'hum' : 'hush']);
+    else if (a !== hum) asked.push([t, { 0: 'hush', 1: 'hum', [TUNNEL.under]: 'under' }[hum = a]]);
   } });
   const hear = createJumpEar(audio);
   begin(jump);
@@ -152,17 +152,35 @@ const names = (asked) => asked.map(([, name, a]) => (a === undefined ? name : `$
 
 test('your jump is heard part by part as it is seen, whichever way it goes', () => {
   const gate = ride((jump) => jump.enter(), 3);
-  assert.deepEqual(names(gate), ['jumpIn', 'hum']);
-  assert.ok(Math.abs(gate[1][0] - JUMP.enter) < 0.04, 'the hum as the tunnel has closed');
+  assert.deepEqual(names(gate), ['hum', 'jumpIn', 'under'], 'the hum swells as the tunnel closes, then lies under the map\'s music');
+  assert.ok(Math.abs(gate[2][0] - JUMP.enter) < 0.04, 'it sinks once the tunnel has closed');
   const out = ride((jump) => jump.leave('leave', land(), () => 'drop'), 2);
   assert.deepEqual(names(out), ['hum', 'jumpOut', 'hush', 'dropOut'], 'the hum it was already in, till the sector is there');
   assert.ok(Math.abs(out.at(-1)[0] - JUMP.leave) < 0.04, 'you are heard dropping out as the sector takes the screen');
+  const picked = ride((jump) => { jump.enter(); for (let i = 0; i < 60; i++) jump.update(FRAME); jump.leave('leave', land(), () => 'drop'); }, 2);
+  assert.deepEqual(names(picked), names(out), 'from the map it comes back up with the quickening');
   assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => 'fade'), 2)), ['hum', 'jumpOut', 'hush', 'dropOut'], 'less motion is no less sound');
   assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => 'fade'), 2, true)), ['hum', 'jumpOut', 'hush'], "a battle's opening is your capital's own arrival");
   assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => null), 2)), ['hum', 'jumpOut', 'hush'], 'paused on the way');
   assert.deepEqual(names(ride((jump) => jump.leave('torn', land(), () => 'drop'), 3)), ['snareTear', 'dropOut']);
-  assert.deepEqual(names(ride((jump) => jump.leave('through', land(), () => 'drop'), 4)), ['jumpIn', 'hum', 'jumpOut', 'hush', 'dropOut']);
+  assert.deepEqual(names(ride((jump) => jump.leave('through', land(), () => 'drop'), 4)), ['hum', 'jumpIn', 'jumpOut', 'hush', 'dropOut'], 'no map on the way through: it stays whole');
   assert.ok(TORN.crack < JUMP.torn);
+});
+
+test("the tunnel's hum is in the key of its music, slowly beating, and sinks in about 2 s to lie under it", () => {
+  for (const hz of TUNNEL.notes) {
+    const from = [73.42, 110].map((note) => Math.abs(12 * Math.log2(hz / note))).sort((a, b) => a - b)[0]; // D and A
+    assert.ok(from < 0.2, `${hz} Hz is ${from.toFixed(2)} semitones off`);
+  }
+  const [a, b] = TUNNEL.notes;
+  assert.ok(b - a > 0.3 && b - a < 1.5, 'two notes beat');
+  const { fake, audio } = playing(), moves = () => fake.nodes.filter((n) => n.kind === 'gain').flatMap((n) => n.gain.events);
+  const asked = (level) => { const before = new Set(moves()); audio.setTunnel(level); return moves().filter((e) => !before.has(e)); };
+  const [whole] = asked(1), [under] = asked(TUNNEL.under), [back] = asked(1), [gone] = asked(0);
+  assert.ok(Math.abs(under.v / whole.v - TUNNEL.under) < 1e-9 && under.v > 0);
+  assert.ok(3 * under.over > 1.5 && 3 * under.over < 2.2, `down in ${3 * under.over} s`);
+  assert.equal(back.v, whole.v);
+  assert.ok(3 * back.over <= 0.7 && gone.v === 0 && 3 * gone.over < 0.2, 'up with the quickening, and gone at once behind the light');
 });
 
 test('the light takes every sound but the jump’s own, as it takes the screen', () => {

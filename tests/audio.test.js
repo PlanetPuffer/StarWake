@@ -74,8 +74,8 @@ function exercise(audio) {
     audio.jetLeap();
     audio.gateChime();
     audio.jumpIn();
-    audio.setTunnel(true);
-    audio.setTunnel(false);
+    audio.setTunnel(1);
+    audio.setTunnel(0);
     audio.jumpOut();
     audio.dropOut();
     audio.arrival('small', 'rogue', at(0.5));
@@ -684,6 +684,15 @@ test('every sound has its number on the mix sheet, and the sheet has no other', 
   for (const name of Object.keys(SOUNDS)) for (const args of asked[name] ?? [[0], [1]]) assert.ok(levelOf(name, ...args) > 0, `${name} ${args}`);
 });
 
+test('your engine idles while you are still, and is not there at all where it is shut out', () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, fakeTimer());
+  const asked = (...engine) => { const before = fake.targets.length; audio.setEngine(...engine); return fake.targets.slice(before).map((t) => t.v ?? t); };
+  asked(1, true);
+  assert.ok(!asked(0, false).includes(0), 'its idling');
+  assert.ok(asked(1, true, 0).includes(0), 'shut out, boosting or not');
+  assert.ok(asked(1, true, 0.5).some((v) => v > 0 && v < 0.15), 'half let in');
+});
+
 test('a held sound leads to the speaker only while it is heard, its fade heard out', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
@@ -691,7 +700,7 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
   const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
-  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setGuns', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false], ['setChord', 0.5, null]]) {
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setGuns', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', 1, 0], ['setChord', 0.5, null]]) {
     audio[name](on);
     assert.ok(heard() > engine, `${name}: not heard`);
     audio[name](off);
@@ -776,7 +785,7 @@ test('a held sound is as loud as the level it follows, its own bus or another', 
   // Levels apart, so each gain (a level's square) says whose it is.
   const volume = { ...mergeVolume(null, false), yours: 0.7, guns: 0.6, ships: 0.5 }, gains = gainsOf(volume);
   const followed = (n) => ways(n).map((way) => ['yours', 'guns', 'ships'].filter((id) => way.includes(gains[id])).join());
-  for (const [name, on, level] of [[null, null, 'ships'], ['setWind', 0.5, 'ships'], ['setBurner', 1, 'ships'], ['setChord', 0.5, 'ships'], ['setTunnel', true, 'ships'], ['setGuns', 1, 'guns'], ['setFlare', true, 'yours'], ['setCharge', 0.5, 'yours'], ['setCarbine', 0.2, 'yours'], ['setSnare', 3, 'yours']]) {
+  for (const [name, on, level] of [[null, null, 'ships'], ['setWind', 0.5, 'ships'], ['setBurner', 1, 'ships'], ['setChord', 0.5, 'ships'], ['setTunnel', 1, 'ships'], ['setGuns', 1, 'guns'], ['setFlare', true, 'yours'], ['setCharge', 0.5, 'yours'], ['setCarbine', 0.2, 'yours'], ['setSnare', 3, 'yours']]) {
     const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume, every: fakeTimer().every, later: () => () => {} });
     audio.resume();
     const playing = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && ways(n).length);

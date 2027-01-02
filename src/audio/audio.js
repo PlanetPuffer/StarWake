@@ -285,7 +285,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   audio.fightLevel = () => sound?.fightLevel() ?? null;
   /** Baked sounds still being made (baked/shelf.js), 0 when all are there: for what records the game. */
   audio.baking = () => shelf.waiting;
-  for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
+  for (const name of SETTERS) audio[name] = (a, b, c) => sound?.[name](a, b, c);
   // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
     audio[name] = (a, b, c) => {
@@ -753,9 +753,10 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */
     cut: (id) => mix.cut(id, ctx.currentTime),
-    setEngine(speed, boosting) {
+    /** Your engine, `speed` 0 (it idles) to 1; `open`, how much of it reaches you, 0 in the tunnel of your jump. */
+    setEngine(speed, boosting, open = 1) {
       const b = boosting ? 1 : 0;
-      engine.gain(0.05 + speed * 0.08 + b * 0.08, 0.15);
+      engine.gain((0.05 + speed * 0.08 + b * 0.08) * open, 0.15);
       engine.dull(220 + speed * 500 + b * 900, 0.2);
       engine.note(42 + speed * 20 + b * 25, 0.2);
     },
@@ -788,8 +789,8 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack }) {
     },
     /** The Snare's lines held on you, a taut hum for each of `whole` not yet cut (0: none). */
     setSnare(whole) { lines.forEach((line, i) => line(i < whole ? 0.012 : 0, 0.08)); },
-    /** The tunnel of your own jump, while you are in it: it swells as it closes round you and stops behind the light. */
-    setTunnel(on) { tunnel(on ? JUMP / HELD : 0, on ? 0.2 : 0.05); },
+    /** The hum of your own jump's tunnel, 0 (none) to 1 (whole): up at once, down in some 2 s to lie under the map's music, and gone behind the light. */
+    setTunnel(level) { tunnel(level * JUMP / HELD, level === 0 ? 0.05 : level < 1 ? 0.65 : 0.2); },
     /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up, `x` its level; null lets it fall away. */
     setCarbine(warmth, x = 0) {
       const on = warmth !== null;

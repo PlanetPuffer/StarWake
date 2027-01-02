@@ -3,7 +3,7 @@
 // names the game shows. tests/soundlibrary.test.js holds that the game has no sound this leaves out.
 import { createAudio } from '../../src/audio/audio.js';
 import { RUSH } from '../../src/audio/ambient.js';
-import { KINDS } from '../../src/audio/arrivals.js';
+import { KINDS, TUNNEL } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
 import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
@@ -186,12 +186,12 @@ const arrivals = () => Object.keys(KINDS).flatMap((kind) => {
 /** Your own jump: in, the tunnel, and out into the next sector, whole and part by part. */
 function yourJump() {
   const chosen = 4, there = chosen + JUMP.leave, sector = 'Ships coming and going';
-  const tunnel = (from, to) => [...frames(from, to - from, 'setTunnel', () => [true]), [to, 'setTunnel', false]];
+  const tunnel = (from, to, level) => frames(from, to - from, 'setTunnel', () => [level]), hush = (at) => [at, 'setTunnel', 0];
   return [
     entry(sector, 'Your jump, from the gate to the next sector', 'You fly through the gate, pick a sector and drop out into it', there + 3,
-      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
+      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false, 0], ...tunnel(0, JUMP.enter, 1), ...tunnel(JUMP.enter, chosen, TUNNEL.under), ...tunnel(chosen, there, 1), hush(there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
     twice(sector, 'Your jump, pulled in', 'You fly through the gate and the tunnel closes round you', 'jumpIn'),
-    entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, tunnel(0, 4.6)),
+    entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, [...tunnel(0, JUMP.enter, 1), ...tunnel(JUMP.enter, 4.6, TUNNEL.under), hush(4.6)]),
     twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut'),
     twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
     twice(sector, 'Your engines light', 'You launch: your ship stands on the strip of your own base', 'engineStart'),

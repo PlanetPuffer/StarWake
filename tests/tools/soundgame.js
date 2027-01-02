@@ -16,7 +16,7 @@ import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js'
 
 const TAIL = 3; // seconds past its blow a baked sound rings at most
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
-const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], comet: ['setWind', RUSH], burner: ['setBurner', 1], flare: ['setFlare', true], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', true], chord: ['setChord', 0.5, false], 'chord, boosting': ['setChord', 1, true] };
+const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], comet: ['setWind', RUSH], burner: ['setBurner', 1], flare: ['setFlare', true], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', 1], chord: ['setChord', 0.5, false], 'chord, boosting': ['setChord', 1, true] };
 
 const row = (id, group, length, cues, more = {}) => ({
   id, name: id, group, ...more,
