@@ -972,7 +972,8 @@ export function createSim({
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = onBase ? createBaseTerrain(GARAGE.id in onBase.base.lots) : surface ? createTerrain(surfacePlan, pads, field) : null;
   // What is built on a country of its own (gen/places/foundry.js): the foundry, and the few things left about it that are in no target's way.
-  const works = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? []), ...(field ? fieldClearings(field, curve >= CRAWLER.from) : [])], levelled.heightAt) : [];
+  const taken = surfacePlan?.country && !bare ? [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...sites.flatMap((s) => s.clear), ...(convoyPlan?.clear ?? []), ...(field ? fieldClearings(field, curve >= CRAWLER.from) : [])] : [];
+  const works = surfacePlan?.country && !bare ? worksOf(surfacePlan.country, taken, levelled.heightAt) : [];
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare && !attack && !front && !overCloud && !shore ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? []), ...works.map((w) => w.clear)],
@@ -1420,6 +1421,7 @@ export function createSim({
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
     countryWorks: works,// what is built on a country of its own (gen/places/foundry.js worksOf); read only
+    countryTaken: taken, // the ground its targets, pads and roads have to themselves ({ x, z, r }); read only
     greatPieces, // the rogues' space's (gen/roguespace.js) and their shore's hulls (gen/shore.js): each its middle, how far it reaches from there and its spheres; read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)

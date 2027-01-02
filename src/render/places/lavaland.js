@@ -83,7 +83,7 @@ function post() {
 }
 
 /** `shape` at each of `list` ([x, z, matrix]), by squares of the country. */
-function* strewn(shape, list, material) {
+export function* strewn(shape, list, material) {
   const by = new Map(), meshes = [];
   for (const [x, z, m] of list) { const key = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`; if (!by.has(key)) by.set(key, []); by.get(key).push(m); }
   for (const ms of by.values()) { const mesh = new THREE.InstancedMesh(shape, material, ms.length); ms.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.computeBoundingSphere(); meshes.push(mesh); }

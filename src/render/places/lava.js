@@ -9,6 +9,9 @@ import { groundColors, sunDirection } from '../surface.js';
 import { paintedSky, sunPicture } from './kit.js';
 import { SPAN, buildColumns, buildFalls, buildGround, buildScree, fallsOf, glowOf, platesOf } from './lavaland.js';
 import { buildWorks } from './lavafoundry.js';
+import { plainOf } from './lavaplain.js';
+import { buildSmoke } from './lavasmoke.js';
+import { fromYard } from '../../gen/places/foundry.js';
 import { AIR, FALL, LAND, LAVA, PIPE, SKY } from './lavapaint.js';
 
 const AT = 'attribute vec4 aOn; varying vec3 vAt, vFace; varying vec4 vOn; void main() { vOn = aOn; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
@@ -28,7 +31,7 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const toFire = region.great ? [country.great.lake.x, country.great.lake.z] : [Math.sin(region.toward), -Math.cos(region.toward)], fire = new THREE.Vector2(...toFire).normalize();
   const sky = keep(paintedSky(SKY, {
     uSunWay: { value: sunWay }, uFire: { value: fire }, uPeak: { value: new THREE.Vector4(fire.x, fire.y, region.great ? 0 : 1150 / region.away, region.great ? 0 : 1) },
-    uMood: { value: new THREE.Vector4(r.next(), r.next(), r.range(0.0, 0.035), r.range(0, 40)) },
+    uMood: { value: new THREE.Vector4(r.next(), r.next(), r.range(0.0, 0.016), r.range(0, 40)) },
   }));
   forget.push(gfx.bake(sky.bake));
   root.add(sky.mesh);
@@ -39,15 +42,19 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const uniforms = { uNoise, uSky: { value: sky.texture }, uSunWay: { value: sunWay }, uTime, uFine, uGlow: { value: glow }, uPlates: { value: plates }, ...near.uniforms, ...wide.uniforms };
   const paint = (fragment, vertexShader = AT, more = {}, side = THREE.FrontSide) => keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...more }, vertexShader, fragmentShader: fragment(SPAN), side }));
 
-  const ground = yield* buildGround(heightAt, country, paint(LAND));
+  const uGlass = { value: new THREE.Vector3() }, land = paint(LAND, AT, { uGlass }), rock = paint(PIPE, SET, { uLoose: { value: 1 } });
+  const ground = yield* buildGround(heightAt, country, land), plain = plainOf(region.kind, ground.near, ground.drawnAt, liquid.level, [...sim.countryTaken, ...sim.countryWorks.map((w) => w.clear)], r.fork('plain'));
+  uGlass.value.set(...plain.glass);
   const columns = yield* buildColumns(heightAt, ground.drawnAt, r.fork('columns'), paint(PIPE, SET, { uLoose: { value: 0 } }));
-  const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), paint(PIPE, SET, { uLoose: { value: 1 } }));
+  const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), rock), broken = yield* plain.make(land, rock);
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), paint(LAVA, AT, { uFeet: { value: feet }, uDrift: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)).multiplyScalar(2.2) } }));
   lava.position.y = liquid.level;
-  const works = yield* buildWorks(sim.countryWorks, AIR(SPAN), uniforms), solid = [...ground.meshes, ...columns, ...scree, works.still], all = [...solid, lava];
+  const works = yield* buildWorks(sim.countryWorks, AIR(SPAN), uniforms), solid = [...ground.meshes, ...columns, ...scree, ...broken, works.still], all = [...solid, lava];
   keep(works.material);
   if (falls.length) all.push(new THREE.Mesh(buildFalls(falls, heightAt, liquid.level), paint(FALL, AT, {}, THREE.DoubleSide)));
   if (sim.ruins) all.push(new THREE.Mesh(propsGeometry(sim.ruins.pieces, groundColors(terrain.plan), {}), keep(new THREE.MeshLambertMaterial({ vertexColors: true }))));
+  const foundry = sim.countryWorks.find((w) => w.moving)?.plan, stacks = (foundry?.stacks ?? []).map((s) => { const [x, y, z] = fromYard(foundry, [s.x, s.h, s.z]); return { x, y, z, r: s.r * foundry.size }; });
+  for (const mesh of buildSmoke({ stacks, falls, cones: country.cones, works: foundry }, liquid.level, heightAt, wind, r.fork('smoke'), uniforms)) { keep(mesh.material); all.push(mesh); }
   root.add(...all, ...works.meshes.slice(1));
   yield;
   forget.push(gfx.bake((renderer) => near.draw(renderer, solid)));

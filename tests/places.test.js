@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { planRegion } from '../src/gen/places/regions.js';
 import { planLava } from '../src/gen/places/lava.js';
-import { worksOf } from '../src/gen/places/foundry.js';
+import { roomOf, worksOf } from '../src/gen/places/foundry.js';
 import { planSurface, createTerrain } from '../src/gen/terrain.js';
 import { planSites } from '../src/gen/sites.js';
 import { createHeights } from '../src/gen/places/heights.js';
 import { createSim } from '../src/sim/world.js';
+import { STRIP } from '../src/gen/battlefield.js';
+import { warSim } from './groundwarkit.js';
 
 const START = { x: 0, z: 0 }, SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const ROLES = ['hive', 'generator', 'hive', 'generator', 'hive', 'hive'];
@@ -91,4 +93,24 @@ test('the foundry and what is left about the land are solid, clear of the start 
       assert.ok(w.moving.spheres.some((s, i) => Math.hypot(...s.pos.map((v, k) => v - was[i][k])) > 20));
     }
   }
+});
+
+test('a battlefield on a caldera leaves its foundry alone, and nothing left about the land hangs over the ground it dug', () => {
+  for (const seed of [1, 5, 12, 13]) {
+    const country = planLava(seed), room = roomOf(country.works), sim = warSim({ seed, sector: 5, role: 'attack', walker: true, biome: 'lava', country }), { at } = sim.groundFight.field;
+    for (let v = STRIP.from; v <= STRIP.to; v += 20) assert.ok(Math.hypot(at.x(0, v) - room.x, at.z(0, v) - room.z) > room.r + STRIP.half, `seed ${seed}: the strip at ${v}`);
+    for (const w of sim.countryWorks) if (w.clear) assert.ok(Math.abs(sim.terrain.heightAt(w.clear.x, w.clear.z) - country.land(w.clear.x, w.clear.z)) < 3, `seed ${seed}: ground changed under it`);
+  }
+});
+
+test('one to three islets stand in every caldera’s lake, clear of its foundry', () => {
+  const met = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const { works, great, region } = planLava(seed);
+    if (region.kind !== 'caldera') continue;
+    met.add(great.isles.length);
+    assert.ok(great.isles.length >= 1 && great.isles.length <= 3, `seed ${seed}: ${great.isles.length}`);
+    for (const { x, z, size } of great.isles) for (const s of worksOf({ works, left: [], land: () => 0 })[0].spheres) if (s.pos[1] - s.radius < 0) assert.ok(Math.hypot(s.pos[0] - x, s.pos[2] - z) > size * 0.5, `seed ${seed}: in the works`);
+  }
+  assert.ok(met.size > 1);
 });

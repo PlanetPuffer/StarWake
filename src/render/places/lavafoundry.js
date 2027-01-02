@@ -7,6 +7,12 @@ import { builder, builtPaint } from './kit.js';
 import { V } from './shapes.js';
 
 const IRON = 0x3a3c42, DARK = 0x1c1e24, RUST = 0x7a3a20, PALE = 0xb9b2a2, TEAL = 0x2f7a72, YELLOW = 0xc98a1e, WARM = 0xffb765, MELT = 0xff8a2a, RED = 0xff3b22, COLD = 0xbfe8ff, LINK = 0x4a4c52;
+/** A heap as it was tipped: a cone of flat uneven faces, 1 high. */
+const HEAP = (() => {
+  const g = new THREE.CylinderGeometry(0.14, 1, 1, 17, 5), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), by = 1 + 0.11 * Math.sin(3 * a + 1) + 0.07 * Math.sin(7 * a + 11 * y); p.setXYZ(i, x * by, y + (y > 0.49 ? 0.03 * Math.sin(4 * a) : 0), z * by); }
+  const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
+})();
 const TAU = Math.PI * 2, ROOM = -1; // `ROOM`: the glow of a window, which the paint below makes a lit room of
 /** A window: panes in bars, each room behind them lit its own way, dark things standing in it, the light strongest under its ceiling. */
 const ROOMS = /* glsl */ `if (vPaint.a < 0.0) {
@@ -79,7 +85,7 @@ function chain(b, { from, to, sag, hold }, size) {
 const LEFT = {
   pipes(b) { for (let k = -4; k < 4; k++) b.beam([k * 15, 20, 0], [k * 15 + 14, 20, 0], 9, k % 3 ? RUST : IRON).beam([k * 15, 20, 0], [k * 15 + 2, 20, 0], 10, DARK); for (const x of [-50, -15, 20, 46]) for (const e of [-1, 1]) b.beam([x, -8, e * 14], [x, 20, e * 6], 2, DARK, { square: true }); b.beam([62, 9, 4], [84, -2, 14], 9, RUST); },
   ladle(b) { b.beam([0, 13, -14], [0, 13, 12], 17, DARK).beam([0, 13, 12], [0, 13, 15], 18, PALE).beam([0, 13, -20], [0, 13, -14], 13, IRON).beam([0, 13, 15], [0, 13, 15.5], 14, 0x120c0a).box([21, 8, 0], [3, 30, 4], YELLOW); },
-  slag(b) { for (const [x, z, r] of [[0, 0, 30], [22, 8, 21], [-21, -6, 22], [4, -24, 20], [-4, 23, 19]]) b.beam([x, -6, z], [x, r * 0.55, z], r, DARK).ball([x, r * 0.5, z], r * 0.96, 0x26221f, 0, 0.5); },
+  slag(b) { for (const [x, z, r] of [[0, 0, 30], [22, 8, 21], [-21, -6, 22], [4, -24, 20], [-4, 23, 19]]) b.part(HEAP, new THREE.Matrix4().compose(new THREE.Vector3(x, r * 0.4 - 3, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), x), new THREE.Vector3(r * 1.1, r * 0.8 + 6, r * 1.1)), 0x2b2624); },
   rails(b) { for (const e of [-4, 4]) b.beam([-60, 1, e], [60, 1, e], 0.7, RUST, { square: true }); for (let k = -10; k <= 10; k++) b.box([k * 6, 0, 0], [2, 1.2, 13], DARK); b.box([26, 8, 0], [22, 8, 12], RUST).box([26, 12.5, 0], [24, 1.4, 14], IRON); for (const x of [18, 34]) for (const e of [-5, 5]) b.ball([x, 3, e], 2.6, DARK); },
   lookout(b) { b.truss([0, -6, 0], [0, 54, 0], 13, 7, RUST, 1.1).box([0, 55, 0], [30, 2, 30], YELLOW).box([0, 64, 0], [20, 16, 20], IRON).box([0, 73, 0], [26, 2.5, 26], DARK).beam([0, 74, 0], [0, 96, 0], 0.7, IRON).ball([0, 97, 0], 1.7, RED, 3); for (const e of [-1, 1]) { windows(b, e * 10, 65, 0, 13, 6, ['x', e], COLD); windows(b, 0, 65, e * 10, 13, 6, ['z', e], COLD); } },
 };
