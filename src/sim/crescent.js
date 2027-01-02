@@ -157,7 +157,7 @@ export function createCrescents(world) {
       part.idle = p.kind !== 'spit';
       part.mending = false;
       part.wave = wave;
-      part.dmg.hull = part.dmg.hullMax = p.hull * (p.vital ? tough : 1) * sim.difficulty.hull;
+      world.partHull(part, p.hull * (p.vital ? tough : 1) * sim.difficulty.hull);
       part.of = p.name;
       if (p.vital) c.vital.push(part);
       if (p.kind === 'peak') c.peaks.push(part);

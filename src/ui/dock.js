@@ -994,7 +994,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
     if (f.staying) {
-      el('h4', null, card, 'Hull');
+      el('h4', null, card, 'Under heavy fire');
       el('p', 'enc-desc', card, f.staying);
     }
     const stats = el('div', 'enc-stats', card);

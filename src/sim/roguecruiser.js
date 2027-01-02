@@ -15,9 +15,11 @@ import { CAPITAL_ARRIVAL, CAPITAL_GRIND } from './capital.js';
 import { breakUp, comeApart, makeCruiser } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { forwardOf } from './flight.js';
+import { partHold } from './parthold.js';
 import { CAGED, FRESH, HULLS, PLATED, worstOf } from './roguecruiserback.js';
 import { createRogueGuns } from './roguecruiserguns.js';
 import { FLIGHT, OFF, createFlight, leave, lose, stay, stepFlight, tire, turnsOn } from './roguecruiserflight.js';
+import { stepStaying } from './staying.js';
 
 /** Its own hull before the sector's scale, of which each part has its plan's share; what it fights with takes `ARMED` times that share to shoot off, so that it is not bare of it by its last stages; under `TIRED` of it, it runs no faster than it can badly hurt. */
 export const HULL = 2600, ARMED = 1.5, TIRED = 0.4;
@@ -162,6 +164,7 @@ export function createRogueCruisers(world) {
       forwardOf(f.quaternion, f.velocity).multiplyScalar(FLIGHT.run);
     }
     c.fly = createFlight({ rng: rng.fork('flight'), body: f, open: false, comes: true });
+    c.dmg.staying = partHold(c.role, c.dmg.hullMax, sector);
     sim.cruisers.push(c);
     Object.assign(sim, { rogueCruiserMet: true, rogueCruiserEnd: null });
     if (dark) {
@@ -182,7 +185,7 @@ export function createRogueCruisers(world) {
       part.idle = true;
       part.arrival = c.arrival;
       part.mending = false;
-      part.dmg.hull = part.dmg.hullMax = p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED) * (p.kind === 'engine' && c.back.escapes > 0 ? CAGED : 1);
+      world.partHull(part, p.share * c.dmg.hullMax * (p.kind === 'fin' || p.kind === 'engine' ? 1 : ARMED) * (p.kind === 'engine' && c.back.escapes > 0 ? CAGED : 1));
       part.of = p.name; // which of its plan's it is, for its view
       if (p.takes !== 1 || c.back.plated) part.struckHull = (amount, at, vel, from, by, source, kind) => amount * p.takes * plates(c, kind);
       part.plate = p;
@@ -374,6 +377,7 @@ export function createRogueCruisers(world) {
       const dark = sim.darkCruiser;
       if (dark && (dark.roused !== null || dark.dmg.hull < dark.dmg.hullMax || (sim.player.alive && dark.flight.position.distanceTo(sim.player.flight.position) < NEAR))) wake(dark.roused ?? true);
       const c = its();
+      if (c?.dmg.staying) stepStaying(c.dmg.staying, dt); // (dark it takes no harm that does not wake it)
       guns.stepShocks(dt); // (it bites on, whatever becomes of it)
       if (c?.alive && c.left) warpsOut(c);
       else if (c?.arrival > 0) c.arrival = Math.max(0, c.arrival - dt); // (its parts': the world's stepArrivals)

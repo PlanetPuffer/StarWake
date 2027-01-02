@@ -73,6 +73,7 @@ import { createFall, fallHulks, piecePose, rideHulk, stepFall } from './breakup.
 import { createDeck, parkCraft, stepDeck } from './carrierfight.js';
 import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
+import { partHold } from './parthold.js';
 import { TARGET_RANGE, closedBy, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, OWN_SIDE, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
@@ -2535,7 +2536,7 @@ export function createSim({
     sim.snare = snare;
     for (const p of bossParts({ partMounts: SNARE_MOUNTS, radius: snare.radius }, capitalLookRng.int(0, 0xffffffff))) {
       const part = addPart(snare, p.plan, mountOn(p.mount, snare.parts), { paid: true });
-      part.dmg.hull = part.dmg.hullMax = CLAW_HULL * sim.difficulty.hull;
+      partHull(part, CLAW_HULL * sim.difficulty.hull);
     }
     sim.solidHulls.push(snare);
     startWave(0);
@@ -3058,7 +3059,8 @@ export function createSim({
       arms, lob: arms.lob, open: isClearSpawn, leave, unhand, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
-        part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
+        part.dmg = createDamageable({ hull: 1 });
+        partHull(part, hull * sim.difficulty.hull);
         part.radius = radius;
         return part;
       },
@@ -3373,6 +3375,7 @@ export function createSim({
       part(role, radius) {
         const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, ...(partSide && { side: partSide }), body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
         e.flight.velocity.set(0, 0, 0);
+        partHull(e, e.dmg.hullMax);
         return Object.assign(e, { grounded: true, up: UP.clone() });
       },
       seen: () => visible(sim, core()),
@@ -5181,7 +5184,7 @@ export function createSim({
 
   /** The battle's cruisers (see cruiser.js), and what they need of the world. */
   const cruisers = createCruisers({
-    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart,
+    sim, seed, emit, bodies, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart,
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     defeat: (design) => defeat(design), answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
@@ -5224,7 +5227,7 @@ export function createSim({
   /** Their satellite over the planet you attack takes its place (see rivalsat.js), in their capital's paint. */
   function standRivalSat(satPlan, stand) {
     return createRivalSat({
-      sim, seed, emit, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), defeat: (id) => defeat(id),
+      sim, seed, emit, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), defeat: (id) => defeat(id),
       palette: { ...CAPITAL_PLANS[battleDesign(satPlan.side)].partColors, ...RAIDER_FINISH },
       blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
       pay(points, pos, by) {
@@ -5247,7 +5250,7 @@ export function createSim({
 
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
-    sim, seed, emit, bodies, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
+    sim, seed, emit, bodies, clearOf: inTheirWay, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     sees: (c) => visible(sim, c), wards: (e) => ROLE_STATS[e.role].ward !== undefined,
     shell: (e, harm, met, source) => { if (e !== player || !unhit()) shellOn(e, harm, met, source); },
@@ -5257,7 +5260,7 @@ export function createSim({
 
   /** The rogues' cruiser (see roguecruiser.js), and what it needs of the world. */
   const rogueCruisers = createRogueCruisers({
-    sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
+    sim, seed, emit, bodies: inTheirWay, wreck: deadShip, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, defeat: (design) => defeat(design), sees: (c) => visible(sim, c),
     destroy: (part, by) => destroy(part, by), bounty: (c, by) => rogueBounty(c, by),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     foes: (each) => forRogue(each), shock: (who, harm, c) => hurt(who, harm * damageScale(c), null, null, null, null, c.id),
@@ -5296,7 +5299,7 @@ export function createSim({
 
   /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
   const crescents = createCrescents({
-    sim, seed, emit, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
+    sim, seed, emit, clearOf: inTheirWay, grind, addPart, partHull, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     claim(w) {
       const h = growOn({ ...w, hulk: null, pos: w.pos.clone(), quaternion: w.quaternion.clone() });
@@ -5719,6 +5722,12 @@ export function createSim({
     deliver(f.supply, 'freighter');
   }
 
+  /** `part`'s whole hull is `hull` points, and it hardens as one of its role and that hull does (see parthold.js). Every part's hull is set here. */
+  function partHull(part, hull) {
+    part.dmg.hull = part.dmg.hullMax = hull;
+    part.dmg.staying = partHold(part.role, hull, sim.sector ?? 1);
+  }
+
   /**
    * A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery, in `place` (whether
    * its share of its boss's pay is paid, see pointsOf): a new one, or its socket's last part's when it is rebuilt.
@@ -5728,6 +5737,7 @@ export function createSim({
     const dmg = createDamageable({ hull: (staged?.hull ?? stats.hull) * tough, shield: stats.shield * tough });
     // its host's side, and fenced with it
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, dmg, new Vector3(), new Quaternion(), { side: host.side, class: stats.class, fenced: host.fenced });
+    partHull(part, dmg.hullMax);
     part.wave = null;
     part.place = place;
     part.mount = createMount(host, mount);
@@ -14747,6 +14757,7 @@ const at = new Vector3(), turn = new Quaternion();
     if (starFight) stepBreach(player.breach, dt);
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
+      if (e.dmg.staying?.part) stepStaying(e.dmg.staying, dt);
       stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
       if (e.jam > 0) e.jam = Math.max(0, e.jam - dt);
