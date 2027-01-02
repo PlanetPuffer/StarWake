@@ -1,6 +1,7 @@
 // Parts that harden by their size (sim/parthold.js), and the world giving each its hold where it is given its hull. The rule itself is staying.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -21,6 +22,9 @@ import { GEARS, geared } from './gearkit.js';
 import { raidSector, watch } from './capitalkit.js';
 import { madeBy } from './madekit.js';
 import { far, ground, hold, strike } from './walkerkit.js';
+import { beside, sea, until } from './diverkit.js';
+import { openSky } from './fortkit.js';
+import { meet } from './bargelinekit.js';
 
 test('the hold fades in by sector, none up to one and whole from another, and only for a role of the table', () => {
   for (const [role, size] of Object.entries(SIZES)) {
@@ -233,21 +237,49 @@ test('a part tougher than its plan keeps a hold of its new hull, and of what was
   assert.deepEqual([bare.hull, bare.hullMax, bare.staying], [200, 200, null]);
 });
 
-test('a part the fleets fight over hardens under your fire alone: a wingman\'s hit passes whole and heats nothing, on a part you have hardened as on a cool one', () => {
-  const sim = raidSector(3, 8);
-  watch(sim, 20, () => sim.capitals[0]?.arrival <= 0);
-  const [cap] = sim.capitals, part = cap.parts.find((p) => p.role === 'engine'), { dmg } = part, s = dmg.staying, shot = dmg.hullMax * 0.6; // (over what it lets through at once)
-  const hit = (owner) => {
-    const up = part.mount.up, was = dmg.hull;
-    sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.clone().multiplyScalar(-400), damage: shot, owner, life: 1, radius: 0.6 });
-    sim.step(DT, controls(sim));
-    return was - dmg.hull;
-  };
-  assert.ok(s.yours && s.full === dmg.hullMax);
-  assert.ok(Math.abs(hit('wing') - shot) < 1e-6 && s.heat === 0, `${s.heat}`);
-  dmg.hull = dmg.hullMax;
-  assert.ok(hit('player') < 0.8 * shot && s.heat > 0);
-  dmg.hull = dmg.hullMax;
-  const warm = s.heat;
-  assert.ok(Math.abs(hit('wing') - shot) < 1e-6 && s.heat < warm);
-});
+/** In sector 8, one ship of every kind whose parts harden, come in: the sim and what of it is shot at, by role. */
+const AWAY = new Vector3(0, 0, -1), EIGHT = { number: 8, curve: 8, boss: null, stage: 'space', planet: false, hull: null, score: 0, slot: 0 };
+const WAYS = [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]].map((v) => new Vector3(...v)); // from any side till one is clear
+const space = () => createSim({ seed: 3, sector: EIGHT, environment: 'belt', tuning: { ...TUNING_DEFAULTS }, ...geared('full') });
+const KINDS = {
+  'a cruiser': ['breech', () => { const sim = space(); return [sim, sim.callCruiser('bombard', AWAY).parts]; }],
+  'the Crescent': ['linewinch', () => { const sim = space(); return [sim, sim.callCrescent(AWAY).parts]; }],
+  'a capital': ['engine', () => { const sim = raidSector(3, 8); watch(sim, 20, () => sim.capitals[0]?.arrival <= 0); return [sim, sim.capitals[0].parts]; }],
+  'a destroyer': ['destroyerhegemony', () => { const sim = space(); return [sim, [sim.spawnEnemy('destroyerhegemony', sim.player.flight.position.clone().addScaledVector(AWAY, 900), undefined, 3, { side: 'hegemony' })]]; }],
+  'a diving warship': ['divergun', () => { const sim = sea(); until(sim, (s) => !s.diver.under, beside(sim, 900)); return [sim, sim.enemies.filter((e) => sim.diver.has(e))]; }],
+  'a sky fortress': ['fortfan', () => { const sim = openSky(); return [sim, sim.enemies.filter((e) => sim.fort.has(e))]; }],
+  'a great walker': ['walkerknee', () => { const sim = ground({ number: 8 }); return [sim, sim.walker.knees]; }],
+  'the prison barge': ['catchbeam', () => { const { sim, boss } = meet(new Vector3(0, 400, 900), { before: (s) => { s.sector = 8; } }); return [sim, boss.parts]; }],
+  'the rogues\' cruiser': ['sheathpoint', () => { const sim = space(); sim.callRogueCruiser(8); return [sim, sim.waveCruiser.parts]; }],
+  'its hull': ['sheath', () => { const sim = space(); sim.callRogueCruiser(8); return [sim, [sim.waveCruiser]]; }],
+};
+
+for (const [kind, [role, come]] of Object.entries(KINDS)) {
+  test(`${kind} hardens under your fire alone: what a wingman lands passes whole and heats nothing, on a part you have hardened as on a cool one`, () => {
+    const [sim, parts] = come(), part = parts.find((p) => p.role === role), { dmg } = part, s = dmg.staying, shot = dmg.hullMax * 0.6; // (over what it lets through at once)
+    assert.ok(s && s.full === dmg.hullMax, kind);
+    part.arrival = 0;
+    part.forWing = true; // (what stands on the ground is a wingman's once you have hit it: groundwar.js)
+    const hit = (owner) => {
+      Object.assign(dmg, { hull: dmg.hullMax, shield: 0 });
+      for (const way of [part.mount?.up ?? WAYS[0], ...WAYS]) {
+        sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(way, part.radius + 4), vel: way.clone().multiplyScalar(-400), damage: shot, owner, life: 1, radius: 0.6 });
+        for (let t = 0; t < 1 && dmg.hull === dmg.hullMax; t += DT) sim.step(DT, controls(sim));
+        sim.projectiles.forEachActive((b) => sim.projectiles.kill(b)); // (one that missed)
+        if (dmg.hull < dmg.hullMax) break;
+      }
+      assert.ok(dmg.hull < dmg.hullMax, `${kind}: no shot of ${owner} met it`);
+      return dmg.hullMax - dmg.hull;
+    };
+    hit('player'); // (what stands at its work turns to fight, and only then does a wingman hurt it)
+    dmg.staying = null;
+    const bare = hit('wing'), near = (did) => Math.abs(did / bare - 1) < 0.01;
+    dmg.staying = Object.assign(s, { heat: 0, spare: 0 }); // cool, with nothing of its free share left to hide it
+    const cool = hit('wing');
+    assert.ok(near(cool) && s.heat === 0, `${kind}, cool: ${cool / bare} ${s.heat}`);
+    const yours = hit('player'), warm = s.heat;
+    assert.ok(yours < 0.8 * bare && warm > 0, `${kind}: ${yours / bare}`);
+    const his = hit('wing');
+    assert.ok(near(his) && s.heat < warm, `${kind}, warm: ${his / bare}`);
+  });
+}
