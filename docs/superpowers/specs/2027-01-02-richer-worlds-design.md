@@ -64,7 +64,7 @@ If L1 shows that a mission does not fit a region, the region is made flatter the
 
 On a battlefield the strip (1500 long, 260 to each side) is laid over the land. The great place then stands beside it or past its end, never under it.
 
-## 5. The first space: the nebula *(Proposal)*
+## 5. The first space: the nebula
 
 Chosen because it is among the best liked, measured (2.2 to 2.8 ms for the whole picture), and has no world in its picture that must also be one you can land on.
 
@@ -77,6 +77,16 @@ Chosen because it is among the best liked, measured (2.2 to 2.8 ms for the whole
 | N3, into play | After the yes. Today's nebula backdrop goes, if nothing else uses it. | The whole suite; `tests/curve.test.js`; `spacewhose`; a `heat` run |
 
 The risk here is being seen: foes in front of bright, busy gas. N2 measures it with pictures at fighting distance, and the gas is made calmer behind the lane if they are lost.
+
+**Built (nebula-look), N1 and N2.** `src/gen/places/nebula.js` lays a nebula out by its seed: a lane from where you come in to the edge, and the gas in one of six stands, each with one great thing to name it by (a canyon 30, a giant 60, an arch 0, a lake in a ring 300, a stair 450, a fallen one 150; the numbers are seeds for `starwake.nebula(seed)`). Three pairs of colours: violet, rose, orange. The lighthouse stands in about one sector of three, and elsewhere its beam is seen from afar. Solid are the lighthouse and the buoys; the gas is not, and hides nobody.
+
+- **The gas** (`src/render/places/nebulagas.js`) is shaped and lit once into two volumes, in steps of the jump, then walked 960 wide each frame (fewer steps and narrower on Low) and laid over the frame. So Low walks it too, and nothing is painted into the sky instead. The volumes take about 63 MB (by reckoning, not measured).
+- **Foes** (`CLOSE=seen` of the `nebula-place` shots, read by `tests/tools/seenfoes.py`; against today's nebula, two measures at each place): behind a fight, 700 to 3800 away, the gas keeps its hue and is held under a ship's brightness, its crowns and edges left alone; the orange more than the others. Before rose and orange a navy raider also takes a cool light along its edge from 200 on, in full at 330 (`edge`, `src/render/raiderlook.js`), inside its own shape. At 300 and 500 the Hegemony's amber then reads 41 and 40 before rose (today 43 and 36), and 39 and 31 before orange (today 45 and 39), which is the weakest pair of the three. The Bloom's read as well as today or better.
+- **Frames** on High at 1728x1000 and ratio 2, with `--passes`: canyon 7.6 ms, arch 8.0, a fight of seventeen in the canyon 7.7; today's nebula 7.8 in the same run.
+- **A lost context:** the two volumes, their noise and the sky come back by themselves; the same picture before and after in the canyon and under the arch.
+- **The jump's steps:** none of the gas's own passes 10 ms. The one long step on a first visit (28 to 52 ms, and 159 in one run) is the rocks' stones and their shader (`asteroids.js`); today's nebula has it too, and a second visit has none.
+
+Not yet: N3. A nebula sector is still today's until it is switched on.
 
 ## 6. The twenty, one line each
 
