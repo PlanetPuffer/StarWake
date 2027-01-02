@@ -729,7 +729,7 @@ function route(ev, cleared, arrivals) {
     case 'rootBurned': case 'sacRegrown': audio.spray(0, heard(ev.pos, AFAR)); break;
     case 'broadside': { // its guns, from where it lies
       const cap = sim.capitals.find((c) => c.id === ev.id) ?? (sim.waveCruiser?.id === ev.id ? sim.waveCruiser : null);
-      if (cap) audio.broadside(heard(cap.flight.position, FULL));
+      if (cap) audio.broadside(cap.side, heard(cap.flight.position, FULL));
       break;
     }
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
@@ -749,12 +749,12 @@ function route(ev, cleared, arrivals) {
       if (ev.what === 'comes') audio.arrival('capital', sim.baseFight.by, heard(ev.pos, FULL));
       else if (ev.what === 'marks' && ev.at !== 'sat') audio.shellWarn(heard(ev.pos, TELL));
       else if (ev.what === 'aims') audio.tell(ev.time, heard(ev.pos, TELL));
-      else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
+      else if (ev.what === 'fires') audio.broadside(sim.baseFight?.by, heard(ev.pos, TELL));
       else if (ev.what === 'lands' && !ev.dome) { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
       break;
     case 'satBelow': // their satellite over the ground you are on (sim/satbelow.js), as that cruiser's
       if (ev.what === 'marks') audio.shellWarn(heard(ev.pos, TELL));
-      else if (ev.what === 'fires') audio.broadside(heard(ev.pos, TELL));
+      else if (ev.what === 'fires') audio.broadside(sim.baseFight?.by, heard(ev.pos, TELL));
       else if (ev.what === 'lands') { audio.broadsideHit(heard(ev.pos, TELL)); audio.section(heard(ev.pos, TELL)); }
       else if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
       break;

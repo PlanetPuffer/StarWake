@@ -173,24 +173,25 @@ const inSector = (boss, more = {}) => createSim({ seed: 3, sector: { number: 8, 
 const overGround = (biome) => createSim({ seed: 3, surface: { biome, walker: 'fort' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 } });
 const underSatellite = () => createSim({ seed: 3, surface: { biome: 'rocky' }, sector: { number: 8, curve: 8, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, below: { design: RIVAL_SATS.hegemony[satSize(8)].design, state: 'whole' } } });
 const SECTORS = {
-  'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'broadside', 'walkerStamps', 'boltStrike']],
-  'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'broadside', 'walkerStamps']],
-  'a sky fortress over a city': [() => overGround('city'), ['walkerFinds.fort', 'broadside']],
-  'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'broadside', 'boltStrike']],
-  'a diving warship': [() => sea(), ['broadside']],
-  'an attack on your base': [() => baseSim(), ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
-  'the same, above it': [() => baseSim({ above: true }), ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
-  'a fleet battle': [() => battleSector(), ['broadside']],
-  'a Storm Fort': [() => inSector('stormfort'), ['zapped', 'boltStrike']],
+  'a ground battle with a Keep': [() => warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), ['horn.ours', 'horn.theirs', 'walkerFinds.keep', 'walkerShot', 'strikeShot', 'walkerStamps', 'boltStrike']],
+  'a Keep that walks': [() => walkerGround({ seed: 2, sector: 8, walker: 'keep' }), ['walkerFinds.keep', 'walkerShot', 'strikeShot', 'walkerStamps']],
+  'a sky fortress over a city': [() => overGround('city'), ['walkerFinds.fort', 'walkerShot', 'strikeShot']],
+  'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'walkerShot', 'strikeShot', 'boltStrike']],
+  'a diving warship': [() => sea(), ['strikeShot']],
+  'an attack on your base': [() => baseSim(), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
+  'the same, above it': [() => baseSim({ above: true }), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
+  'a fleet battle': [() => battleSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump']],
+  'a Storm Fort': [() => inSector('stormfort'), ['pulseGoes', 'zapped', 'boltStrike']],
   'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance']],
   'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts']],
   'a Prism': [() => inSector('prism'), ['rayLance']],
   'a prison barge': [() => inSector('barge'), ['cageShuts', 'rayLance']],
-  'a drone swarm': [() => inSector('droneswarm'), ['broadside', 'cageShuts', 'rayLance']],
-  'two warships nose to nose': [() => sectorOf({ chapter: 3, side: 'compact', number: 6, seed: 7 }), ['broadside']],
-  'the ground under their satellite': [() => underSatellite(), ['broadside', 'wardenLamps']],
-  'the last duel': [() => starwakeSim(), ['broadside']],
+  'a drone swarm': [() => inSector('droneswarm'), ['shockBursts', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'rayLance']],
+  'two warships nose to nose': [() => sectorOf({ chapter: 3, side: 'compact', number: 6, seed: 7 }), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump']],
+  'the ground under their satellite': [() => underSatellite(), ['broadside.navy', 'broadside.bloom', 'wardenLamps']],
+  'the last duel': [() => starwakeSim(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'gateFire.deep']],
   'a warden': [() => wardenSim().sim, ['wardenLamps']],
+  'an Organ': [() => inSector('organ'), ['soundLeaves.great']],
   'another boss': [() => inSector('dreadnought'), []],
 };
 /** Every line of the game that plays what only some sectors bake, by its file and, in main.js, by its event; and the sectors it is played in: where a line is not here yet, say in which it can be. */
@@ -200,6 +201,8 @@ const PLAYED = {
   'main.js satBelow': ['the ground under their satellite'], 'main.js prismLance': ['a Prism'], 'main.js boost': ['a Prism'], 'main.js bladeThrow': ['an Ironmaw'],
   'main.js placeTaken': ['a ground battle with a Keep'], 'main.js warArc': ['a ground battle with a Keep'], 'main.js yourSat': ['an attack on your base', 'the same, above it'],
   'main.js bolt': ['a sky fortress over a gas giant'], 'main.js townSirens': ['an attack on your base', 'the same, above it'],
+  'main.js destroyerSlug': ['a fleet battle', 'an attack on your base', 'the same, above it'], 'main.js destroyerRing': ['a fleet battle', 'an attack on your base', 'the same, above it'],
+  'audio/organear.js': ['an Organ'], 'audio/gateear.js': ['the last duel'],
   'audio/roadear.js': ['the last duel'], 'audio/fortear.js': ['a sky fortress over a city', 'a sky fortress over a gas giant'], 'audio/bargeear.js': ['a prison barge'], 'audio/stormear.js': ['a Storm Fort'],
   'audio/swarmear.js': ['a drone swarm'], 'audio/diggerear.js': ['an attack on your base', 'the same, above it'], 'audio/walkerear.js': ['a Keep that walks', 'a ground battle with a Keep'],
   'audio/sheathear.js': ["the rogues' cruiser"], 'audio/diverear.js': ['a diving warship'],
@@ -231,7 +234,7 @@ test('whatever a fight can play is baked with its sector: its first shot is the 
 test('the game says itself what of a place a sector has, whoever made it', () => {
   for (const [name, [make, sounds]] of Object.entries(SECTORS)) assert.deepEqual(sectorSounds(make()).sort(), [...sounds].sort(), name);
   const quiet = { enemies: [], waves: [] };
-  for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['broadside', 'cageShuts', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['broadside']]])
+  for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['rogueGreat', 'rogueGreatFires', 'strikeShot', 'cageShuts', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside.navy', 'broadside.bloom']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['strikeShot']]])
     assert.deepEqual(sectorSounds({ ...quiet, ...due }).sort(), [...sounds].sort());
 });
 
@@ -306,7 +309,10 @@ const WIRED = {
   boom: [['explosion', 4, { what: 'great' }]],
   foeBolt: [['foe', 'energy'], ['rayGun'], ['gateGun']],
   foeSlug: [['foe', 'kinetic'], ['droneShot'], ['diverGuns'], ['walkerGuns'], ['walkerWheel'], ['dartFlies']],
-  foeCannon: [['walkerShot'], ['walkerCone'], ['walkerFlak'], ['diverShot'], ['broadside'], ['rogueShellFires', 0], ['strikeShot'], ['shutterThrows']],
+  shipGun: [['walkerShot'], ['broadside', 'compact']],
+  bloomGun: [['broadside', 'bloom']],
+  greatShot: [['rogueGreatFires'], ['destroyerCrack'], ['soundLeaves', true]],
+  foeCannon: [['walkerCone'], ['walkerFlak'], ['diverShot'], ['rogueShellFires', 0], ['strikeShot'], ['shutterThrows']],
   launch: [['rogueRocketsAway', 3], ['walkerRocket'], ['walkerSends'], ['bulwarkMissile'], ['greatRocket'], ['diverSends']],
   zap: [['boltStrikes', true], ['zapped'], ['ballCrackle'], ['chainRuns'], ['rogueShock']],
   lightning: [['boltStrikes', false], ['rogueBoltStrikes'], ['arcStrikes'], ['thunderClaps'], ['boltStrike'], ['surgeGoes'], ['bubbleBursts'], ['greatStrike']],
@@ -335,6 +341,11 @@ for (const [of, sounds] of Object.entries(WIRED)) test(`${of}: what plays it doe
     assert.ok(before.plain && before.recipes.length === 0 && before.asked.includes(of), `${sound} before`);
     assert.deepEqual([after.recipes, after.plain], [[of], false], `${sound} after`);
   }
+});
+const BESIDE = [['rogueGreat', 2.8], ['gateFire', 1.2, 0], ['gateFire', 1, 1], ['gateClaps', 1], ['gateRush', 1, 0.7]];
+test("what tells a great gun's time, and what of the Gate lasts as long as its attack, plays beside the baked blow", () => {
+  for (const sound of BESIDE) { const { recipes, plain } = heardOf(sound, true); assert.ok(recipes.length === 1 && plain, `${sound}`); }
+  assert.ok(USERS.rogueGreat.exact && USERS.rogueGreat.rate === 1, 'its breath is held as the gun goes, every time');
 });
 test('a hit on living flesh, a weak or a sealed one, and an arc of a breach and an empty frame stay plain', () => {
   for (const sound of PLAIN) assert.deepEqual([heardOf(sound, true).recipes, heardOf(sound, true).plain], [[], true], `${sound}`);
@@ -455,7 +466,8 @@ const PICKED = {
 
 // The owner heard these nine in the samples and said yes: the same, to the sample, takes and then the two sides of the tail.
 // (hullLight and youHull since given up to half a dB more above 200 Hz, for a laptop.)
-// From foeCannon on they have not heard them: the prints hold what was measured.
+// (greatShot too, from docs/mockups/soundweight; greatCharge is that one's maths over the 2.8 s the gun takes, not the sample's 2.)
+// The others from foeCannon on they have not heard: the prints hold what was measured.
 test("the hits, the blasts and others' guns sound as the samples the owner approved", () => {
   const print = (x) => createHash('sha1').update(Buffer.from(Int16Array.from(x, (v) => Math.round(v * 8000)).buffer)).digest('hex').slice(0, 12);
   assert.deepEqual(Object.fromEntries(Object.keys(HITS).map((name) => { const { takes, tail } = bake(name); return [name, [...takes, ...tail].map(print)]; })), HITS);
@@ -478,6 +490,13 @@ const HITS = {
   jaws: ['5c363893ab38', '82fd7a5684b2', '25fca240113b', '858aa621c886', 'b9f6d70c00df'],
   berth: ['fa9c4095aeb6', '1ea18603cc56', 'b35baed29112', '364db5ca8848', 'aaeb28c8ae7a'],
   foeLance: ['e5b56d478578', '5e6ba290e514', '79e9c57796cf', '4a0150d05190', '72cf2f722222'],
+  greatCharge: ['77a9bfc60e8f', '0889d41f3001', 'b625b192b147', '223ddf0df8cc', 'bce477f5aff0'],
+  greatShot: ['45c9589c940b', '95534029c46a', '0c632f20e158', '5161f1a9142d', '3aff025527ba'],
+  shipGun: ['622c5d8d11bf', 'e170c8f620dc', '9d808c2313fe', '753f76f4ed3b', 'e12d7bb03960'],
+  bloomGun: ['84f1e9c51de0', '124555ec09b4', 'fd32f58880ec', '89494c1ebcd2', '48b307e509ee'],
+  gateBlow: ['89178a450efe', '46f06ed11fea', '4f843d7447b4', '12e2bee7135d'],
+  satGun: ['49fb3c83e838', '15573c5a1a46', '74e4d84a8a30', 'f24c2b362709'],
+  wave: ['1736afa4cbeb', 'fb3253fcfb18', '7b39e12603a5', 'edb8f2630662'],
   quake: ['b126897a8558', '48f7fafedc9b', '3c7ed72a3c3e', '620796fdf9c7', '748603dc3311'],
 };
 

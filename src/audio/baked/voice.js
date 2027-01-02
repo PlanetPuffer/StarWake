@@ -44,10 +44,11 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
       return { ...user, ...baked };
     },
     /** How fast `voice` runs for a weapon of level `x`, 0 (1) to 1 (5). */
-    rate: ({ rate, sink }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (1 + (rnd() * 2 - 1) * SPREAD),
+    rate: ({ rate, sink, exact }, x = 0) => rate * (1 - sink * (sink ? x : 0)) * (exact ? 1 : 1 + (rnd() * 2 - 1) * SPREAD),
     /** Seconds of its blow, without the tail. */
-    long: ({ run, takes }, rate, x) => (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
-    play({ recipe, run, takes, tail, rapid }, t, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {
+    long: ({ run, takes, after }, rate, x) => (after === undefined ? 0 : x - after) + (many(run, x) - 1) * (run?.gap ?? 0) + (run?.hold ? run.hold + LET_GO * 3 : takes[0].duration / rate),
+    play({ recipe, run, takes, tail, rapid, after }, now, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {
+      const t = after === undefined ? now : now + Math.max(0, x - after);
       for (let i = 0; i < many(run, x); i++) {
         const stray = i === 0 ? 0 : (rnd() - 0.5) * 2 * DRIFT * run.gap;
         start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, run?.hold);

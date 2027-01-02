@@ -195,6 +195,19 @@ export const RECIPES = {
   greatCharge: { takes: 3, room: 'hall', wet: -11, low: 0.35, air: 0.08, tail: 0.9, make: (r) => charged(r, LAID) },
   greatShot: { takes: 3, room: 'open', wet: -7, low: 0.45, air: 0.14, tail: 2.6, make: (r) => great(r) },
   satGun: { takes: 2, room: 'open', wet: -7, low: 0.45, air: 0.1, tail: 2.6, make: (r) => mix(SAT + 2.2, [charged(r, SAT), 0.4], [great(r), 1, SAT]) },
+  // A navy's great gun: shut iron, its crack short and its breech running home behind it. The Bloom's: no iron in it, a skin that gives and what it held thrown out.
+  shipGun: { takes: 3, room: 'open', wet: -9, low: 0.42, air: 0.07, tail: 1.9, make(r) {
+    const s = 1.25, home = r.in(0.15, 0.18), barrel = even(drive(even(ring(s, strike(0.004, r, 0.8), [...tube(66 * r.about(0.04), 0.5), ...plate(r, 124, { top: 1900, t60: 0.4, most: 36 })])), 3));
+    return dense(filter(mix(s, [crack(r, { t: 0.008, bright: 2300, n: 6, spread: 0.01 }), 1.1], [barrel, 0.6], [fire(r, s, { from: 3600, to: 130, close: 0.15, t60: 0.9, hard: 4, boils: 15 }), 0.9], [even(ring(0.5, strike(0.005, r, 0.6), plate(r, 92, { top: 1300, t60: 0.25, most: 24 }))), 0.28, home], [sub(s, 88, 30, 0.18, 1, 2), 1.15]), 'low', 2600), 0.18, 4, 2, 0.18);
+  } },
+  bloomGun: { lift: 3.2, takes: 3, room: 'hall', wet: -8, low: 0.42, air: 0.05, tail: 1.5, make(r) {
+    const s = 0.95, skin = even(drive(mix(s, [glide(s, falls(210 * r.about(0.06), 52, 0.16), soft(0.008, 0.5), { k: 0.5, fm: (t) => 1.6 * exp(-t / 0.08) }), 1]), 2.5)), gush = times(even(shape(filter(noise(s, r), 'low', falls(1700, 190, 0.3), 1.6), soft(0.03, 0.8))), boil(s, r, 24, 0.75));
+    return dense(filter(mix(s, [skin, 0.9], [even(gush), 0.8], [groan(r, s, falls(38, 15, 0.4), plate(r, 130, { top: 900, t60: 0.12, most: 14 }), soft(0.02, 0.7)), 0.3], [sub(s, 84, 30, 0.2, 0.8, 2), 1]), 'low', 1800), 0.2, 3.5, 1.8, 0.16);
+  } },
+  gateBlow: { takes: 2, room: 'open', wet: -6, low: 0.42, air: 0.08, tail: 2.6, make(r) { // a ring of old iron as wide as a city, struck, and the breath behind it
+    const s = 2.3, iron = even(drive(even(ring(s, strike(0.009, r, 0.7), [...tube(36.7, 1.6), ...plate(r, 73.4, { top: 1500, t60: 1.5, most: 40 })])), 2.5));
+    return dense(filter(mix(s, [crack(r, { t: 0.014, bright: 1900, n: 7, spread: 0.03 }), 0.8], [iron, 0.95], [fire(r, s, { from: 3000, to: 120, close: 0.4, t60: 1.5, hard: 4, boils: 11 }), 0.8], [sub(s, 74, 26, 0.3, 1.6), 1.1]), 'low', 2400), 0.18, 4, 2, 0.2);
+  } },
   wave: { takes: 2, room: 'open', wet: -6, low: 0.48, air: 0.04, tail: 2.4, make(r) { // the air drawn in, the front of it through you, and what it drags behind
     const s = 1.7, hit = 0.07, drawn = even(shape(filter(noise(s, r), 'low', (t) => 200 + 9000 * t, 0.7), swell(hit, 2)));
     const front = even(drive(even(times(shape(filter(filter(noise(s, r), 'low', falls(1700, 110, 0.5), 0.8), 'high', 34), soft(0.012, 1.3)), boil(s, r, 9, 0.5))), 3));

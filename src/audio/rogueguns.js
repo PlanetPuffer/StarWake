@@ -30,6 +30,19 @@ function stolen(k) {
 /** A warning, `seconds` of it, ending as the attack strikes. */
 const warning = (play) => ({ bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: (k, t, out, seconds) => play(stolen(k), t, out, seconds) });
 
+/** What tells a great gun's time, over its charge, plain or baked: a ratchet that quickens as it lays itself, the lock home, and a ring till it fires. */
+const counts = (k, t, out, seconds) => {
+  const laid = seconds - GREAT.hold;
+  for (let i = 0; i < 10; i++) {
+    const at = t + laid * (i / 10) ** 1.5;
+    k.burst(at, 0.07, 0.2, 'bandpass', 900, 500, out, { q: 5 });
+    k.tone('square', 74, 66, at, 0.09, 0.09, out);
+  }
+  k.tone('thump', 130, 52, t + laid, 0.2, 0.4, out);
+  k.clang(330, t + laid, 0.4, 0.09, out);
+  for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + laid, seconds - laid - 0.05, v, out, { a: 0.12, rel: 0.05 });
+};
+
 export const ROGUE_GUN_SOUNDS = Object.freeze({
   /** The lamps' light following you: the Vigil's climbing growl and its quickening pips. */
   rogueLamps: warning((k, t, out, seconds) => growl(k, t, out, seconds)),
@@ -42,18 +55,11 @@ export const ROGUE_GUN_SOUNDS = Object.freeze({
     [0, 0.34, 0.6, 0.79].forEach((at, i) => swallow(k, t + seconds * at, out, 170 * 1.3 ** i, seconds * (1 - at) * 0.6));
   }),
   /** The great gun laying itself: a heavy ratchet slowing as the barrel comes on, its lock dropping home, and then, laid, a hard high ring that holds till it fires. */
-  rogueGreat: warning((k, t, out, seconds) => {
+  rogueGreat: { ...warning((k, t, out, seconds) => {
     const laid = seconds - GREAT.hold;
-    for (let i = 0; i < 10; i++) {
-      const at = t + laid * (i / 10) ** 1.5;
-      k.burst(at, 0.07, 0.2, 'bandpass', 900, 500, out, { q: 5 });
-      k.tone('square', 74, 66, at, 0.09, 0.09, out);
-    }
     k.buzz('sawtooth', 49, 82, 2.01, 1.4, t, laid, 0.09, out, { a: 0.2, slide: laid });
-    k.tone('thump', 130, 52, t + laid, 0.2, 0.4, out);
-    k.clang(330, t + laid, 0.4, 0.09, out);
-    for (const [f, v] of [[740, 0.07], [1110, 0.035]]) k.tone('triangle', f, f * 1.02, t + laid, seconds - laid - 0.05, v, out, { a: 0.12, rel: 0.05 });
-  }),
+    counts(k, t, out, seconds);
+  }), over: (k, t, out, seconds) => counts(stolen(k), t, out, seconds) },
   /** Four lanes laid: four iron bolts thrown, in two quick pairs, and then both breeches groaning low till the first shell. */
   rogueVolley: warning((k, t, out, seconds) => {
     [0, 0.07, 0.3, 0.37].forEach((share, i) => {

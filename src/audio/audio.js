@@ -730,14 +730,19 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
     const user = userOf(name, a, b), voice = mix.hears(bus, place?.near) ? voices.of(user, t - (own[user ?? name] ?? -Infinity)) : null, rate = voice ? voices.rate(voice, a) : 1;
     const level = (voice ? bakedLevel(user, a, b) : levelOf(name, a, b)) * (place?.level ?? 1);
     const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? long } : null;
-    const out = mix.open(bus, t, long, { rings: voice ? voices.long(voice, rate, a) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
+    const out = mix.open(bus, t, long, { rings: voice ? Math.max(voices.long(voice, rate, a), recipe.over ? long : 0) : long, near: place?.near, side: place?.side, level, sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
     if (!out) return;
     last[name] = t;
     if (!place?.theirs) own[user ?? name] = t;
     if (name === 'missileWarn') waiting.warned(t + long);
     if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null, duck.at);
-    if (voice) voices.play(voice, t, rate, a, out, bus, level, place ?? {});
-    else recipe.play(kit, t, out, a, b);
+    if (!voice) { recipe.play(kit, t, out, a, b); return; }
+    voices.play(voice, t, rate, a, out, bus, level, place ?? {});
+    if (!recipe.over) return;
+    const beside = ctx.createGain(); // as loud as in the plain one
+    beside.gain.value = levelOf(name, a, b) / bakedLevel(user, a, b);
+    beside.connect(out);
+    recipe.over(kit, t, beside, a, b);
   }
   return {
     /** What is heard (mix.js `hear`): `atOnce`, waking, if it slept and was not still on its way there. */

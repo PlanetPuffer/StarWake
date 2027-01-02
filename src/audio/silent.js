@@ -17,8 +17,8 @@ export function section(k, t, out) {
 }
 
 export const SILENT_SOUNDS = Object.freeze({
-  /** A capital's broadside: gun after gun down its side, felt first. */
-  broadside: { bus: 'blasts', takes: 0, dur: 1.82, play(k, t, out) {
+  /** A capital's broadside, asked with its side: gun after gun down its side, felt first. */
+  broadside: { bus: 'blasts', takes: 1, dur: 1.82, play(k, t, out) {
     for (let i = 0; i < 6; i++) {
       const at = t + i * 0.11 * k.about(0.12);
       k.tone('thump', 92 * k.about(0.05), 34, at, 0.5, 0.36, out, { slide: 0.18 });

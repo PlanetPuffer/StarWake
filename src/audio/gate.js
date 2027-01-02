@@ -30,6 +30,24 @@ function heart(k, t, dur, peak, out, up = 1, o = undefined) {
 }
 const warned = (hold) => ({ bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold });
 
+// What of its fire, its rush and its clap lasts as long as the attack does, beside a blow that is baked.
+const sheet = (k, t, out, seconds, high) => {
+  const f = 2 ** (1.5 * high);
+  k.burst(t, seconds, 0.3, 'lowpass', 900 * f, 190 * f, out, { a: 0.06, hold: seconds * 0.35 });
+  k.burst(t + 0.1, seconds - 0.1, 0.09, 'bandpass', 1500 * f, 700 * f, out, { q: 1.2, a: seconds * 0.3 });
+};
+const nears = (k, t, out, seconds, weight) => {
+  const f = 118 - 66 * weight;
+  k.burst(t, seconds, 0.36, 'lowpass', 170, 1500 - 600 * weight, out, { a: seconds * 0.94 });
+  k.buzz('sawtooth', f, f * 1.3, 1.013, 0.9, t, seconds, 0.16, out, { a: seconds * 0.92 });
+  k.burst(t + seconds - 0.05, 1.12, 0.4, 'bandpass', 1300 - 500 * weight, 160, out, { q: 0.7, a: 0.05 });
+  k.buzz('sawtooth', f * 1.3, f * 0.62, 1.013, 0.9, t + seconds - 0.05, 1.1, 0.16, out, { a: 0.05, slide: 0.45 });
+};
+const grinds = (k, t, out, seconds) => {
+  for (let i = 0; i < 9; i++) { const at = seconds * (1 - (1 - i / 9) ** 1.7); k.burst(t + at, Math.min(0.32, seconds - at), 0.16 + 0.02 * i, 'bandpass', 300 + 45 * i, 250 + 40 * i, out, { q: 4, a: 0.08 }); }
+  strain(k, t, seconds, 46, 104, 0.12, out, { a: seconds * 0.95 });
+};
+
 export const GATE_SOUNDS = Object.freeze({
   // ---- the signs, stage by stage
   /** The wall: the whole ring draws breath: from its middle out to its rim, three swells of one low voice, each higher and wider. */
@@ -168,16 +186,11 @@ export const GATE_SOUNDS = Object.freeze({
     const f = 2 ** (1.5 * high);
     k.tone('thump', 88 * f ** 0.4, 30, t, Math.min(0.8, seconds), 0.42 - 0.12 * high, out, { slide: 0.28 });
     k.burst(t, 0.3, 0.34, 'bandpass', 900 * f, 420 * f, out, { q: 0.7, a: 0.02 });
-    k.burst(t, seconds, 0.3, 'lowpass', 900 * f, 190 * f, out, { a: 0.06, hold: seconds * 0.35 });
-    k.burst(t + 0.1, seconds - 0.1, 0.09, 'bandpass', 1500 * f, 700 * f, out, { q: 1.2, a: seconds * 0.3 }); } },
+    sheet(k, t, out, seconds, high); }, over: (k, t, out, seconds, high) => sheet(k, t, out, seconds, high) },
   /** Something of it coming at you: `seconds` till it is by, and gone behind you a second later, its voice dropped. `weight` 1 (the whole ring) to 0 (its heart). */
   gateRush: { bus: 'blasts', takes: 2, dur: (seconds) => seconds + 1.1, play(k, t, out, seconds, weight) {
-    const f = 118 - 66 * weight;
-    k.burst(t, seconds, 0.36, 'lowpass', 170, 1500 - 600 * weight, out, { a: seconds * 0.94 });
-    k.buzz('sawtooth', f, f * 1.3, 1.013, 0.9, t, seconds, 0.16, out, { a: seconds * 0.92 });
-    k.burst(t + seconds - 0.05, 1.12, 0.4, 'bandpass', 1300 - 500 * weight, 160, out, { q: 0.7, a: 0.05 });
-    k.buzz('sawtooth', f * 1.3, f * 0.62, 1.013, 0.9, t + seconds - 0.05, 1.1, 0.16, out, { a: 0.05, slide: 0.45 });
-    k.tone('thump', 96 - 30 * weight, 26, t + seconds, 0.9, 0.3 + 0.2 * weight, out, { slide: 0.3 }); } },
+    nears(k, t, out, seconds, weight);
+    k.tone('thump', 96 - 30 * weight, 26, t + seconds, 0.9, 0.3 + 0.2 * weight, out, { slide: 0.3 }); }, over: (k, t, out, seconds, weight) => nears(k, t, out, seconds, weight) },
   /** The petals of its door shut: iron on iron, all six. */
   gateShuts: { bus: 'blasts', takes: 0, dur: 1.9, play(k, t, out) {
     k.tone('thump', 74, 25, t, 1, 0.55, out, { slide: 0.28 });
@@ -208,11 +221,10 @@ export const GATE_SOUNDS = Object.freeze({
     k.burst(t + 0.35, 1.6, 0.17, 'bandpass', 1500, 380, out, { q: 0.8, a: 0.1 }); } },
   /** The two wheels come together, `seconds` of it, and clap. */
   gateClaps: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 2.12, play(k, t, out, seconds) {
-    for (let i = 0; i < 9; i++) { const at = seconds * (1 - (1 - i / 9) ** 1.7); k.burst(t + at, Math.min(0.32, seconds - at), 0.16 + 0.02 * i, 'bandpass', 300 + 45 * i, 250 + 40 * i, out, { q: 4, a: 0.08 }); }
-    strain(k, t, seconds, 46, 104, 0.12, out, { a: seconds * 0.95 });
+    grinds(k, t, out, seconds);
     k.tone('thump', 80, 22, t + seconds, 1.3, 0.62, out, { slide: 0.35 });
     iron(k, 73, t + seconds, 2.1, 0.2, out);
-    k.burst(t + seconds, 1.7, 0.36, 'lowpass', 1500, 110, out); } },
+    k.burst(t + seconds, 1.7, 0.36, 'lowpass', 1500, 110, out); }, over: (k, t, out, seconds) => grinds(k, t, out, seconds) },
   /** Pillars of fire out of its plates, `n` of them, `every` so many seconds. */
   gateSpouts: { bus: 'blasts', takes: 2, dur: (n, every) => (n - 1) * every + 0.92, play(k, t, out, n, every) {
     for (let i = 0; i < n; i++) {

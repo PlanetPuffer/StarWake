@@ -55,6 +55,7 @@ export const WAYS = {
   gateBattery: { guns: [4, 0], flak: [3.3, 1] },
   gateBed: { first: [1], fourth: [4], heart: [5] },
   gateBreaks: { change: [3.6] },
+  broadside: { navy: ['compact'], bloom: ['bloom'] },
   gateClaps: { mill: [2.2] },
   gateFire: { wall: [2.6, 0], arms: [3.9, 0.25], lid: [4.2, 0.45], hollow: [2.8, 1], filled: [2.3, 0], petals: [3.8, 0.8] },
   gateIsWhole: { bursts: [1.3, 2.6] },

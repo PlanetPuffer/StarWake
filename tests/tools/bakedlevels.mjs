@@ -15,7 +15,7 @@ const ASKED = {
   'foe.energy': [['energy']], 'foe.kinetic': [['kinetic']], rogueRocketsAway: [[2], [3]], 'boltStrikes.small': [[true]], 'boltStrikes.great': [[false]],
   'hit.shield': [['shield', null], ['shield', 'strong']], 'hit.light': [['light', null]], 'hit.heavy': [['light', 'strong']],
   'hitYou.shield': [[true]], 'hitYou.hull': [[false]], 'dropOnYou.shield': [[true]], 'dropOnYou.hull': [[false]], breach: [[0]], frameBlows: [[true]],
-  rogueGreat: [[2.8]],
+  rogueGreat: [[2.8]], 'broadside.navy': [['compact']], 'broadside.bloom': [['bloom']], 'gateFire.deep': [[1.2, 0]], 'gateFire.thin': [[1, 1]], gateClaps: [[1]], gateRush: [[1, 0.7]],
   'soundLeaves.great': [[true]],   'glassShot.thick': [[true]], 'glassShot.thin': [[false]],
   'explosion.missile': [[0.3], [0.8], [2]], 'explosion.small': [[0.2], [0.6], [1.5], [4], [8], [14], [20]], 'explosion.large': [[21], [30], [40], [66]], 'explosion.great': [[1], [1.5], [4]],
 };
