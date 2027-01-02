@@ -202,19 +202,19 @@ function shotsAt(role, hull, s, ship) {
   return { n, t };
 }
 
-test('a fully upgraded ship\'s slugs, for every part of a cruiser, the Crescent, a capital, a diving warship and a sky fortress: from sector 6 none falls to fewer than 4, a core stands 18 or more and nothing else over 9; up to sector 3 as few as ever', () => {
+test('a fully upgraded ship\'s slugs, for every part of a cruiser, the Crescent, a capital, a diving warship and a sky fortress: from sector 6 none falls to fewer than 4, a core stands 20 or more and nothing else over 8; up to sector 3 as few as ever', () => {
   for (const [name, role, hull] of AFLOAT) {
     assert.ok(SIZES[role], name);
-    const its = SECTORS.map((s) => shotsAt(role, hull, s, 'full').n), [least, most] = SIZES[role] === 'core' ? [18, 25] : [role === 'root' ? 4 : 5, 9];
+    const its = SECTORS.map((s) => shotsAt(role, hull, s, 'full').n), [least, most] = SIZES[role] === 'heart' ? [20, 25] : [role === 'root' ? 4 : 5, 8];
     assert.ok(its.slice(4).every((n) => n >= least && n <= most), `${name}: ${its}`);
     for (let i = 1; i < its.length; i++) assert.ok(its[i] >= its[i - 1], `${name}: ${its}`);
   }
 });
 
-test('weaker gear on the same parts: half upgraded, under 5.5 s of steady fire and 12 for a core, and never quicker than the full ship', () => {
+test('weaker gear on the same parts: half upgraded, under 4 s of steady fire and 9 for a core, and never quicker than the full ship', () => {
   for (const [name, role, hull] of AFLOAT) for (const s of SECTORS) {
     const [full, half, stock] = SHIPS.map((ship) => shotsAt(role, hull, s, ship).t);
-    assert.ok(half <= (SIZES[role] === 'core' ? 12 : 5.5), `${name} ${s}: ${half}`);
+    assert.ok(half <= (SIZES[role] === 'heart' ? 9 : 4), `${name} ${s}: ${half}`);
     assert.ok(full <= half + DT && half <= stock + DT, `${name} ${s}: ${[full, half, stock]}`);
   }
 });
