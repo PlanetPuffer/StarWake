@@ -76,7 +76,7 @@ void main() {
   vec2 p = vAt.xz; float l = distance(vAt, cameraPosition), mid = fbm(vAt * 0.018), broad = fbm(vec3(p * 0.0042, 3.0)), near = smoothstep(900.0, 200.0, l), off = smoothstep(500.0, 2600.0, l), fine = mix(fbm(vAt * 0.17), 0.48, off), g = fireAt(p);
   vec3 plain = normalize(vFace);${holed ? /* glsl */ `
   if (vOn.w > 3.5) { // the bed: dull skin on slow lava, brightest along its middle
-    vec3 k = plates(p * 0.3 + 0.9 * vec2(mid, fine)); float t = vOn.z * (0.34 + 0.34 * smoothstep(0.24, 0.02, k.x) + 0.3 * (fbm(vAt * 0.3) - 0.5)) * (1.0 - 0.45 * vOn.y * vOn.y);
+    vec3 k = plates(p * 0.3 + 0.9 * vec2(mid, fine)); float t = vOn.z * (0.2 + 0.36 * smoothstep(0.3, 0.02, k.x) * smoothstep(0.3, 0.6, fbm(vAt * 0.12)) + 0.5 * (fbm(vAt * 0.3) - 0.45)) * (1.0 - 0.45 * vOn.y * vOn.y);
     gl_FragColor = vec4(heat(t) * 0.85 * exp(-l / 5200.0), 1.0); ${OUT} return;
   }
   float hole = vOn.w - 2.0 + 0.5 * (fbm(vAt * 0.33) - 0.5) + 0.22 * (n3(vAt * 1.1) - 0.5); if (hole > 0.0) discard;
@@ -85,7 +85,7 @@ void main() {
   if (uGlass.x > 0.0) glass = smoothstep(0.0, 0.01, uGlass.x * smoothstep(0.44, 0.56, fbm(vec3(p * 0.0021 + uGlass.zy, 2.0))) - abs(fbm(vec3(p * 0.0034 + uGlass.yz, 5.0)) + 0.05 * (mid - 0.5) + 0.02 * (fine - 0.5) - 0.5)) * (1.0 - steep) * (1.0 - vOn.x);
   vec3 a = plates(p * 0.03 + 0.5 * vec2(mid, fine)), b = plates(p * 0.11 + 7.0); a.yz = mix(a.yz, vec2(0.5), 0.75 * off); b.yz = mix(b.yz, vec2(0.5), off); a.x = mix(a.x, 0.3, 0.6 * off); float crack = smoothstep(0.13, 0.02, a.x), small = smoothstep(0.12, 0.02, b.x) * near * uFine; crack *= 1.0 - 0.75 * glass; small *= 1.0 - glass;
   f = normalize(plain + crusted * (0.42 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.16 * vec3(b.y - 0.5, 0.0, b.z - 0.5)) + (0.35 + 0.5 * (1.0 - crusted)) * (vec3(fine, 0.5, mix(fbm(vAt * 0.17 + 9.0), 0.48, off)) - 0.48));
-  if (vOn.x > 0.9) { float n = smoothstep(260.0, 40.0, l); f = normalize(f + n * 1.5 * (vec3(n3(vAt * 1.7), 0.5, n3(vAt * 1.7 + 19.0)) - 0.5) + n * 0.8 * (vec3(n3(vAt * 4.1), 0.5, n3(vAt * 4.1 + 7.0)) - 0.5)); } // grains
+  if (vOn.x > 0.9) { float n = smoothstep(260.0, 40.0, l); f = normalize(f + n * 0.7 * (vec3(n3(vAt * 1.7), 0.5, n3(vAt * 1.7 + 19.0)) - 0.5) + n * 0.4 * (vec3(n3(vAt * 4.1), 0.5, n3(vAt * 4.1 + 7.0)) - 0.5)); } // grains
   float rope = sin(dot(p, vec2(0.2, 0.13)) + 30.0 * mid + 9.0 * broad); if (glass > 0.0) f = normalize(mix(f, plain + 0.05 * vec3(a.y - 0.5, 0.0, a.z - 0.5) + 0.3 * smoothstep(450.0, 80.0, l) * rope * vec3(mid - 0.2, 0.0, broad - 0.2), glass)); // wrinkled as it ran
   vec3 cinder = mix(vec3(0.04, 0.035, 0.042), vec3(0.15, 0.128, 0.127), smoothstep(0.28, 0.72, mid * 0.6 + 0.4 * broad)) * (0.6 + 0.8 * fine), crust = mix(vec3(0.035, 0.035, 0.046), vec3(0.125, 0.12, 0.135), 0.65 * a.y + 0.35 * b.z) * (0.7 + 0.6 * fine);
   vec3 c = mix(mix(cinder * (1.0 - 0.45 * vOn.x), vec3(0.11, 0.046, 0.032) * (0.35 + 1.3 * fine), vOn.y), crust, crusted); c = mix(c, mix(vec3(0.07, 0.072, 0.09), vec3(0.24, 0.235, 0.25), fbm(vec3(p * 0.06, vAt.y * 0.002))), steep);

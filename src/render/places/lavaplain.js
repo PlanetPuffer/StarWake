@@ -76,17 +76,17 @@ function gathered() {
 function heaps(into, open, drawnAt, r) {
   const SIDES = 36, RINGS = 13, loose = [], turn = new THREE.Quaternion(), way = new THREE.Euler();
   for (let n = r.int(...HEAPS); n > 0; n--) {
-    for (const [cx, cz] of wayOver(open, r, r.int(2, 5), 15, 0.9) ?? []) {
+    for (const [cx, cz] of wayOver(open, r, r.int(1, 4), 19, 0.9) ?? []) {
       const high = TOP * r.range(0.62, 1), size = high * r.range(1.45, 1.75), mouth = r.range(0.16, 0.27), hot = r.next() < 0.35 ? 1 : 0, rust = r.next() ** 2, base = into.count, uneven = [r.range(0, TAU), r.range(0, TAU)], low = r.range(0, TAU);
       for (let k = 0; k <= RINGS; k++) for (let i = 0; i < SIDES; i++) {
-        const q = k / RINGS, a = i / SIDES * TAU, rough = q > 0 && q < 1 ? r.range(-1, 1) : 0, d = q * size * (1 + 0.11 * Math.sin(2 * a + uneven[0]) + 0.08 * Math.sin(5 * a + uneven[1]) + 0.05 * rough), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
+        const q = k / RINGS, a = i / SIDES * TAU, rough = q > 0 && q < 1 ? r.range(-1, 1) : 0, d = q * size * (1 + 0.11 * Math.sin(2 * a + uneven[0]) + 0.08 * Math.sin(5 * a + uneven[1]) + 0.03 * rough), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
         const lip = 1 - 0.2 * Math.max(0, Math.cos(a - low)) ** 3, up = q < mouth ? lip - 0.34 * ease(mouth, 0.3 * mouth, q) : lip * (0.72 * (1 - q) / (1 - mouth) + 0.28 * ((1 - q) / (1 - mouth)) ** 2.4);
-        const y = drawnAt(x, z) - 0.8 * ease(0.85, 1, q) + high * 0.96 * up + 0.22 * rough * ease(1, 0.8, q);
+        const y = drawnAt(x, z) - 0.8 * ease(0.85, 1, q) + high * 0.96 * up + 0.1 * rough * ease(1, 0.8, q);
         into.point(x, y, z, 1, 0.9 * rust * ease(0.9, 0.3, q), hot * 0.55 * ease(mouth, 0.3 * mouth, q));
         if (k < RINGS) { const b = base + k * SIDES, j = (i + 1) % SIDES; into.face(b + i, b + SIDES + i, b + j, b + SIDES + j); }
       }
-      for (let k = r.int(16, 26); k > 0; k--) {
-        const a = r.range(0, TAU), d = size * r.range(0.72, 1.3), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, big = 0.3 + 1.1 * r.next() ** 2;
+      for (let k = r.int(10, 18); k > 0; k--) {
+        const a = r.range(0, TAU), d = size * r.range(0.9, 1.35), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, big = 0.25 + 0.75 * r.next() ** 2;
         way.set(r.range(0, 6), r.range(0, 6), r.range(0, 6));
         loose.push([x, z, new THREE.Matrix4().compose(new THREE.Vector3(x, drawnAt(x, z) + high * 0.8 * Math.max(0, 1 - d / size) + big * 0.15, z), turn.setFromEuler(way), new THREE.Vector3(big * r.range(0.8, 1.5), big * 0.75, big))]);
       }
