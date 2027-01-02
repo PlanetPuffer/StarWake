@@ -594,10 +594,10 @@ export const BAKED_SHEET = Object.freeze({
   'gateFire.deep': 0.617,
   'gateFire.thin': 0.822,
   gateClaps: 1.19,
-  gateRush: 0.74,
   'shipDies.steel': 1,
   'shipDies.living': 1,
   'shipDies.scrap': 1,
+  gateRush: 0.74,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
 const BAKED_BY = {

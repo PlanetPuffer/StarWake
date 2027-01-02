@@ -4,16 +4,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { Vector3 } from 'three';
 import { createAudio } from '../src/audio/audio.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { RATE, filter, loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { FINDS, ORDER, USERS, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
 import { createSim } from '../src/sim/world.js';
 import { RIVAL_SATS } from '../src/gen/rivalsatplan.js';
+import { BOSS_WEIGHT } from '../src/sim/bosspay.js';
 import { satSize } from '../src/sim/rivalsat.js';
 import { ATTACKS } from '../src/sim/fortattacks.js';
 import { KEEP } from '../src/sim/walkerkeep.js';
@@ -23,8 +25,10 @@ import { SOUNDS } from '../src/audio/sounds.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { baseSim } from './basefightkit.js';
 import { battleSector } from './battlekit.js';
+import { raidSector } from './capitalkit.js';
 import { sea } from './diverkit.js';
 import { warSim } from './groundwarkit.js';
+import { DT, controls } from './simkit.js';
 import { starwakeSim } from './starwakekit.js';
 import { sectorOf } from './storykit.js';
 import { walkerGround } from './walkerkit.js';
@@ -180,22 +184,25 @@ const SECTORS = {
   'a diving warship': [() => sea(), ['strikeShot']],
   'an attack on your base': [() => baseSim(), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
   'the same, above it': [() => baseSim({ above: true }), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
-  'a fleet battle': [() => battleSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump']],
-  'a Storm Fort': [() => inSector('stormfort'), ['pulseGoes', 'zapped', 'boltStrike']],
-  'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance']],
-  'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts']],
-  'a Prism': [() => inSector('prism'), ['rayLance']],
-  'a prison barge': [() => inSector('barge'), ['cageShuts', 'rayLance']],
-  'a drone swarm': [() => inSector('droneswarm'), ['shockBursts', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'rayLance']],
+  'a fleet battle': [() => battleSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'shipDies.steel']],
+  'a Storm Fort': [() => inSector('stormfort'), ['pulseGoes', 'zapped', 'boltStrike', 'shipDies.scrap']],
+  'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance', 'shipDies.living']],
+  'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts', 'shipDies.scrap']],
+  'a Prism': [() => inSector('prism'), ['rayLance', 'shipDies.scrap']],
+  'a prison barge': [() => inSector('barge'), ['cageShuts', 'rayLance', 'shipDies.scrap']],
+  'a drone swarm': [() => inSector('droneswarm'), ['shockBursts', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'rayLance', 'shipDies.scrap']],
   'two warships nose to nose': [() => sectorOf({ chapter: 3, side: 'compact', number: 6, seed: 7 }), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump']],
   'the ground under their satellite': [() => underSatellite(), ['broadside.navy', 'broadside.bloom', 'wardenLamps']],
   'the last duel': [() => starwakeSim(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'gateFire.deep']],
   'a warden': [() => wardenSim().sim, ['wardenLamps']],
-  'an Organ': [() => inSector('organ'), ['soundLeaves.great']],
-  'another boss': [() => inSector('dreadnought'), []],
+  'an Organ': [() => inSector('organ'), ['soundLeaves.great', 'shipDies.scrap']],
+  'another boss': [() => inSector('dreadnought'), ['shipDies.scrap']],
+  'a capital raid': [() => raidSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'shipDies.steel']],
+  'an incursion led by the Hive-ark': [() => raidSector(3, 8, 'bloom'), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'shipDies.living']],
 };
 /** Every line of the game that plays what only some sectors bake, by its file and, in main.js, by its event; and the sectors it is played in: where a line is not here yet, say in which it can be. */
 const PLAYED = {
+  'main.js dies': ['a Storm Fort', 'a Devilfish', 'a prison barge', 'a capital raid', 'a fleet battle'],
   'main.js strike': ['strikers in a wave'], 'main.js throwBack': ['shutters in a wave'], 'main.js wardenLamps': ['a warden'], 'main.js recording': ['a voyage'],
   'main.js broadside': ['a fleet battle', 'two warships nose to nose', "a navy's cruiser"], 'main.js cruiserAbove': ['an attack on your base', 'the same, above it'],
   'main.js satBelow': ['the ground under their satellite'], 'main.js prismLance': ['a Prism'], 'main.js boost': ['a Prism'], 'main.js bladeThrow': ['an Ironmaw'],
@@ -227,7 +234,7 @@ test('whatever a fight can play is baked with its sector: its first shot is the 
   const loads = Object.fromEntries([...new Set(Object.values(PLAYED).flat())].map((name) => [name, new Set(sectorSounds(made[name]()).map((user) => USERS[user].recipe))]));
   for (const [where, names] of Object.entries(seen)) for (const sector of PLAYED[where]) for (const name of names) {
     const wants = near.filter((user) => soundOf(user) === name).map((user) => USERS[user].recipe), has = (recipe) => loads[sector].has(recipe);
-    if (!(name === 'walkerFinds' ? wants.some(has) : wants.every(has))) wrong.push(`${sector}: ${name} (${where})`); // (that one is of the Keep or of the fort)
+    if (!(name === 'walkerFinds' || name === 'shipDies' ? wants.some(has) : wants.every(has))) wrong.push(`${sector}: ${name} (${where})`); // (that one is of the Keep or of the fort; a great ship dies as what its side's are of)
   }
   assert.deepEqual(wrong, []);
 });
@@ -236,6 +243,26 @@ test('the game says itself what of a place a sector has, whoever made it', () =>
   const quiet = { enemies: [], waves: [] };
   for (const [due, sounds] of [[{ rogueCruiserDue: 'raid' }, ['rogueGreat', 'rogueGreatFires', 'strikeShot', 'cageShuts', 'zapped', 'boltStrike']], [{ cruiserDue: 'crescent' }, ['broadside.navy', 'broadside.bloom']], [{ waves: [[{ role: 'dart' }], [{ role: 'shutter' }]] }, ['strikeShot']]])
     assert.deepEqual(sectorSounds({ ...quiet, ...due }).sort(), [...sounds].sort());
+});
+
+test("a great ship's death is baked with its sector, as what she is of, whoever she flies for", () => {
+  const dies = (sim) => sectorSounds(sim).filter((name) => soundOf(name) === 'shipDies'), of = [];
+  for (const boss of Object.keys(BOSS_WEIGHT).filter((role) => role !== 'greatgate')) for (const territory of [null, { kind: 'rival', sides: ['hegemony'] }]) {
+    const sim = inSector(boss, { territory });
+    sim.spawnBoss(new Vector3(0, 0, -500), boss);
+    sim.drainEvents();
+    sim.killAllEnemies();
+    const lost = sim.drainEvents().find((ev) => ev.type === 'explode' && ev.wreck?.fall);
+    if (lost) assert.deepEqual(dies(sim), [`shipDies.${madeOf(lost.side)}`], boss);
+    if (lost) of.push(madeOf(lost.side));
+  }
+  assert.deepEqual([...new Set(of)].sort(), ['living', 'scrap', 'steel']);
+  for (const sim of [raidSector(), raidSector(3, 8, 'bloom'), battleSector()]) {
+    const asked = dies(sim);
+    for (let i = 0; i < 30 && !sim.capitals.length; i++) sim.step(DT, controls(sim));
+    assert.ok(sim.capitals.length > 0);
+    for (const { side, design } of sim.capitals) assert.ok(asked.includes(`shipDies.${madeOf(side)}`), `${design} of ${side}`);
+  }
 });
 
 test('while both places of an attack on your base stand, what either can play is kept', () => {

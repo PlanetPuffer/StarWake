@@ -1240,6 +1240,7 @@ export function createSim({
   const winged = wingOf(mix) > 0;
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
+  const raidSide = raidDesign && (territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side);
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see addRival), kept after they fall
   const mateShips = new Map(); // a squadron mate's ship's id: their wingman (see seatMate), kept after they fall
   const squads = []; // the rival flights of two or more, each with its one mind (see rivalsquad.js)
@@ -1542,6 +1543,8 @@ export function createSim({
     destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [...new Set(planned.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side))], // whose destroyers its fleet battle, its waves or the attack over your base bring, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
+    /** The sides of the great ships that can be lost here: its raid's capital ship, a battle's two, else its boss; read only. */
+    get lossesDue() { return raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : []; },
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too
@@ -12587,7 +12590,7 @@ const at = new Vector3(), turn = new Quaternion();
       return;
     }
     if (raidDesign && sim.phase === 'arrive') { // a capital raid jumps in as the sector opens, flown by the side holding it
-      if (openRaid(raidDesign, territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side)) sim.phase = 'raid';
+      if (openRaid(raidDesign, raidSide)) sim.phase = 'raid';
       return;
     }
     if (battleRival && sim.phase === 'arrive') { // a fleet battle opens as the sector does

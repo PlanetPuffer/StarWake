@@ -202,10 +202,14 @@ const FIGHTS = [
   [(sim) => sim.mission?.kind === 'starwake', ['gateFire.deep']],
   [(sim) => sim.hazards?.kind === 'lightning', ['boltStrike']],
 ];
+/** What a side's great ships are of, by how they die (`shipDies`): the navies' are steel. */
+const MADE_OF = { bloom: 'living', rogue: 'scrap' };
+export const madeOf = (side) => MADE_OF[side] ?? 'steel';
 /** The entries of `USERS` that only some sectors can play and these can, sims made or being made: made ahead for them and let go after. Two stand at once in an attack fought in two places. */
 export const sectorSounds = (...sims) => [...new Set(sims.flatMap((sim) => [
   ...FIGHTS.flatMap(([has, sounds]) => (has(sim) ? sounds : [])), ...(WALKERS[sim.walker?.id] ?? []), ...(BOSSES[sim.bossDue] ?? []),
   ...[...sim.enemies, ...sim.waves.flat()].flatMap(({ role }) => ROLES[role] ?? []),
+  ...(sim.lossesDue ?? []).map((side) => `shipDies.${madeOf(side)}`),
 ]))];
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];

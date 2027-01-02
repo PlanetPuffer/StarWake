@@ -81,7 +81,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
-import { sectorSounds } from './audio/baked/users.js';
+import { madeOf, sectorSounds } from './audio/baked/users.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
@@ -147,10 +147,8 @@ const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
-/** What a side's great ships are of, by how they die (audio.shipDies); the navies' are steel. */
-const MADE_OF = Object.freeze({ bloom: 'living', rogue: 'scrap' });
 /** A great ship of `side` is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (audio.cut). */
-const dies = (side, split, pos) => audio.shipDies(split, MADE_OF[side] ?? 'steel', { ...heard(pos, FULL), of: 'death' });
+const dies = (side, split, pos) => audio.shipDies(split, madeOf(side), { ...heard(pos, FULL), of: 'death' });
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
