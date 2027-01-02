@@ -211,6 +211,8 @@ test('a fully upgraded ship\'s slugs, for every part of a cruiser, the Crescent,
   }
 });
 
+// Why 4 and 9: the slowest part and the slowest core took the half-upgraded ship 3.6 s (a capital's fire node) and 8.7 (a diver's) in sector 10 before any of them hardened, and still do. So nothing may come to take it
+// longer than what was slowest already; and 9 s is how long a diving warship's lids stay open (diverfight.js ROUND), so one opening of steady fire is still enough for its core.
 test('weaker gear on the same parts: half upgraded, under 4 s of steady fire and 9 for a core, and never quicker than the full ship', () => {
   for (const [name, role, hull] of AFLOAT) for (const s of SECTORS) {
     const [full, half, stock] = SHIPS.map((ship) => shotsAt(role, hull, s, ship).t);
