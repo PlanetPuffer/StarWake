@@ -135,7 +135,7 @@ export function planSurface(seed, biome, ground = null, country = null) {
     return Object.assign(plan, { shore, land: shore.land, sunElevation: Math.asin(y), sunAzimuth: Math.atan2(x, z) });
   }
   if (biome === 'lava') country ??= planLava(seed);
-  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid, mean: country.mean });
+  if (country) return Object.assign(plan, { country, land: country.land, liquid: country.liquid, mean: country.mean, ground: country.ground });
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });

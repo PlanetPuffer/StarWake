@@ -233,3 +233,12 @@ test('the paving knows its pad and whose it is, and is drawn under the liquid, t
   assert.equal(nests.size, 2, 'no nest among built sites here');
   sites.dispose();
 });
+
+// A site's paving, the trodden ground of a field and the dust a walker raises are tinted by the plan's ground.
+test("what is painted to lie on the lava country's ground takes its grey, not a black crust's", () => {
+  for (const seed of [1, 2, 10]) {
+    const [low] = planSurface(seed, 'lava').ground.map((hex) => new THREE.Color(hex));
+    const light = 0.2126 * low.r + 0.7152 * low.g + 0.0722 * low.b;
+    assert.ok(light > 0.15, `seed ${seed}: ${light.toFixed(3)} light`); // (its paving at 0x2e2420 lay as black holes on the basalt)
+  }
+});
