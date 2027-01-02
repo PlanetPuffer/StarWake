@@ -2,7 +2,8 @@
 
 - **Every great ship has a death of its own.** From the moment a boss, a destroyer, a cruiser or a capital ship is lost you hear
   her hull strain, louder and louder, until she splits in one huge blast and the rest of her falls away. A navy ship groans and tears
-  as steel, a Bloom ship dies as something living, a rogue ship goes as scrap. Missile and lock warnings stay clear over it.
+  as steel, a Bloom ship dies as something living, a rogue ship goes as scrap. Cruisers
+  and destroyers die the same way, a size smaller. Ironmaw and the drone swarm go in the blast alone, as the last of them is destroyed. Missile and lock warnings stay clear over it.
 
 ### Changed
 

@@ -6,6 +6,9 @@ Sound on, effects up. Best with headphones once, and once on the computer's own 
   bigger than the rest as she splits on screen, and wreckage falling away after it.
 - [ ] The Ovarch (a Bloom boss) killed: wetter and softer, something living, not steel.
 - [ ] The prison barge killed (Tab+End): her own blasts still heard through the strain.
+- [ ] Ironmaw or the drone swarm killed: no strain first, the great blast just as the last of it goes.
+- [ ] A destroyer, then a navy's cruiser killed: the same death as a great ship's, shorter, higher and quieter; still bigger than any plain blast.
+- [ ] The rogues' cruiser let go (she runs when badly hurt): no death is heard.
 - [ ] A capital ship brought down in a raid: five seconds of strain, and the great blast just as she breaks.
 - [ ] A missile coming at you while a great ship dies: the warning is never lost.
 - [ ] The warp taken, or the run ended, while she is still dying: the sound fades in half a second, never cut dead.
