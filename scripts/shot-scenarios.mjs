@@ -28,6 +28,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
+import { planLava } from '../src/gen/places/lava.js';
 import { GATES, OUTPOSTS, POST_FLOOR, gateAt, onPost } from '../src/gen/baseplan.js';
 import { BASE_VIEWS } from '../src/render/base/showing.js';
 
@@ -5250,6 +5251,70 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector ?? 6), ...invincible,
         { call: `(() => { starwake.loop.setPaused(true); starwake.rogueSpace(${seed ?? 3}); ${process.env.BARE ? "document.getElementById('hud').style.visibility = 'hidden';" : ''} return starwake.sim.plan.environment === 'rogue' ? 'ok' : 'FAIL: ' + starwake.sim.plan.environment; })()` }, { settle: 1 },
         ...views.flatMap(([name, at, to, say]) => [inRogueSpace(at, to), { shot: name, say }]),
+      ];
+    },
+  },
+  richer: {
+    describe: 'rough pictures of richer places beside today (--gpu; PLACE=ring|canyon|moon|ice|belt|lava|city|bloomworld|twilight|cloudsea|mirror|harvest|pillars|wrecks|ocean|forest|rocky|blackhole|comet|twins): today from the first eye, then the draft (render/drafts/) from three places; ONLY=first,near,third,within,today for some; COST=<n>: the milliseconds a frame with and without the draft\'s n-th part',
+    sheet: { columns: 2, kb: 900 },
+    steps({ side, seed }) {
+      const place = process.env.PLACE ?? 'harvest', only = (process.env.ONLY ?? 'today,first,near,third,within').split(',');
+      // Each: the sector it is of, what today is looked at, its three views, and those without your ship in them.
+      const [env, face, views, bare = ''] = {
+        ring: ['ringed', 'new V(...(sim.plan.planets[0]?.pos ?? [0, 0, -9000]))', [['first', [0, 6, 60], [100, -8, -600], 'As you arrive'], ['near', [-160, 15, -240], [-330, -30, -560], 'At the ice works'], ['third', [330, 40, -560], [-420, -60, -600], 'From a third side']], 'near third'],
+        canyon: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [0, 150, 900], [-60, 70, -200], 'As you arrive'], ['near', [130, 190, 290], [-25, -10, -30], 'At the pumping town'], ['third', [-285, 42, -660], [-255, 86, -260], 'From a third side']], 'near third'],
+        twilight: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-250, 232, 700], [60, 135, -150], 'As you arrive'], ['near', [-330, 150, 130], [40, 165, -330], 'At the city on rails, from its dark side'], ['third', [500, 190, -860], [-120, 160, -400], 'From the burning side']], 'near third'],
+        cloudsea: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-70, 520, 900], [40, 430, -420], 'As you arrive'], ['near', [-150, 545, -20], [90, 490, -330], 'At the monastery on the cliff'], ['third', [1010, 330, -470], [-300, 420, -590], 'Under the bridges, into the sun']], 'near third'],
+        mirror: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-30, 84, 560], [30, 62, -820], 'As you arrive'], ['near', [-120, 52, -400], [-520, 175, -860], 'At the foot of the gate'], ['third', [820, 46, 60], [1500, 200, -900], 'Among the stranded ships, toward the moon']], 'near third'],
+        moon: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-130, 215, 760], [-345, 160, -300], 'As you arrive'], ['near', [222, 70, 232], [-60, 42, -95], 'At the moon base'], ['third', [10, 66, -545], [-395, 190, -1190], 'Up the launch rail']], 'near third'],
+        ice: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [345, 200, 560], [-10, 222, -500], 'As you arrive'], ['near', [330, 48, -290], [75, 105, -760], 'At the frozen falls'], ['third', [303, -48, 540], [168, -2, 20], 'Down the crevasse']], 'near third'],
+        belt: ['belt', 'new V(...(sim.plan.planets[0]?.pos ?? [0, 0, -9000]))', [['first', [0, 60, 760], [20, -30, -500], 'As you arrive'], ['near', [-170, -25, -80], [170, -45, -420], 'At the boring machine'], ['third', [-925, -140, -328], [800, -10, -850], 'Out of the tunnel']], 'near third'],
+        lava: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [25, 150, 500], [50, 135, -420], 'As you arrive'], ['near', [262, 208, -125], [18, 150, -450], 'At the foundry'], ['third', [375, 62, -600], [-60, 165, -400], 'From beside the falls']], 'near third'],
+        city: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-30, 128, 800], [-110, 560, -1250], 'As you arrive'], ['near', [-470, 330, -560], [60, 560, -1250], 'At the great tower'], ['third', [560, 150, -820], [-60, 260, -1300], 'From the ring road']], 'near third'],
+        bloomworld: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [0, 150, 860], [0, 250, -1380], 'As you arrive'], ['near', [-330, 300, -420], [60, 430, -1380], 'At the great shell'], ['third', [615, 320, -790], [-80, 400, -1230], 'Beside it, over the pools']], 'near third'],
+        harvest: ['corona', 'new V(...sim.plan.star.pos)', [['first', [0, 60, 90], [20, 60, -1000], 'As you arrive'], ['near', [-130, 110, -700], [-520, 230, -1150], 'Before the mirrors'], ['within', [150, 60, -450], [500, 330, -1180], 'In their shade']]],
+        pillars: ['nebula', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [0, 130, -1000], 'As you arrive'], ['near', [-120, -150, -420], [300, 70, -760], 'At the lighthouse'], ['within', [-200, 300, -1300], [300, 200, -2400], 'Between the pillars']], 'near'],
+        wrecks: ['wrecks', 'new V(0, 0, -1000)', [['first', [90, 130, 1000], [30, 70, 0], 'As you arrive'], ['near', [225, 25, 375], [10, 0, 0], 'At the wound'], ['within', [-640, -190, 330], [90, 120, -90], 'From a third side']], 'near'],
+        ocean: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [60, 112, 530], [55, 128, -100], 'As you arrive'], ['near', [120, 62, 190], [-30, 92, -90], 'At the harbour'], ['within', [735, 88, -388], [300, 122, -211], 'Through the arch']]],
+        forest: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [14, 168, 215], [0, 128, -430], 'As you arrive'], ['near', [-112, 74, -150], [34, 92, -430], 'At the broken dam'], ['within', [96, 46, -215], [-120, 118, 330], 'Under the crowns, back down the valley']]],
+        rocky: ['', 'at.clone().add(new V(-60, -80, -1100))', [['first', [-170, 262, 470], [-10, 125, -420], 'As you arrive'], ['near', [-385, 132, -200], [40, 128, -560], 'At the hung dish'], ['within', [-420, 40, -90], [60, 130, 430], 'What they all listen to']]],
+        comet: ['corona', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [75, 75, -1000], 'As you arrive'], ['near', [430, 470, -1010], [-20, 640, -1700], 'At the hunters'], ['within', [480, 125, -825], [0, 480, -1700], 'Out of a shell of ice']], 'within'],
+        twins: ['corona', 'new V(0, 0, -1000)', [['first', [-250, 240, -260], [-250, -190, -2700], 'As you arrive'], ['near', [-700, 420, -1750], [30, -60, -2760], 'At the ring'], ['within', [1080, 560, -2120], [-420, -330, -2850], 'Down the rope to the sea']]],
+        blackhole: ['corona', 'new V(0, 0, -1000)', [['first', [0, 0, 0], [-210, 5, -1000], 'As you arrive'], ['near', [-748, -51, -663], [-509, -140, -1021], 'Where it was torn'], ['within', [-310, -81, -1114], [-366, -31, -1794], 'Along the stream']]],
+      }[place];
+      const today = env
+        ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor(env, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) }]
+        : { city: SURFACE('city'), bloomworld: SURFACE('alien'), ocean: SURFACE('ocean'), forest: SURFACE('forest'), rocky: SURFACE('rocky') }[place] ?? [{ call: `(() => { starwake.run.sectorSeed = 5; return starwake.groundWar('push', 8, false, '${{ ice: 'ice', lava: 'lava' }[place] ?? 'desert'}') ? 'ok' : 'FAIL'; })()` }];
+      return [
+        ...launchRun(side, 6), ...invincible, ...today, { settle: 5 },
+        { call: `(() => { const sw = starwake, { sim } = sw; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden'; const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; for (const e of [...sim.enemies]) e.flight.position.set(0, -4000, 0);
+          const at = f.position.clone(); ${env ? '' : 'at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;'} const to = ${face}; for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return 'ok'; })()` },
+        ...(only.includes('today') && !['moon', 'twilight', 'cloudsea', 'mirror'].includes(place) ? [{ shot: 'today', say: 'Today' }] : []),
+        { call: `(window.__draft = starwake.draft('${place}'), 'ok')` },
+        ...views.filter(([name]) => only.includes(name)).flatMap(([name, from, to, say]) => [{ call: `(() => { const said = window.__draft.look(${JSON.stringify(from)}, ${JSON.stringify(to)}, 40, ${!bare.split(' ').includes(name)}); console.log(said); return said; })()` }, { shot: name, say }, ...(process.env.COST ? [{ call: `window.__draft.cost(${process.env.COST})` }] : [])]),
+      ];
+    },
+  },
+  'lava-country': {
+    describe: 'the lava country (src/gen/places/lava.js, off in play) as six seeds land on it, drawn by the lava ground of today (--gpu; SEEDS=1,2,3): each from the eye of a ship on its way in, high enough to read the land. `node tests/tools/landmap.mjs` draws its maps',
+    sheet: { columns: 2, kb: 900 },
+    steps({ side }) {
+      const seeds = process.env.SEEDS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 9], HIGH = Number(process.env.HIGH ?? 330);
+      // What each region is looked at for, `to` and from how far `off`: the lake in its walls, where the rivers meet the sea, the stair, the thick of the cones.
+      const looks = `{ caldera: (c) => [c.views[0], 1000], rivers: (c) => [c.views[seen], 820], basalt: (c) => [c.views[0], 820], vents: (c) => [c.views[0], 760] }`;
+      return [
+        ...launchRun(side, 6), ...invincible,
+        ...seeds.flatMap((seed, i) => {
+          const { kind } = planLava(seed).region, seen = seeds.slice(0, i).filter((s) => planLava(s).region.kind === kind).length; // (a second of the rivers: where they meet, not where they end)
+          return [
+            { call: `starwake.country(${seed})` }, { settle: 2 },
+            { call: `(() => { const sw = starwake, { sim } = sw, land = sim.terrain, country = land.plan.country, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sw.loop.setPaused(true); document.getElementById('hud').style.visibility = 'hidden';
+              for (const e of sim.enemies) e.flight.position.set(0, -4000, 0);
+              const seen = ${seen}, [to, off] = (${looks})[country.region.kind](country), near = Math.hypot(to.x, to.z) || 1, at = new V(to.x - to.x / near * off, 0, to.z - to.z / near * off), eye = new V(to.x, land.surfaceAt(to.x, to.z) + 30, to.z); at.y = land.surfaceAt(at.x, at.z) + ${HIGH};
+              for (let i = 0; i < 40; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, eye, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } return '${kind}'; })()` },
+            { shot: `${seed}-${kind}`, say: `Seed ${seed}: ${{ caldera: 'the caldera', rivers: 'rivers', basalt: 'the basalt stairs', vents: 'cones and vents' }[kind]}` },
+          ];
+        }),
       ];
     },
   },

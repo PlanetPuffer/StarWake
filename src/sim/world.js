@@ -947,7 +947,7 @@ export function createSim({
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
   const overShore = surface?.biome === SHORE; // the Breaking Shore: its yards are its targets (see yards.js)
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? overShore ? { roles: [], mimics: 0 } : groundRoles(groundRng) : null;
-  const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null)) : planSurface(seed, surface.biome, surface.ground ?? null) : null;
+  const surfacePlan = onBase ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null, surface.country)) : planSurface(seed, surface.biome, surface.ground ?? null, surface.country) : null;
   const shore = surfacePlan?.shore ?? null; // the Breaking Shore's hulls and all that stands about them (see gen/shore.js)
   const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from, land: surfacePlan });
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
