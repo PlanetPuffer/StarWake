@@ -7,7 +7,8 @@
 // its recent damage past the free part (fading over FADE), a further `a` passes as K·ln((K + heat + a) / (K + heat)), K
 // being FADE × the boss's knee (its role's `knee`, a share of its full hull a second) × its
 // full hull. However hard it is hit, no more than about its knee and its free share a second passes, before the weapon's
-// matchup against the hull.
+// matchup against the hull. A hull that hardens only in part (its `weight`, 0 to 1: a ship's parts in the early sectors, see
+// parthold.js) takes that share of each hit so, and the rest of it in full.
 //
 // Sealing: nothing takes the hull past the next of its `marks` (the shares its phases change at) below where it stands.
 // It stops there, the world begins its next phase, and for SEAL_TIME the hull takes nothing (its shield and its parts
@@ -29,13 +30,13 @@ const SOFT_AT = 0.35;
  * stops at (shares, highest first); `keeps`: how many seconds' worth of its free part it keeps unused.
  */
 export function createStaying(hullMax, knee, marks, free = FREE, keeps = 1) {
-  return { full: hullMax, knee, marks, free, keeps, spare: keeps * free * hullMax, heat: 0, hard: false, seal: 0, torn: 0 };
+  return { full: hullMax, knee, marks, free, keeps, spare: keeps * free * hullMax, heat: 0, hard: false, seal: 0, torn: 0, weight: 1 };
 }
 
 const kneeOf = (s) => FADE * s.knee * s.full;
 
 /** How much of a further point of damage the hull refuses now, 0 (none) to 1. */
-export const hardness = (s) => s.heat / (kneeOf(s) + s.heat);
+export const hardness = (s) => s.weight * s.heat / (kneeOf(s) + s.heat);
 
 /**
  * `amount` of raw damage on the hull: what of it passes. None of it while sealed; an infinite hit (a crash) is no hit,
@@ -49,7 +50,7 @@ export function harden(s, amount) {
   const passed = free + k * Math.log((k + s.heat + past) / (k + s.heat));
   s.heat += past;
   s.hard = hardness(s) >= (s.hard ? SOFT_AT : HARD_AT);
-  return passed;
+  return (1 - s.weight) * amount + s.weight * passed;
 }
 
 /** The share of its full hull that damage takes a hull at `hull` points no lower than: its next mark's, 0 past its last. */
