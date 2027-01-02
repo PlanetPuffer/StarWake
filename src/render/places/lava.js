@@ -8,7 +8,8 @@ import { propsGeometry } from '../props.js';
 import { groundColors, sunDirection } from '../surface.js';
 import { paintedSky, sunPicture } from './kit.js';
 import { SPAN, buildColumns, buildFalls, buildGround, buildScree, fallsOf, glowOf, platesOf } from './lavaland.js';
-import { FALL, LAND, LAVA, PIPE, SKY } from './lavapaint.js';
+import { buildWorks } from './lavafoundry.js';
+import { AIR, FALL, LAND, LAVA, PIPE, SKY } from './lavapaint.js';
 
 const AT = 'attribute vec4 aOn; varying vec3 vAt, vFace; varying vec4 vOn; void main() { vOn = aOn; vAt = (modelMatrix * vec4(position, 1.0)).xyz; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 /** One of many: `vOn` its own number, the turn about it, and how far down it. */
@@ -43,10 +44,11 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const scree = yield* buildScree(ground.near, ground.drawnAt, liquid.level, r.fork('scree'), paint(PIPE, SET, { uLoose: { value: 1 } }));
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), paint(LAVA, AT, { uFeet: { value: feet }, uDrift: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)).multiplyScalar(2.2) } }));
   lava.position.y = liquid.level;
-  const solid = [...ground.meshes, ...columns, ...scree], all = [...solid, lava];
+  const works = yield* buildWorks(sim.countryWorks, AIR(SPAN), uniforms), solid = [...ground.meshes, ...columns, ...scree, works.still], all = [...solid, lava];
+  keep(works.material);
   if (falls.length) all.push(new THREE.Mesh(buildFalls(falls, heightAt, liquid.level), paint(FALL, AT, {}, THREE.DoubleSide)));
   if (sim.ruins) all.push(new THREE.Mesh(propsGeometry(sim.ruins.pieces, groundColors(terrain.plan), {}), keep(new THREE.MeshLambertMaterial({ vertexColors: true }))));
-  root.add(...all);
+  root.add(...all, ...works.meshes.slice(1));
   yield;
   forget.push(gfx.bake((renderer) => near.draw(renderer, solid)));
   yield;
@@ -59,11 +61,12 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   root.add(sun, sun.target, new THREE.HemisphereLight(0xa9bfd6, 0xd0603a, 1.3));
   return {
     sky: sky.mesh, sun,
-    update(time, camera, quality) { uTime.value = time; uFine.value = quality === 'low' ? 0 : 1; },
+    update(time, camera, quality) { uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
     dispose() {
       for (const f of forget) f();
       for (const o of made) o.dispose();
       for (const mesh of all) { mesh.geometry.dispose(); if (mesh.isInstancedMesh) mesh.dispose(); }
+      for (const m of works.meshes.slice(1)) m.children[0].geometry.dispose();
       scene.fog = null;
     },
   };

@@ -42,9 +42,8 @@ void main() {
 }`;
 
 /** `span`: how far across the country the picture of its fire (uGlow) lies. */
-const head = (span) => /* glsl */ `varying vec3 vAt, vFace; varying vec4 vOn;
-${PARS}
-${SHADOW_TWO}
+/** Its air and light, for the land and for what is built on it. */
+export const AIR = (span) => /* glsl */ `${SHADOW_TWO}
 uniform sampler2D uGlow, uPlates; uniform float uFine;
 float fireAt(vec2 p) { return texture2D(uGlow, p / ${span.toFixed(1)} + 0.5).r; }
 vec3 hazed(vec3 lit, vec3 at) {
@@ -56,6 +55,10 @@ vec3 hazed(vec3 lit, vec3 at) {
 }
 vec3 fireOn(vec3 at, vec3 f) { float y = max(at.y - 12.0, 0.0), g = fireAt(at.xz + f.xz * (30.0 + 0.5 * y)) * 0.65 + 0.35 * fireAt(at.xz + f.xz * 140.0); return vec3(1.0, 0.3, 0.07) * g * max(0.62 - 0.5 * f.y, 0.0) * (exp(-y / 62.0) * 2.8 + 0.7 * exp(-y / 260.0)); }
 vec3 lightOn(vec3 c, float sun, vec3 f) { return c * (vec3(2.1, 2.1, 1.95) * sun + mix(vec3(0.15, 0.13, 0.16), vec3(0.34, 0.42, 0.52), f.y * 0.5 + 0.5)); }
+`;
+const head = (span) => /* glsl */ `varying vec3 vAt, vFace; varying vec4 vOn;
+${PARS}
+${AIR(span)}
 vec3 heat(float t) { return mix(mix(vec3(0.0), vec3(0.42, 0.035, 0.008), smoothstep(0.02, 0.35, t)), mix(vec3(0.78, 0.17, 0.014), vec3(1.25, 0.56, 0.1), smoothstep(0.68, 1.0, t)), smoothstep(0.3, 0.72, t)); }
 // plates, off their picture of 16 each way: how near the crack between two (0 on it), and two numbers of the plate's own
 vec3 plates(vec2 p) { return texture2D(uPlates, p / 16.0).rgb; }
