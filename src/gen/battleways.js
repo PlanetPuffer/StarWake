@@ -15,6 +15,7 @@ const EASY = 0.21, STEEP = 900;  // ground that rises more than this in one cost
 const APART = 20, SHARED = 4;      // a way this near to one of its squad's costs up to so much the more: each has its own, or one that stops stands before the next
 const DRAWN_TO = 4, IN = 15;     // a scrape so near is worth this much of a way round
 const ROOM = Object.freeze({ gun: 13, bunker: 17, mast: 6, trench: 12, belt: 7, hulk: 10 }); // how far each reaches, from its middle or its line (a trench: with its bank, as steep for a small one)
+const RIM = 2;                   // …and a pit, past what it slopes to, or a way with its corners cut leads over its edge
 const BENDS = 220;               // a wish wanders from one place to the next this far on
 
 /** `(u) => v` through `knots` `[[u, v]]`, eased at each. */
@@ -64,7 +65,7 @@ export function createWays({ strip, high, side, at, pits, cuts, scrapes, belts, 
       const rise = Math.hypot((h[b * rows + j] - h[a * rows + j]) / ((b - a) * WAY), (h[i * rows + d] - h[i * rows + c]) / ((d - c) * ACROSS));
       costs[i * rows + j] = Math.max(0, rise - EASY) * STEEP;
     }
-    for (const { u, v, r } of pits) shut(costs, u, v, u, v, r * 1.2);
+    for (const { u, v, r } of pits) shut(costs, u, v, u, v, r * 1.2 + RIM);
     for (const { line } of cuts) for (let i = 1; i < line.length; i++) shut(costs, ...line[i - 1], ...line[i], ROOM.trench);
     for (const { u, v, long, turn } of belts) shut(costs, u - long * Math.sin(turn), v - long * Math.cos(turn), u + long * Math.sin(turn), v + long * Math.cos(turn), ROOM.belt);
     for (const { u, v } of hulks) shut(costs, u, v, u, v, ROOM.hulk);

@@ -23,7 +23,7 @@ export function sharedOf(st, share) {
   return { ...gun(st), hull: st.hull * share, ...(st.light && { light: light(st.light) }) };
 }
 
-/** Who drives in a battle for a squad of `few` (vehicles.js squadOf): two for each, a heavy one as it is. */
-export const warSquadOf = (few) => (PLACES_OF[few[0]] ? [few[0], ...few.slice(1), ...few.slice(1)] : [...few, ...few]);
+/** Who drives in a battle for a squad of `few` (vehicles.js squadOf): two for each, a heavy one as it is; its tanks before whoever keeps behind them, as that is how they leave their dropship. */
+export const warSquadOf = (few) => few.flatMap((kind) => (PLACES_OF[kind] ? [kind] : [kind, kind]));
 /** What share of one of full size each `kind` of those has: so a squad is as strong, and takes as many places, as it was. */
 export const warShareOf = (kind) => (PLACES_OF[kind] ? 1 : 1 / 2);
