@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, glsl } from './shapes.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, glsl } from '../places/shapes.js';
 
 const AWAY = V(0.42, 0.13, -0.9).normalize();               // to the middle of the world
 const SUN = V(-0.8, 0.33, 0.2).normalize();

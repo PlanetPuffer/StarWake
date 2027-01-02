@@ -3,9 +3,9 @@
 // mirror makes it whole. Old ships lie stranded. Every shape comes from the numbers below and the noise, so a seed can move them.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from './kit.js';
-import { V, ease, folds } from './shapes.js';
-import { AT, stage } from './stage.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from '../places/kit.js';
+import { V, ease, folds } from '../places/shapes.js';
+import { AT, stage } from '../places/stage.js';
 
 const SUN = V(-0.9, 0.1, 0.3).normalize(), MOON = V(0.5, 0.4, -0.77).normalize();
 /** The gate: where the middle of its ring lies on the water, and how far in and out its stone goes. */

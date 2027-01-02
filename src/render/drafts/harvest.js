@@ -3,7 +3,7 @@
 // whose other lies in blue shade, where a tower and its docks stand with their lamps on. Light falls through its gaps.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { OUT, PARS, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
+import { OUT, PARS, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
 import { uNoise } from '../roguenoise.js';
 
 const WAY = new THREE.Vector3(0.287, -0.866, -0.41).normalize(); // to the middle of the star

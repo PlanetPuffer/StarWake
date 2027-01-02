@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
 import { STARS, glows, strands } from './blackhole.js';
-import { OUT, PARS, SHADOW, STAND, builder, builtPaint, gasWalk, paintedSky, sunPicture } from './kit.js';
-import { V, boulder, ease, glsl, hash } from './shapes.js';
+import { OUT, PARS, SHADOW, STAND, builder, builtPaint, gasWalk, paintedSky, sunPicture } from '../places/kit.js';
+import { V, boulder, ease, glsl, hash } from '../places/shapes.js';
 
 const num = (n) => n.toFixed(5);
 /** To the sun, low and hard ahead; the tails stream the other way, and the dust's bends up and over you as it goes. */

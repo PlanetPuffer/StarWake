@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, hash, noise } from './shapes.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, hash, noise } from '../places/shapes.js';
 
 const SUN = V(0.84, 0.31, 0.24).normalize(), HOLE = 120, DEPTH = 190;
 

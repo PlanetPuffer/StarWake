@@ -1,4 +1,4 @@
-// Drafts only (see index.js): what the rough places share. A sun's depth picture drawn once, a builder that merges boxes
+// what the rough places share. A sun's depth picture drawn once, a builder that merges boxes
 // and tubes into one painted mesh, and the one paint for what is built.
 import * as THREE from 'three';
 import { SLOTS } from '../../gen/shipkit/kit.js';
@@ -58,6 +58,7 @@ export function sunPicture(way, middle, half, tag = '') {
       renderer.setRenderTarget(was);
       meshes.forEach((m, i) => homes[i]?.add(m));
     },
+    dispose() { target.depthTexture.dispose(); target.dispose(); depth.dispose(); },
   };
 }
 
@@ -242,5 +243,5 @@ export function paintedSky(fragment, uniforms = {}, { turn = '', after = '', par
   const mesh = new THREE.Mesh(round, new THREE.ShaderMaterial({ vertexShader: BEHIND, fragmentShader: `varying vec3 vDir; ${pars}\nvoid main() { vec3 d = normalize(vDir); ${turn} vec3 c = textureLod(uSky, d, 0.0).rgb; ${after} gl_FragColor = vec4(c, 1.0); ${OUT} }`, uniforms: { uSky: { value: map.texture } }, side: THREE.BackSide, depthWrite: false }));
   mesh.frustumCulled = false;
   mesh.renderOrder = 100;
-  return { mesh, texture: map.texture, bake: (renderer) => map.bake(renderer), wear(worn) { Object.assign(mesh.material.uniforms, worn); return mesh; } };
+  return { mesh, texture: map.texture, bake: (renderer) => map.bake(renderer), wear(worn) { Object.assign(mesh.material.uniforms, worn); return mesh; }, dispose() { map.dispose(); round.dispose(); mesh.material.dispose(); } };
 }

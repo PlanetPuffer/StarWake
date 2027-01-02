@@ -6,8 +6,8 @@ import { DROPSHIP_PAINTS } from '../../gen/palettes.js';
 import { planLander } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, STAND, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, boulder, ease, folds, glsl, groundOf, groundPicture, hash, noise, pool, reliefOf } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, STAND, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, boulder, ease, folds, glsl, groundOf, groundPicture, hash, noise, pool, reliefOf } from '../places/shapes.js';
 
 const SUN = V(0.82, 0.44, 0.1).normalize(), WIDE = 1900, WHITE = 0xe4e2da, PALE = 0xbfc0bc, STEEL = 0x7d848d, DARK = 0x343a43, RED = 0xb8432a, WARM = 0xffb45a, COOL = 0xa8dcff;
 /** The star they all listen to. */

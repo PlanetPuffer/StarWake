@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, glsl, hash, noise } from './shapes.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, glsl, hash, noise } from '../places/shapes.js';
 
 const SUN = V(-0.52, 0.6, 0.62).normalize();
 /** The dam: where it stands, its crest, the lake behind it, half its breach, half its length; the giants that frame the valley: [x, z, size]. */

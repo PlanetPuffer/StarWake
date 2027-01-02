@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW_TWO, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundOf, hash, noise } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, groundOf, hash, noise } from '../places/shapes.js';
 
 const SUN = V(-0.82, 0.4, 0.36).normalize(), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t;
 /** One landing's numbers: where the great shell stands, how far back it leans and turns, its size; the terraces' step; how many spires. */

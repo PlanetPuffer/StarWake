@@ -171,7 +171,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
 }
 
 /** The ground's colours on a surface planned as `plan` (the terrain's): low, high and steep, and lava's glow. */
-function groundColors(plan) {
+export function groundColors(plan) {
   return {
     low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
     glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c), glade: new THREE.Color(0xb09a4c), war: warEarth(plan),

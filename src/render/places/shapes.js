@@ -1,4 +1,4 @@
-// Drafts only (see index.js): the shaping of ground that the rough places share.
+// the shaping of ground that the rough places share.
 import * as THREE from 'three';
 
 export const V = (...a) => new THREE.Vector3(...a);

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundPicture, pool } from './shapes.js';
+import { OUT, PARS, SHADOW, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, groundPicture, pool } from '../places/shapes.js';
 
 const SUN = V(-0.72, 0.13, 0.5).normalize(), TAU = Math.PI * 2;
 /** The tower's place; the rings of blocks: from where, how deep, the street between; the avenue's half width. */

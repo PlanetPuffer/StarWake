@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundOf, hash, reliefOf } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, groundOf, hash, reliefOf } from '../places/shapes.js';
 
 const SUN = V(-0.78, 0.3, 0.42).normalize(), WIDE = 1600, GRID = 800, DEEP = 330, PITCH = 10.5;
 const HOLE = { x: 40, z: -400, r: 455 }, PEAK = { x: 2300, z: -6200, r: 2600, h: 2150 };

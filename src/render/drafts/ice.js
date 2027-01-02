@@ -6,8 +6,8 @@ import { hullPalette } from '../../gen/palettes.js';
 import { planShip } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundOf, groundPicture, offLine, pool, reliefOf } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, groundOf, groundPicture, offLine, pool, reliefOf } from '../places/shapes.js';
 
 const SUN = V(0.84, 0.235, 0.49).normalize(), WIDE = 3000, TOP = 470, BASE = [235, -500];
 /** The crevasses: their middle lines, half their width, their depth. */

@@ -7,8 +7,8 @@ import { planShip } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
 import { STARS, glows, strands } from './blackhole.js';
-import { OUT, PARS, SHADOW, STAND, builder, builtPaint, gasWalk, paintedSky, sunPicture } from './kit.js';
-import { V, ease, glsl, hash } from './shapes.js';
+import { OUT, PARS, SHADOW, STAND, builder, builtPaint, gasWalk, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, glsl, hash } from '../places/shapes.js';
 
 const num = (n) => n.toFixed(5);
 /** The middle of the gap, the way from the blue world to the red one, and two ways across it. */

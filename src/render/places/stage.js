@@ -1,4 +1,4 @@
-// Drafts only (see index.js): what a place under one painted sky is set up with. The sky baked once, two sun pictures, and
+// what a place under one painted sky is set up with. The sky baked once, two sun pictures, and
 // makers of painted ground, repeated things and soft sheets that all share them.
 import * as THREE from 'three';
 import { uNoise } from '../roguenoise.js';

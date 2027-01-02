@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { createCubeBake } from '../cubebake.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, STAND, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, boulder, ease, glsl, noise } from './shapes.js';
+import { OUT, PARS, STAND, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, boulder, ease, glsl, noise } from '../places/shapes.js';
 
 /** The way to the hole, and the ring's own three ways: NORMAL its axis, tipped a little toward you and to one side. */
 const HOLE = V(0.1, 0.17, -1).normalize(), OFF = 10, TIPPED = 0.095, ROLL = 0.3;

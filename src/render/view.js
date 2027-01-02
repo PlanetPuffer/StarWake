@@ -61,6 +61,7 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks,
 import { createSurfaceWorld, sunDirection } from './surface.js';
 import { createGasWorld } from './gasgiant/world.js';
 import { buildShoreWorld } from './shore/world.js';
+import { buildLavaWorld } from './places/lava.js';
 import { GAS, SHORE } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -233,7 +234,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain?.plan.biome === SHORE ? yield* buildShoreWorld(sim, root, scene, gfx) : sim.terrain?.plan.country ? yield* buildLavaWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards && !sim.hazards.bolt ? createHazards(sim, root, scene) : null;

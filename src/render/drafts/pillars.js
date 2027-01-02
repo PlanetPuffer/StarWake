@@ -3,7 +3,7 @@
 // The gas's shape and its light are worked out once, into a volume; each frame walks through that volume for what is seen.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { PARS, builder, builtPaint, gasWalk, paintedSky, sunPicture } from './kit.js';
+import { PARS, builder, builtPaint, gasWalk, paintedSky, sunPicture } from '../places/kit.js';
 
 const SIDE = 192, LOW = new THREE.Vector3(-2600, -1500, -5200), SIZE = new THREE.Vector3(5200, 3600, 5400); // the volume, and where it lies
 const SUN = new THREE.Vector3(0.42, 0.5, -0.76).normalize(); // the great light that gives the pillars their rose edges, beyond the canyon's end

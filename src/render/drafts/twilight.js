@@ -3,9 +3,9 @@
 // in the mild light. Every shape comes from the numbers below and the noise, so a seed can move them.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from './kit.js';
-import { V, ease, folds, groundOf, offLine, reliefOf } from './shapes.js';
-import { parts, stage } from './stage.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from '../places/kit.js';
+import { V, ease, folds, groundOf, offLine, reliefOf } from '../places/shapes.js';
+import { parts, stage } from '../places/stage.js';
 
 const SUN = V(0.73, 0.165, -0.66).normalize(), DISC = V(0.73, 0.012, -0.66).normalize(), RELIEF = 1600;
 /** The river, from under the ice to where it boils away; the track's bed and the decks that roll on it. */

@@ -3,9 +3,9 @@
 // cable bridges, an airship at its mast. Every shape comes from the numbers below and the noise, so a seed can move them.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from './kit.js';
-import { V, ease, folds, offLine } from './shapes.js';
-import { AT, parts, stage } from './stage.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint } from '../places/kit.js';
+import { V, ease, folds, offLine } from '../places/shapes.js';
+import { AT, parts, stage } from '../places/stage.js';
 import { cloudOver } from './cloudpass.js';
 
 const SUN = V(-0.9, 0.235, -0.34).normalize();

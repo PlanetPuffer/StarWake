@@ -6,8 +6,8 @@ import { createRng } from '../../core/rng.js';
 import { BASTION, MERIDIAN } from '../../gen/capitalplan.js';
 import { buildCapitalMesh } from '../capital.js';
 import { uNoise } from '../roguenoise.js';
-import { OUT, PARS, SHADOW, gasWalk, paintedSky, sunPicture } from './kit.js';
-import { V, glsl, hash, noise3 } from './shapes.js';
+import { OUT, PARS, SHADOW, gasWalk, paintedSky, sunPicture } from '../places/kit.js';
+import { V, glsl, hash, noise3 } from '../places/shapes.js';
 
 const SUN = V(0.62, 0.17, -0.77).normalize();
 const WAY = V(0.6, 0.3, -0.74).normalize(), LENGTH = V(0.84, -0.42, 0.34).normalize(); // which way the one flew, and the other's length, bow last

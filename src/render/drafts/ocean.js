@@ -7,8 +7,8 @@ import { DROPSHIP_PAINTS, hullPalette, tenderPalette } from '../../gen/palettes.
 import { planLander, planShip } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, glsl, hash, noise3 } from './shapes.js';
+import { OUT, PARS, SHADOW, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, glsl, hash, noise3 } from '../places/shapes.js';
 
 const SUN = V(0.66, 0.15, -0.74).normalize(), GOLD = 'vec3(2.5, 1.45, 0.62)';
 /** The towers: [x, z, radius, height]; the harbour hangs between the first four. */

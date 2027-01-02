@@ -1,7 +1,7 @@
 // Draft only (see index.js): a sea of cloud, marched. What stands in it is drawn once more for its depth alone; the cloud is marched at
 // half the picture's size up to that depth, then laid over the picture, each pixel taking the marched ones that lie as deep as itself.
 import * as THREE from 'three';
-import { OUT, PARS } from './kit.js';
+import { OUT, PARS } from '../places/kit.js';
 
 const FULL = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', HIGH = 185;
 /** How far off what stands at `uv` is, along the way the camera looks. */

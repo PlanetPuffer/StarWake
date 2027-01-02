@@ -7,8 +7,8 @@ import { DROPSHIP_PAINTS, hullPalette, tenderPalette } from '../../gen/palettes.
 import { planLander, planShip } from '../../gen/shipplan.js';
 import { uNoise } from '../roguenoise.js';
 import { buildShipMesh } from '../ships.js';
-import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from './kit.js';
-import { V, ease, folds, groundOf, groundPicture, hash, offLine, pitted, pool, reliefOf } from './shapes.js';
+import { OUT, PARS, SHADOW_TWO, builder, builtPaint, paintedSky, sunPicture } from '../places/kit.js';
+import { V, ease, folds, groundOf, groundPicture, hash, offLine, pitted, pool, reliefOf } from '../places/shapes.js';
 
 const SUN = V(0.9, 0.37, -0.1).normalize(), WORLD = V(-0.4, 0.2, -0.88).normalize(), ROUND = 26000, WIDE = 1900;
 /** The halls: [x, z, radius]; the tunnels between them and the garden dome, by number (-1 the garden). */
