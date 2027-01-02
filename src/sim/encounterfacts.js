@@ -839,8 +839,8 @@ function partsOf(id) {
 /** The shares `marks` of a hull in words: "60% and again at 30%", "75%, 50% and again at 25%". */
 const marksOf = (marks) => marks.map((m) => `${Math.round(m * 100)}%`).join(', ').replace(/, (?=[^,]*$)/, ' and again at ');
 
-/** What a page says of parts that harden (parthold.js). */
-const PARTS_HARDEN = `From sector ${FADES.none + 1} its parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
+/** What `id`'s page says of parts that harden (parthold.js), and of its own hull where that hardens as they do. */
+const partsHarden = (id) => `From sector ${FADES.none + 1} its ${SIZES[id] === 'hull' ? 'hull and its ' : ''}parts give way more slowly the harder they are hit at once, and glow orange where you hit them.`;
 
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, where it seals, and whether its parts harden (`partly`). */
 function stayingOf(id, partly) {
@@ -853,7 +853,7 @@ function stayingOf(id, partly) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = marksOf(phases.filter((p) => !p.shatters && !p.opens).map((p) => p.at));
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
-    + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + (partly ? PARTS_HARDEN : 'The parts of it that break never harden: spend that fire on them.')
+    + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + (partly ? partsHarden(id) : 'The parts of it that break never harden: spend that fire on them.')
     + past;
 }
 
@@ -874,7 +874,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id, partly) : partly ? PARTS_HARDEN : null, found, parts,
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id, partly) : partly ? partsHarden(id) : null, found, parts,
     elite: eliteOf(id),
   };
 }
