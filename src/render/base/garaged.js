@@ -4,6 +4,7 @@ import { createRng } from '../../core/rng.js';
 import { GARAGE, garageStands } from '../../gen/garageplan.js';
 import { VEHICLE_PAINTS } from '../../gen/palettes.js';
 import { planVehicle } from '../../gen/shipplan.js';
+import { SMALLER } from '../../sim/smallforce.js';
 import { HEAVY } from '../../sim/base.js';
 import { parkedAt } from '../../sim/garageways.js';
 import { hurtOf } from '../damagelook.js';
@@ -30,7 +31,7 @@ export function wreck(ship, i) {
 }
 /** One of them as it stands: `{ ship, foot, aside }`: the game's own vehicle, its engines cold; how far its middle is over its foot; and how far guns that turn look aside, no two alike (null for those that do not). */
 export function parkedVehicle({ i, id, make, hurt, at: [x, y, z], yaw, pitch, roll }) {
-  const plan = planVehicle(createRng(3), make, id), ship = buildShipMesh(plan, { ...VEHICLE_PAINTS[make] }, { ground: true }), { userData } = ship;
+  const plan = planVehicle(createRng(3), make, id, SMALLER), ship = buildShipMesh(plan, { ...VEHICLE_PAINTS[make] }, { ground: true }), { userData } = ship;
   ship.position.set(x, y + plan.foot, z);
   ship.rotation.set(pitch, yaw + Math.PI, -roll, 'YXZ');
   if (hurt > 0) userData.setHurt(hurtOf(1 - hurt), 0);

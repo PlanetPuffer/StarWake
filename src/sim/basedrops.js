@@ -12,11 +12,12 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
+import { LANDS, SMALLER, landingOf, shareOf, sharedOf } from './smallforce.js';
 import { lies, stalkersAmong } from './stalkers.js';
-import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
+import { PLACES_OF, VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
-/** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
-export const VEHICLES_MOST = 12;
+/** The most vehicles that drive at once, a stalker counted as the landing it comes for: a dropship with no room for its own waits. */
+export const VEHICLES_MOST = 24;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: those that have landed stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
@@ -43,8 +44,14 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   const { sim, emit, clear, dropship } = world, ground = (x, z) => sim.terrain.surfaceAt(x, z), landings = [], as = SIZES[size];
   const total = both ? bothDrops(sector, size) : drops(sector, size), all = (total + (both ? ABOVE_WORTH : 0)) * (1 + SQUAD), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
-  const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: drives, rng, stalkers, squad }), vehicles = driven.list;
+  const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), few = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
+  /** What a `kind` of landing `n` has and counts for: its share of those of full size it stands for. */
+  function sharing(n, kind) {
+    if (kind === 'stalker') return null;
+    const share = shareOf(few(n), kind);
+    return { st: sharedOf(VEHICLES[kind], share), counts: share * (PLACES_OF[kind] ?? 1) };
+  }
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -143,7 +150,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
     landings.push(k);
   }
   let grounds = both ? [] : groundsOf(0);
-  /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
+  /** How many drive, a stalker as many as it comes for. */
+  const out = () => vehicles.reduce((n, v) => n + (v.kind === 'stalker' ? LANDS : 1), 0);
+  /** What still drives, as so many of full size: a stalker is a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
 
   return {
@@ -190,9 +199,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       for (const k of landings) {
         if (!spent(k)) standing++;
         if (k.ship.alive) up++;
-        if (k.ship.alive && !k.out) aboard += SQUAD;
+        if (k.ship.alive && !k.out) aboard += LANDS;
       }
-      return { standing, room: (n) => up + n <= DROPS_MOST && load() + aboard + n * SQUAD <= VEHICLES_MOST };
+      return { standing, room: (n) => up + n <= DROPS_MOST && out() + aboard + n * LANDS <= VEHICLES_MOST };
     },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {

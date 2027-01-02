@@ -11,6 +11,7 @@ import { COLUMNS, DRIVE, LEAF, backOff, bodyOf, meets, mendingStands, parkedAt, 
 import { hypot2 } from './hypot.js';
 import { easePivot } from './pivots.js';
 import { spotted } from './spotted.js';
+import { SMALLER } from './smallforce.js';
 import { VEHICLES, createVehicles } from './vehicles.js';
 
 /**
@@ -72,7 +73,7 @@ export function createGarageFight(world, { base, line, side, whole, gated, from 
   const { sim, emit } = world, { level } = garage, bay = (garage.bay ?? 1) - 1, stood = new Map(standing(level, line).map(({ i, stand }) => [i, stand])), marks = [], prey = [];
   const minds = createVehicles({ sim, emit, spent() {}, drawn: null, vehicle: null, arms: led(world.arms), clear: world.open }, {
     ground: {
-      ways: [], lane: () => null, closes: () => null, route: () => null, tall: () => false, marks, jobOf: (kind) => JOBS[kind], atGoal: PREY, reached() {}, halt: () => 0,
+      ways: [], lane: () => null, closes: () => null, route: () => null, tall: () => false, marks, jobOf: (kind) => JOBS[kind], atGoal: PREY, reached() {}, halt: () => 0, size: SMALLER,
       prey, pace: () => 0, mute: (v) => !fights(v.car),
     }, rng: rng.fork('fire'), stalkers: new Set(), squad: () => [],
   });

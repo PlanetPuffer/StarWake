@@ -500,7 +500,8 @@ export const DROPSHIPS = freeze({
     guns: GUNS.map(aimed),
     hold: {
       floor: FLOOR - FOOT, wide: 2 * IN, high: HIGH - FLOOR,
-      places: { three: [-15.8, 2.7, 19.95].map((z) => over([0, FLOOR, z])), heavy: [-8, 19.95].map((z) => over([0, FLOOR, z])), stalker: [over([0, FLOOR, 1])] },
+      places: { three: [-15.8, 2.7, 19.95].map((z) => over([0, FLOOR, z])), heavy: [-8, 19.95].map((z) => over([0, FLOOR, z])),
+        seven: [-17, -4.6, 7.8, 20.2].flatMap((z) => [-4.1, 4.1].map((x) => over([x, FLOOR, z]))).slice(0, 7), five: [[0, -13.6], ...[1, 13.4].flatMap((z) => [[-4.1, z], [4.1, z]])].map(([x, z]) => over([x, FLOOR, z])), stalker: [over([0, FLOOR, 1])] },
       way: [[0, FLOOR, Z], [0, LIP, TIP], [0, 0, TIP - 2], [0, 0, TIP - 20]].map(over),
     },
     solids: {
@@ -525,7 +526,8 @@ export const DROPSHIPS = freeze({
     guns: ROOF_GUNS.map(aimed),
     hold: {
       floor: RAFT.deck - FOOT, lift: RAFT.lift, wide: 38.2, high: 14.8,
-      places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), heavy: [[-8.8, 0], [9.6, 1.6]].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])] },
+      places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), heavy: [[-8.8, 0], [9.6, 1.6]].map(([x, z]) => over([x, RAFT.deck, z])),
+        seven: [...[-4.5, 4.5, -13.4, 13.4].map((x) => [x, -7.6]), ...[-4.5, 4.5, 13.4].map((x) => [x, 4.8])].map(([x, z]) => over([x, RAFT.deck, z])), five: [[0, -1.5], ...[-7.6, 4.8].flatMap((z) => [[-9.6, z], [9.6, z]])].map(([x, z]) => over([x, RAFT.deck, z])), stalker: [over([0, RAFT.deck, 0.2])] },
       way: [[0, RAFT.deck, RAFT.front], [0, RAFT.lip, RAFT.tip], [0, 0, RAFT.tip - 2], [0, 0, RAFT.tip - 38]].map(over),
     },
     solids: {
@@ -551,7 +553,8 @@ export const DROPSHIPS = freeze({
 const MIDDLE_LAST = [0, 2, 1]; // three abreast: a squad's siege gun or flak tank stands between its tanks
 /** Where each of `n` who ride in `side`'s stands, in a squad's order. */
 export function placesIn(side, n) {
-  const { places: { three, heavy, stalker } } = DROPSHIPS[side].hold;
+  const { places: { three, heavy, stalker, five, seven } } = DROPSHIPS[side].hold;
+  if (n > 3) return n === 7 ? seven : five; // (Cairn's, drawn smaller: sim/smallforce.js)
   if (n < 3) return n === 2 ? heavy : stalker;
   return three[0][2] === three[1][2] ? MIDDLE_LAST.map((i) => three[i]) : three;
 }

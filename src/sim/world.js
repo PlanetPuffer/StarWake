@@ -30,6 +30,7 @@ import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capital
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
 import { GAS, SHORE, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
+import { SMALLER } from './smallforce.js';
 import { LARGER, createGroundWar } from './groundwar.js';
 import { WAR_WALKER } from './warwalker.js';
 import { CRAWLER } from './warcrawler.js';
@@ -2930,7 +2931,7 @@ export function createSim({
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
-      drawn: (kind) => ({ plan: planVehicle(looks, by, kind), paint: { ...VEHICLE_PAINTS[by] } }),
+      drawn: (kind) => ({ plan: planVehicle(looks, by, kind, SMALLER), paint: { ...VEHICLE_PAINTS[by] } }),
       vehicle(hull, x, z, yaw, body, paint) {
         const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, body, paint });
         grown(e, hull * sim.difficulty.hull, 0);
@@ -2950,7 +2951,7 @@ export function createSim({
       soldier: (x, y, z, yaw, role = 'bell') => theirs(Object.assign(addEnemy(role, new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, yaw), looks.int(0, 0xffffffff), { side: by }), { ofLanding: true, grounded: true, objective: false })),
       /** One of your Garage's: a `kind` of `make`'s, in that navy's paint as it stands there in peace (render/base/garaged.js), yours whoever you fly for. */
       own(make, kind, hull, x, z, yaw) {
-        const e = sim.spawnGround('vehicle', x, z, BASE_LOOK, { objective: false, side, yaw, body: planVehicle(createRng(3), make, kind), paint: { ...VEHICLE_PAINTS[make] } });
+        const e = sim.spawnGround('vehicle', x, z, BASE_LOOK, { objective: false, side, yaw, body: planVehicle(createRng(3), make, kind, SMALLER), paint: { ...VEHICLE_PAINTS[make] } });
         grown(e, hull, 0);
         Object.assign(e.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
         return Object.assign(e, { ofGarage: true });

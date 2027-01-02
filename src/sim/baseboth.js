@@ -7,6 +7,7 @@ import { createRng } from '../core/rng.js';
 import { wayNumber } from '../gen/baseplan.js';
 import { GARAGE } from '../gen/garageplan.js';
 import { breakAt, fall, garageBegins, garageKept, garageLine, levelStands, onDuty, readyOf, wreckedIn } from './base.js';
+import { LANDS } from './smallforce.js';
 import { ABOVE_WORTH, SQUAD, bothDrops, breaks, drawBroken, forceAt, groundGuard, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
@@ -82,7 +83,7 @@ const lying = ({ legs }) => (legs?.off.length ?? 0) >= LEGS.lies;
 /** Whether any of it stood at the tower as you left it. */
 const atTower = ({ stands, squad }) => stands !== null || Boolean(squad?.some((v) => v.stands !== null));
 /** …and so many vehicles are on the ground. */
-export const vehiclesDown = (both) => both.drops.reduce((n, d) => n + (d.at === 'down' ? (d.squad ? d.squad.length : both.pods?.each ?? SQUAD) : 0), 0);
+export const vehiclesDown = (both) => both.drops.reduce((n, d) => n + (d.at === 'down' ? (d.squad ? d.squad.length : both.pods?.each ?? LANDS) : 0), 0);
 /** The landing ground the `n`th dropship's wave comes down on first. */
 export const groundOfWave = ({ order }, w) => order[w % order.length];
 
