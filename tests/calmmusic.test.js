@@ -225,6 +225,20 @@ test('a swell left early is not unpacked to its end, for nobody would hear it', 
   assert.ok(had > 0 && had < swell.pieces.length - 2, `${had} of ${swell.pieces.length}`);
 });
 
+test('of a piece called away nothing more is unpacked, for what would start after its fall nobody would hear; and while it plays only what runs on is kept', async () => {
+  for (let bars = 3; bars < 13; bars += 0.5) {
+    let asked = 0;
+    const { calm, to } = await player(async () => { asked++; return {}; }), { bar, layers: { air, tick } } = PACKS[0];
+    calm.play(PACKS[0]);
+    await to(bars * bar);
+    assert.ok(calm.count(PACKS[0]) <= air.pieces.length + tick.pieces.length, `${calm.count(PACKS[0])} kept after ${bars} bars`);
+    const before = asked;
+    calm.leave(bars * bar, bar);
+    await to((bars + 6) * bar);
+    assert.equal(asked - before, 0, `called away after ${bars} bars`);
+  }
+});
+
 test('a sound that is over is let go, not held until its layer ends', async () => {
   const ended = [], sources = [], param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), node = () => ({ gain: param(), connect() {}, disconnect() {} });
   const calm = createCalm({ createGain: node, createBufferSource: () => { const s = { ...node(), start() {}, stop() { ended.push(s); } }; sources.push(s); return s; } }, {}, createRng(5), async () => ({}));

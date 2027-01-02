@@ -41,8 +41,8 @@ export function wayOf(param, at) {
   return { value, go, sink };
 }
 
-/** The sounds of packs for the player on `ctx`, on the clock `bars` (createBars). `unpack(bytes, rate)` gives a promise of a piece's sound; `lasting(name, n)`, whether piece `n` of a
- *  layer is kept. `live`, for music that follows a fight: what is played once starts `spare` before its bar, where its players draw breath; a layer may come at short notice; and one whose
+/** The sounds of packs for the player on `ctx`, on the clock `bars` (createBars). `unpack(bytes, rate)` gives a promise of a piece's sound; `lasting(name, pack)`, whether the sounds
+ *  of a layer are kept. `live`, for music that follows a fight: what is played once starts `spare` before its bar, where its players draw breath; a layer may come at short notice; and one whose
  *  next piece is not there in time falls, and comes back with it. */
 export function createRecorded(ctx, bars, unpack, lasting, live = false) {
   const kept = new Map(); // by pack: its sounds that are kept, by their packed bytes
@@ -60,7 +60,7 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
     if (known) return known;
     const sound = again ?? { buffer: null, failed: false };
     if (!again) unpack(bytes, rate).then((b) => { sound.buffer = b; }, () => { sound.failed = true; });
-    if (lasting(name, n)) {
+    if (lasting(name, pack)) {
       if (!kept.has(pack)) kept.set(pack, new Map());
       kept.get(pack).set(bytes, sound);
     }
@@ -130,11 +130,11 @@ export function createRecorded(ctx, bars, unpack, lasting, live = false) {
     forgo(takes) {
       for (const { out, sources } of takes) for (const [source, begin] of sources) if (begin >= bars.timeOf(out) + SEAM) source.stop();
     },
-    /** Of what is kept, only the packs go on that are `wanted(pack)`, and of those the sounds that are `needed(bytes)`. */
+    /** Of what is kept, only the packs go on that are `wanted(pack)`, and of those the sounds that are `needed(bytes, pack)`. */
     letGo(wanted, needed = null) {
       for (const [pack, sounds] of kept) {
         if (!wanted(pack)) kept.delete(pack);
-        else if (needed) for (const bytes of sounds.keys()) if (!needed(bytes)) sounds.delete(bytes);
+        else if (needed) for (const bytes of sounds.keys()) if (!needed(bytes, pack)) sounds.delete(bytes);
       }
     },
     /** The packs with sounds kept, for the tests and the tools; and how many of `pack`, or their sum by `weigh(buffer)`. */

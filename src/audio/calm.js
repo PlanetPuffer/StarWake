@@ -21,8 +21,8 @@ const hornOf = ({ layers: { swell, horn } }) => horn.from - swell.from; // bars 
 /** The player on `ctx`, out to `out`. `rng` (core/rng.js) chooses the phrases; `unpack(bytes, rate)` gives a promise of a piece's sound; `bars`, the clock it shares
  *  with the fight's music (recorded.js). */
 export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBars()) {
-  // kept: the sounds that come again and again, and a bed's first half: a piece opens in it
-  const { lane, soundOf, take: takeOf, feed, letGo: drop, held, count } = createRecorded(ctx, bars, unpack, (name, n) => LOOPS.includes(name) || (name === 'bed' && n < 2));
+  // kept: the sounds that come again and again, and what a piece to come opens with, till it has; a bed after that is unpacked as it is due
+  const { lane, soundOf, take: takeOf, feed, letGo: drop, held, count } = createRecorded(ctx, bars, unpack, (name, pack) => LOOPS.includes(name) || (name === 'bed' && pack !== now?.pack));
   const timeOf = (b) => bars.timeOf(b);
   let planned = -1;              // the last bar laid out
   let wanted = null, near = false, bedFrom = 0; // the pack to play; whether something great is near; and the bar before which its bed does not come
@@ -31,8 +31,11 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   let opens = rng.pick(['first', 'second']); // the phrase the next piece opens with
   const leaving = [];            // pieces falling, until they are out
 
-  /** Only the sounds of what plays, what falls and what comes next are kept. */
-  const letGo = () => drop((pack) => pack === wanted || pack === now?.pack || leaving.some(({ piece }) => piece.pack === pack));
+  /** Only the sounds of what comes next are kept, and of what plays and what falls those that run on in it. */
+  const letGo = () => {
+    const comes = (pack) => pack === wanted && pack !== now?.pack;
+    drop((pack) => pack === wanted || pack === now?.pack || leaving.some(({ piece }) => piece.pack === pack), (bytes, pack) => comes(pack) || loopsOf(pack).some((name) => pack.layers[name].pieces.includes(bytes)));
+  };
   const create = (pack) => {
     const all = lane(out);
     return { pack, all, tick: lane(all.node, 0), air: lane(all.node, 0), takes: [], runs: 0, bed: null, bedNext: 0, swell: null, after: false, had: false, phrase: null, full: 0, enters: 0, began: null }; // `full`: beds with a phrase since one without; `enters`: the bar of its first bed it opens in
@@ -110,7 +113,12 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   }
   function leave(piece, t, way) {
     piece.all.sink(t, way);
-    leaving.push({ piece, end: way.at(-1)[0] });
+    outAt(piece, way.at(-1)[0]);
+  }
+  /** `piece` is out at `end`: what of it would start after that is not unpacked. */
+  function outAt(piece, end) {
+    for (const x of piece.takes) x.out = Math.min(x.out, bars.at(end));
+    leaving.push({ piece, end });
   }
   /** `piece` is called away at `t`. A swell sounding, and its horn, go out over two bars of `theirs` s, if there is such; all else within a bar, its beat first. */
   function callAway(piece, t, theirs) {
@@ -126,7 +134,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
     }
     piece.tick.sink(t, soon);
     piece.air.sink(t, slow);
-    leaving.push({ piece, end: slow.at(-1)[0] });
+    outAt(piece, slow.at(-1)[0]);
   }
   /** Whether what is to play has played for about two minutes. */
   const lasted = () => now !== null && now.pack === wanted && planned - now.began >= LASTS;
@@ -141,7 +149,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
       letGo();
     },
     /** Whether what `pack` starts with is unpacked, or cannot be; it is kept till something is played. */
-    ready(pack) { return firstOf(pack).every((s) => s.buffer || s.failed); },
+    ready(pack) { return pack === now?.pack || firstOf(pack).every((s) => s.buffer || s.failed); },
     /** What plays goes from bar `b` over two, under what comes on it. */
     sink(b) {
       if (!wanted) return;
@@ -181,6 +189,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
       const due = Math.floor(bars.at(clock + SOON)) + 1;
       if (due > planned + 2) planned = due - 1; // it slept, or nothing was played
       if (coming && !now && clock + SOON + wanted.spare < timeOf(due)) planned = Math.min(planned, due - 1); // ready within a bar that went by with nothing: the next one is in time
+      const before = now;
       for (; planned < due; planned++) {
         const b = planned + 1;
         if (coming && now?.pack !== wanted && !(follows && now && b < now.bedNext)) {
@@ -192,6 +201,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
         if (now) lay(now, b);
       }
       if (now) feed(now.takes, now.pack, clock);
+      if (now !== before) letGo(); // it has opened
       for (let i = leaving.length - 1; i >= 0; i--) {
         const { piece, end } = leaving[i];
         if (clock <= end) feed(piece.takes, piece.pack, clock);
