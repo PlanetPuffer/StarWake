@@ -37,7 +37,8 @@ import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
 import { createTitleScene } from './render/titlescene.js';
-import { CRUISER_OF } from './gen/cruiserplan.js';
+import { CRUISER_OF, DYING } from './gen/cruiserplan.js';
+import { isDestroyer } from './sim/destroyer.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
@@ -81,7 +82,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
-import { madeOf, sectorSounds } from './audio/baked/users.js';
+import { deathOf, deathsDue, sectorSounds } from './audio/baked/users.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
@@ -147,8 +148,8 @@ const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
-/** A great ship of `side` is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (`deathLeft`). */
-const dies = (side, split, pos) => audio.shipDies(split, madeOf(side), { ...heard(pos, FULL), of: 'death' });
+/** A great ship of `side`, or a `lesser`, a cruiser or a destroyer, is lost at `pos`, and splits `split` seconds on. Its sound goes with the sector (`deathLeft`). */
+const dies = (side, split, pos, lesser = false) => audio.shipDies(split, deathOf(side, lesser), { ...heard(pos, FULL), of: 'death' });
 const DEATH_FADES = 0.5; // s
 /** The sector left, the run over or the title up while a great ship's death still sounds: it fades, never cut dead. */
 const deathLeft = () => audio.cut('death', DEATH_FADES);
@@ -624,9 +625,9 @@ function route(ev, cleared, arrivals) {
     case 'explode':
       audio.cut(ev.id);
       if (ev.dark) break; // it only goes dark
-      if (ev.splits) break; // heard in its death (shipDies), which began as it was lost
+      if (ev.splits && audio.sounding('death')) break; // heard in its death (shipDies), which began as it was lost
       if (ev.wreck?.fall) {
-        dies(ev.side, FALLS, ev.pos);
+        dies(ev.side, FALLS, ev.pos, isDestroyer(ev.role));
         if (ev.role !== 'arsenal') audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); // the first of its small blasts (an Arsenal's magazines are its own)
       }
       else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
@@ -675,6 +676,7 @@ function route(ev, cleared, arrivals) {
     case 'pieceOff': audio.explosion(PIECE_BLAST, heard(ev.pos)); audio.hit('armoured', 'strong', heard(ev.pos)); break; // an engine or a gun shot off a ship
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one
+      if (ev.type === 'cruiserIn' || (ev.type === 'spawn' && isDestroyer(ev.role ?? ''))) audio.also(deathsDue(sim)); // one its sector was not known to bring
       const came = arrivals.get(ev);
       if (came && !ev.again) audio.arrival(came.kind, came.side, heard(came.pos, came));
       break;
@@ -756,7 +758,9 @@ function route(ev, cleared, arrivals) {
     case 'lampBurn': hearSheath.burns(ev); break; // its lamp burning a missile; a navy's cruiser's is silent
     case 'cruiserDown': if (ev.design === 'sheath') hearSheath.down(ev.id); // what it was warning of dies with it
       if (ev.design === 'crescent') audio.cut(`${ev.id}:beam`);
-      if (ev.design === 'crescent' || ev.design === 'sheath' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+      if (sim.cruisers.find((c) => c.id === ev.id)?.sat) audio.section(heard(ev.pos, FULL)); // a satellite of theirs is no ship
+      else dies(ev.side, DYING, ev.pos, true);
+      break;
     case 'cruiserOut': audio.cut(`${ev.id}:beam`); break; // jumped away with it burning
     case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'cruiserAbove': // their cruiser over your base (sim/cruiserabove.js): it comes, its marker, its gun, the shot that lands; the marker shot down is heard as its kill

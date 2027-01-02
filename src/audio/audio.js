@@ -179,6 +179,13 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
       near = recipesOf(names);
       sound?.expect(near);
     },
+    /** What has come into it that it was not made with, kept beside that. */
+    also(names) {
+      const more = recipesOf(names).filter((recipe) => !near.includes(recipe));
+      if (more.length === 0) return;
+      near = [...near, ...more];
+      sound?.expect(near);
+    },
     /** From the first click or key in `page` that a browser lets sound start from, which not every key is (Escape): what the screen that is up plays is heard. */
     wakenBy(page) {
       const kinds = ['pointerdown', 'keydown'];
@@ -306,6 +313,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = mergeVolum
   };
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
   audio.playing = (bus) => (paged ? example : sound)?.playing(bus) ?? 0;
+  /** Whether anything `of` that id (`cut`) is still heard. */
+  audio.sounding = (of) => sound?.sounding(of) ?? false;
   /** What music plays now, in words (`heard` below): for the tests and the tools. */
   audio.music = () => (paged ? example : sound)?.heard() ?? '';
   /** The level the recorded fight music plays at, 0 to 4; -1 as it leads in, null with no fight: for the tests and the tools. */
@@ -762,6 +771,7 @@ function buildSound(ctx, { every, later, shelf, yours, near, packs, unpack, open
       if (effects) shelf.want(recipes, undefined, true);
     },
     playing: (bus) => mix.playing(ctx.currentTime, bus),
+    sounding: (of) => mix.sounding(of, ctx.currentTime),
     /** All of it down to nothing, the room's echo too, without a click. */
     fade(over) {
       this.still();

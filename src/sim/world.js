@@ -10,7 +10,7 @@ import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak
 import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
-import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { CRUISER_OF, CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { capture, growthPlan, overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
 import { HUSK_OVER, HUSK_SHARE, HUSK_SIZE, WAKE_CAP, WAKE_HULL, WAKE_SCORE, WAKE_TIME, wakeAs, wakesIn } from './wake.js';
@@ -1543,8 +1543,14 @@ export function createSim({
     destroyersDue: battleRival && sector.battle.destroyers !== false ? [ship.side, battleRival].filter((side) => destroyersOf(side, 1, false) > 0) : overhead && (overhead.both ? overhead.both.destroyer : bringsDestroyer(overhead, curve)) ? [overhead.by] : [...new Set(planned.flat().filter((g) => isDestroyer(g.role)).map((g) => g.side))], // whose destroyers its fleet battle, its waves or the attack over your base bring, to be made ready; read only
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
     bossDue: sector?.boss ?? null, // the role of the boss this sector ends on, or null; read only
-    /** The sides of the great ships that can be lost here: its raid's capital ship, a battle's two, else its boss; read only. */
-    get lossesDue() { return raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : []; },
+    /** The sides of the great ships that can be lost here, each `{ side, lesser }`: its raid's capital ship, a battle's two, else its boss; and, `lesser`, its cruisers and destroyers, due or here (a satellite is neither); read only. */
+    get lossesDue() {
+      const great = raidDesign ? [raidSide] : battleRival ? [ship.side, battleRival] : sector?.boss ? [sideOfRole(sector.boss)] : [];
+      const led = [cruiserDue, this.baseFight?.cruiserDue].filter(Boolean).map((design) => CRUISER_PLANS[design]?.side ?? 'bloom'); // (the Crescent has a plan of its own)
+      const fleets = battleRival ? [ship.side, battleRival].filter((side) => CRUISER_OF[side]) : [];
+      const here = [...this.cruisers.filter((c) => !c.sat && !c.apart), ...this.enemies.filter((e) => isDestroyer(e.role))].map(({ side }) => side);
+      return [...great.map((side) => ({ side, lesser: false })), ...[...this.destroyersDue, ...led, ...fleets, ...(this.rogueCruiserDue ? ['rogue'] : []), ...here].map((side) => ({ side, lesser: true }))];
+    },
     satBelow: null,     // …and that satellite as the ground under it has it (see satbelow.js), there or its wreck coming down
     rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, a navy's (see cruiserwave.js) or the rogues' (roguecruiser.js), one of `cruisers` too

@@ -6,7 +6,7 @@ import { ORDER } from './users.js';
 /** The baker's code, put in by the build (scripts/baker.mjs); in Node there is none, and nothing is baked. */
 const CODE = typeof BAKER === 'string' ? BAKER : null;
 const FEW_CORES = 4;
-const LIMIT = 40e6; // bytes of samples kept: over it the recipe longest unheard goes, never one baked for everyone
+const LIMIT = 40e6; // bytes of samples kept: over it the recipe longest unheard goes, never one baked for everyone or one of those last kept for
 
 /** A worker running the baker, or null where there is none to be had. */
 function hire() {
@@ -20,7 +20,7 @@ function hire() {
 /** `start()` gives a worker (or null, or throws), `hands` how many at once, `log` is told once of what went wrong. */
 export function createShelf({ start = hire, hands = globalThis.navigator?.hardwareConcurrency > FEW_CORES ? 2 : 1, log = console.warn, limit = LIMIT, always = ORDER } = {}) {
   const kept = new Map(), asked = new Set(), workers = new Set();
-  let queue = [], broken = false, makeBuffer = null, told = false;
+  let due = [], queue = [], broken = false, makeBuffer = null, told = false;
   const tell = (fault) => { if (!told) log(`heavy sounds: ${fault}; the plain ones play instead`); told = true; };
   const dismiss = (worker) => { workers.delete(worker); worker.terminate(); worker.letGo?.(); };
   function fail(fault) {
@@ -34,7 +34,7 @@ export function createShelf({ start = hire, hands = globalThis.navigator?.hardwa
     let held = [...kept.values()].reduce((n, { bytes }) => n + bytes, 0);
     for (const [other, { bytes }] of [...kept]) {
       if (held <= limit) return;
-      if (other === name || always.includes(other)) continue;
+      if (other === name || always.includes(other) || due.includes(other)) continue;
       kept.delete(other);
       asked.delete(other);
       held -= bytes;
@@ -80,6 +80,7 @@ export function createShelf({ start = hire, hands = globalThis.navigator?.hardwa
     },
     /** Only these, and what is baked for everyone, are kept and waited for: a last sector's own go. One still to be heard is made again. */
     keep(names) {
+      due = names;
       const stays = (name) => names.includes(name) || always.includes(name);
       queue = queue.filter(stays);
       for (const name of [...asked]) if (!stays(name)) { asked.delete(name); kept.delete(name); }

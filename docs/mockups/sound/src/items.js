@@ -214,7 +214,7 @@ export function battleCues(h, which) {
     return put(h, 'warn', 'warn-tell', at, 1.6, (k, q, out) => WARNINGS.tell.play(k, q, out, 1.6));
   });
   add(21, (at) => { // and one capital goes
-    if (!fresh) return h.now.call(at, 'capitalBreaks');
+    if (!fresh) return h.now.call(at, 'shipDies', 5, 'steel');
     h.fresh.mix.duck('big', at, 1.6);
     return put(h, 'blasts', 'blast', at, 3, (k, q, out) => blast(k, q, out, 60));
   });

@@ -10,7 +10,7 @@ import { bake } from '../src/audio/baked/bake.js';
 import { RATE, filter, loudest, peakOf } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { createShelf } from '../src/audio/baked/shelf.js';
-import { FINDS, ORDER, USERS, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
+import { FINDS, ORDER, USERS, deathsDue, madeOf, sectorSounds, soundOf, userOf } from '../src/audio/baked/users.js';
 import { SPLIT } from '../src/audio/baked/recipes.js';
 import { createVoices } from '../src/audio/baked/voice.js';
 import { createMix } from '../src/audio/mix.js';
@@ -184,8 +184,8 @@ const SECTORS = {
   'a sky fortress over a gas giant': [() => overGround('gas'), ['walkerFinds.fort', 'walkerShot', 'strikeShot', 'boltStrike']],
   'a diving warship': [() => sea(), ['strikeShot']],
   'an attack on your base': [() => baseSim(), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
-  'the same, above it': [() => baseSim({ above: true }), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps']],
-  'a fleet battle': [() => battleSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'shipDies.steel']],
+  'the same, above it': [() => baseSim({ above: true }), ['greatGun', 'destroyerCrack', 'destroyerThump', 'townSiren', 'strikeShot', 'broadside.navy', 'broadside.bloom', 'cageShuts', 'jawsShut', 'walkerStamps', 'shipDies.steel.lesser']],
+  'a fleet battle': [() => battleSector(), ['broadside.navy', 'broadside.bloom', 'destroyerCrack', 'destroyerThump', 'shipDies.steel', 'shipDies.steel.lesser']],
   'a Storm Fort': [() => inSector('stormfort'), ['pulseGoes', 'zapped', 'boltStrike', 'shipDies.scrap']],
   'a Devilfish': [() => inSector('devilfish'), ['cageShuts', 'rayLance', 'shipDies.living']],
   'an Ironmaw': [() => inSector('ironmaw'), ['cageShuts', 'shipDies.scrap']],
@@ -203,7 +203,7 @@ const SECTORS = {
 };
 /** Every line of the game that plays what only some sectors bake, by its file and, in main.js, by its event; and the sectors it is played in: where a line is not here yet, say in which it can be. */
 const PLAYED = {
-  'main.js dies': ['a Storm Fort', 'a Devilfish', 'a prison barge', 'a capital raid', 'a fleet battle'],
+  'main.js dies': ['a Storm Fort', 'a Devilfish', 'a prison barge', 'a capital raid', 'a fleet battle', 'the same, above it'],
   'main.js strike': ['strikers in a wave'], 'main.js throwBack': ['shutters in a wave'], 'main.js wardenLamps': ['a warden'], 'main.js recording': ['a voyage'],
   'main.js broadside': ['a fleet battle', 'two warships nose to nose', "a navy's cruiser"], 'main.js cruiserAbove': ['an attack on your base', 'the same, above it'],
   'main.js satBelow': ['the ground under their satellite'], 'main.js prismLance': ['a Prism'], 'main.js boost': ['a Prism'], 'main.js bladeThrow': ['an Ironmaw'],
@@ -266,6 +266,62 @@ test("a great ship's death is baked with its sector, as what she is of, whoever 
   }
 });
 
+test("a cruiser's and a destroyer's death is baked with its sector, or as it comes, and is the great ships' own a size smaller", () => {
+  const lesser = (sim) => deathsDue(sim).filter((name) => name.endsWith('.lesser'));
+  const due = (more) => lesser(createSim({ seed: 3, sector: { number: 8, curve: 8, boss: null, stage: 'space', planet: false, score: 0, hull: null, slot: 0, ...more } }));
+  assert.deepEqual(due({}), [], 'none in a sector with none');
+  for (const [design, kind] of [['vigil', 'steel'], ['bombard', 'steel'], ['crescent', 'living']]) {
+    const sim = inSector(null);
+    if (design === 'crescent') sim.cruisers.push({ design, side: 'bloom' }); // (it comes only with wrecks to take)
+    else sim.callCruiser(design, new Vector3(0, 0, -1));
+    assert.deepEqual(lesser(sim), [`shipDies.${kind}.lesser`], `${design}, once it is here`);
+  }
+  const rogue = inSector(null);
+  rogue.callRogueCruiser(8);
+  assert.deepEqual(lesser(rogue), ['shipDies.scrap.lesser']);
+  assert.deepEqual(lesser(battleSector()), ['shipDies.steel.lesser'], 'both navies of a fleet battle, once');
+  assert.ok(sectorSounds(battleSector()).includes('shipDies.steel.lesser'));
+  for (const kind of ['steel', 'living', 'scrap']) {
+    const great = USERS[`shipDies.${kind}`], small = USERS[`shipDies.${kind}.lesser`];
+    assert.equal(small.recipe, great.recipe, 'nothing more to bake');
+    assert.ok(small.rate > 1.15 && BAKED_SHEET[`shipDies.${kind}.lesser`] < 0.8 * BAKED_SHEET[`shipDies.${kind}`], `${kind}: shorter, higher and quieter`);
+  }
+});
+
+test('what comes unforeseen is added to what its sector keeps, and nothing of it goes', () => {
+  const { Ctx } = fakeContext(), timer = fakeTimer(), kept = [], shelf = { want() {}, keep: (names) => kept.push(names), ready: () => undefined };
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
+  audio.resume();
+  audio.expect(['townSiren']);
+  audio.also(['shipDies.scrap.lesser']);
+  audio.also(['shipDies.scrap.lesser']);
+  assert.deepEqual(kept.at(-1), ['townSiren', 'wreckScrap']);
+});
+
+test('over its limit the shelf keeps what this sector still waits for, unheard as it is', () => {
+  const { workers, start, give } = hands(), shelf = createShelf({ start, hands: 1, always: [], limit: 1 });
+  shelf.keep(['death']);
+  shelf.want(['death', 'x', 'y'], buffers);
+  give(workers[0]); give(workers[0]); give(workers[0]);
+  assert.deepEqual(['death', 'x', 'y'].map((name) => Boolean(shelf.ready(name))), [true, false, true]);
+  shelf.keep([]);
+  assert.ok(!shelf.ready('death'), 'till the sector is left');
+});
+
+test('the blasts a great ship splits in are silent only while her death is heard', () => {
+  const { Ctx } = fakeContext(), timer = fakeTimer(), shelf = { want() {}, keep() {}, ready: () => undefined };
+  const audio = createAudio(Ctx, { volume: mergeVolume({ music: 1, effects: 1, off: false }), every: timer.every, later: timer.later, shelf });
+  audio.shipDies(5, 'steel', { level: 1, near: 1, side: 0, of: 'death' });
+  assert.ok(!audio.sounding('death'), 'lost before there was sound');
+  audio.resume();
+  assert.ok(!audio.sounding('death'));
+  audio.shipDies(5, 'steel', { level: 1, near: 1, side: 0, of: 'death' });
+  assert.ok(audio.sounding('death'));
+  assert.ok(!audio.sounding('another'));
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /ev\.splits && audio\.sounding\('death'\)/);
+});
+
 test('while both places of an attack on your base stand, what either can play is kept', () => {
   const below = { enemies: [{ role: 'warden' }], waves: [], baseFight: {} }, above = { enemies: [], waves: [], baseFight: {}, rogueCruiserDue: 'raid' }, both = sectorSounds(above, below);
   for (const user of [...sectorSounds(above), ...sectorSounds(below)]) assert.ok(both.includes(user), user);
@@ -279,7 +335,7 @@ test("a sector's samples, with every gun of yours beside them, stay well under w
   const recipes = (sounds) => sounds.map((name) => USERS[name].recipe), yours = Object.keys(USERS).slice(0, Object.keys(USERS).indexOf('hit.shield'));
   const all = size([...new Set([...ORDER, ...recipes(yours)])]);
   for (const [name, [, sounds]] of Object.entries(SECTORS)) {
-    const own = size(recipes(sounds));
+    const own = size([...new Set(recipes(sounds))]);
     if (process.env.PRINT) console.log(`${name.padEnd(33)}${own.toFixed(1)} MB of its own, ${(all + own).toFixed(1)} in all`);
     assert.ok(all + own < 40, `${name}: ${all + own} MB`);
   }

@@ -6,6 +6,7 @@
 import { SHOCK } from '../../sim/roguecruiserguns.js';
 import { BIG } from '../fight.js';
 
+const LESSER = 1.25; // how much faster, so higher and shorter, a lesser ship's death runs than a great one's
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
 
 /**
@@ -158,6 +159,9 @@ export const USERS = Object.freeze({
   'shipDies.steel': { ...use('wreckSteel'), after: 5 }, // a great ship's death: it splits 5 s into the recipe (recipes.js `SPLIT`), and that is when the eye sees it
   'shipDies.living': { ...use('wreckLiving'), after: 5 },
   'shipDies.scrap': { ...use('wreckScrap'), after: 5 },
+  'shipDies.steel.lesser': { ...use('wreckSteel', LESSER), after: 5 }, // a cruiser's or a destroyer's: the same, a size smaller
+  'shipDies.living.lesser': { ...use('wreckLiving', LESSER), after: 5 },
+  'shipDies.scrap.lesser': { ...use('wreckScrap', LESSER), after: 5 },
   gateRush: { ...use('wave', 0.75), after: 0.09 },
 });
 
@@ -205,11 +209,15 @@ const FIGHTS = [
 /** What a side's great ships are of, by how they die (`shipDies`): the navies' are steel. */
 const MADE_OF = { bloom: 'living', rogue: 'scrap' };
 export const madeOf = (side) => MADE_OF[side] ?? 'steel';
+/** Which death of `shipDies` a ship of `side` dies, `lesser` a cruiser's or a destroyer's. */
+export const deathOf = (side, lesser = false) => madeOf(side) + (lesser ? '.lesser' : '');
+/** The entries of `USERS` for the deaths a sim may yet have, each once. */
+export const deathsDue = (sim) => [...new Set((sim.lossesDue ?? []).map(({ side, lesser }) => `shipDies.${deathOf(side, lesser)}`))];
 /** The entries of `USERS` that only some sectors can play and these can, sims made or being made: made ahead for them and let go after. Two stand at once in an attack fought in two places. */
 export const sectorSounds = (...sims) => [...new Set(sims.flatMap((sim) => [
   ...FIGHTS.flatMap(([has, sounds]) => (has(sim) ? sounds : [])), ...(WALKERS[sim.walker?.id] ?? []), ...(BOSSES[sim.bossDue] ?? []),
   ...[...sim.enemies, ...sim.waves.flat()].flatMap(({ role }) => ROLES[role] ?? []),
-  ...(sim.lossesDue ?? []).map((side) => `shipDies.${madeOf(side)}`),
+  ...deathsDue(sim),
 ]))];
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];

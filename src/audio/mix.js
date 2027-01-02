@@ -329,6 +329,8 @@ export function createMix(ctx, destination) {
     muffle(name, on, t) { behind(buses[name], on, t, { shut: BEHIND, level: 1, down: 0.8, up: 0.05 }); },
     /** All the music goes on dark and quiet, the game paused, or, not `on`, as it was. */
     dim(on, t) { for (const name of KINDS.music.buses) behind(buses[name], on, t, DIM); },
+    /** Whether anything `of` that id still plays at `t`. */
+    sounding: (of, t) => Object.values(buses).some(({ playing, ringing }) => [...playing, ...ringing].some((s) => s.of === of && s.rings > t)),
     /** What plays `of` one that is gone, by its id, ends at `t`, its tail too; over `fade` seconds, or at once. */
     cut(of, t, fade) {
       for (const tail of tails.filter((other) => other.of !== null && other.of === of)) end(tails, tail, t, fade);

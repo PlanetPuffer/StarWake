@@ -33,10 +33,10 @@ export const SILENT_SOUNDS = Object.freeze({
       k.clang(f, t + d, 0.6, 0.06, out);
     } } },
   section: { bus: 'blasts', takes: 0, dur: 2.2, play: section },
-  /** A great ship's death, from when she is lost: her hull straining till she splits, `split` seconds on, the blast of it, then the rest of her falling away. `kind`, what she is of: steel, living or scrap. Everything else gives way as she splits. */
-  shipDies: { bus: 'blasts', takes: 2, dur: (split) => split + 3, duck: (split) => ({ kind: 'big', wait: split, hold: 2 }), play(k, t, out, split) {
+  /** A great ship's death, from when she is lost: her hull straining till she splits, `split` seconds on, the blast of it, then the rest of her falling away. `kind`, what she is of: steel, living or scrap, `.lesser` after it for a cruiser or a destroyer. Everything else gives way as she splits. */
+  shipDies: { bus: 'blasts', takes: 2, dur: (split, kind) => split + (kind.endsWith('lesser') ? 2.8 : 3), duck: (split) => ({ kind: 'big', wait: split, hold: 2 }), play(k, t, out, split, kind) {
     if (split > 0.5) groan(k, t, split - 0.3, out);
-    blast(k, t + split, out, 60);
+    blast(k, t + split, out, kind.endsWith('lesser') ? 30 : 60);
     section(k, t + split + 0.55, out);
   } },
   /** A squadmate, or a ship you guard: the two notes a friend arrives on, falling. */

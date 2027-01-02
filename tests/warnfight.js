@@ -13,8 +13,12 @@ import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
 /** The heavy sounds of a fight, by name, as what the game plays for each, and the recipe of those with another name: the guns', and the deaths of great ships. */
-const KINDS = ['steel', 'living', 'scrap'];
-const PAIRS = { ...GUNS, ...Object.fromEntries(KINDS.map((kind) => [`${kind} dies`, ['shipDies', SPLIT, kind]])) };
+const KINDS = ['steel', 'living', 'scrap', 'steel.lesser', 'living.lesser', 'scrap.lesser'];
+/** s into death `kind` as it is heard that she splits. */
+const splitOf = (kind) => SPLIT / USERS[`shipDies.${kind}`].rate;
+/** `x` run `rate` times as fast. */
+const faster = (x, rate) => (rate === 1 ? x : Float32Array.from({ length: Math.floor(x.length / rate) - 1 }, (_, i) => { const at = i * rate, k = Math.floor(at); return x[k] + (at - k) * (x[k + 1] - x[k]); }));
+const PAIRS = { ...GUNS, ...Object.fromEntries(KINDS.map((kind) => [`${kind} dies`, ['shipDies', splitOf(kind), kind]])) };
 const HEAVY_OF = { ...GUNS_OF, ...Object.fromEntries(KINDS.map((kind) => [`${kind} dies`, USERS[`shipDies.${kind}`].recipe])) };
 const { cos, exp, log, max, min, PI, sin } = Math;
 const WAVES = { sine: sin, thump: sin, square: (p) => (sin(p) < 0 ? -1 : 1), sawtooth: (p) => 2 * ((p / (2 * PI)) % 1) - 1, triangle: (p) => 1 - 4 * Math.abs(((p / (2 * PI)) % 1) - 0.5) };
@@ -122,8 +126,9 @@ export function fight(list, seconds, draw, music = null) {
     if (says) warned.push({ from: t + (says.wait ?? 0), until: t + (says.wait ?? 0) + says.hold, duck: DUCKS[says.kind], blow: true }); // a great ship's death, as she splits
     const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)];
     const user = userOf(game, ...args), level = user && USERS[user] ? bakedLevel(user, ...args) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
-    put(heard(bus, 1), take, level * near, t);
-    put(heard(bus, 0.5), full(tail[0]), level * near ** 0.6, t);
+    const runs = game === 'shipDies' ? USERS[user].rate : 1;
+    put(heard(bus, 1), faster(take, runs), level * near, t);
+    put(heard(bus, 0.5), faster(full(tail[0]), runs), level * near ** 0.6, t);
   }
   for (const { bus, tail, x } of Object.values(buses)) {
     const share = turned(warned, x.length, bus, tail), y = x.map((v, i) => v * share[i]);
@@ -148,7 +153,7 @@ export const THICK = {
   'a fleet battle': [...ON_YOU, ...every(1 / 5.7, 0.1, 9, 'hullLight', { near: 0.42 }), ...every(1, 0.2, 9, 'shield', { near: 0.72 }), ...every(1.5, 0.5, 9, 'smallBlast', { near: 0.66 }), ...every(1.5, 0.4, 9, 'missileHit', { near: 0.3 }), [1.2, 'bigBlast', { near: 0.6 }]],
 };
 /** The fleet battle with a great ship dying in it, near: as she splits, 0.2 s into a warning of `WARNINGS`, and as she strains, a warning's whole length before it. */
-export const DEATHS = Object.fromEntries(KINDS.flatMap((kind) => [['splits', 2.2], ['strains', 3.9]].map(([does, at]) => [`${kind}, as she ${does}`, [...THICK['a fleet battle'], [at - SPLIT, `${kind} dies`]]])));
+export const DEATHS = Object.fromEntries(KINDS.flatMap((kind) => [['splits', 2.2], ['strains', 3.9]].map(([does, at]) => [`${kind}, as she ${does}`, [...THICK['a fleet battle'], [at - splitOf(kind), `${kind} dies`]]])));
 const WHERE = { ...THICK, ...DEATHS };
 /** The draws a clearance is taken over: one alone may be lucky, as some takes of a sound cover a warning more than others. */
 export const DRAWS = [1, 2, 3, 4, 5, 6, 7, 8];

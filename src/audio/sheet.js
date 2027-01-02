@@ -597,6 +597,9 @@ export const BAKED_SHEET = Object.freeze({
   'shipDies.steel': 1.35,
   'shipDies.living': 1.15,
   'shipDies.scrap': 1.38,
+  'shipDies.steel.lesser': 0.97, // 3 dB under the great ones
+  'shipDies.living.lesser': 0.83,
+  'shipDies.scrap.lesser': 0.99,
   gateRush: 0.74,
 });
 /** What a baked sound's level is times, by its own arguments, where the plain one's loudness is not one number. */
