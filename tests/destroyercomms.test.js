@@ -9,10 +9,16 @@ import { DT, arena, controls, openSpace } from './simkit.js';
 /** A destroyer of `side` in open space, you `far` ahead of it and kept whole; a blow is struck by a shot of yours at `at` in its frame, from `out`. */
 function under(side, far = 850) {
   const sim = openSpace(arena({ moduleSlots: 0, modules: [] }, {}, 5)), me = sim.player, home = me.flight.position.clone();
-  const ship = sim.spawnEnemy(`destroyer${side}`, home.clone(), new Quaternion(), { side });
-  ship.small.left.fill(Infinity);
+  const spawn = () => {
+    const made = sim.spawnEnemy(`destroyer${side}`, home.clone(), new Quaternion(), { side });
+    made.small.left.fill(Infinity);
+    return made;
+  };
+  let ship = spawn();
   const at = home.clone().add(new Vector3(0, 0, -far));
-  const s = { sim, ship, events: [],
+  const s = { sim, events: [],
+    get ship() { return ship; },
+    another() { ship = spawn(); },
     step(seconds) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
         me.flight.position.copy(at); me.flight.velocity.set(0, 0, 0); me.dmg.hull = me.dmg.hullMax;
@@ -62,12 +68,35 @@ test('its gun and its dish gone are each told, and its end', () => {
   assert.ok(com.said().includes('DESTROYER DOWN'), com.said().join());
 });
 
-test('a missile of its salvo tells of its jump, once', () => {
+test('the next one in the same fight says none of it again, and its dish shot off is still told', () => {
+  const s = under('compact', 600);
+  const blow = () => { s.shoot([0, 10, -13], [0, 1, 0], s.ship.dmg.hullMax * 0.3); };
+  const count = (text) => s.said().filter((t) => t.startsWith(text)).length;
+  s.until(() => s.sim.snow);
+  blow();
+  assert.equal(count('ITS DISH IS DOWN'), 1, s.said().join());
+  s.shoot([0, 0, 0], [0, 1, 0], 1e6);
+  s.step(1);
+  const first = s.ship;
+  s.another();
+  s.step(5);
+  assert.notEqual(s.ship, first);
+  assert.equal(count('DESTROYER ON THE FIELD'), 1);
+  assert.equal(count('OUR RADAR IS JAMMED'), 1);
+  assert.equal(count('ITS DISH IS OFF'), 0);
+  blow();
+  assert.equal(count('ITS DISH IS OFF'), 1, s.said().join()); // (the radar's line has been said)
+});
+
+test('a missile of its salvo tells of its jump once, and one too near to jump tells nothing', () => {
   const s = under('compact', 850);
   s.until(() => s.of('missileLeaps').length >= 1);
   s.step(6);
-  const salvo = s.of('missile').length;
-  assert.ok(s.of('missileLeaps').length <= 8 && s.of('missileLeaps').length >= 1, `${s.of('missileLeaps').length} of ${salvo}`);
+  assert.equal(s.of('missileLeaps').length, 8);
+  const near = under('compact', 200);
+  near.until(() => near.of('destroyerHatches').length >= 1);
+  near.step(5);
+  assert.equal(near.of('missileLeaps').length, 0);
 });
 
 test('each of its warnings stands 20 dB clear of the heaviest fight, and none far over the game’s others', () => {

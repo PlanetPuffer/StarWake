@@ -10,7 +10,11 @@ import { KITS } from '../src/sim/kits.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { HULL, LEAVES } from '../src/sim/roguecruiser.js';
 import { SHEATH_FROM } from '../src/sim/run.js';
+import { foundLine } from '../src/ui/dockmodel.js';
 import { SNOW } from '../src/sim/destroyercompact.js';
+import { BIG } from '../src/sim/baseraiders.js';
+import { BATTLE_FROM } from '../src/sim/battleroute.js';
+import { DESTROYER_FROM } from '../src/sim/destroyerwaves.js';
 import { RAILGUN } from '../src/sim/hegemonyattacks.js';
 
 const idsOn = (page) => page.sections.flatMap((s) => s.ids);
@@ -82,6 +86,11 @@ test("each navy's destroyer has every attack on its page, how to answer it, and 
   for (const word of ['Railgun', 'lane', 'Seismic charge', 'ring', 'Big missile', 'opens into six', 'friends', 'gun shot off', 'plate', 'engine']) assert.ok(hegemony.includes(word), word);
   for (const word of ['Eight missiles', 'Penetrating missile', 'past your shield', 'Turned back', 'Jamming', 'snow', 'Drones', 'flares', 'dish shot off', 'rack', 'engine']) assert.ok(compact.includes(word), word);
   assert.ok(hegemony.includes(`${RAILGUN.hold} seconds`) && hegemony.includes(`${RAILGUN.burn} seconds`) && compact.includes(`within ${SNOW.range}`));
+  // The slug stops on a great body; one rack of two shot off leaves the other sending.
+  assert.ok(hegemony.includes('only planets, moons and great hulls stop its slug') && compact.includes('no more drones come from it'));
+  for (const [id, navy] of [['destroyerhegemony', 'Hegemony'], ['destroyercompact', 'Compact']]) {
+    assert.equal(foundLine(encounterFacts(id)), `From sector ${DESTROYER_FROM}: ${navy} space · Fleet battles from sector ${BATTLE_FROM} · Attacks on your base from sector ${BIG.from}`);
+  }
   // No page of a destroyer runs longer than the longest there is, the rogues' cruiser's.
   const long = told('sheath').length;
   assert.ok(hegemony.length <= long && compact.length <= long, `${hegemony.length}, ${compact.length} of ${long}`);

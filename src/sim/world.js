@@ -115,7 +115,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
-import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, isDestroyer, plateAt, throughPlate, REACH } from './destroyer.js';
+import { BOXES, LAST_BLAST, SMALL, strikesPart, bears, createPlates, createTurns, dishStands, isDestroyer, plateAt, throughPlate, REACH, isBare } from './destroyer.js';
 import { GREAT_MISSILE, OPENS } from './bigmissile.js';
 import { RAILGUN, createAttacks, dropAttacks, stepAttacks, stepLeft } from './hegemonyattacks.js';
 import { BREACH, SALVO, createAttacks as createSalvos, dropAttacks as dropSalvo, TURNBACK, stepAttacks as stepSalvos, stepTurnback, SNOW } from './destroyercompact.js';
@@ -7071,7 +7071,7 @@ const at = new Vector3(), turn = new Quaternion();
     }
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by, source, fleetShot);
     if (_shorn) emit({ type: 'pieceOff', id: ship.id, piece: _shorn.name, does: 'plate', points: r.destroyed ? 0 : payPart(ship, 'plate', by, source, fleetShot), pos: hitPos.clone(), by });
-    if (_shorn && !told.bare && !ship.friendly && ship.plates.filter((p) => p.off && p.name.slice(0, -1) === _shorn.name.slice(0, -1)).length >= 2) {
+    if (_shorn && !told.bare && !ship.friendly && isBare(ship.plates, _shorn.side)) {
       told.bare = true;
       emit({ type: 'destroyerBare', id: ship.id, pos: ship.flight.position.clone() });
     }
@@ -7168,7 +7168,7 @@ const at = new Vector3(), turn = new Quaternion();
     const off = from && hurtPiece(ship, amount, from, at);
     const jammed = sim.snow === ship;
     if (off?.does === 'dish') { sim.ordnance.blind(ship.id, SALVO.blind); jams(); } // (it steered them, and jammed your radar)
-    const cleared = jammed && !sim.snow; // (the radar's line says the dish is down)
+    const cleared = jammed && !sim.snow && !told.clear; // (the radar's line says the dish is down)
     if ((off?.does === 'gun' || off?.does === 'dish') && isDestroyer(ship.role) && !ship.friendly && !cleared) emit({ type: 'destroyerDisarmed', what: off.does, id: ship.id, pos: ship.flight.position.clone() });
     if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, points: payPart(ship, off.does, by, source, fleetShot), pos: hullPoint(ship, off.at, new Vector3()), by });
     if (cleared) snowSaid(ship, false);
@@ -7770,23 +7770,18 @@ const at = new Vector3(), turn = new Quaternion();
       sim.slugLanes[n++] = lane;
     }
     sim.slugLanes.length = n;
-    let any = false, destroyers = false;
     for (const ship of sim.enemies) {
       if (!isDestroyer(ship.role) || !ship.alive) continue;
-      destroyers = true;
       if (!told.field && !ship.friendly && !arriving(ship)) {
         told.field = true;
         emit({ type: 'destroyerIn', id: ship.id, pos: ship.flight.position.clone() });
       }
       if (ship.role !== 'destroyercompact') continue;
-      any = true;
       const mark = quarry(ship, sim);
       stepSalvos(ship, mark.quaternion ? mark : null, dt, railIo, !(ship.stun > 0) && !arriving(ship));
       stepTurnback(ship, dt, railIo, !(ship.stun > 0) && !arriving(ship));
       stepRacks(ship, dt, railIo, !(ship.stun > 0));
     }
-    if (!any) told.turned = told.jammed = told.clear = told.drones = false; // (the next is another fight)
-    if (!destroyers) told.field = told.bare = false;
     jams();
   }
   /** Which of the Compact's destroyers jams your radar: the nearest that has you in reach, its dish standing. Never `gone`, which leaves the field. */

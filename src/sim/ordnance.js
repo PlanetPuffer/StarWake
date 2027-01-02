@@ -109,15 +109,16 @@ export function createOrdnance(max = 160) {
     const { at, far, takes, keeps } = s.leap, t = s.target;
     if (!t || !followable(t) || t.id !== s.targetId) { s.leap = null; return false; }
     const off = t.flight.position.distanceTo(s.pos);
-    if (s.leaps === 0) {
+    const starts = s.leaps === 0;
+    if (starts) {
       if (s.climb > 0 || off > s.way * at) return false;
       s.leaps = takes;
-      api.onLeap?.(s);
     }
     const on = Math.min((far / takes) * Math.min(dt, s.leaps), off - keeps);
     s.leaps -= dt;
     if (on <= 0 || s.leaps <= 1e-9) s.leap = null; // it jumps once
     if (on <= 0) return false;
+    if (starts) api.onLeap?.(s);
     s.pos.addScaledVector(s.vel, on / s.speed);
     return true;
   }
