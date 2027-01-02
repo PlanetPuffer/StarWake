@@ -14,21 +14,22 @@ function nozzle(k, [x, y, z], long, r) {
 /** A fuel tank lying along z about [x, y], round ended, two bands on it and its valve behind. */
 function tank(k, x, y, z0, z1, r) {
   const e = r * 0.42;
-  k.drum([x, y], [[z0, 0.001, 0.001, 'accent'], [z0, r * 0.55, r * 0.55, 'accent'], [z0 + e, r, r, 'accent'], [z0 + e * 2.2, r, r, 'patch'], [z1 - e, r, r, 'patch'], [z1, r * 0.55, r * 0.55, 'patch'], [z1, 0.001, 0.001, 'patch']], { seg: 18, both: true });
-  for (const t of [0.34, 0.74]) { const z = z0 + (z1 - z0) * t; k.drum([x, y], [[z - 0.16, r, r, 'dark'], [z - 0.16, r * 1.07, r * 1.07, 'dark'], [z + 0.16, r * 1.07, r * 1.07, 'dark'], [z + 0.16, r, r, 'dark']], { seg: 18, both: true }); k.box([0.3, 0.5, 0.5], [x + r * 1.05, y, z], { paint: 'metal', both: true }); }
+  k.drum([x, y], [[z0, 0.001, 0.001, 'accent'], [z0, r * 0.55, r * 0.55, 'accent'], [z0 + e, r, r, 'accent'], [z0 + e * 2.2, r, r, 'patch'], [z1 - e, r, r, 'patch'], [z1, r * 0.55, r * 0.55, 'patch'], [z1, 0.001, 0.001, 'patch']], { seg: 14, both: true });
+  for (const t of [0.34, 0.74]) { const z = z0 + (z1 - z0) * t; k.drum([x, y], [[z - 0.16, r, r, 'dark'], [z - 0.16, r * 1.07, r * 1.07, 'dark'], [z + 0.16, r * 1.07, r * 1.07, 'dark'], [z + 0.16, r, r, 'dark']], { seg: 14, both: true }); k.box([0.3, 0.5, 0.5], [x + r * 1.05, y, z], { paint: 'metal', both: true }); }
   k.drum([x, y], [[z1 - 0.05, 0.3, 0.3, 'metal'], [z1 + 0.3, 0.3, 0.3, 'metal'], [z1 + 0.3, 0.001, 0.001, 'metal']], { seg: 10, both: true });
 }
-const HEAD = 5.62, COLLAR = -0.8, REACH = 2.5, APART = 0.95, MOUTH = 0.5; // how high the flame carrier's nozzles are, where along it its head turns, a nozzle's length, how far each is from the middle and its size
+const HEAD = 6.35, COLLAR = -0.8, REACH = 2.5, APART = 0.95, MOUTH = 0.5, DROP = 0.42; // how high the flame carrier's nozzles leave its head, where along it its head turns, a nozzle's length, how far each is from the middle, its size and how far it looks down
+const BED = HEAD - 0.67; // what its head turns on
 /** The Compact's: a flame carrier on tracks, a fuel tank over each, its head of two nozzles turning all the way round. */
 function flameCarrier(k) {
   const belt = [[-5.3, 1.75], [-4.7, 2.35], [4.5, 2.35], [5.2, 1.7], [5.1, 1.1], [3.9, 0.1], [-3.8, 0.1], [-5.1, 1.1]];
   for (const s of [-1, 1]) {
     slab(k, belt, s * 2.3, s * 4.1, { paint: 'dark', ends: ['dark', 'dark'] });
-    for (let i = 0; i < belt.length; i++) { // its shoes
+    for (const i of [0, 2, 3, 4, 6, 7]) { // its shoes, where they show: not under its flank, nor on the ground
       const [a, b] = [belt[i], belt[(i + 1) % belt.length]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.72)), lean = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      for (let j = 0; j < n; j++) { const t = (j + 0.5) / n; k.detail(() => k.box([1.96, 0.18, 0.5], [s * 3.2, a[1] + (b[1] - a[1]) * t, a[0] + (b[0] - a[0]) * t], { paint: 'metal', both: false, cut: 0, rot: [-lean, 0, 0] })); }
+      for (let j = 0; j < n; j++) { const t = (j + 0.5) / n; const [y, z] = [0, 1].map((q) => a[1 - q] + (b[1 - q] - a[1 - q]) * t), [c, e] = [Math.cos(lean), Math.sin(lean)]; k.detail(() => slab(k, [[-0.25, 0.09], [0.25, 0.09], [0.25, -0.09], [-0.25, -0.09]].map(([l, h]) => [z + l * c - h * e, y + l * e + h * c]), s * 2.22, s * 4.18, { paint: 'metal', ends: ['metal', 'metal'] })); }
     }
-    for (let i = 0; i < 5; i++) stand(k, [s * 4.1, 0.86, -3.2 + i * 1.6], [0, -s * Math.PI / 2, 0], () => k.drum([0, 0], [[-0.22, 0.001, 0.001, 'metal'], [-0.22, 0.2, 0.2, 'dark'], [-0.12, 0.44, 0.44, 'body'], [-0.12, 0.62, 0.62, 'metal'], [0.1, 0.62, 0.62, 'metal']], { seg: 12, both: false }));
+    for (let i = 0; i < 5; i++) stand(k, [s * 4.1, 0.86, -3.2 + i * 1.6], [0, -s * Math.PI / 2, 0], () => k.drum([0, 0], [[-0.22, 0.001, 0.001, 'metal'], [-0.22, 0.2, 0.2, 'dark'], [-0.12, 0.44, 0.44, 'body'], [-0.12, 0.62, 0.62, 'metal'], [0.1, 0.62, 0.62, 'metal']], { seg: 10, both: false }));
     k.box([2.1, 0.5, 9.4], [s * 3.2, 2.72, -0.1], { paint: 'body', both: false, nose: [1, 0.5], cut: 0.12 });
     for (let i = 0; i < 4; i++) k.box([0.16, 0.95, 2.1], [s * 4.22, 2.2, -3.4 + i * 2.2], { paint: i === 1 ? 'patch' : 'body', both: false, cut: 0.05 });
   }
@@ -39,16 +40,16 @@ function flameCarrier(k) {
   for (const s of [-1, 1]) for (const z of [-1.3, 2.9]) k.box([1.9, 0.5, 0.7], [s * 3.1, 3.05, z], { paint: 'dark', both: false });
   // Its pump, behind: a vented house, and a pipe to it from each tank.
   k.box([2.6, 1.2, 2.0], [0, 4.0, 3.4], { paint: 'body', cut: 0.2 }); k.box([1.9, 0.1, 1.3], [0, 4.62, 3.4], { paint: 'dark' });
-  k.detail(() => { for (let i = 0; i < 5; i++) k.box([1.7, 0.1, 0.12], [0, 4.69, 2.9 + i * 0.25], { paint: 'metal', cut: 0 }); });
+  k.detail(() => { for (let i = 0; i < 4; i++) k.box([1.7, 0.1, 0.12], [0, 4.69, 2.95 + i * 0.3], { paint: 'metal', cut: 0 }); });
   for (const s of [-1, 1]) run(k, [[s * 3.15, 3.88, 4.85], [s * 2.0, 3.9, 5.0], [s * 1.2, 4.0, 4.3]], 0.2, { n: 8, paint: 'metal', ends: [true, true] });
   // Its head, on a collar high enough for its nozzles to pass over the tanks.
-  stack(k, [[3.4, ngon(16, 1.75)], [4.1, ngon(16, 1.75)], [4.5, ngon(16, 1.4)], [4.95, ngon(16, 1.4)]].map(([y, l]) => [y, l.map(([x, z]) => [x, z + COLLAR])]), { paint: 'dark' });
-  k.move([0, 4.95, COLLAR], (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => {
+  stack(k, [[3.4, ngon(16, 1.75)], [4.1, ngon(16, 1.75)], [4.5, ngon(16, 1.4)], [BED, ngon(16, 1.4)]].map(([y, l]) => [y, l.map(([x, z]) => [x, z + COLLAR])]), { paint: 'dark' });
+  k.move([0, BED, COLLAR], (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => {
     const o = (rows) => rows.map(([y, w, d, z]) => [y, rect(w, d, 0.5, 0, z - 0.8)]);
-    stack(k, o([[4.95, 2.9, 2.9, 0], [5.75, 2.9, 2.9, 0], [6.35, 2.1, 2.0, 0.15]]), { paint: 'body', ends: ['dark', 'patch'] });
-    k.box([1.3, 0.14, 1.1], [0, 6.4, -0.65], { paint: 'accent' });
+    stack(k, o([[BED, 2.9, 2.9, 0], [BED + 0.8, 2.9, 2.9, 0], [BED + 1.4, 2.1, 2.0, 0.15]]), { paint: 'body', ends: ['dark', 'patch'] });
+    k.box([1.3, 0.14, 1.1], [0, BED + 1.45, -0.65], { paint: 'accent' });
     k.box([3.0, 0.9, 0.9], [0, HEAD, -2.35], { paint: 'dark', cut: 0.2 });
-    for (const s of [-1, 1]) nozzle(k, [s * APART, HEAD, -2.5], REACH, MOUTH);
+    for (const s of [-1, 1]) stand(k, [s * APART, HEAD, -2.5], [-DROP, 0, 0], () => nozzle(k, [0, 0, 0], REACH, MOUTH));
     k.box([0.5, 0.36, 0.3], [0, HEAD + 0.05, -2.85], { paint: 'lamp' });
   }, { far: true });
 }
@@ -89,6 +90,6 @@ export const burnerOf = (side) => (side === 'compact' ? 'compact burner' : 'hege
 /** Each side's burner for GROUND (ground.js): `flame` is how its fire leaves it: its `mouths`, each `wide` across; the upright axis they turn about, `turnsAt` along z; how
  * steeply it goes down (`dips`) and how far (`long`). It stands and is sized as the rig it took the place of did. */
 export const BURNERS = {
-  'compact burner': burner(flameCarrier, { mouths: [-1, 1].map((s) => [s * APART, HEAD, -2.5 - REACH]), turnsAt: COLLAR, wide: 2 * MOUTH * NOZZLE_BORE, dips: 0.42, long: 21 }),
+  'compact burner': burner(flameCarrier, { mouths: [-1, 1].map((s) => [s * APART, HEAD - REACH * Math.sin(DROP), -2.5 - REACH * Math.cos(DROP)]), turnsAt: COLLAR, wide: 2 * MOUTH * NOZZLE_BORE, dips: DROP, long: 21 }),
   'hegemony burner': burner(standingBurner, { mouths: [[0, SLUNG - BARREL * Math.sin(LEAN), -0.8 - BARREL * Math.cos(LEAN)]], turnsAt: 0, wide: 2 * BORE * NOZZLE_BORE, dips: LEAN, long: 11 }),
 };

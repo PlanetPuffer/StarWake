@@ -100,3 +100,12 @@ test('only ground that can burn has the fires in its shader, on a program of its
   assert.deepEqual(shader.uniforms.uScorch.value[0].toArray(), [10, -20, 60, 1]);
   assert.equal(shader.uniforms.uScorch.value[1].z, 0);
 });
+
+test('the flame carrier\'s nozzles point the way its fire goes, and it is under 6,000 triangles', async () => {
+  const { createKit } = await import('../src/gen/shipkit/kit.js');
+  const { BURNERS } = await import('../src/gen/shipkit/burners.js');
+  const { flame, draw } = BURNERS['compact burner'], k = createKit({ fine: true }); draw(k);
+  assert.ok(k.finish().attributes.position.count / 3 < 6000);
+  const [, y, z] = flame.mouths[0];
+  assert.ok(Math.abs(Math.atan2(6.35 - y, -2.5 - z) - flame.dips) < 1e-6);
+});

@@ -1893,7 +1893,7 @@ export function createSim({
       const grow = required ? TARGET_GROW[where] : guard ? GUARD_GROW[where] : 1;
       const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
-      const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : role === 'burner' || Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
+      const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : role === 'burner' ? { ...(VEHICLE_PAINTS[raiders] ?? DEFENCE_PAINTS[raiders]) } : Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
       const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, body, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
       if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
