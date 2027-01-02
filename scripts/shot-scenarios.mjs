@@ -3524,7 +3524,7 @@ const CRESCENT_EYE = (name, eye, at, fov = 50) => [{ call: `(() => {
 })()` }, { shot: name }];
 /** Into a fleet battle for `side` at sector `n`, both fleets out, the HUD off: its cruisers in `window.__of` by design. */
 /**
- * The destroyers, drawn only (none is in a run yet): an empty sector with the navy of `side`'s cruiser in it, off which DESTROYER_SHOT
+ * The destroyers, drawn only: an empty sector with the navy of `side`'s cruiser in it, off which DESTROYER_SHOT
  * stands them in its frame (bow -z).
  */
 const DESTROYER_SECTOR = (side) => CRUISER('', side === 'compact' ? 'VIGIL' : 'BOMBARD', [[0, 0, 400], [0, 0, 0]], { dress: 'sw.stood = turn.clone();' }).slice(0, -1);
@@ -5388,7 +5388,7 @@ export const SCENARIOS = {
     ],
   },
   destroyers: {
-    describe: "a navy's destroyer, drawn only (it is in no run yet): beside a gunboat and a cruiser, from every side, in every pose, its parts shot off, on Low, and either side of where its cheap drawing takes over; `--side` picks whose",
+    describe: "a navy's destroyer, drawn only: beside a gunboat and a cruiser, from every side, in every pose, its parts shot off, on Low, and either side of where its cheap drawing takes over; `--side` picks whose",
     steps: ({ side }) => {
       const whose = side === 'compact' ? 'compact' : 'hegemony', alone = (how = {}) => [[whose, [0, 0, 0], 0, how]];
       return [
@@ -5527,10 +5527,12 @@ export const SCENARIOS = {
     steps: ({ side }) => [...launchRun(side, 1), ...DESTROYER_FLIES(MISSILE_SHOTS)],
   },
   'destroyer-guide': {
-    describe: "the Hegemony's destroyer on its guide page (add --fonts)",
+    describe: "each navy's destroyer on its guide page (add --fonts)",
     steps: ({ side }) => [
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { starwake.progress.defeated.destroyerhegemony = 1; return 'ok'; })()` },
-      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, { call: `(() => { document.querySelector('.enc-page-tab[data-page="hegemony"]').click(); document.querySelector('.enc-tile[data-id="destroyerhegemony"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: 'guide' },
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: `(() => { Object.assign(starwake.progress.defeated, { destroyerhegemony: 1, destroyercompact: 1 }); return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
+      ...['hegemony', 'compact'].flatMap((navy) => [{ call: `(() => { document.querySelector('.enc-page-tab[data-page="${navy}"]').click(); document.querySelector('.enc-tile[data-id="destroyer${navy}"]').click(); return 'ok'; })()` }, { settle: 6 }, { wait: 9000 }, { shot: navy },
+        { call: `(() => { const e = [...document.querySelectorAll('*')].filter((n) => n.textContent.includes('warship between') && n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)).pop(); if (!e) return 'nothing scrolls'; e.scrollTop = e.scrollHeight; return e.className; })()` }, { wait: 400 }, { shot: `${navy}-tip` }]),
     ],
   },
   'rogue-cruiser': {

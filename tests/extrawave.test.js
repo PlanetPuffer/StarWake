@@ -37,6 +37,7 @@ const waveOf = (sim, cap) => fleetOf(sim, cap).filter((e) => e.extra);
 function struck(sim, cap, damage, owner, ship) {
   const part = cap.parts.find((p) => p.alive && !p.hidden && open(p) && p.dmg.hull > 2 * damage);
   const from = part.flight.position.clone().add(part.flight.position.clone().sub(cap.flight.position).setLength(12)), was = [part.dmg.hull, cap.hullBar.hp];
+  sim.projectiles.forEachActive((p) => sim.projectiles.kill(p)); // nobody else's lands with it
   sim.projectiles.spawn({ pos: from, vel: part.flight.position.clone().sub(from).setLength(600), damage, owner, life: 0.1, radius: 0.6, source: ship.id, side: ship.side });
   sim.step(DT, controls(sim));
   sim.step(DT, controls(sim));

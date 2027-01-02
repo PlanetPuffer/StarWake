@@ -15,7 +15,7 @@ const OTHER = { hegemony: 'compact', compact: 'hegemony' };
 
 /** The fleet ships that jump in during `seconds` of a battle: `{ role, side, at, job, far }`, `far` from their capital. */
 function comers(seconds, options) {
-  const sim = battleSector({ destroyers: true, ...options }), seen = new Set(), out = [];
+  const sim = battleSector(options), seen = new Set(), out = [];
   for (let t = 0; t < seconds; t += DT) {
     sim.step(DT, controls(sim));
     sim.drainEvents();
@@ -59,17 +59,18 @@ test('for each later one the weight of one of its side leaves the reserve, gunbo
   }
 });
 
-test('no destroyer comes without the word of the sector, and with it the other ships keep their looks', () => {
-  assert.deepEqual(comers(50, { destroyers: undefined }).out.filter((c) => c.role.startsWith('destroyer')), []);
+test('a battle as on the route brings its destroyers; told to stay away none comes, and the other ships have the same looks', () => {
+  assert.ok(comers(50).out.some((c) => c.role.startsWith('destroyer')));
+  assert.deepEqual(comers(50, { destroyers: false }).out.filter((c) => c.role.startsWith('destroyer')), []);
   const looks = (destroyers) => { const sim = battleSector({ number: 10, destroyers }); fly(sim, 6); return [capitalsOf(sim).ours.look, capitalsOf(sim).theirs.look, sim.home.fleet.hangar.flatMap((g) => g.ships.map((s) => `${s.role}${s.look}`))]; };
-  const [with_, without] = [looks(true), looks(false)];
+  const [with_, without] = [looks(), looks(false)];
   assert.deepEqual(with_.slice(0, 2), without.slice(0, 2));
   assert.ok(with_[2].every((s) => without[2].includes(s)), 'the same looks, those gone apart');
 });
 
 test('the rival gives up more of its reserve for each later one than your side does for yours', () => {
   const at = (destroyers) => { const sim = battleSector({ side: 'hegemony', rival: 'compact', number: 10, destroyers }); fly(sim, DT); return sim; };
-  const [without, with_] = [at(undefined), at(true)], ships = (groups) => groups.reduce((n, g) => n + g.ships.length, 0);
+  const [without, with_] = [at(false), at()], ships = (groups) => groups.reduce((n, g) => n + g.ships.length, 0);
   const less = (groups, times, takes) => { const left = structuredClone(groups), had = ships(left); for (let i = 0; i < times; i++) makeRoom(left, takes, weighs); return had - ships(left); };
   const gone = (whose) => without.battleStatus()[whose].aboard - with_.battleStatus()[whose].aboard;
   assert.ok(DESTROYER_WEIGHT.theirs > DESTROYER_WEIGHT.ours);
@@ -80,7 +81,7 @@ test('the rival gives up more of its reserve for each later one than your side d
 
 /** A battle with the destroyer of `mine` (your side's, or the rival's) alone in it, held `off` from a part standing of the other capital's, `s.step` flying it. */
 function alone(side, mine, { spare = [] } = {}) {
-  const sim = battleSector({ side: mine ? side : OTHER[side], rival: mine ? OTHER[side] : side, destroyers: true, squadron: [] });
+  const sim = battleSector({ side: mine ? side : OTHER[side], rival: mine ? OTHER[side] : side, squadron: [] });
   fly(sim, 12);
   const { ours, theirs } = capitalsOf(sim), foe = mine ? theirs : ours, ship = sim.enemies.find((e) => e.role === `destroyer${side}`);
   const s = { sim, ship, foe, events: [], spare: new Set(spare),
@@ -230,7 +231,7 @@ test('the field holds as many other ships with the destroyers as without, their 
 });
 
 test('once a battle is decided no place is kept for a destroyer that has not come', () => {
-  const sim = battleSector({ destroyers: true, number: 9 });
+  const sim = battleSector({ number: 9 });
   fly(sim, 12);
   const { fleet } = sim.home;
   assert.equal(fleet.destroyers.length, 1);

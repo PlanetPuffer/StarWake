@@ -140,6 +140,8 @@ export function clearOf(warning, where, music) {
 }
 /** The warnings as they come in a fight, by what they are. */
 export const WARNINGS = {
+  "a destroyer's rail": [[2, 'destroyerWhine', 2.6]], 'its charge': [[2, 'destroyerDrop', 1.5]], 'its hatches': [[2, 'destroyerKnocks', 1.2]],
+  'its great missile': [[2, 'destroyerNote', 1.6]], 'its dish': [[2, 'destroyerHum', 1.2]],
   'a missile': every(0.22, 2, 4, 'missileWarn'), 'a missile, urgent': every(0.09, 2, 4, 'missileWarn', true),
   'your shield down': [[2, 'shieldDown']],
   'your hull low': [[2, 'lowHull']],

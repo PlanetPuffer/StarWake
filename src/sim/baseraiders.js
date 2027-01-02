@@ -2,7 +2,7 @@
 // meet. One of them at least is a heavy ship. Some fly beside the dropships, some by the cruiser, the rest go for whoever is nearest, you or the base's ships; two of those not on you at most for your satellite.
 import { Vector3 } from 'three';
 import { QUARRY_ROLES } from './ai.js';
-import { DESTROYERS } from './destroyer.js';
+import { DESTROYERS, isDestroyer } from './destroyer.js';
 import { extraGroup } from './run.js';
 
 /** By the size of the attack: a group is sent for as soon as fewer than `least` are up, and past that only beside a dropship or the cruiser, till there are `most`. With MANY of the base's ships up against them it is one more. */
@@ -25,12 +25,12 @@ export const RAIDER_PAY = 0.15;
 /** So many of those that leave you alone go for your satellite, while it stands. */
 export const ON_SAT = 2;
 /**
- * A navy's destroyer among them (the destroyers design, §3), in an attack that says `destroyers`: one, from sector `from`, `after` so many s, in place of its heavies and the room
- * of `room` raiders. While it waits nobody else is sent till there is so much. It comes in `far` out, `high` over the planet and `aside`, and fights up there only: it never goes down after you.
+ * A navy's destroyer among them (the destroyers design, §3): one, from sector `from`, `after` so many s by the size of the attack, in place of its heavies and the room
+ * of `room` raiders. While it waits nobody else is sent till there is so much. A raid has places for hardly more than it and may be over in 45 s: there it is the first to come, or it mostly never would. It comes in `far` out, `high` over the planet and `aside`, and fights up there only: it never goes down after you.
  */
-export const BIG = Object.freeze({ from: 7, after: 45, room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
-export const bringsDestroyer = ({ by, destroyers = false }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
-export const isDestroyer = (role) => role.startsWith('destroyer');
+export const BIG = Object.freeze({ from: 7, after: Object.freeze({ raid: 0, assault: 45, siege: 45 }), room: 3, far: Object.freeze([900, 1150]), high: Object.freeze([300, 480]), aside: 350 });
+/** Whether the attack brings it. `destroyers: false` is for the tests and tools that fly it without, to compare. */
+export const bringsDestroyer = ({ by, destroyers = true }, sector) => destroyers && Object.hasOwn(DESTROYERS, by) && sector >= BIG.from;
 const NOBODY = Object.freeze([]);
 const LOOKS = 0.5;              // s between two looks at who those are
 const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after you arrive; and from a group till the next, or from when there is room

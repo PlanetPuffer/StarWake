@@ -37,6 +37,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { FRONT_WAVES, frontOn } from './fronts.js';
+import { withDestroyers } from './destroyerwaves.js';
 import { ROGUE_BOSS, ROGUE_FROM, ROGUE_ODDS, ROGUE_WAVES, givesWay, wayPast } from './roguecard.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 import { BETWEEN, FEAST, bayOn, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
@@ -661,7 +662,7 @@ export function surfaceMix(s, environment, biome, territory = null, you = null) 
 }
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2, striker: 1, gunner: 1, shutter: 1 };
+export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2, striker: 1, gunner: 1, shutter: 1, destroyerhegemony: 1, destroyercompact: 1 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 
@@ -669,9 +670,10 @@ const ESCORTS = new Set(['pulsedrone']);
  * What a role counts for toward a wave's size (1 unless listed). A needlefin group is a whole shoal; a Tether's
  * toughness takes the place of other ships in its wave, so the sector's work stays what it was. So do the Bloom's
  * flyers'. By its work for a first gun over a unit's in Bloom space a striker is 3 to 4, a gunner 4 to 5 and a shutter, its plates
- * shut, 10 to 12; the first two weigh a little more, or an unaligned pilot's kill time goes over its band.
+ * shut, 10 to 12; the first two weigh a little more, or an unaligned pilot's kill time goes over its band. A navy's destroyer's
+ * is what leaves the wave it comes in (see destroyerwaves.js).
  */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3, striker: 5, gunner: 6, shutter: 11, destroyerhegemony: 8, destroyercompact: 8 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();
@@ -839,11 +841,13 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * where the odds brought none, before the kits are drawn, so it carries one; that lead's group is marked `finale: true`
  * (it pays as a plain ship, see FINALE_PAY). With the elite twist the final wave is the elite wave, ELITE_SHARE of its
  * finale's size, every group elite and no lead. Without `finale` a plan is as ever. With `cruiser`, a design, that cruiser leads that
- * wave (see crescent.js, cruiserwave.js) in place of the elite, and it is CRUISER_WAVE its size.
+ * wave (see crescent.js, cruiserwave.js) in place of the elite, and it is CRUISER_WAVE its size. With `destroyers` (`{ from }`, the
+ * first wave one may come in), a sector of a navy's may have that navy's destroyer in a wave before its last, or two (see
+ * destroyerwaves.js): never your own side's, the Bloom's or in the rogues' space.
  */
 export function planWaves(rng, s, environment = null, {
   spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, cruiserRng = null, weight = 1, veterans = 0, you, finale = false, cruiser = null,
+  reaverRng = null, cruiserRng = null, weight = 1, veterans = 0, you, finale = false, cruiser = null, destroyers = null,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -919,7 +923,7 @@ export function planWaves(rng, s, environment = null, {
     const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s, environment === 'rogue' ? environment : null), sheath ? SHEATH_RAID : RAID_SIZE);
     waves[Math.floor(total / 2)].push(...raid.map((g, i) => ({ ...g, side: 'rogue', raid: true, ...(sheath && i === 0 && { sheath }) })));
   }
-  return waves;
+  return destroyers && territory ? withDestroyers(rng.fork('destroyers'), s, waves, { sides: territory.sides.filter((side) => side !== you), weights: WAVE_WEIGHT, ...destroyers }) : waves; // last
 }
 
 /**
@@ -1358,6 +1362,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.sheath.escapes > 0 && { sheath: run.sheath }),
       ...(satelliteOver(run) && { satellite: satelliteOver(run) }), // …and their satellite over it
       ...(run.leg === 'surface' && run.carry?.satellite && { below: run.carry.satellite }), // …as you left it, from the ground (satbelow.js)
+      destroyers: true, // the navies' in its waves (see destroyerwaves.js); a fleet battle and an attack on the base bring theirs unasked
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),

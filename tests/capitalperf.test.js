@@ -10,7 +10,7 @@
 // STACKED_MARGIN. `npm run bench` prints every boss sector's time and these.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, busiestFight, held, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
+import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, busiestFight, held, capitalRaid, capitalSector, cruiserSector, destroyerSector, yardstick, yourSquadron } from './benchkit.js';
 
 const CAPITAL_MARGIN = 0.15; // a capital sector: at most 15% over the busiest boss sector
 const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the busiest boss sector's whole step (it adds 2 to 30%)
@@ -32,6 +32,17 @@ test(`a sector with a cruiser at work in it, any side's, steps within ${CAPITAL_
     designs.forEach((name, i) => {
       held(`a sector with the ${name}`, its[i] / base, 1 + CAPITAL_MARGIN, `${its[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
       held(`what the ${name} adds to its sector`, (its[i] - without) / base, ADDED_SHARE, `${(its[i] - without).toFixed(3)} ms (${without.toFixed(3)} without it) against ${base.toFixed(3)}`);
+    });
+  });
+});
+
+test(`a sector with two of a navy's destroyers at work in it steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, their own share under ${ADDED_SHARE * 100}% of it`, () => {
+  const navies = ['compact', 'hegemony'];
+  benchHeld([yardstick, () => destroyerSector('destroyercompact', { beside: 0 }), ...navies.map((n) => () => destroyerSector(`destroyer${n}`))], ({ ms: [base, without, ...its], sims }) => {
+    navies.forEach((name, i) => {
+      assert.equal(sims[2 + i].enemies.filter((e) => e.alive && e.role === `destroyer${name}`).length, 2, `${name}: two stood through the timing`);
+      held(`a sector with two of the ${name}'s`, its[i] / base, 1 + CAPITAL_MARGIN, `${its[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
+      held(`what the ${name}'s two add to their sector`, (its[i] - without) / base, ADDED_SHARE, `${(its[i] - without).toFixed(3)} ms (${without.toFixed(3)} without them) against ${base.toFixed(3)}`);
     });
   });
 });

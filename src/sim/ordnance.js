@@ -109,7 +109,8 @@ export function createOrdnance(max = 160) {
     const { at, far, takes, keeps } = s.leap, t = s.target;
     if (!t || !followable(t) || t.id !== s.targetId) { s.leap = null; return false; }
     const off = t.flight.position.distanceTo(s.pos);
-    if (s.leaps === 0) {
+    const starts = s.leaps === 0;
+    if (starts) {
       if (s.climb > 0 || off > s.way * at) return false;
       s.leaps = takes;
     }
@@ -117,6 +118,7 @@ export function createOrdnance(max = 160) {
     s.leaps -= dt;
     if (on <= 0 || s.leaps <= 1e-9) s.leap = null; // it jumps once
     if (on <= 0) return false;
+    if (starts) api.onLeap?.(s);
     s.pos.addScaledVector(s.vel, on / s.speed);
     return true;
   }
@@ -267,6 +269,7 @@ export function createOrdnance(max = 160) {
     onDown: null,
     /** Told of each missile that opens, as it does (the world's). */
     onOpen: null,
+    onLeap: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a rack's rocket on its way to the ground too).

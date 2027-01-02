@@ -9,6 +9,8 @@ export const DESTROYERS = Object.freeze({
   hegemony: Object.freeze({ hull: 860, shield: 60, flight: flight(36, 0.32), hold: Object.freeze([350, 600]) }),
   compact: Object.freeze({ hull: 920, shield: 160, flight: flight(40, 0.4), hold: Object.freeze([450, 750]), blind: Object.freeze([300, 500]) }),
 });
+/** Whether `role` is a navy's destroyer. */
+export const isDestroyer = (role) => role.startsWith('destroyer');
 
 /** The boxes each is hit by (centre, half sizes). The Hegemony's: its gun, its bow, its waist, its stern's two houses, the block on the higher one's roof and its low end, and its engines. The Compact's: its bow and its shoulders, its waist, a rack on either flank, the dish folded on its back in two steps, its stern, and its tower in two steps with the mast. */
 export const BOXES = Object.freeze({
@@ -27,8 +29,9 @@ export const PARTS = Object.freeze({
   compact: [{ name: 'dish', does: 'dish', share: 0.22, r: 11, at: [0, 10, -13] }, { name: 'rack-r', at: [27.5, -0.5, 11.75], ...RACK }, { name: 'rack-l', at: [-27.5, -0.5, 11.75], ...RACK }, { name: 'engine-r', at: [15.75, 0, 47], ...ENGINE }, { name: 'engine-l', at: [-15.75, 0, 47], ...ENGINE }],
 });
 
+const dishOff = (p) => p.does === 'dish' && p.off;
 /** Whether the Compact's still has its dish. */
-export const dishStands = (ship) => !ship.pieces.list.some((p) => p.does === 'dish' && p.off);
+export const dishStands = (ship) => !ship.pieces.list.some(dishOff);
 
 /** `flight` with `lost` of the two engines gone: one, half its turn; both, no turn and 0.35 of its speed. */
 export function limping(flight, lost) {
