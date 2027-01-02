@@ -716,7 +716,7 @@ export function* buildView(sim, gfx, base = null, sheath = null) {
       streaks.object.removeFromParent();
       streaks.dispose();
       root.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry && !o.isSprite) o.geometry.dispose(); // every sprite there is shares one: the base's, which stays, too
         if (o.material) o.material.dispose();
       });
     },
