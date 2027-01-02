@@ -1,7 +1,9 @@
 // Which of the game's sounds play a baked recipe (recipes.js), and how: `rate` of its pitch and speed, `sink` the share of that a
 // weapon at level 5 loses (a strong gun is a heavier one). How loud each is is in sheet.js `BAKED_SHEET`. What is many shots, or a
-// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long.
+// long burst, is a `run` of takes: how many (at level 1 and 5), `gap` seconds apart and, with `hold`, each let go after so long; with
+// `fall`, each that much as loud as the one before.
 // A sound of several kinds has an entry for each, `name.kind` (see `userOf`).
+import { SHOCK } from '../../sim/roguecruiserguns.js';
 import { BIG } from '../fight.js';
 
 const use = (recipe, rate = 1, sink = 0, run = null) => ({ recipe, rate, sink, run });
@@ -19,7 +21,7 @@ export const FINDS = Object.freeze({ findsKeep: 1.3, findsFort: 1 });
 export const lockOf = (progress) => Math.round(Math.max(0, Math.min(1, progress)) * (LOCKS.length - 1));
 
 /** The recipes baked for everyone, in this order; your own guns' and a sector's own (`sectorSounds`) before them, the others when first asked for. */
-export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
+export const ORDER = Object.freeze(['missileWarn', 'lockWarn0', 'lockWarn1', 'lockWarn2', 'lockWarn3', 'shieldDown', 'lowHull', 'lockTone', 'paint', 'hailCompact', 'hailHegemony', 'objective', 'pulse', 'shield', 'hullLight', 'hullHeavy', 'youHull', 'smallBlast', 'foeBolt', 'foeSlug', 'scatter', 'rail', 'needle', 'launch', 'passing', 'missileHit', 'bigBlast', 'boom', 'siren']);
 
 export const USERS = Object.freeze({
   blaster: use('pulse', 1, 0.08),
@@ -88,6 +90,59 @@ export const USERS = Object.freeze({
   wardenLamps: use('wardenLamps'),
   lockTone: use('lockTone'),
   paint: use('paint'),
+  'foe.energy': use('foeBolt', 1), // others' guns from here: lower, duller and shorter than yours
+  rayGun: use('foeBolt', 0.85),
+  gateGun: use('foeBolt', 0.8, 0, { n: 4, gap: 0.12 }),
+  'foe.kinetic': use('foeSlug', 1),
+  droneShot: use('foeSlug', 1.25),
+  diverGuns: use('foeSlug', 0.9),
+  walkerGuns: use('foeSlug', 0.85),
+  walkerWheel: use('foeSlug', 1.1),
+  dartFlies: use('foeSlug', 0.8),
+  walkerShot: use('foeCannon', 0.8),
+  walkerCone: use('foeCannon', 0.95, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerFlak: use('foeCannon', 1.1, 0, { n: 2, gap: 0.07, hold: 0.2 }),
+  diverShot: use('foeCannon', 0.88),
+  broadside: use('foeCannon', 0.84, 0, { n: 6, gap: 0.11 }),
+  rogueShellFires: use('foeCannon', 1, 0, { n: 1, gap: 0, hold: 0.2 }),
+  strikeShot: use('foeCannon', 1.15, 0, { n: 1, gap: 0, hold: 0.16 }),
+  shutterThrows: use('foeCannon', 0.72, 0, { n: 1, gap: 0, hold: 0.4 }),
+  rogueRocketsAway: use('launch', 0.62, 0, { n: [0, 1], gap: 0.16, hold: 0.6 }), // asked with how many; your own launch, lower and let go sooner
+  walkerRocket: use('launch', 0.68, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerSends: use('launch', 0.64, 0, { n: 1, gap: 0, hold: 0.6 }),
+  bulwarkMissile: use('launch', 0.7, 0, { n: 1, gap: 0, hold: 0.4 }),
+  greatRocket: use('launch', 0.52, 0, { n: 1, gap: 0, hold: 1.4 }),
+  diverSends: use('launch', 0.6, 0, { n: 1, gap: 0, hold: 0.7 }),
+  'boltStrikes.small': use('zap'), // electric from here: the small a clean zap, the great thunder
+  zapped: use('zap', 1.15),
+  ballCrackle: use('zap', 1.3),
+  chainRuns: use('zap', 0.85, 0, { n: 4, gap: 0.11, fall: 0.85 }), // a zap for each, one on the next's heels
+  rogueShock: use('zap', 0.92, 0, { n: 1 + Math.round(SHOCK.time / SHOCK.beat), gap: SHOCK.beat, fall: 0.8 }), // and a bite at each beat
+  'boltStrikes.great': use('lightning'),
+  rogueBoltStrikes: use('lightning', 1.08),
+  arcStrikes: use('lightning', 1.2),
+  thunderClaps: use('lightning', 0.9),
+  boltStrike: use('lightning', 0.85),
+  surgeGoes: use('lightning', 0.78),
+  bubbleBursts: use('lightning', 0.74),
+  greatStrike: use('lightning', 0.62),
+  raySnaps: use('jaws'), // great blades, lances and weight from here
+  cageShuts: use('jaws', 0.86),
+  jawsShut: use('berth'),
+  clampTakes: use('jaws', 1.3, 0, { n: 1, gap: 0, hold: 0.26 }),
+  wallCracks: use('jaws', 1.1, 0, { n: 1, gap: 0, hold: 0.2 }),
+  bladeClack: use('jaws', 1.45, 0, { n: 1, gap: 0, hold: 0.13 }),
+  droneSnap: use('jaws', 1.9, 0, { n: 1, gap: 0, hold: 0.06 }),
+  rayLance: use('foeLance'),
+  rayTight: use('foeLance', 0.9, 0, { n: 1, gap: 0, hold: 0.8 }),
+  'glassShot.thick': use('foeLance', 0.95, 0, { n: 1, gap: 0, hold: 0.8 }),
+  'glassShot.thin': use('foeLance', 1.05, 0, { n: 1, gap: 0, hold: 0.36 }),
+  cannonThrows: use('foeLance', 0.84, 0, { n: 1, gap: 0, hold: 0.45 }),
+  walkerStamps: use('quake'),
+  walkerStep: use('quake', 1.15, 0, { n: 1, gap: 0, hold: 0.8 }),
+  walkerKnee: use('quake', 0.94, 0, { n: 2, gap: 0.55 }), // it gives, and its weight comes down
+  podLands: use('quake', 0.88),
+  diggerLands: use('quake', 1.25, 0, { n: 2, gap: 0.3, hold: 0.3, fall: 0.7 }), // and bounces
 });
 
 /** What a hit not shrugged off lands on that has a baked sound: living flesh, a weak hit and a sealed hull keep their own. */
@@ -98,21 +153,36 @@ const KINDS = {
   horn: (yours) => (yours ? 'horn.ours' : 'horn.theirs'),
   walkerFinds: (seconds) => (seconds < (FINDS.findsKeep + FINDS.findsFort) / 2 ? 'walkerFinds.fort' : 'walkerFinds.keep'),
   hit: struck,
+  foe: (kind) => (kind === 'energy' || kind === 'kinetic' ? `foe.${kind}` : null), // others' missiles and the Bloom's acid are not guns of these kinds
   hitYou: (shield) => (shield ? 'hitYou.shield' : 'hitYou.hull'),
   dropOnYou: (shield) => (shield ? 'dropOnYou.shield' : 'dropOnYou.hull'),
+  boltStrikes: (small) => (small ? 'boltStrikes.small' : 'boltStrikes.great'),
+  glassShot: (thick) => (thick ? 'glassShot.thick' : 'glassShot.thin'),
   explosion: (size, place) => (place?.what ? `explosion.${place.what}` : size > BIG ? 'explosion.large' : 'explosion.small'),
   frameBlows: (full) => (full ? 'frameBlows' : null), // empty, it is one flat bang
   breach: (link) => (link > 0 ? null : 'breach'), // an arc's short pings climb: not a blow
 };
 /** The entry of `USERS` that sound `name` plays by, asked with its own arguments, or null: always the plain one. */
 export const userOf = (name, a, b) => (KINDS[name] ? KINDS[name](a, b) : name);
-/**
- * The entries of `USERS` that only some sectors can play and that are heard once or twice there, so made ahead: of what `sim` was made with, the recording you are
- * sent for, the siren of your town under attack, the horns of a battle on the ground, the flak rings of a Keep that walks and of a Storm Fort, a warden's lamps.
- */
-export const sectorSounds = ({ voyage, baseFight, front, walker, fort, enemies }) => [
-  voyage && 'recording', baseFight && 'townSiren', front && 'horn.ours', front && 'horn.theirs', walker?.id === 'keep' && 'walkerFinds.keep', fort && 'walkerFinds.fort',
-  enemies.some(({ role }) => role === 'warden') && 'wardenLamps',
-].filter(Boolean);
+/** Each fight, by what a sim says of it, that plays what only some sectors bake: its entries of `USERS`, one for a recipe. A new line that plays one is held to this by tests/baked.test.js. */
+const BOSSES = { carrier: ['broadside'], stormfort: ['zapped', 'boltStrike'], devilfish: ['cageShuts', 'rayLance'], ironmaw: ['cageShuts'], prism: ['rayLance'], barge: ['cageShuts', 'rayLance'], droneswarm: ['broadside', 'cageShuts', 'rayLance'] };
+const ROLES = { warden: ['wardenLamps'], striker: ['broadside'], shutter: ['broadside'] };
+const WALKERS = { keep: ['walkerFinds.keep'] };
+const FIGHTS = [
+  [(sim) => sim.voyage, ['recording']],
+  [(sim) => sim.baseFight, ['townSiren', 'broadside', 'cageShuts', 'jawsShut', 'walkerStamps']],
+  [(sim) => sim.front, ['horn.ours', 'horn.theirs', 'boltStrike']],
+  [(sim) => sim.walker, ['broadside', 'walkerStamps']],
+  [(sim) => sim.fort, ['walkerFinds.fort', 'broadside']],
+  [(sim) => sim.diver || sim.satBelow || sim.cruiserDue, ['broadside']],
+  [(sim) => sim.mission?.kind === 'standoff' || sim.mission?.kind === 'starwake', ['broadside']], // (the last duel's window has a Dreadnought)
+  [(sim) => sim.rogueCruiserDue, ['broadside', 'cageShuts', 'zapped', 'boltStrike']],
+  [(sim) => sim.hazards?.kind === 'lightning', ['boltStrike']],
+];
+/** The entries of `USERS` that only some sectors can play and these can, sims made or being made: made ahead for them and let go after. Two stand at once in an attack fought in two places. */
+export const sectorSounds = (...sims) => [...new Set(sims.flatMap((sim) => [
+  ...FIGHTS.flatMap(([has, sounds]) => (has(sim) ? sounds : [])), ...(WALKERS[sim.walker?.id] ?? []), ...(BOSSES[sim.bossDue] ?? []),
+  ...[...sim.enemies, ...sim.waves.flat()].flatMap(({ role }) => ROLES[role] ?? []),
+]))];
 /** The sound that entry `user` of `USERS` is of. */
 export const soundOf = (user) => user.split('.')[0];

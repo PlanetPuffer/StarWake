@@ -35,7 +35,7 @@ code with no browser in it, and a worker runs it as it stands.
 
 ## 2. What changes, and what stays
 
-The game has 427 sounds (`SOUNDS`). **107 change, 320 stay** (146 of those are on the warnings' bus). The 107 are made from 30 recipes, 18 of them the samples'.
+The game had 427 sounds (`SOUNDS`) when this was written; five have come since with other work, three of them the Bloom's sky guard's, and are not counted here. **107 change, 320 stay** (146 of those are on the warnings' bus). The 107 are made from 30 recipes, 18 of them the samples'.
 
 The samples alone would come to some 140 MB if each changed sound had its own. Instead a **recipe** is shared: the same baked takes serve
 several sounds of one kind, played higher or lower (0.7 to 1.3 times) and at their own level. A sound that turns out too like its neighbour gets its own recipe in its build.
@@ -137,13 +137,14 @@ The held sounds in `audio.js` (engine, beam, charge) stay too, the beam's start 
 2. **The worker.** The game is one HTML file, so `build.mjs` bundles the baker by itself and puts it in as text; the page starts it from a Blob. Two workers (one where
    the computer has four cores or fewer), started with the first key or click, which is when sound may start at all. Each sends its samples over without a copy and is ended when the list is empty.
 3. **The order.** Pulse, hull and shield hits, you are hit, small blast, foe bolt and slug, then the rest of 1 and 2 in the table. Your own ship's guns jump the queue when it is chosen.
-   The sector's 3s are asked for when the route is picked, so the jump covers them; a boss's before its sector's others.
+   The sector's 3s are asked for when the route is picked, so the jump covers them.
 4. **Not ready yet: today's sound plays**, at once, at today's level. Never silence, and never a late sound. A run of rapid fire changes over only at a pause of 0.3 s, so a burst never changes voice midway.
    The same holds for good if a worker cannot start or a recipe throws: it is logged once and the game goes on.
    The price: today's makers of the changed sounds stay in the code as the stand-in.
 5. **Lengths.** A charge as long as its warning (`seconds`) is baked at the lengths the game's numbers give, and the length is part of its name.
-6. **Keeping and dropping.** Recipes of order 1 and 2 are kept for as long as the page is open. Those of order 3 are kept until the limit is reached, then the one longest unheard goes, never one this sector can play.
-   **The limit: 40 MB** of samples. By the samples' sizes all 30 recipes come to about 30 MB (an estimate: 12 of them are not made yet), so dropping should be rare; it is there so that later additions cannot grow without end.
+6. **Keeping and dropping.** Recipes of order 1 and 2 are kept for as long as the page is open. Those of order 3 go by sector: as the next one is made, what it cannot play is let go, and what both want stays
+   (an attack on your base fought in two places keeps what either can play for as long as both stand). One played where it was not foreseen is made when first heard and goes with the next sector too.
+   **The limit: 40 MB** of samples, the backstop behind that: over it, the one of order 3 longest unheard goes. By the samples' sizes all 30 recipes come to about 30 MB (an estimate: 12 of them are not made yet), so that should be rare; it is there so that later additions cannot grow without end.
    Tails are already at half the rate. If room is needed, takes with nothing over 10 kHz can go to half rate too.
 7. **Not saved in the browser's store.** Reading back is quick, but the whole set is about 6 s of one worker's time and 3.5 s of two (worked out from section 1, not measured), in the background, while the menu is up.
    Saving would add versions, a full or forbidden store, and a file opened from disk, to win a few seconds nobody waits for. Looked at again if a slow computer needs over 10 s for orders 1 and 2.
@@ -256,10 +257,39 @@ Why the old ones scratched (dry takes, equally loud; the liked guns are pulse, c
 Splinters of noise at 2.6 to 7 kHz thrown at random (the jumps and the roughness), a hiss that never fell, and one recipe played 3 and 5 to 7 times in a row for the burst
 and the EMP. Clipping was not it.
 
-**What else scratches the same way**, through `crackle` (`src/audio/weapons.js`, the same splinters), found by reading, not measured or changed:
-- `src/audio/storm.js`: ten sounds, among them `zapped`; the 26 splinters in 0.9 s are the worst.
-- `src/audio/rogueguns.js`: the Storm Fort's lightning in a hull, and four others.
-- `src/audio/groundwar.js`, an arc gun's horns filling: no splinters, but a sawtooth up to 1.5 kHz and hiss up to 5.2 kHz.
+**What else scratched the same way, and what it is now** (build 3). Each cell: over 3 kHz once 30 ms have gone; how like noise; roughness; jumps, the mean of its takes.
+The plain one is heard till the recipe is baked; a held one has no recipe, because it lasts as long as the game says.
+
+| | before | baked | plain now |
+|---|---|---|---|
+| `chainRuns` | -14.1 dB, 0.44, 3.9, 8 | -37.6 dB, 0.00, 2.6, 2 | -42.8 dB, 0.00, 3.0, 0 |
+| `boltStrikes`, small | -14.7 dB, 0.49, 4.3, 1 | -57.3 dB, 0.00, 2.6, 1 | -53.3 dB, 0.00, 2.6, 0 |
+| `zapped` | -19.9 dB, 0.19, 2.8, 2 | -55.9 dB, 0.00, 2.5, 1 | -51.6 dB, 0.00, 2.5, 0 |
+| `ballCrackle` | -15.6 dB, 0.36, 6.4, 7 | -55.7 dB, 0.00, 2.4, 1 | -49.4 dB, 0.00, 0.7, 0 |
+| `rogueShock` | -9.0 dB, 0.37, 3.2, 9 | -35.1 dB, 0.00, 1.5, 0 | -43.8 dB, 0.00, 1.6, 0 |
+| `boltStrikes`, great | -23.9 dB, 0.41, 3.4, 6 | -79.5 dB, 0.03, 1.7, 1 | -48.9 dB, 0.01, 1.7, 0 |
+| `surgeGoes` | -11.1 dB, 0.42, 1.1, 2 | -81.9 dB, 0.01, 1.6, 1 | -47.3 dB, 0.01, 1.8, 3 |
+| `thunderClaps` | -27.7 dB, 0.41, 3.7, 8 | -80.3 dB, 0.02, 1.8, 1 | -45.6 dB, 0.01, 1.9, 3 |
+| `greatStrike` | -28.1 dB, 0.18, 1.9, 10 | -81.6 dB, 0.00, 1.5, 1 | -47.2 dB, 0.01, 1.9, 1 |
+| `bubbleBursts` | -14.3 dB, 0.31, 1.2, 0 | -79.6 dB, 0.01, 1.7, 0 | -41.6 dB, 0.00, 0.7, 0 |
+| `rogueBoltStrikes` | -28.5 dB, 0.38, 3.5, 5 | -77.1 dB, 0.03, 1.4, 3 | -54.5 dB, 0.01, 1.5, 0 |
+| `arcStrikes` | -22.4 dB, 0.35, 1.8, 7 | -74.2 dB, 0.04, 1.6, 3 | -49.2 dB, 0.01, 1.7, 2 |
+| `boltStrike` | -24.0 dB, 0.36, 1.5, 0 | -81.1 dB, 0.02, 1.7, 1 | -48.6 dB, 0.01, 2.0, 1 |
+| `stormGathers` | -5.5 dB, 0.34, 1.2, 10 | - | -45.0 dB, 0.00, 0.7, 0 |
+| `coilFalls` | -11.5 dB, 0.13, 4.2, 54 | - | -44.8 dB, 0.00, 1.7, 0 |
+| `rogueBeamBurns` | -12.6 dB, 0.13, 0.7, 33 | - | -59.2 dB, 0.00, 0.1, 0 |
+| `rogueBeamBurns`, great | -11.3 dB, 0.09, 0.9, 0 | - | -49.2 dB, 0.00, 0.1, 0 |
+| `rogueLampsBurn` | -13.3 dB, 0.25, 1.0, 111 | - | -60.4 dB, 0.00, 2.7, 0 |
+| `arcFills` | -15.0 dB, 0.00, 1.1, 0 | - | -36.7 dB, 0.00, 1.0, 0 |
+| `arcDies` | -22.8 dB, 0.00, 0.3, 0 | - | -35.9 dB, 0.00, 0.2, 0 |
+| `boltTell` | - | - | -51.3 dB, 0.00, 0.9, 2 |
+
+- Two recipes make thirteen of them: `zap` the small ones, `lightning` the great ones. Each is as loud as before, within 0.1 LU of the plain one it took the place of.
+- The held ones (`stormGathers`, `coilFalls`, `rogueBeamBurns`, `rogueLampsBurn`, `arcFills`, `boltTell`) are one clear note and low ones under 400 Hz. Two equal voices over that beat against each other, which counts as jumps.
+- `crackle` (`src/audio/weapons.js`) stays for the plain scatter gun, the plain starfall and a wreck in your wake: none is electric. `gasFeels` in `storm.js` is gas, with ticks of noise in it: not electric, not changed.
+
+**Jumps: the samples the owner approved set the limit, not the liked guns** (*Ruling*). A small electric sound has at most the arc burst's (2), a great one at most the EMP's
+from its blow on (3), a run one more for each blow after the first. The other three keep the liked guns' worst. `tests/electric.test.js` holds all of it.
 
 # Second half: menus, messages, abilities and the rest
 
@@ -402,6 +432,49 @@ Build 2, hits and blasts: the nine recipes of order 2, and everything of its row
   both; the limiter takes off 3.8 and 3.6 dB in the middle of that second. Audio thread 20.7 and 22.2 ms a second (21.3 with build 1 alone), main thread 1.1 and 0.9. So the audio thread does 1.5 ms a second more than the old sounds, over the "no more than today" of section 5.
 - Samples of every recipe together 18.9 MB of the 40, 14.2 of them kept for everyone. The download grew by about 2 KB gzipped.
 - Recordings (`soundrecord.mjs`, films with `--sound`) wait for the baked sounds (`audio.baking`).
+
+Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the quake:
+
+- Six recipes in `src/audio/baked/recipes.js`: `foeBolt`, `foeSlug`, `foeCannon` (a ship's or a walker's gun), `launch` slowed down (rockets), `zap` and `lightning` (section 10). The same recipe at another pitch for each who fires it.
+- **Never taken for yours** (*Ruling*, `tests/foeguns.test.js`; `PRINT=1` prints the table). The middle of a shot's power, theirs against the nearest of yours of that kind:
+  - `foeBolt` stays as the owner approved it. It is not lower than yours but higher, by an octave or more: 431 Hz (366 and 345 from a ray and a gate) against 162. Held against your bolts (blaster, twin shot, turret); your rail, one great
+    shot and not a run of bolts, lies at 307, so only half an octave off.
+  - `foeSlug` is lower, duller and shorter. Its approved take has 2.3 dB more on top than the sample the owner heard, for a laptop: accepted.
+  - `foeCannon` and their `launch` are lower and duller. Longer than yours, which is free: a ship's gun is longer than a fighter's.
+- **Loading by sector.** `foeBolt`, `foeSlug` and `launch` are made for everyone. `foeCannon`, `zap` and `lightning` are made as a sector with a great gunner or lightning in it is made (`sectorSounds`), so the jump covers it; elsewhere
+  (a wing that strays in, a debug key) when first heard. As the next sector is made, the last one's own are let go: kept, waiting or still being made. What both want stays.
+  Memory, with every gun of yours at once beside them: an attack on your base 27.6 MB (5.9 its own), the worst; a ground battle with a Keep 27.2, a gas giant's fortress 24.2, a Storm Fort 23.3, a fleet battle 22.6, a sector with none
+  of it 21.7. The limit is 40. `PRINT=1 node --test tests/baked.test.js` prints them.
+- **Measured through the real mix** (Chrome, off line, main's sounds and these in turns). The fight is the thick one of `tests/warnfight.js` with everyone else's guns added at a density chosen by hand (the clearances below also at the counted one),
+  the middle of three takes.
+  - Cost of 24 s of the fleet battle on the audio thread: 24.4 ms a second, main's 31.5 (the best of six, in turns, on a busy computer).
+  - `walkerShot` by itself, close by: peak 0.53 before the limiter (main's 0.44), 0.50 after it (0.48); the limiter takes at most 4.2 dB (3.8).
+  - **Weapons on `ships` moved** to the buses that give way to a warning, each as loud as before within 0.4 dB (`bulwarkMissile`, the faintest, 1.0):
+    to `guns` `rogueRocketsAway`, `rogueRocketBurns`, `rogueThrown`, `thornsThrown`, `bulwarkMissile`, `bulwarkFlares`, `railsRun`, `greatGun`, `bladeClack`; to `hits` `bulwarkHit`. `tests/foeguns.test.js` holds it for
+    every weapon. What only moves (a walker's foot, a digger landing, a cable thrown to a wreck) stays.
+  - Warnings (main first): dogfight 18.6 dB or more, each clearer than on main. Fleet battle at the density chosen by hand: a missile 16.6, 19.4; urgent 18.1, 21.0; your shield down 19.1, 19.1; your hull low 22.3, 21.5;
+    a lock begun 9.4, 12.4; half on 14.2, 19.0.
+  - The same at the density **counted in the game** (fleet battle, sector 8, each side, two seeds, the busiest 6 s: others' energy bolts 5 to 7 a second, autocannon 3 to 4, launches 3 or fewer, allies' shots 8 to 15;
+    no rogue rockets): against the Hegemony a lock begun 10.9, 11.1, all else 15.4 or more; against the Compact a lock begun 10.8, 10.5, all else 15.9 or more. The lowest is 10.5. Measured before the three recipes below.
+  - **Again with the three recipes below**, over hits and blasts as thick as the loudest three seconds the game gave (`THICK`: in the battle 8.7 hits a second with your own, before 6; `fight` there now keeps to the mix's cap).
+    Through the real mix, the middle of three takes: dogfight, a lock begun 18.2, all else 21.4 or more; fleet battle 11.3, 15.8 or more; against the Hegemony 10.6, 15.7 or more; against the Compact 10.3 (main's sounds in the
+    same fight 10.8), 14.9 or more. The lowest is 10.3.
+  - In plain maths the thicker dogfight left a lock begun at 19.8 dB, under its floor of 20. What covers it is the rush of something passing close, on `yours`, which gave way to a lock by 2 dB where all else gives 3. It gives 3 now
+    (`DUCKS.lock`): 20.4. So your own guns too are 1.2 dB lower while a lock is on you. That was one draw of which take of a sound plays.
+  - **No floor rests on one lucky draw** (`overDraws`, `tests/warnfight.js`). Every warning is now measured over the same eight draws: their mean is held to the floor, the worst to 1.5 dB under it. No floor moved, and no sound
+    or cut had to. Mean, and worst, in the dogfight | in the battle: a lock begun 20.4, 19.4 | 15.7, 14.4 (floors 20 and 14); a third on 25.4, 25.1 | 21.8, 20.9; half on 26.5, 25.8 | 22.5, 21.3; all but on 22.8, 21.6 | 20.4, 19.4;
+    a missile 25.7, 24.5 | 22.2, 21.2. Over forty draws a lock begun has the mean 20.3 | 15.6, and each eight of them in turn 20.1 to 20.5 | 15.0 to 16.2; the worst of the forty are 18.7 | 13.3. All but on in the battle: 20.6.
+    With the lock's cut at 2 dB for all instead of 3, a lock begun has 19.3 in the dogfight, and the test fails.
+    The destroyers' five warnings, which came with main, are held to 20 the same way. In the battle the worst draw of the hatches' knocks was 1.7 dB under it, so they are 0.4 dB louder (`destroyerKnocks`, 0.447 to 0.47): 20.5, 18.7.
+    The next nearest there: its charge 20.8, 19.7, and its dish 20.6, 18.5.
+  - **The Bloom's sky guard** keeps the sounds it came with, as all the Bloom's acid guns do. Its two shots moved from `ships` to `guns`, so that they give way to a warning, each as loud as before within 0.1 dB.
+- **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
+  lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.
+  `quake` is one blow and the ground rolling: `walkerStamps`, `walkerStep`, `walkerKnee`, `podLands`, `diggerLands`. Nothing in them is small or bright.
+  - As loud as the plain ones within 0.1 dB near by (`bakedlevels.mjs`, several takes averaged); one take of each from further off (0.6) came out 0 to 2 dB under, `walkerStamps` the most.
+  - `jawsShut` has a recipe of its own, `berth`: main's half second of motor, as loud beside the jaws as there (8.1 dB under them through the mix), heavier, and two pairs of `jaws` at main's instants, 0.48 and 0.56 s.
+  - Made only for the sectors that need them (`sectorSounds`): at most 27.6 MB in all, an attack on your base. What a sector can play is read off the fight, and
+    `tests/baked.test.js` goes through every line of the game that plays one of them: a fight that plays what its sector does not load fails.
 
 Build 6, messages and warnings:
 

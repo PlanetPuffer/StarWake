@@ -62,7 +62,7 @@ export const CRESCENT_SOUNDS = Object.freeze({
     }
     k.buzz('sawtooth', 185, 370, 1.5, 1, t, THORN_TELL, 0.07, out, { a: 0.5, slide: THORN.light }); } },
   /** Its thorns go: nine dry snaps run together, and the air they tear. */
-  thornsThrown: { bus: 'ships', takes: 0, dur: 0.8, play(k, t, out) {
+  thornsThrown: { bus: 'guns', takes: 0, dur: 0.8, play(k, t, out) {
     for (let i = 0; i < 5; i++) k.burst(t + i * 0.018, 0.05, 0.2, 'highpass', 1900 + i * 240, 900, out);
     k.tone('thump', 150, 55, t, 0.22, 0.3, out);
     k.burst(t + 0.03, 0.7, 0.16, 'bandpass', 2400, 500, out, { q: 1.6, a: 0.02 }); } },

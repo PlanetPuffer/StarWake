@@ -50,7 +50,7 @@ export function createVoices(ctx, mix, shelf, rnd = Math.random) {
     play({ recipe, run, takes, tail, rapid }, t, rate, x, out, bus, level, { near = 1, side = 0 } = {}) {
       for (let i = 0; i < many(run, x); i++) {
         const stray = i === 0 ? 0 : (rnd() - 0.5) * 2 * DRIFT * run.gap;
-        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, 1, out, run?.hold);
+        start(pick(recipe, takes), t + i * (run?.gap ?? 0) + stray, rate, (run?.fall ?? 1) ** i, out, run?.hold);
       }
       const end = mix.tail(bus, t, tail.duration / rate, { near, side: side * TAIL_SIDE, level: level * near ** TAIL_FAR, gun: rapid ? `${recipe} ${Math.sign(side)}` : null });
       if (end) start(tail, t, rate, 1, end);

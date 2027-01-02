@@ -51,7 +51,7 @@ export const ORGAN_SOUNDS = Object.freeze({
     k.tone('thump', 95, 40, t + 2.5, 0.45, 0.34, out, { slide: 0.15 });
     for (const f of [311, 466, 702]) k.tone('triangle', f, f * 0.995, t + 2.5, 0.55, 0.035, out); } },
   /** A wave let go: five rails running at once. */
-  railsRun: { bus: 'ships', takes: 0, dur: 1.9, play(k, t, out) {
+  railsRun: { bus: 'guns', takes: 0, dur: 1.9, play(k, t, out) {
     k.burst(t, 1.6, 0.15, 'bandpass', 500, 1500, out, { q: 1.4, a: 0.2 });
     for (let i = 0; i < 5; i++) k.tone('thump', 170, 80, t + 0.05 * i, 0.12, 0.13, out, { slide: 0.06 });
     k.tone('thump', 140, 60, t + 1.65, 0.2, 0.2, out, { slide: 0.08 }); } },

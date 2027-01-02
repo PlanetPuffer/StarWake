@@ -243,7 +243,7 @@ export const SOUNDS = Object.freeze({
     k.tone('sawtooth', 220, 1900, t + 0.2, 0.62, 0.035, out, { a: 0.3 });
     k.tone('sine', 440, 3800, t + 0.2, 0.62, 0.02, out, { a: 0.3 }); } },
   /** A blade leaves its rail: a flat iron clack. */
-  bladeClack: { bus: 'ships', takes: 0, dur: 0.16, gap: STEP, play(k, t, out) {
+  bladeClack: { bus: 'guns', takes: 0, dur: 0.16, gap: STEP, play(k, t, out) {
     k.burst(t, 0.035, 0.22, 'bandpass', 1900, 800, out);
     k.tone('square', 310, 190, t, 0.09, 0.07, out);
     k.tone('triangle', 920, 860, t, 0.16, 0.035, out); } },
