@@ -1,7 +1,7 @@
 // The ground of your base for the attackers' vehicles (vehicles.js): a lane beside each of the ways laid by hand
 // (gen/baseplan.js WAYS), measured once, so that none is ever off the open ground, which section of its wall closes each,
 // and what of yours there is to shoot at.
-import { BRINK_LEAST, FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, gateAt, offWall } from '../gen/baseplan.js';
+import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, gateAt, offWall, onTop } from '../gen/baseplan.js';
 import { GARAGE_GATE, offGarage } from '../gen/garageplan.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { hypot2 } from './hypot.js';
@@ -34,17 +34,30 @@ const HALTS = { first: [86, 106], more: [8, 32] };
 const STEP = 6, HALF = 7, SLIM = 6, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7].map((w) => w * SMALLER), NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 /** …which is so many units. */
 export const AFTER_LONG = AFTER * STEP;
-const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 29.5]), ...FILL.map(({ x, z }) => [x, z, 15])];
+const NONE = [], TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 29.5]), ...FILL.map(({ x, z }) => [x, z, 15])];
+/** Those of them that one of half width ROOMY or less may meet in each square of CELL units, SQUARES a side: asked some hundred times a step. */
+const CELL = 32, ROOMY = 12, EDGE = CELL * Math.ceil(Math.max(...TAKEN.map(([x, z, r]) => Math.max(Math.abs(x), Math.abs(z)) + r + ROOMY)) / CELL), SQUARES = (2 * EDGE) / CELL;
+const NEAR = Array.from({ length: SQUARES * SQUARES }, (_, k) => {
+  const x = ((k % SQUARES) + 0.5) * CELL - EDGE, z = (Math.floor(k / SQUARES) + 0.5) * CELL - EDGE;
+  return TAKEN.filter((t) => Math.max(Math.abs(x - t[0]), Math.abs(z - t[1])) <= CELL / 2 + t[2] + ROOMY);
+});
+/** What may be in the way of one of half width `half` at (x, z). */
+function nearTo(x, z, half) {
+  if (half > ROOMY) return TAKEN;
+  const i = Math.floor((x + EDGE) / CELL), j = Math.floor((z + EDGE) / CELL);
+  return i < 0 || j < 0 || i >= SQUARES || j >= SQUARES ? NONE : NEAR[j * SQUARES + i];
+}
 /** Whether a vehicle may stand at (x, z), the wall aside; `garage`: with that on its lot. */
 export function openAt(x, z, half = HALF, garage = false) {
   if (garage && !(offGarage(x, z) > half)) return false;
   const out = hypot2(x, z);
   if (!(out > TOWN_FOOT - 4)) return false;
-  for (let i = 0; i < TAKEN.length; i++) {
-    const t = TAKEN[i], dx = x - t[0], dz = z - t[1], off = t[2] + half;
+  const near = nearTo(x, z, half);
+  for (let i = 0; i < near.length; i++) {
+    const t = near[i], dx = x - t[0], dz = z - t[1], off = t[2] + half;
     if (dx <= off && dx >= -off && dz <= off && dz >= -off && !(hypot2(dx, dz) > off)) return false;
   }
-  return out < BRINK_LEAST - 20 || out < brink(Math.atan2(z, x)) - 20; // (the brink last: its noise costs the most)
+  return onTop(x, z, 20, out); // (that last: its noise costs the most)
 }
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */
