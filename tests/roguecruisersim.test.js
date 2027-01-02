@@ -333,7 +333,7 @@ test('flying it makes nothing anew a step, its hull and its parts stood with it'
     },
     partHull(part, hull) { part.dmg.hull = part.dmg.hullMax = hull; },
   });
-  const c = its.stand({ palette: {}, sector: 12 }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
+  const c = its.stand({ palette: {}, sector: 8 }), states = new Set(), io = { stop: () => false, player, wing: () => sim.wing, may: () => false }; // (its lines run out, as the world has them)
   const made = madeBy(() => { sim.time += DT; player.flight.position.addScaledVector(player.flight.velocity, DT); its.step(DT); stepLines(sim.lines, DT, io); states.add(c.fly.state); });
   assert.equal(states.size, 4);
   assert.ok(made < 0.2, `${made} objects and arrays a step`); // (some 0.05 are the look's own, the rest a choice every few seconds)
