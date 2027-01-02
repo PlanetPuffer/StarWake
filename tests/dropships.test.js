@@ -11,6 +11,7 @@ import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { drops, forceAt } from '../src/sim/baseattack.js';
 import { VEHICLES_MOST } from '../src/sim/basedrops.js';
 import { FLIERS_MOST } from '../src/sim/basefight.js';
+import { LANDS } from '../src/sim/smallforce.js';
 import { LANDER_RADIUS } from '../src/gen/shipplan.js';
 import { landingWaves } from '../src/sim/dropships.js';
 
@@ -32,7 +33,7 @@ test('one alone first, then two at a time', () => {
   assert.deepEqual([2, 4, 5, 6, 8, 14, 30].map((s) => forceAt(s)), [6, 8, 8, 10, 12, 16, 16], 'its force grows on: skipping one costs no less for the dropships being fewer');
 });
 
-test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
+test("a dropship comes down on a landing ground, sets its seven down and flies off as a raider, never over the town on its way in", () => {
   for (const [side, by] of PILOTS) {
     const sim = bare({ side, by, sector: 5 }), { landings } = sim.baseFight;
     const events = fly(sim, 90, { until: () => landings[0]?.phase === 'landed', each: () => {
@@ -44,7 +45,7 @@ test("a dropship comes down on a landing ground, sets its three down and flies o
     assert.equal(k.ship.side, by);
     assert.ok(!k.ship.friendly && !k.ship.landing);
     assert.ok(LANDINGS.some(({ x, z }) => Math.hypot(p.x - x, p.z - z) < 60), 'over one of the landing grounds');
-    assert.deepEqual(k.squad.map((v) => [v.ship.alive, v.ship.side, v.ship.friendly, v.ship.fenced]), Array(3).fill([true, by, false, false]));
+    assert.deepEqual(k.squad.map((v) => [v.ship.alive, v.ship.side, v.ship.friendly, v.ship.fenced]), Array(LANDS).fill([true, by, false, false]));
   }
 });
 
@@ -100,7 +101,7 @@ test('shot down with its load aboard, it sets nothing down; after that, its load
   assert.ok(out > 0);
   for (const k of landings) k.ship.alive = false;
   fly(sim, 1);
-  assert.equal(vehicles.length, out * 3);
+  assert.equal(vehicles.length, out * LANDS);
 });
 
 test("the vehicles drive for the wall", () => {
@@ -108,8 +109,8 @@ test("the vehicles drive for the wall", () => {
   fly(sim, 60, { until: () => landings[0]?.out });
   const { squad } = landings[0]; // (over an open base: how they come to a wall is vehicles.test.js's)
   const were = squad.map((v) => v.ship.flight.position.clone());
-  fly(sim, 5);
-  for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 12, 'they drive');
+  fly(sim, 2.5 * Math.ceil(LANDS / 2)); // (two by two down the ramp, and each row waits for the one before it)
+  for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 12, `${v.kind} ${i} drives`);
   fly(sim, 80);
   for (const v of squad) { // the tanks are through a wall at I by now; what fires from outside stays there
     const p = v.ship.flight.position, short = Math.hypot(p.x, p.z) - wallAt(Math.atan2(p.z, p.x));

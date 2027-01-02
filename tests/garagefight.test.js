@@ -32,6 +32,8 @@ function on(s, seconds, until = () => false, each = () => {}) {
   }
   return s;
 }
+/** Every shot in the air in `s` is gone: what burns is hit by nobody. */
+const noShots = ({ sim: { projectiles } }) => projectiles.forEachActive((p) => projectiles.kill(p));
 const posted = ({ garage: { cars } }) => cars.every((c) => c.at === 'post' || c.at === 'down');
 /** Whether any two that live, or one that drives and a wreck, are in each other. */
 const entangled = ({ cars }) => cars.flatMap((a, i) => cars.slice(i + 1).filter((b) => (a.at !== 'down' || b.at !== 'down') && touch(a.pose, a.body, b.pose, b.body, 0)).map((b) => `${a.id} ${a.at} and ${b.id} ${b.at} at ${a.pose.x.toFixed(0)}, ${a.pose.z.toFixed(0)}`));
@@ -261,9 +263,9 @@ test("the Garage's great rockets and arc gun are drawn as they fire, for a pilot
 const broke = (s, ship, by = s.garage.cars[0].ship.id) => { if (!ship.alive) return; ship.ai.hitBy = by; s.sim.baseFight.fell(ship); ship.alive = false; };
 test('a dropship whose squad they have broken goes for them a while, not for the tower; with none of them out it goes for that', () => {
   const s = stood({ base: { ...withGarage('garage3'), ships: [] }, quiet: false }), f = s.fight, { tower } = f.stands;
-  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; });
+  on(s, 120, () => posted(s) && f.landings[0]?.phase === 'landed', () => { for (const e of f.fliers) e.alive = false; for (const { ship } of [...s.garage.cars, ...f.vehicles]) ship.dmg.hull = ship.dmg.hullMax; }); // (none of them hurt, which would take it from its post)
   const [k] = f.landings, { ship } = k, all = () => { for (const e of f.fliers) e.alive = false; for (const v of [...f.vehicles]) broke(s, v.ship); for (const o of f.landings) if (o !== k) o.ship.alive = false; };
-  assert.ok(k.phase === 'landed' && ship.alive);
+  assert.ok(posted(s) && k.phase === 'landed' && ship.alive && !ship.presses);
   const whole = tower.dmg.hull, hulls = s.garage.cars.map((c) => c.ship.dmg.hull), least = [...hulls];
   on(s, 25, undefined, () => { all(); ship.dmg.hull = ship.dmg.hullMax; s.garage.cars.forEach((c, i) => { least[i] = Math.min(least[i], c.ship.dmg.hull); }); });
   assert.ok(ship.presses?.ofGarage && ship.atTower === undefined, 'it is over one of them');
@@ -289,7 +291,7 @@ test('whose doing it was that a dropship has no squad crosses with it, before it
   }
 });
 
-/** An attack fought in both places, with a dropship and its stalker down (the fourth load of this attack is one). */
+/** An attack fought in both places, with a dropship and its two stalkers down (the fourth load of this attack is of them). */
 function withStalker() {
   const o = { base: { ...withGarage('garage3'), ships: [] }, seed: 1, size: 'siege', sector: 14, kind: 'both', quiet: false }, rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 1, shield: 0, pace: 1, on: null, squad: null, stands: null };
   const first = baseSim(o);
@@ -315,19 +317,20 @@ function cripple(s, { ship, rig }, one, by) {
 }
 test('a stalker that burns out is lost by whose shot had its last leg off, below, after a crossing and while you are above', () => {
   for (const byCar of [true, false]) for (const where of ['below', 'crossed', 'above']) {
-    const s = withStalker(), v = walkerIn(s), car = s.sim.baseFight.garage.cars[1].ship, gun = s.sim.baseFight.guns.guns[0].ship;
+    const s = withStalker(), v = walkerIn(s), lame = () => its(s).squad.some((o) => o.ship.alive && o.walker.off.size > 0), car = s.sim.baseFight.garage.cars[1].ship, gun = s.sim.baseFight.guns.guns[0].ship;
     on(s, 5);
     cripple(s, v, byCar ? gun : car, byCar ? car : gun);
     assert.equal(v.walker.off.size, 2);
     v.ship.dmg.hull = v.ship.dmg.hullMax * 0.05;
     if (where !== 'below') {
       s.sim = crossed(s.sim, s.o);
-      on(s, where === 'above' ? 4 : DT);
-      s.sim = crossed(s.sim, s.o, ({ drops }) => assert.equal(drops.find((d) => d.n === 3).squad.length, where === 'above' ? 0 : 1));
-      on(s, DT);
+      on(s, where === 'above' ? 4 : DT, undefined, () => noShots(s));
+      s.sim = crossed(s.sim, s.o, ({ drops }) => assert.equal(drops.find((d) => d.n === 3).squad.length, where === 'above' ? 1 : 2)); // (the other of the two walks on)
+      on(s, DT, undefined, () => noShots(s));
     }
-    on(s, 3, () => its(s).squad.every((o) => !o.ship.alive));
-    assert.ok(its(s).squad.every((o) => !o.ship.alive), `${where}: burnt out`);
+    noShots(s);
+    on(s, 3, () => !lame(), () => noShots(s)); // (one that is shot as it burns is lost by whose shot it was: the test after this)
+    assert.ok(!lame() && its(s).squad.some((o) => o.ship.alive), `${where}: it is burnt out, and the other walks`);
     assert.equal(Boolean(its(s).byCar), byCar, where);
   }
 });

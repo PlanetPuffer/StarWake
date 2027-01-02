@@ -305,6 +305,17 @@ You come out of the clouds 900 off, over the town, 12 s before the first dropshi
 and lifts off to fight over them. Shot down first, its three go with it. At most 12 vehicles drive at once; a dropship with no
 room waits.
 
+*(Built, 2 January 2027, for the three vehicles and the 12 above and the hulls and weapons below:)* vehicles are drawn and solid at
+0.6 of this size, and a dropship sets down **seven** (five when one carries a shield, two stalkers for one). Together they do the harm a
+second the three did; `smallforce.js` shares out their hull too, and takes a quarter off each share (`THINNER`, 0.75; not a shield
+vehicle's): a smaller mark is harder to hit, so the battle comes out as hard. The base's guns do not miss as a pilot
+does, so each is worth that quarter less on them, and a siege mortar's shell, which reaches most of a landing at once, 0.34 of its worth
+(`gunsOnMany`); one you have marked they hit as before. Shot down, a landing pays
+what the three did: each vehicle its share of their points and of their chances of a pickup (`partOf`), and of a step of the combo; the
+count of kills is of whole vehicles. Your Garage's keep all of their hull. At most 28 drive at once, four landings as before. An attack
+saved with the old squads goes on as the landings they stand for. How vehicles wait, turn and back off by one another is one rule of
+driving for all, so it holds in the front lines' battles on other planets too, whose vehicles are otherwise as they were.
+
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
 |---|---|---|---|---|
 | Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near, you first (only you can hurt it: a wing fires at what flies) |

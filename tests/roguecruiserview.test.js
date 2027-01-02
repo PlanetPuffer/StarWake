@@ -499,7 +499,7 @@ test('a drop of its acid coming at your eye loses its glow over the last 120 uni
   camera.position.set(0, 0, 400);
   fx.update(0, 720, camera);
   const seen = (name, away) => {
-    fx.syncBolts({ max: 1, forEachActive: (fn) => fn({ kind: 'rogueacid', owner: 'enemy', pos: new THREE.Vector3(0, 0, 400 - away), vel: new THREE.Vector3(0, 0, 300) }) });
+    fx.syncBolts({ max: 1, forEachActive: (fn) => fn({ kind: 'rogueacid', owner: 'enemy', drawn: 1, pos: new THREE.Vector3(0, 0, 400 - away), vel: new THREE.Vector3(0, 0, 300) }) });
     const mesh = scene.getObjectByName(name);
     mesh.getMatrixAt(0, m);
     return { lit: mesh.instanceColor.array[1], size: size.setFromMatrixScale(m).clone() };

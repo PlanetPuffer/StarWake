@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
+import { SMALLER } from '../src/sim/smallforce.js';
 
 const outlines = new Map(), LOW = 3.2; // units up: a wall, a house or another's hull meets it under this; its turret turns over them
 const turn = ([ax, az], [bx, bz], [cx, cz]) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
@@ -27,7 +28,7 @@ export function plotSized(v, size) {
   return outlineOf(v.ship.plan.design, v.walker ? 0 : v.ship.ai.tuck).map(([u, w]) => [x + size * (u * c + w * s), z + size * (w * c - u * s)]);
 }
 /** …and at Cairn's size. */
-export const plotOf = (v) => plotSized(v, 1);
+export const plotOf = (v) => plotSized(v, SMALLER);
 /** How deep two convex plots on the ground reach into each other, 0 if they do not touch. */
 export function overlap(a, b) {
   let least = Infinity;

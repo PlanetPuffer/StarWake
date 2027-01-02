@@ -7,13 +7,15 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { shipHit } from '../src/sim/boss.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { openCloud } from '../src/sim/smoke.js';
-import { JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
+import { AFTER_LONG, JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
+import { SELDOM } from '../src/sim/smallforce.js';
 import { VEHICLES, squadOf } from '../src/sim/vehicles.js';
+import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 import { overlap, plotOf } from './vehiclekit.js';
 
-const KINDS = [['tank', 0], ['tank', 1], ['siegegun', 2], ['flaktank', 2]];
+const KINDS = [['tank', 0], ['tank', 1], ['tank', 3], ['tank', 4], ['tank', 5], ['siegegun', 2], ['siegegun', 6], ['flaktank', 2], ['flaktank', 6]], HALF = 6;
 /** Everything of `sim`'s attack flown by `seconds`, or till `until()`. */
 function run(sim, seconds, { until = () => false, each = () => {} } = {}) {
   const events = [];
@@ -36,7 +38,7 @@ test('every lane of every way runs over open ground, clear of spots, lots, house
     for (const [kind, i] of KINDS) {
       const { points: all, breach, hold } = laneFor(w, kind, i), points = kind === 'tank' ? all : all.slice(0, hold + 1), name = `${way.from} ${way.section} ${kind}`;
       points.forEach((p, k) => {
-        assert.ok(openAt(p.x, p.z) || points === null || Math.hypot(p.x - way.points[0][0], p.z - way.points[0][1]) < 1 || nearMiddle(way, p), `${name}: shut at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+        assert.ok(openAt(p.x, p.z, HALF) || points === null || Math.hypot(p.x - way.points[0][0], p.z - way.points[0][1]) < 1 || nearMiddle(way, p), `${name}: shut at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
         if (Math.abs(k - breach) > 4) assert.ok(offWall(p.x, p.z) > 11, `${name}: on the wall at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
         if (k) assert.ok(Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z) < 14, `${name}: a jump`);
       });
@@ -61,31 +63,48 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
       run(sim, 420, { until: () => sim.baseFight.over, each: () => {
         for (const s of sim.standing) if (s.stand.kind === 'tower') s.dmg.hull = s.dmg.hullMax;
         for (const v of vehicles) {
-          waited.set(v, v.waits && !v.aim && v.kind !== 'flaktank' ? (waited.get(v) ?? 0) + DT : 0);
+          waited.set(v, v.waits && !v.aim && v.kind !== 'flaktank' && !queues(v) ? (waited.get(v) ?? 0) + DT : 0);
           assert.ok(waited.get(v) < 45, `${seed}: ${v.kind} waits with nothing to do at ${v.ship.flight.position.toArray().map(Math.round)}`);
         }
         if (k++ % 3) return;
         const plots = vehicles.map(plotOf);
         vehicles.forEach((v, a) => {
           const at = `${seed} ${v.kind} way ${v.lane.way.section} at ${v.ship.flight.position.toArray().map(Math.round)}`;
-          for (let b = 0; b < a; b++) assert.equal(overlap(plots[a], plots[b]), 0, `${at}: into a ${vehicles[b].kind}`);
+          for (let b = 0; b < a; b++) assert.equal(overlap(plots[a], plots[b]), 0, `${at}: into a ${vehicles[b].kind} (${v.squad}/${v.i} at ${v.next} of hold ${v.lane.hold}, ${vehicles[b].squad}/${vehicles[b].i} at ${vehicles[b].next})`);
           plots[a].forEach(([x, z], i) => {
             const [u, w] = plots[a][(i + 1) % plots[a].length], y = v.ship.flight.position.y - v.high + 1.5;
-            for (const s of sim.standing) if (s.alive) assert.equal(shipHit(s, new Vector3(x, y, z), new Vector3(u, y, w), 0, 1), null, `${at}: into the ${s.stand.at ?? 'houses'}`);
+            for (const s of sim.standing) if (s.alive) assert.equal(shipHit(s, new Vector3(x, y, z), new Vector3(u, y, w), 0, 1), null, `${at}: into the ${s.stand.at ?? 'houses'} (${v.squad}/${v.i})`);
           });
         });
       } });
-      assert.equal(vehicles.length, 12);
+      assert.equal(vehicles.length, 28);
       for (const v of vehicles) {
         const p = v.ship.flight.position, d = Math.hypot(p.x, p.z);
-        if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75, `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
-        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130, `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
+        if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75 || queues(v), `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
+        // (the second of a squad's others stops three places behind the first)
+        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130 + (v.i === 6 ? AFTER_LONG : 0), `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
         assert.ok(Math.abs(p.y - v.high - sim.terrain.surfaceAt(p.x, p.z)) < 0.5, 'on the ground');
       }
     }
   });
 }
 
+/**
+ * Whether who stands first of those `v` waits behind has come as far as it goes, and fires from there: a landing is broader than its way's end, and a house there may hide the tower from its last.
+ * Who `waits` for nobody (`by` null) ends the line: only a long one stands so, with no room to swing, and could stand so for the very one behind it. No attacker of a base is long (held below), and on the war's field, where they are, who is barred backs away (warsquads.js BARRED).
+ */
+function queues(v) {
+  let first = v.by;
+  for (let i = 0; i < 28 && first?.waits && first.by; i++) first = first.by;
+  return Boolean(first?.aim) && !(first.waits && first.by) && (!first.lane.points[first.next] || first.facing !== null); // (still waiting after them all: a ring, which is a jam)
+}
+test('two that wait for each other are a jam, not a queue', () => {
+  assert.deepEqual(Object.entries(ATTACKERS).filter(([name, a]) => !name.includes('field-') && a.long && a.boxes).map(([name]) => name), []);
+  const head = { aim: {}, facing: 0, next: 1, lane: { points: [] } }, a = { ...head, waits: true }, b = { ...head, waits: true, by: a };
+  a.by = b;
+  assert.equal(queues(a), false);
+  assert.equal(queues({ waits: true, by: { waits: true, by: head } }), true);
+});
 /** How far the outline of `v` is from the wall's line. */
 const nearest = (v) => Math.min(...plotOf(v).map(([x, z]) => offWall(x, z)));
 /** The attackers' `loads`th squad set down for way `w` of a base whose guns are out and whose wall stands (`whole` once a step: nothing in it breaks till it is let). */
@@ -110,12 +129,12 @@ test('before a wall that stands a tank stops well short of it, on every way in, 
     tanks.forEach((v, i) => {
       assert.equal(v.ship.flight.velocity.length(), 0, `${name}: it stands`);
       assert.equal(v.aim?.e, own, `${name}: it is laid on the section its way goes through`);
-      assert.ok(v.ship.ai.shots - shots[i] >= 3, `${name}: and fires`);
+      assert.ok(v.ship.ai.shots - shots[i] >= 3 / SELDOM, `${name}: and fires`);
     });
     offs.push(tanks.map(nearest));
     own.alive = false;
     run(sim, 45, { each: whole, until: () => tanks.every((v) => v.next > v.lane.breach) });
-    for (const v of tanks) assert.ok(v.next > v.lane.breach, `${name}: ${v.kind} ${v.i} is not in, ${nearest(v).toFixed(0)} off`);
+    for (const v of tanks) assert.ok(v.next > v.lane.breach, `${name}: ${v.kind} ${v.i} is not in, ${nearest(v).toFixed(0)} off, ${v.waits ? `behind ${v.by?.kind} ${v.by?.i}` : 'driving'}`);
   }
   assert.ok(offs.every(([a, b]) => b - a > 5 && b < 130), 'the second stands further back, not beyond its reach');
   assert.ok(new Set(offs.map(([a]) => Math.round(a))).size > 4, `not all at one distance: ${offs.map(([a]) => Math.round(a))}`);
@@ -154,7 +173,7 @@ test('a gap nearer than the section before it is driven to instead', () => {
   assert.ok(Math.hypot(p.x, p.z) < TOWN_FOOT + 40, `in: ${Math.hypot(p.x, p.z).toFixed(0)}`);
 });
 
-test('two tanks of a squad turn to a gap one after the other, not into each other or the flak tank between them', () => {
+test('the tanks of a squad turn to a gap one after the other, not into each other or its flak tanks', () => {
   for (const [way, gap, at] of [[0, 3, 20], [9, 6, 6]]) {
     const { sim } = field({ base: { ...BASE_STATES.full, spots: {}, ships: [], walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }])) } }), { from } = WAYS[way];
     sim.baseFight.driven.load(false); // the second squad: with a flak tank
@@ -162,9 +181,9 @@ test('two tanks of a squad turn to a gap one after the other, not into each othe
     run(sim, at);
     sim.standing.find((s) => s.stand.at === `wall${gap}`).alive = false;
     let deep = 0;
-    run(sim, 40, { each: () => { const [a, b, c] = squad.map(plotOf); deep = Math.max(deep, overlap(a, b), overlap(a, c), overlap(b, c)); } });
+    run(sim, 40, { each: () => { const plots = squad.map(plotOf); plots.forEach((a, i) => { for (const b of plots.slice(i + 1)) deep = Math.max(deep, overlap(a, b)); }); } });
     assert.ok(squad.some((v) => v.gone), 'it turns');
-    assert.ok(deep < 3, `${from}: ${deep.toFixed(1)} units into each other`); // (a tank is 12 wide: a corner may brush)
+    assert.ok(deep < 1.8, `${from}: ${deep.toFixed(1)} units into each other`); // (a tank is 7 wide: a corner may brush)
   }
 });
 
@@ -237,9 +256,9 @@ test("a tank at the end of its way, at the tower's foot, fires on the tower what
   const { sim, squads } = field({ from: ['east', 'north', 'west'] }), tanks = squads.flatMap((squad) => squad.filter((v) => v.kind === 'tank')), there = (v) => !v.lane.points[v.next];
   sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax = 1e6;
   assert.deepEqual([...new Set(tanks.map((v) => v.job[0]))], ['tower', 'gun', 'building']);
-  run(sim, 200, { until: () => tanks.every(there) });
+  run(sim, 200, { until: () => tanks.every((v) => there(v) || (v.i >= 3 && queues(v))) });
   run(sim, 5);
-  for (const v of tanks) assert.deepEqual([there(v), v.aim?.kind], [true, 'tower'], v.job[0]);
+  for (const v of tanks) assert.deepEqual([there(v) || (v.i >= 3 && queues(v)), v.aim?.kind], [true, 'tower'], v.job[0]); // (the second row may stand behind the first, there)
 });
 
 test('a gun in smoke is not shot at, and the tower is too big for smoke to hide', () => {

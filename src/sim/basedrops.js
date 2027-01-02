@@ -12,11 +12,12 @@ import { SHIP_ON_FORCE } from './baseships.js';
 import { SPIRE_SPAN } from './basestands.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { lies, stalkersAmong } from './stalkers.js';
-import { VEHICLES, createVehicles, squadOf } from './vehicles.js';
+import { LANDS, STALKERS, SMALLER, gunsOnMany, landedOf, landingOf, shareOf } from './smallforce.js';
+import { COUNTS, lies, stalkersAmong } from './stalkers.js';
+import { PLACES_OF, VEHICLES, createVehicles, squadOf } from './vehicles.js';
 
-/** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
-export const VEHICLES_MOST = 12;
+/** The most vehicles that drive at once, four landings of them, a stalker counted as its share of one: a dropship with no room for its own waits. */
+export const VEHICLES_MOST = 4 * LANDS;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: those that have landed stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
@@ -30,6 +31,7 @@ const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: n
 export const LANDED_HULL = LIGHT.reduce((n, kind) => n + VEHICLES[kind].hull, ROLE_STATS.dropship.hull * DROPSHIP_HULL);
 const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
 const ARMOUR = Object.freeze({ gun: BASE_FIRE, spotted: SPOTTED_FIRE, ship: SHIP_ON_FORCE });
+const onMany = (role) => Object.freeze({ ...ARMOUR, gun: BASE_FIRE * gunsOnMany(role), ship: SHIP_ON_FORCE * gunsOnMany(null) }), ON_MANY = onMany(null), SHELL_ON_MANY = onMany('mortar');
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 /** …and first over one of your Garage's vehicles that is out, for so long (s), so high over it (units). */
 const HARRIES = 45;
@@ -43,8 +45,13 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   const { sim, emit, clear, dropship } = world, ground = (x, z) => sim.terrain.surfaceAt(x, z), landings = [], as = SIZES[size];
   const total = both ? bothDrops(sector, size) : drops(sector, size), all = (total + (both ? ABOVE_WORTH : 0)) * (1 + SQUAD), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
-  const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: drives, rng, stalkers, squad }), vehicles = driven.list;
+  const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), few = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
+  /** What a `kind` of landing `n` has and counts for: its share of those of full size it stands for. */
+  function sharing(n, kind) {
+    const walks = kind === 'stalker', share = walks ? 1 / STALKERS : shareOf(few(n), kind);
+    return { share, st: landedOf(VEHICLES[kind], share), counts: share * (walks ? COUNTS : PLACES_OF[kind] ?? 1) };
+  }
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: { ...drives, size: SMALLER, sharing, walk: STALKERS }, rng, stalkers, squad: (n) => landingOf(few(n)) }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -60,12 +67,12 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
   }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
-  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: a stalker gets out (see vehicles.js bailOut). How many vehicles' worth went with it. */
+  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: its stalkers get out (see vehicles.js bailOut). How many vehicles' worth went with it. */
   function unload(k) {
     const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
-    Object.assign(lander, { cargo: null, freed: got !== null }); // (`freed`: for the view, nothing of its load falls with it)
-    Object.assign(k, { out: true, squad: got ? [got] : [] });
-    return SQUAD - (got?.counts ?? 0);
+    Object.assign(lander, { cargo: null, freed: new Set(got.map((v) => v.i)) }); // (`freed`: for the view, which of its load do not fall with it)
+    Object.assign(k, { out: true, squad: got });
+    return got.reduce((n, v) => n - v.counts, SQUAD);
   }
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
@@ -143,7 +150,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
     landings.push(k);
   }
   let grounds = both ? [] : groundsOf(0);
-  /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
+  /** How many drive, a dropship's stalkers as many as they come for. */
+  const out = () => vehicles.reduce((n, v) => n + (v.kind === 'stalker' ? LANDS / STALKERS : 1), 0);
+  /** What still drives, as so many of full size: stalkers are a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
 
   return {
@@ -190,9 +199,9 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
       for (const k of landings) {
         if (!spent(k)) standing++;
         if (k.ship.alive) up++;
-        if (k.ship.alive && !k.out) aboard += SQUAD;
+        if (k.ship.alive && !k.out) aboard += LANDS;
       }
-      return { standing, room: (n) => up + n <= DROPS_MOST && load() + aboard + n * SQUAD <= VEHICLES_MOST };
+      return { standing, room: (n) => up + n <= DROPS_MOST && out() + aboard + n * LANDS <= VEHICLES_MOST };
     },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
@@ -233,8 +242,8 @@ export function createBaseDrops(world, { seed, sector, by, size, from, both, lis
         Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time, cars)) ?? null, stands: up ? standsAt(ship, sim.time) : null, ...(cars && { byCar: Boolean(k.byCar) }), ...(k.harries !== undefined && { harries: k.harries - sim.time }) });
       }
     },
-    /** What a hit by the base takes of any of it: by a gun, by one on whom you have hit, by a ship of its own. */
-    armour: () => ARMOUR,
+    /** What a hit by the base takes of `ship`: by a gun, by one on whom you have hit, by a ship of its own; `source`: the id of who fired. */
+    armour: (ship, source) => (!ship.landedShare ? ARMOUR : world.gunOf(source) === 'mortar' ? SHELL_ON_MANY : ON_MANY),
     /** What is on the ground: it drives and fires. */
     drive(dt) { driven.step(dt); },
     /** What comes down, and what of it is over the ground. */

@@ -9262,6 +9262,41 @@ export const SCENARIOS = {
       })()` }, { shot: 'above' },
     ],
   },
+  'landing-size': {
+    describe: "a navy's siege of your base by day (--gpu --size 1600x900 --sheet; BY=hegemony|compact): half a dropship's vehicles down its ramp, from near the ground; all that are on the ground going at the walls with the town behind them; some of them close. Flown in a checkout of the base as well, for a change to what lands",
+    steps: () => {
+      const by = process.env.BY ?? 'hegemony';
+      // On in steps of 0.1 s, nobody lost (your guns let them be, whose bursts would hide them), until `what`; `k` the dropships, `v` the vehicles alive.
+      const until = (what, most = 300) => ({ call: `(() => {
+        const sw = starwake, { sim } = sw, f = sim.player.flight, fight = sim.baseFight, leaving = (o) => o.next < o.exits;
+        for (let t = 0; t < ${most}; t += 0.1) {
+          const k = fight.landings, v = fight.vehicles.filter((o) => o.ship.alive);
+          if (${what}) return sim.time.toFixed(1) + ' s, ' + v.length + ' vehicles, ' + v.filter(leaving).length + ' on a ramp';
+          f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.1);
+          for (const e of [...k.map((l) => l.ship), ...v.map((o) => o.ship)]) if (e.alive) { e.hidden = true; e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
+          for (const { dmg } of [...sim.standing, ...fight.guns.guns.map((g) => g.ship)]) dmg.hull = dmg.hullMax;
+        }
+        return 'FAIL: never';
+      })()` });
+      // From `eye` to `at`, each [x, units over the ground there, z], the camera alone moved; your ship far behind it, out of the picture.
+      const see = (eye, at, fov = 50) => ({ call: `(() => {
+        const sw = starwake, { gfx, view, sim } = sw, cam = gfx.camera, f = sim.player.flight, low = Math.min(...sim.baseFight.vehicles.filter((o) => o.ship.alive).map((o) => o.ship.flight.position.y));
+        const put = (v, [x, up, z]) => v.set(x, low + up, z), from = put(cam.position.clone(), ${JSON.stringify(eye)}), to = put(from.clone(), ${JSON.stringify(at)});
+        f.position.copy(from).addScaledVector(from.clone().sub(to).normalize(), 40).y += 30; f.velocity.set(0, 0, 0); sw.advance(1 / 60);
+        cam.position.copy(from); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(to); cam.updateMatrixWorld();
+        view.redraw(); gfx.render();
+        return sim.baseFight.vehicles.filter((o) => o.ship.alive).map((o) => o.kind + ' ' + ['x', 'y', 'z'].map((a) => Math.round(o.ship.flight.position[a])).join(' ')).join(', ') + '; ' + sim.baseFight.landings.map((l) => 'dropship ' + ['x', 'y', 'z'].map((a) => Math.round(l.ship.flight.position[a])).join(' ')).join(', ');
+      })()` });
+      return [
+        ...launchRun(by === 'hegemony' ? 'compact' : 'hegemony', 16), ...invincible,
+        { call: `(() => { document.getElementById('hud').style.display = 'none'; starwake.day.set(${process.env.HOUR ?? 10}); starwake.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }); return starwake.attackBase('full', '${by}', 'siege') || 'FAIL: no attack'; })()` },
+        // (the last half of its load still to come off it: the same share of a landing, however many it lands)
+        until("v.length && v.filter(leaving).length <= v.length / 2"), see([-420, 9, 50], [-470, 8, 11], 44), { shot: '1-ramp' },
+        until("v.length && !v.some(leaving)"), see([-510, 17, 60], [-420, 9, -3], 57), { shot: '2-advance' },
+        until("v.length && v.every((o) => o.next > 6)"), see([-376, 7, 17], [-406, 2, 13], 39), { shot: '3-close' },
+      ];
+    },
+  },
   basemarks: {
     describe: "the attack on your base: a dropship and vehicles your guns lay on, ringed, with the comms' line; then a tank left alone at the tower, its place on the radar and what the comms say",
     steps: ({ side, sector }) => [

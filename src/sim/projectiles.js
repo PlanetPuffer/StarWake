@@ -13,6 +13,7 @@ export function createProjectiles(max = 400) {
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, owner: 'player', life: 0, radius: 0,
+    drawn: 1,     // how many times its size it is drawn: what a vehicle drawn smaller fires (world.js vehicleArms)
     clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
     burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
     near: 0,      // a striker's shot (bloomflyers.js) goes off within this of whoever it passes, where it passes them nearest (0: it must strike)
@@ -84,7 +85,7 @@ export function createProjectiles(max = 400) {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, feeds = -1, fill = 0, clearOf = null, pull = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
+    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, near = 0, feeds = -1, fill = 0, clearOf = null, pull = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false, drawn = 1 }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -106,6 +107,7 @@ export function createProjectiles(max = 400) {
       s.clings = clings;
       s.life = life;
       s.radius = radius;
+      s.drawn = drawn;
       s.burst = burst;
       s.near = near;
       s.feeds = feeds;

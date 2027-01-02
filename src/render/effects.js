@@ -712,10 +712,10 @@ export function createEffects(scene) {
      * A spray of sparks (a shield's blue ones, or hot ones). `effect` is a hit's matchup (see sim/matchups.js): a
      * strong hit sprays more and bigger, white-hot; a weak one only a small grey puff.
      */
-    sparks(p, shield, effect = null) {
+    sparks(p, shield, effect = null, drawn = 1) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
-      burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+      burst(light, p, 10, 30 * drawn, shield ? SHIELD_SPARKS : HOT, 0.8 * drawn, 0.35, 2.5);
     },
     /** The rogues' cruiser's acid landing on you: a few green drops flung out, never toward your eye. */
     acidSplash(p) {
@@ -1016,7 +1016,7 @@ export function createEffects(scene) {
         if (b.star) {
           goldBolt(n++, at, shape, FALL_LONG, 1, 1);
         } else {
-          bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
+          bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight * b.drawn));
           let lit = weight, whole = weight;
           if (shape.slides) {
             const flown = b.pos.distanceTo(b.origin);

@@ -297,10 +297,11 @@ export function createWarAround(sim, root, { sheet, air }) {
     risen.addUpdateRange(4 * n, 4);
     risen.needsUpdate = true;
   }
-  /** `n` puffs of dust blown up before a gun that fires from `pos` along `dir`, in a fan. */
-  function kick(pos, dir, n) {
+  /** `n` puffs of dust blown up before a gun that fires from `pos` along `dir`, in a fan; fewer, and nearer to it, before one `drawn` smaller. */
+  function kick(pos, dir, full, drawn) {
+    const n = Math.round(full * drawn);
     for (let i = 0; i < n; i++) {
-      const out = 3 + 11 * r.next(), aside = (i - (n - 1) / 2) * (1.2 + out * 0.22);
+      const out = drawn * (3 + 11 * r.next()), aside = (i - (n - 1) / 2) * (1.2 + out * 0.22);
       rises(pos.x + dir.x * out - dir.z * aside, pos.z + dir.z * out + dir.x * aside);
     }
   }

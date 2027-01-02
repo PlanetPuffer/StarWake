@@ -4,13 +4,15 @@
 // against which side. render/base/driving.js drives the drawn ones by it at peace, garagefight.js the ones that fight, and tests/garageways.test.js holds it to what is drawn.
 import { LANDINGS, LEVEL, WALL, gateAt, gateYaw, topAt } from '../gen/baseplan.js';
 import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, garageAt, garagePlaces, garageStands, hallEnd, liftAt, padAt, rampAt } from '../gen/garageplan.js';
+import { SMALLER } from './smallforce.js';
 
 /** Units a second in the building, on its ramp, over the yard and outside the wall; radians a second where one turns on the spot; how fast they gather way and stop, and how hard they are thrown outward in a bend at most (units a second squared); and s the lift, and the gate's doors, take to move. */
 export const DRIVE = Object.freeze({ inside: 7, ramp: 9, yard: 14, road: 28, turn: 1.4, gathers: 6, stops: 7, bends: 20, lift: 3, gate: 2.5 });
 /** How far a leaf of the gate stands from as it is drawn, half open (units, outward): shut, and open. */
 export const LEAF = Object.freeze({ shut: -4.5, open: 8.4 });
 /** What each takes up as it drives, folded: half its width, how far it reaches before and behind its middle, the circles its nose and its tail turn in, and a barrel before it; both navies' (tests/garageways.test.js holds them to what is drawn). */
-const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], BODY = Object.freeze({ light: LIGHT, tank: [...LIGHT.slice(0, 5), 12.95], heavy: [9.05, 16.3, 13.75, 17.35, 15.45, 0] });
+const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], sized = (body) => Object.freeze(body.map((v) => v * SMALLER)); // (as built, here)
+const BODY = Object.freeze({ light: sized(LIGHT), tank: sized([...LIGHT.slice(0, 5), 12.95]), heavy: sized([9.05, 16.3, 13.75, 17.35, 15.45, 0]) });
 const HEAVY = new Set(['shield', 'arcgun', 'greatrockets']);
 export const bodyOf = (id) => BODY[HEAVY.has(id) ? 'heavy' : id === 'tank' ? 'tank' : 'light'];
 const BORE = 0.4; // half a barrel's thickness
@@ -26,8 +28,8 @@ export const throughGate = (x, z) => [(x - GATE_X) * GO[0] + (z - GATE_Z) * GO[1
 /** How high the floor is at (x, z) of the plateau for who drives by the Garage at `level`: `high`, by its upper floor and its ramp. The lift is down. */
 export function floorAt(level, x, z, high = false) {
   const dx = x - GARAGE.x, dz = z - GARAGE.z, u = dx * GC - dz * GS, v = dx * GS + dz * GC;
-  if (high && v < RAMP.foot && v > HALL.back - 10 && u > RAMP.x - RAMP.half - 2 && u < hallEnd(level) + 3) return BASE + (u > HALL.x - HALL.side - 2 ? FLOORS[1] : rampAt(v));
   let y = topAt(x, z);
+  if (high && v < RAMP.foot + 3 && v > HALL.back - 10 && u > RAMP.x - RAMP.half - 2 && u < hallEnd(level) + 3) return v > RAMP.foot ? mix(BASE + rampAt(RAMP.foot), y, (v - RAMP.foot) / 3) : BASE + (u > HALL.x - HALL.side - 2 ? FLOORS[1] : rampAt(v));
   const [out, by] = throughGate(x, z);
   if (Math.abs(by) < 17) y = Math.max(y, mix(LEVEL + 0.7, y, Math.max(-19 - out, out - 20) / 4));
   const x1 = hallEnd(level), lift = liftAt(level), pad = padAt(level);

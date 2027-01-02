@@ -309,7 +309,7 @@ export function createPacks({ sim, soldier, arms, clear, emit, darts }, { ground
     strong: () => list.reduce((n, b) => n + b.counts, 0),
     /** A pack of `n` begins at `spot`, the `k`th of them, on the way it stands beside; `bears`: with a bulwark in the place of so many of them; `digs`: with a digger; `guards`: with a sky guard. */
     begin(k, w, spot, each, { bears = 0, digs = 0, guards = 0 } = {}) {
-      const n = outOf(each, bears, digs, guards).length, draw = own?.(k) ?? rng, lane = measured(laneOf(w, 'tank', k % 2)), { points, breach, went } = lane;
+      const n = outOf(each, bears, digs, guards).length, draw = own?.(k) ?? rng, lane = measured(laneOf(w, 'pack', k % 2)), { points, breach, went } = lane;
       let i = 0;
       points.forEach((p, j) => { if (j < breach && hypot2(p.x - spot.x, p.z - spot.z) < hypot2(points[i].x - spot.x, points[i].z - spot.z)) i = j; });
       const pack = { n: k, lane, way: lane, past: new Map(), looks: 0, gap: points[breach], section: closes(lane.way), job: ground.jobOf('tank', k), far: went[i], start: i, lead: null, end: went.at(-1), halt: Math.max(bears ? VOLLEY.before + BULWARK.ahead - 1 : 0, draw.range(...HALTS)), places: clump(n, draw), bells: [], bears, digs, guards, kept: 0, all: false, there: false, foe: null, until: -Infinity };

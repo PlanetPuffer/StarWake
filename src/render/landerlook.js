@@ -19,7 +19,7 @@ export function landerTell(out, { ship, own }, dt) {
 
 /** Its load, standing in its places: a deck let down brings it down with it, on the deck's own easing. */
 function loadUp({ side, size, cargo }) {
-  const group = new THREE.Group(), spots = placesIn(side, cargo.all.length).map((at) => at.map((v) => v * size));
+  const group = new THREE.Group(), spots = placesIn(side, cargo.all.length, cargo.all[0].kind === 'stalker').map((at) => at.map((v) => v * size));
   group.userData.meshes = cargo.all.map(({ plan, paint }, i) => {
     const mesh = buildShipMesh(plan, paint, { ground: true });
     const { rig, hovers } = ATTACKERS[plan.design], [x, y, z] = spots[i];
@@ -51,9 +51,8 @@ export const landerLook = {
   /** Its deck shot off it, or all of it shot down: what still rode in it falls away by itself, each `falls(mesh)`, whose mesh it is then. */
   spill(entry, falls) {
     const { ship, mesh, own } = entry;
-    if (ship.lander.freed) return this.drop(entry); // a stalker that got out is drawn as itself
     if (!own.load) return;
-    for (const m of own.load.userData.meshes) falls(m);
+    own.load.userData.meshes.forEach((m, i) => (ship.lander.freed?.has(i) ? m.userData.dispose() : falls(m))); // (a stalker that got out is drawn as itself)
     mesh.remove(own.load);
     own.load = null;
   },
