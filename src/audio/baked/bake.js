@@ -1,5 +1,5 @@
 // One heavy sound made ready to play: its takes, dry and in the middle, and one wide tail for them all, at half the rate (a tail is dark).
-import { blank, ceiling, count, dice, drive, even, finish, loudest, peakOf, RATE, filter, shape, through } from './dsp.js';
+import { blank, ceiling, count, dice, finish, loudest, peakOf, RATE, filter, shape, through } from './dsp.js';
 import { ROOMS } from './rooms.js';
 import { RECIPES } from './recipes.js';
 
@@ -30,9 +30,9 @@ const lifted = (x, lift) => { const y = twice(x, 'high', 200), more = 10 ** (lif
 
 /** `{ takes: [samples], tail: [left, right] }`; `seed` for another set of takes, `book` where the recipe is. */
 export function bake(name, seed = 1, book = RECIPES) {
-  const { takes, room, wet, low, air, tail, make, gives = GIVES, marks = [], lift = 0, hard = 0 } = book[name], id = [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), seed);
+  const { takes, room, wet, low, air, tail, make, gives = GIVES, marks = [], lift = 0 } = book[name], id = [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), seed);
   const dry = Array.from({ length: takes }, (_, i) => {
-    const y = dip(weigh(make(dice(id + i * 7919), i), low, air), gives, marks), x = finish(hard ? drive(even(y), hard) : lift ? lifted(y, lift) : y), by = 10 ** ((LEVEL - loudest([x], 0.1)) / 20);
+    const y = dip(weigh(make(dice(id + i * 7919), i), low, air), gives, marks), x = finish(lift ? lifted(y, lift) : y), by = 10 ** ((LEVEL - loudest([x], 0.1)) / 20);
     return ceiling(scaled(x, by), 0.98);
   });
   const ears = (rooms[room] ??= ROOMS[room]()), n = count(tail) + (dry[0].length >> 1);

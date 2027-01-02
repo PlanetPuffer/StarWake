@@ -1,16 +1,21 @@
 // A warning over a fight, in plain maths, no browser: the game's own sounds as they would be heard, each at its level, what gives way to a warning
 // turned down as mix.js turns it, and how far each warning then stands clear. For tests/bakedmix.test.js, tests/destroyercomms.test.js and tests/tools/warnclear.mjs.
-import { HEAVY_OF, PAIRS } from '../docs/mockups/soundweight/items.js';
+import { HEAVY_OF as GUNS_OF, PAIRS as GUNS } from '../docs/mockups/soundweight/items.js';
 import { over } from '../docs/mockups/soundweight/measure.js';
 import { HEAVY } from '../docs/mockups/soundweight/sounds.js';
 import { bake } from '../src/audio/baked/bake.js';
 import { blank, dice, filter, loudest, noise, put, RATE } from '../src/audio/baked/dsp.js';
 import { MESSAGES } from '../src/audio/baked/messages.js';
+import { SPLIT } from '../src/audio/baked/recipes.js';
 import { USERS, userOf } from '../src/audio/baked/users.js';
 import { BUSES, cutOf, DIP, DUCKS, LOUD, LOUD_SPARE, MUSIC_DIP, TURNS } from '../src/audio/mix.js';
 import { BAKED_SHEET, bakedLevel, levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 
+/** The heavy sounds of a fight, by name, as what the game plays for each, and the recipe of those with another name: the guns', and the deaths of great ships. */
+const KINDS = ['steel', 'living', 'scrap'];
+const PAIRS = { ...GUNS, ...Object.fromEntries(KINDS.map((kind) => [`${kind} dies`, ['shipDies', SPLIT, kind]])) };
+const HEAVY_OF = { ...GUNS_OF, ...Object.fromEntries(KINDS.map((kind) => [`${kind} dies`, USERS[`shipDies.${kind}`].recipe])) };
 const { cos, exp, log, max, min, PI, sin } = Math;
 const WAVES = { sine: sin, thump: sin, square: (p) => (sin(p) < 0 ? -1 : 1), sawtooth: (p) => 2 * ((p / (2 * PI)) % 1) - 1, triangle: (p) => 1 - 4 * Math.abs(((p / (2 * PI)) % 1) - 0.5) };
 
@@ -60,12 +65,12 @@ function standing(warned, n, first) {
   for (const one of [...warned].sort((a, b) => first(b, a))) at.fill(one, one.from * RATE, one.until * RATE);
   return at;
 }
-/** What the warnings `warned` bring `bus` to over `n` samples, one of its `tail` or not: as fast as mix.js turns it, and back. */
+/** What the warnings and blows `warned` bring `bus` to over `n` samples, one of its `tail` or not (a blow, `blow`, leaves those alone): as fast as mix.js turns it, and back. */
 function turned(warned, n, bus, tail) {
   const at = new Float32Array(n), stands = standing(warned, n, (a, b) => (a.duck[bus] ?? 1) - (b.duck[bus] ?? 1));
   for (let i = 0, now = 1, back = 0.25; i < n; i++) {
     if (stands[i]) back = stands[i].duck.after;
-    const aim = stands[i] ? (stands[i].duck[bus] ?? 1) * tail : 1;
+    const aim = stands[i] ? (stands[i].duck[bus] ?? 1) * (stands[i].blow ? 1 : tail) : 1;
     at[i] = now += (aim - now) / (RATE * (stands[i] ? TURNS : back));
   }
   return at;
@@ -111,6 +116,8 @@ export function fight(list, seconds, draw, music = null) {
     const near = place?.near ?? 1, ends = (playing[bus] ??= []);
     if (ends.filter((end) => end > t).length >= BUSES[bus].cap + (near >= LOUD ? LOUD_SPARE : 0)) continue;
     ends.push(t + long(SOUNDS[game], args));
+    const { duck } = SOUNDS[game], says = typeof duck === 'function' ? duck(...args) : null;
+    if (says) warned.push({ from: t + (says.wait ?? 0), until: t + (says.wait ?? 0) + says.hold, duck: DUCKS[says.kind], blow: true }); // a great ship's death, as she splits
     const of = HEAVY_OF[name] ?? name, { takes, tail } = baked(of), take = takes[Math.floor(r() * takes.length)];
     const user = userOf(game, ...args), level = user && USERS[user] ? bakedLevel(user, ...args) : 10 ** ((loudest([plain(game, args)]) - loudest([take])) / 20);
     put(heard(bus, 1), take, level * near, t);
@@ -138,6 +145,9 @@ export const THICK = {
   'a dogfight': [...ON_YOU, ...every(0.3, 0, 9, 'hullHeavy', { near: 0.56 }), ...every(1, 0.5, 9, 'smallBlast', { near: 0.73 })],
   'a fleet battle': [...ON_YOU, ...every(1 / 5.7, 0.1, 9, 'hullLight', { near: 0.42 }), ...every(1, 0.2, 9, 'shield', { near: 0.72 }), ...every(1.5, 0.5, 9, 'smallBlast', { near: 0.66 }), ...every(1.5, 0.4, 9, 'missileHit', { near: 0.3 }), [1.2, 'bigBlast', { near: 0.6 }]],
 };
+/** The fleet battle with a great ship dying in it, near: as she splits, 0.2 s into a warning of `WARNINGS`, and as she strains, a warning's whole length before it. */
+export const DEATHS = Object.fromEntries(KINDS.flatMap((kind) => [['splits', 2.2], ['strains', 3.9]].map(([does, at]) => [`${kind}, as she ${does}`, [...THICK['a fleet battle'], [at - SPLIT, `${kind} dies`]]])));
+const WHERE = { ...THICK, ...DEATHS };
 /** The draws a clearance is taken over: one alone may be lucky, as some takes of a sound cover a warning more than others. */
 export const DRAWS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** What `clear` finds for each of `DRAWS`: their mean, and the worst. */
@@ -148,10 +158,10 @@ export function overDraws(clear) {
 const UNLUCKY = 1.5; // dB: as far as the worst of the draws may be under what their mean is to reach
 /** Whether a warning as clear as `{ mean, worst }` reaches `least` dB. */
 export const reaches = ({ mean, worst }, least) => mean >= least && worst >= least - UNLUCKY;
-/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` (none, over nothing else), and recorded `music` under that (one piece, or a list of one for each draw), where it is clearest, dB: see `overDraws`. */
+/** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight or the death `where` (none, over nothing else), and recorded `music` under that (one piece, or a list of one for each draw), where it is clearest, dB: see `overDraws`. */
 export function clearOf(warning, where, music) {
   const until = max(Math.max(...warning.map(([at]) => at)) + 0.1, 2.34);
-  return overDraws((draw, i) => over(...fight([...warning, ...(THICK[where] ?? [])], until + 0.1, draw, Array.isArray(music) ? music[i] : music), 2, until).by);
+  return overDraws((draw, i) => over(...fight([...warning, ...(WHERE[where] ?? [])], until + 0.1, draw, Array.isArray(music) ? music[i] : music), 2, until).by);
 }
 /** The warnings as they come in a fight, by what they are. */
 export const WARNINGS = {

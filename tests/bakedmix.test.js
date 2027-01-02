@@ -9,7 +9,7 @@ import { blank, loudest, RATE } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
-import { baked, clearOf, DRAWS, fight, overDraws, plain, reaches, THICK, WARNINGS } from './warnfight.js';
+import { DEATHS, baked, clearOf, DRAWS, fight, overDraws, plain, reaches, THICK, WARNINGS } from './warnfight.js';
 
 const { max, min } = Math;
 const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
@@ -36,6 +36,10 @@ test('the fight of these measures holds no more at once than the game does', () 
   assert.notEqual(burst(cap, 0.5), burst(cap - 1, 0.5));
 });
 for (const [name, least] of Object.entries(OVER_HITS)) for (const [i, where] of Object.keys(THICK).entries()) test(`${name}: clear of the hits and blasts of ${where}`, () => clears(clearOf(WARNINGS[name], where), least[i]));
+
+/** How far what may cost you your ship stands over a great ship's death, dB, [as she splits, as she strains]: with none the missile is at 22 there and a lock's start at 15.7. */
+const OVER_DEATH = { 'a missile': [18, 20.2], "an enemy's lock begun": [11, 11] };
+for (const [name, least] of Object.entries(OVER_DEATH)) for (const [i, where] of Object.keys(DEATHS).entries()) test(`${name}: clear of a great ship of ${where}`, () => clears(clearOf(WARNINGS[name], where), least[i % 2]));
 
 const REACH = 0.2; // of the whole power: the bands of bake.js lean into each other, and the warnings' dip takes some of the high
 const padded = (x) => { const y = blank(x.length / RATE + 0.1); y.set(x); return [y, y]; };
