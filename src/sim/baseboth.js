@@ -18,7 +18,7 @@ import { sharesOf } from './baseships.js';
 import { bringsDestroyer } from './baseraiders.js';
 import { piecesAgain, piecesKept } from './pieces.js';
 import { satBegins } from './satellite.js';
-import { lastBegins } from './lastfliers.js';
+import { lastBegins, lostIfLeft } from './lastfliers.js';
 import { beginPods, podsLeft, shipLeft } from './podsboth.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
@@ -275,7 +275,7 @@ export const shotFlies = (both) => FLIES[CRUISER_OF[both.by]];
  */
 export function settleBoth(both, over, quiet = false) {
   const { base, by, duty, seed, sector, size } = both, now = baseNow(both);
-  if (over === 'fell' || (over === null && !both.last?.told && both.tower < 0.5)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
+  if (over === 'fell' || lostIfLeft(over, Boolean(both.last?.told), both.tower)) return { by, fell: true, broken: both.broken.length, base: fall(now, by, duty, readyOf(base)) };
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, ...wreckedIn(base, now), base: now };
   const left = (of) => (both.pods ? podsLeft(both, of) : bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + of(d), 0)), unmet = left((d) => (d.there ? 0 : loadLeft(d))) * squadsIn(both); // (a pack that has got in has met the vehicles)
   const cruiser = both.pods ? shipLeft(both) : shotsLeft(both) > 0, units = left(loadLeft) + (cruiser && !both.pods ? ABOVE_WORTH : 0), force = forceAt(sector, size);

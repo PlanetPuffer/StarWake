@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { LAST, createLastFliers } from '../src/sim/lastfliers.js';
-import { bothWaves, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { leavingLoses } from '../src/sim/run.js';
+import { bothWaves, shotsLeft } from '../src/sim/baseboth.js';
 import { baseSim, crossed, usualAt } from './basefightkit.js';
 import { isDestroyer } from '../src/sim/destroyer.js';
 import { controls } from './simkit.js';
@@ -141,11 +142,11 @@ test('whoever the Crescent bore comes after you as you go down, its ship gone to
 });
 
 test('with none of the force left the base is held, whatever its tower has', () => {
-  const both = baseSim({ kind: 'both', by: 'hegemony', base: usualAt(8), sector: 8 }).baseFight.handBack();
-  both.tower = 0.3;
-  assert.equal(settleBoth(both, null).fell, true);
-  both.last = { t: 3, told: true };
-  assert.equal(settleBoth(both, null).fell, false);
+  for (const above of [false, true]) for (const told of [false, true]) {
+    const { baseFight: f } = crossed(baseSim({ ...BOTH, above: !above }), BOTH, (both) => Object.assign(both, { tower: 0.3, last: { t: 3, told } })), at = `${above ? 'above' : 'below'} ${told}`;
+    assert.equal(Boolean(f.inSpace), above, at);
+    assert.deepEqual([f.settle().fell, f.lostIfLeft, leavingLoses({ fight: BOTH }, { baseFight: f })], [!told, !told, !told], at);
+  }
 });
 
 const theirs = (sim) => sim.enemies.filter((e) => e.alive && !e.friendly && e.class !== 'structure');

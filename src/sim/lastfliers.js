@@ -9,6 +9,9 @@ export const LAST = Object.freeze({ leaves: 45, gone: 20, off: 1500 });
 const OUT = Object.freeze({ far: 9000, up: 900 }), SEEN = 0.35; // the point they fly for, from you; and the cosine of how far off your nose you still see one
 const _to = new Vector3(), _nose = new Vector3();
 
+/** Whether your base's tower falls were you gone now: `over`, how the attack has ended, if it has; `told`, whether only fliers are left; `share`, of the tower's hull. */
+export const lostIfLeft = (over, told, share) => over === null && !told && share < 0.5;
+
 /** How long only fliers are left, and whether you were told: what the record of an attack fought in two places keeps. */
 export const lastBegins = () => ({ t: 0, told: false });
 

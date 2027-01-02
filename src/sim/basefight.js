@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, garageBegins, garageKept, garageLine, fall, levelLeft, levelStands, onDuty, readyOf, thingAt, wreckedIn } from './base.js';
-import { LAST, createLastFliers } from './lastfliers.js';
+import { LAST, createLastFliers, lostIfLeft } from './lastfliers.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsKept, wavesAt } from './baseboth.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, groundGuard, podsFor, postLost, wavesOf } from './baseattack.js';
 import { MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
@@ -269,6 +269,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     handBack: both && handBack,
     /** How many of theirs still fly with nothing else of the attack left (lastfliers.js); 0 until then. */
     get flying() { return over ? 0 : last.up; },
+    /** Whether leaving now would lose the tower. */
+    get lostIfLeft() { return lostIfLeft(over, last.state.told, towerShare()); },
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },
     /** Whether it is the breath between two of them. */
@@ -317,7 +319,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     settle() {
       if (both) return settleBoth(handBack(), over, quiet);
       const gone = broken.reduce(breakAt, base), now = garage ? garage.keep(gone) : gone, duty = onDuty(base); // (the reserve steps up for the next attack, not in this one)
-      if (over === 'fell' || (over === null && !last.state.told && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty, readyOf(base)) };
+      if (over === 'fell' || lostIfLeft(over, last.state.told, towerShare())) return { by, fell: true, broken: broken.length, base: fall(now, by, duty, readyOf(base)) };
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, ...wreckedIn(base, now), base: now };
       const alone = Math.min(breaks((force * landed.left(waves.left)) / total, groundGuard(now, duty, garage?.kept ?? null)), breaks(force, groundGuard(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));

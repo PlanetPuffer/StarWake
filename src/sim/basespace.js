@@ -12,7 +12,7 @@ import { SEATS } from '../gen/warships/crescent.js';
 import { BURNS } from './crescentbeam.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
 import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, lastOfAll, podsFor, podsMore, satBreaks, wavesOf } from './baseattack.js';
-import { createLastFliers } from './lastfliers.js';
+import { createLastFliers, lostIfLeft } from './lastfliers.js';
 import { ALONE, BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, destroyerAgain, destroyerKept, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt, crossing } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
@@ -381,6 +381,8 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     handBack: both && handBack,
     /** As basefight.js's. */
     get flying() { return over ? 0 : last.up; },
+    /** Whether leaving now would lose the tower. */
+    get lostIfLeft() { return lostIfLeft(over, last.state.told, hitsLeft()); },
     /** Which way they come from. */
     way,
     dropsLeft: () => (pods ? podsLeft() : waves.left + up()),
@@ -422,7 +424,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     settle() {
       if (both) return settleBoth(handBack(), over, quiet);
       const now = broken.reduce(breakAt, base), duty = onDuty(base);
-      if (over === 'fell' || (over === null && !last.state.told && hitsLeft() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
+      if (over === 'fell' || lostIfLeft(over, last.state.told, hitsLeft())) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
       const left = pods ? podsLeft() / total : (waves.left + comeDown.filter((k) => k.phase === 'crosses' && k.ship.alive).length + (cruiserLeft() ? due : 0)) / all; // (the Bloom's ship has no gun for Cairn: its pods are all the harm it does)
       const alone = Math.min(breaks(force * left, guardOf(now, duty)), breaks(force, guardOf(base)));
