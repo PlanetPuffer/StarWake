@@ -5,7 +5,7 @@
 export const SMALLER = 0.6;
 /** What a dropship lands, and what a stalker, which comes alone, counts as on the ground. */
 export const LANDS = 7;
-/** One of several that stand for fewer fires this many times as seldom, each shot the harder for it: fewer shells in the air at once. */
+/** One of several that stand for fewer fires this many times as seldom (of a burst, so many fewer in the same time), each shot the harder for it: fewer shells in the air at once. */
 const SELDOM = 1.5;
 
 const many = (kinds, kind) => kinds.reduce((n, k) => n + (k === kind ? 1 : 0), 0);
@@ -16,6 +16,6 @@ export const shareOf = (few, kind) => many(few, kind) / many(landingOf(few), kin
 /** `st` (one of VEHICLES) at `share` of its strength: that much of the hull, and of the harm a second of each of its guns. */
 export function sharedOf(st, share) {
   if (share === 1) return st;
-  const gun = (g) => { const slow = g.every ? SELDOM : 1; return { ...g, damage: g.damage * share * slow, ...(g.every && { every: g.every * slow }) }; };
+  const gun = (g) => (g.every || g.burst ? { ...g, damage: g.damage * share * SELDOM, ...(g.every ? { every: g.every * SELDOM } : { burst: g.burst / SELDOM, apart: g.apart * SELDOM }) } : { ...g, damage: g.damage * share });
   return { ...gun(st), hull: st.hull * share, ...(st.light && { light: gun(st.light) }) };
 }
