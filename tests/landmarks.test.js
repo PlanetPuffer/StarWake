@@ -55,7 +55,8 @@ test("each biome's kinds each stand on it, tall, far from the start and inside t
 test('a landmark from before there were more of its biome stands where it did', () => {
   for (const [biome, kind, seed, x, z] of [
     ['city', 'arcology', 4, 240, -1200], ['alien', 'swallowed', 4, -881, -1144], // where their redrawing put them
-    ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['lava', 'rig', 4, 902, 791], ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
+    ['lava', 'rig', 4, 805, -231], // where the lava country put it, when every lava landing became one (gen/places/lava.js)
+    ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
     ['ocean', 'needles', 4, 451, 761], ['ocean', 'needles', 48, -793, 313], // 48: its beacon ends just under the tallest a landmark may stand
   ]) {
     const { terrain, sites } = surface(biome, seed), l = planOf(kind, terrain, seed, sites);
@@ -134,8 +135,8 @@ test('nothing floats: every leg reaches under the floor, under any liquid', () =
   }
 });
 
-test("a rig, a platform, a warship, the needles, a foundry and a dam stand in the liquid, every other kind on dry ground", () => {
-  const WET = ['rig', 'platform', 'warship', 'needles', 'foundry', 'dam'];
+test("a rig, a platform, a warship, the needles and a dam stand in the liquid, every other kind on dry ground", () => {
+  const WET = ['rig', 'platform', 'warship', 'needles', 'dam'];
   for (const [biome, kind] of PLACES) for (const seed of SEEDS) {
     const { terrain, sites } = surface(biome, seed);
     const l = planOf(kind, terrain, seed, sites);
@@ -195,7 +196,7 @@ test('a surface sim has its landmark, in a run or not; space has none', () => {
   for (const biome of BIOMES) {
     for (const sim of [surfaceSim(biome), surfaceRun(biome, 6)]) {
       assert.ok(sim.landmark, `${biome}: no landmark`);
-      assert.deepEqual(sim.landmark, planLandmark(sim.terrain, sim.seed, { start: { x: 0, z: 0 }, sites: sim.sites }));
+      assert.deepEqual(sim.landmark, planLandmark(sim.terrain, sim.seed, { start: { x: 0, z: 0 }, sites: sim.sites, clear: (sim.countryWorks ?? []).map((w) => w.clear) })); // (the lava country's foundry and what lies about it: it keeps clear of them)
     }
   }
   assert.equal(createSim({ seed: 7 }).landmark, null);

@@ -1,6 +1,6 @@
 // The rocky, the ice and the lava planet's landmarks drawn with the ship kit (docs/superpowers/specs/2026-12-24-planet-fights-design.md,
 // section 4), as gen/relics.js has the desert's and the ocean's: a listening dish on a hillside, a digging wheel stopped at its
-// work, a freighter frozen in to its deck, a drill tower on stilts, foundry towers with a chain bridge, a dam holding back the lava.
+// work, a freighter frozen in to its deck, a drill tower on stilts, a dam holding back the lava.
 // Drawn in gen/shipkit/relicsland.js, but for the dam's lava (flowAt, drawn in render/relics.js).
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { createRng } from '../core/rng.js';
@@ -36,15 +36,6 @@ export const POSTS = [-6.4, 2.4];              // and its cranes, one of them do
 /** The drill tower: its deck a hexagon this far to a corner, a stilt under each; its tower's half width by height, clad between these. */
 export const DRILL = { deck: 6.4, stilt: 11, lean: 0.17, tower: [[0.6, 2.7], [6.4, 2.05], [9.6, 1.7], [14.2, 1.2]], top: 14.2 };
 export const towerAt = (y) => { const t = DRILL.tower, i = Math.max(1, t.findIndex((k) => k[0] >= y)), [a, b] = [t[i - 1], t[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); };
-
-/** The foundry's towers: [height, half width] from under the lava up. */
-export const TOWERS = {
-  furnace: [[-7, 3.7], [0.6, 3.7], [5, 3.0], [12, 2.3], [18.5, 2.0], [20.5, 2.3]],
-  kiln: [[-7, 2.9], [3, 2.7], [9.5, 2.2], [12, 3.0], [14.6, 3.0], [16, 1.7]],
-  stump: [[-7, 2.2], [2, 2.2], [4.6, 2.05]],
-};
-export const TORN_WALL = [1.9, 1.4, 0.8, 0.3, 0.5, 1.1, 0.4, 1.0, 1.7]; // what stands of the stump's wall over that, round it
-const BRIDGE = { spans: 12, from: 9.2, to: 8.6, sag: 2.2, gone: [4, 5, 9] }; // the chain bridge: its lengths, where it is hung, how far it sags, and where its deck fell
 
 /** The dam: a wall round `R` over `arc` radians either side of its front, `H` high over the lava and `deep` under it, in lengths of `step` radians, half as thick as this by height. */
 export const DAM = { R: 12, H: 12.5, deep: 7, arc: 1.65, step: 0.175, half: (y) => 0.75 + 0.95 * Math.min(1, Math.max(0, (12.5 - y) / 19.5)), sill: 8.6 };
@@ -115,15 +106,6 @@ const LAND = {
   ],
   stilt: [rod([0, 0.2, 0], [0, -DRILL.stilt, 0], 0.5, 0.42)],
 
-  ...Object.fromEntries(Object.entries(TOWERS).map(([name, rows]) => [name, [
-    ...rows.slice(1).flatMap(([y1, r1], i) => tower(rows[i], [y1, r1])),
-    ...(name === 'furnace' ? [rod([3.4, 1, 1.4], [2.6, 14.6, 1.1], 0.5), rod([2.6, 14.6, 1.1], [1.6, 15.6, 0.7], 0.5), ...[6.2, 13.2].flatMap((y) => ring(y, radiusOf(rows, y) + 0.45))] : []),
-    ...(name === 'stump' ? TORN_WALL.map((h, i) => { const a = (i / 9) * TAU; return box(onRing(a, 1.76, 4.6 + h / 2), [0.72, h / 2, 0.25], { turn: about.y(Math.PI / 2 - a) }); }) : []),
-    ...(name === 'kiln' ? [rod([-2.1, 1, -2.1], [-1.7, 10.2, -1.7], 0.42), ...ring(6.4, radiusOf(rows, 6.4) + 0.45)] : []),
-  ]])),
-  span: [box([0, -1.7, -0.5], [1.15, 0.18, 0.5], { n: [3, 1, 1] }), ...both([rod([1.25, 0, 0], [1.25, 0, -1], 0.3), rod([1.25, 0, -0.5], [1.15, -1.6, -0.5], 0.08)])],
-  bare: both([rod([1.25, 0, 0], [1.25, 0, -1], 0.3)]),
-
   wall: [...wall(DAM.H, 0), box([0, DAM.H - 0.1, 0], [WALL_WIDE / 2, 0.15, 0.8], { n: [2, 1, 1] })],
   sluice: [...wall(DAM.sill, 0), ...wall(DAM.sill, -1), ...wall(DAM.sill, 1)],
   buttress: [[-7, -2.5, 2.9], [-2.5, 2, 2.1], [2, 6.5, 1.35], [6.5, 10.2, 0.75]].map(([y0, y1, out]) => box([0, (y0 + y1) / 2, 0.4 - out / 2 - DAM.half((y0 + y1) / 2)], [0.6, (y1 - y0) / 2, out / 2 + 0.4])),
@@ -131,19 +113,6 @@ const LAND = {
   gate: [box([0, 16.2, 0], [3.4, 0.45, 0.6]), box([0, 12.8, -0.3], [2.2, 1.7, 0.2], { turn: euler(0, 0, 0.12) }), rod([-1.5, 14.2, -0.3], [-1.5, 16.2, -0.1], 0.1), rod([1.5, 14.6, -0.3], [1.5, 16.2, -0.1], 0.1)],
 };
 
-/** The balls of a round tower between two of its rows: rings of them just inside its face. */
-function tower([y0, r0], [y1, r1]) {
-  const n = Math.max(1, Math.round((y1 - y0) / 1.3)), out = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, r = r0 + (r1 - r0) * t, y = y0 + (y1 - y0) * t, b = Math.min(1.1, r * 0.6);
-    for (const a of round(Math.ceil((TAU * r) / 1.3), i * 0.3)) out.push(ball(onRing(a, r - b + 0.25, y), b));
-  }
-  return out;
-}
-/** How far out a round tower's face is at height `y`. */
-export function radiusOf(rows, y) { const i = Math.max(1, rows.findIndex((k) => k[0] >= y)), [a, b] = [rows[i - 1], rows[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }
-/** A gallery round a tower at height `y`, `r` out. */
-function ring(y, r) { return round(Math.ceil((TAU * r) / 1.1)).map((a) => ball(onRing(a, r, y), 0.6)); }
 /** A length of the dam's wall up to `top`, `i` lengths along. */
 function wall(top, i) {
   const rows = Math.round((top + DAM.deep) / 1.95), high = (top + DAM.deep) / rows / 2, turn = about.y(-i * DAM.step), at = [Math.sin(i * DAM.step) * DAM.R, 0, DAM.R - Math.cos(i * DAM.step) * DAM.R];
@@ -284,21 +253,6 @@ export const LAND_RELICS = {
       legs.push(leg(foot[0], foot[2]));
     }
     return { pieces, legs, lay: () => lay(pieces), about: 95 };
-  },
-
-  /** A foundry's towers standing in the lava, a chain bridge hung between two of them, its deck half fallen. */
-  foundry(r, { P, floor, ground, leg, face }) {
-    const far = r.range(92, 104), side = r.chance(0.5) ? 1 : -1, stands = [['furnace', -far, 0], ['kiln', far, r.range(-12, 12)], ['stump', r.range(-20, 20), side * r.range(75, 95)]];
-    const feet = stands.flatMap(([shape, u, v]) => round(4).map((a) => [Math.cos(a), Math.sin(a)].map((q, i) => [u, v][i] + q * (TOWERS[shape][0][1] - 0.85) * UNIT)));
-    if (feet.some(([u, v]) => floor(u, v) > ground + 12 || floor(u, v) < ground - 70 + SINK)) return null;
-    const pieces = stands.map(([shape, u, v]) => ({ shape, at: P(u, ground, v), turn: face(euler(0)) }));
-    const { spans, from, to, sag, gone } = BRIDGE, [[, u0, v0], [, u1, v1]] = stands, edge = [radiusOf(TOWERS.furnace, from) - 0.5, radiusOf(TOWERS.kiln, to) - 0.5].map((q) => q * UNIT), long = Math.hypot(u1 - u0, v1 - v0);
-    const at = (i) => { const t = i / spans, k = (edge[0] + (long - edge[0] - edge[1]) * t) / long; return [u0 + (u1 - u0) * k, ground + (from + (to - from) * t - sag * 4 * t * (1 - t)) * UNIT, v0 + (v1 - v0) * k]; };
-    for (let i = 0; i < spans; i++) {
-      const [a, b] = [at(i), at(i + 1)], back = add(a, scale(b, -1));
-      pieces.push({ shape: gone.includes(i) ? 'bare' : 'span', at: P(...a), turn: face(stretched(facing(back, [0, 1, 0]), Math.hypot(...back) / UNIT)) });
-    }
-    return { pieces, legs: feet.map(([u, v]) => leg(u, v)), lay: () => lay(pieces), about: 145 };
   },
 
   /** A dam round the front of a lava flow that came down on it: the flow stands level behind the wall, and runs over where its gate has gone. */

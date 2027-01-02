@@ -1112,7 +1112,6 @@ export const SCENES = {
   digger: LANDMARK('rocky', 'digger', 23757, 230, 100, 80),
   icebound: LANDMARK('ice', 'icebound', 31676, 190, 80, 35),
   drill: LANDMARK('ice', 'drill', 23757, 170, 100, 110),
-  foundry: LANDMARK('lava', 'foundry', 31676, 200, 110, 90),
   dam: LANDMARK('lava', 'dam', 23757, 230, 130, 80),
   bowl: LANDMARK('city', 'bowl', 31676, 230, 150, 50),
   split: LANDMARK('city', 'split', 23757, 200, 110, 140),
