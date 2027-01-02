@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
+import { planLava } from '../src/gen/places/lava.js';
 import { leadTarget } from '../src/sim/ai.js';
 import { hullGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -23,10 +24,10 @@ const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 export const SKIES = Object.freeze([['lava', 2], ['city', 3], ['gas', 4], ['lava', 5], ['city', 6], ['gas', 7], ['lava', 8], ['city', 9], ['gas', 10], ['lava', 11], ['city', 12], ['gas', 13]]);
 
 /** A `biome` in sector `sector` with the fortress over it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`; `wing`, so many wingmen called. */
-export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = 0, ...over } = {}) {
+export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = 0, country = null, ...over } = {}) {
   const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
-    seed, environment: 'belt', surface: { biome, walker: 'fort' }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
+    seed, environment: 'belt', surface: { biome, walker: 'fort', ...(country && { country }) }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
     loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }), ...over,
   });
   assert.ok(sim.fort, `no fortress over ${biome} ${seed}`);
@@ -189,9 +190,11 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
 }
 
 const CIRCLE = 40;
-/** How much of a whole shield and hull a ship circling at one place loses in a minute: as walkerkit.js heldAt. `gone`: with so many of its fans shot out; `blind`: all its guns. */
+/** A lava country with level ground all over, so that what a place by the fortress costs is the fortress's own doing, wherever its loop lies. */
+const level = (seed) => ({ ...planLava(seed), land: () => 60 });
+/** How much of a whole shield and hull a ship circling at one place loses in a minute, over level ground: as walkerkit.js heldAt. `gone`: with so many of its fans shot out; `blind`: all its guns. */
 export function heldAt({ out, round, up, gone = 0, blind = false, sky = 0, sector = 5, seconds = 60 }) {
-  const [biome, seed] = SKIES[sky % SKIES.length], sim = openSky({ biome, seed, sector }), w = sim.fort, p = sim.player, f = p.flight, all = p.dmg.hullMax + p.dmg.shieldMax, V = 45, place = hangBeside(sim, out, round, up);
+  const [biome, seed] = SKIES[sky % SKIES.length], sim = openSky({ biome, seed, sector, country: biome === 'lava' ? level(seed) : null }), w = sim.fort, p = sim.player, f = p.flight, all = p.dmg.hullMax + p.dmg.shieldMax, V = 45, place = hangBeside(sim, out, round, up);
   w.takes(w.fans[0], 'player');
   for (let k = 0; k < gone; k++) w.down(Object.assign(w.fans[k], { alive: false }), 'player');
   if (blind) for (const g of w.guns) w.down(Object.assign(g, { alive: false }), 'player');

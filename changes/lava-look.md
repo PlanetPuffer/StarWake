@@ -1,9 +1,10 @@
 ### Changed
 
-- **Lava planets are new country, laid out anew at each landing.** A lake in a great caldera with its great foundry hung
-  over it, its crane and ladles at work (one landing in three), rivers of lava between plains of crust, great stairs of
-  black columns, or a field of smoking cones and vents. Under an ash sky you see falls of lava, glass in the crust, tubes
-  broken open and heaps of slag; elsewhere the caldera's smoke and glow stand on the horizon.
+- **Lava planets are new country, another part of the planet at each landing.** In about one landing in three you come
+  down by the great foundry, hung over a lake of lava in a wide caldera, its crane and ladles at work. Otherwise it is
+  rivers of lava between plains of crust, great stairs of grey stone columns, or a field of cones and vents, with the
+  caldera's smoke and glow on the horizon. Look for falls of lava, glass in the crust, broken lava tubes and heaps of slag.
+- **On Low, the lava country has its own lighter drawing:** the same land and the same cover, with plainer ground.
 - **The new lava land is alive.** Fountains half as high again as before, with a bright heart and clots that turn black as
   they fall, and plated beasts in its rivers, seas and the caldera's lake; herds and birds on the rock.
 - **War on lava:** the war still shows on the horizon, and the ground keeps the trenches and shell pits of its battles.
