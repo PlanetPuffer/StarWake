@@ -212,7 +212,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
         lane = joined(out, whole, pace ? 1 : near + ONWARD); // (a battle's lane begins where its ramp ends)
         exits = out.length;
       } else {
-        const [first] = whole.points, to = whole.points[JOINS], [mx, mz] = ways[w].points[0], room = roomOf(one.plan.design, size), long = hypot2(to.x - first.x, to.z - first.z);
+        const [first] = whole.points, to = whole.points[JOINS], [mx, mz] = ways[w].points[0], room = roomOf(one.plan.design, size) + (one.kind === 'stalker' ? (WIDER.ahead * less) / 2 : 0), long = hypot2(to.x - first.x, to.z - first.z);
         const start = { x: spot.x + first.x - mx, z: spot.z + first.z - mz, room };
         for (let back = i < 3 ? 0 : 2 * room; back > 0 || !fits(set, start, to, room); back--) { start.x -= (to.x - first.x) / long; start.z -= (to.z - first.z) / long; }
         set.push(start);
@@ -277,13 +277,13 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const { side, size: of } = ship.lander, [[mx, , mz]] = placesIn(side, 1, true);
     const from = placesIn(side, all.length, true).map(([sx, , sz]) => new Vector3((sx - mx) * of, 0, (sz - mz) * of).applyQuaternion(ship.flight.quaternion).add(p));
     const falls = all.map(({ plan }, k) => places.flatMap((place) => { const by = walkers.fallTo(ship, place.to, plan, place.springs, from[k]); return by ? [{ place, by, k }] : []; }));
-    const fits = (o, m) => hypot2(o.place.to.x - m.place.to.x, o.place.to.z - m.place.to.z) >= BAIL.apart && walkers.passes(o.by, m.by, all[0].plan);
+    const clear = (o, m) => hypot2(o.place.to.x - m.place.to.x, o.place.to.z - m.place.to.z) >= BAIL.apart && walkers.passes(o.by, m.by, all[0].plan);
     /** The nearest places of those from the `k`th on that go with `out`, the ones before them: of as many as can get out. */
     const most = (k, out) => {
       if (k === falls.length) return out;
       let best = null;
       for (const f of falls[k]) {
-        if (!out.every((o) => fits(o, f))) continue;
+        if (!out.every((o) => clear(o, f))) continue;
         const got = most(k + 1, [...out, f]);
         if (got.length === out.length + falls.length - k) return got;
         if (!best || got.length > best.length) best = got;
