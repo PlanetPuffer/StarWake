@@ -329,15 +329,16 @@ test('the wing guards the station: wingmen with no fight keep near it, not you',
 });
 
 /** The runs the anti-goals are measured over: both sides, sectors 4, 8 and 12, seeds 1 to 4. */
-const RUNS = ['compact', 'hegemony'].flatMap((side) => [4, 8, 12].flatMap((number) => [1, 2, 3, 4].map((seed) => ({ side, number, seed }))));
+const runs = (seeds) => ['compact', 'hegemony'].flatMap((side) => [4, 8, 12].flatMap((number) => Array.from({ length: seeds }, (_, k) => ({ side, number, seed: k + 1 }))));
+const RUNS = runs(4);
 
 test('allies never win it for you: with you idle, the station is lost in most runs at every wing size', (t) => {
   for (const wing of [0, WING]) {
+    const flown = wing === 0 ? RUNS : runs(8); // (24 told too little of a wing's: what it wins moves by a fifth from one 24 to the next)
     let won = 0;
-    for (const r of RUNS) if (flyDefend(defendSim({ ...r, wing }))) won++;
-    t.diagnostic(`wing ${wing}: won ${won} of ${RUNS.length} with you idle`);
-    if (wing === 0) assert.ok(won <= RUNS.length / 8, `alone it won ${won} of ${RUNS.length}`);
-    else assert.ok(won <= RUNS.length / 3, `a wing of ${wing} won ${won} of ${RUNS.length}`);
+    for (const r of flown) if (flyDefend(defendSim({ ...r, wing }))) won++;
+    t.diagnostic(`wing ${wing}: won ${won} of ${flown.length} with you idle`);
+    assert.ok(won <= flown.length / (wing === 0 ? 8 : 3), `a wing of ${wing} won ${won} of ${flown.length}`);
   }
 });
 
