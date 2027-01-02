@@ -1,11 +1,12 @@
-// Rough pictures of two richer places (ringed space, the desert), for the owner to choose by. Off in play: only
+// Rough pictures of richer places (ringed space, the desert, a moon, the ice world), for the owner to choose by. Off in play: only
 // `npm run shot -- richer` asks for one, through `starwake.draft(name)`; it covers the sector on screen with the draft.
 import * as THREE from 'three';
 import { makeNoise } from '../roguenoise.js';
 import { createRing } from './ring.js';
 import { createCanyon } from './canyon.js';
+import { createMoon } from './moon.js';
 
-const PLACES = { ring: createRing, canyon: createCanyon };
+const PLACES = { ring: createRing, canyon: createCanyon, moon: createMoon };
 
 /** Draws `name` in place of the world that `gfx` shows, your ship (at `ship`) left in it: `look(from, to, time, seat)` draws one frame, and answers its cost. */
 export function showDraft(gfx, name, ship) {
