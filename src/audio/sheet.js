@@ -22,7 +22,7 @@ export const SHEET = Object.freeze({
   destroyerDrop: 0.43,
   destroyerThump: 1,
   destroyerPops: 1,
-  destroyerKnocks: 0.447,
+  destroyerKnocks: 0.47,
   destroyerTick: 1,
   destroyerNote: 1,
   destroyerHum: 0.75,

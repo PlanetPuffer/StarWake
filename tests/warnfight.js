@@ -145,6 +145,9 @@ export function overDraws(clear) {
   const all = DRAWS.map(clear);
   return { mean: all.reduce((sum, v) => sum + v, 0) / all.length, worst: min(...all) };
 }
+const UNLUCKY = 1.5; // dB: as far as the worst of the draws may be under what their mean is to reach
+/** Whether a warning as clear as `{ mean, worst }` reaches `least` dB. */
+export const reaches = ({ mean, worst }, least) => mean >= least && worst >= least - UNLUCKY;
 /** How far `warning`, a list of the fight's form from 2 s on, stands over the thick fight `where` (none, over nothing else), and recorded `music` under that (one piece, or a list of one for each draw), where it is clearest, dB: see `overDraws`. */
 export function clearOf(warning, where, music) {
   const until = max(Math.max(...warning.map(([at]) => at)) + 0.1, 2.34);

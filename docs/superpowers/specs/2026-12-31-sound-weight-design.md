@@ -465,6 +465,8 @@ Build 3, everyone else's guns, the electric sounds, the jaws, the lance and the 
     or cut had to. Mean, and worst, in the dogfight | in the battle: a lock begun 20.4, 19.4 | 15.7, 14.4 (floors 20 and 14); a third on 25.4, 25.1 | 21.8, 20.9; half on 26.5, 25.8 | 22.5, 21.3; all but on 22.8, 21.6 | 20.4, 19.4;
     a missile 25.7, 24.5 | 22.2, 21.2. Over forty draws a lock begun has the mean 20.3 | 15.6, and each eight of them in turn 20.1 to 20.5 | 15.0 to 16.2; the worst of the forty are 18.7 | 13.3. All but on in the battle: 20.6.
     With the lock's cut at 2 dB for all instead of 3, a lock begun has 19.3 in the dogfight, and the test fails.
+    The destroyers' five warnings, which came with main, are held to 20 the same way. In the battle the worst draw of the hatches' knocks was 1.7 dB under it, so they are 0.4 dB louder (`destroyerKnocks`, 0.447 to 0.47): 20.5, 18.7.
+    The next nearest there: its charge 20.8, 19.7, and its dish 20.6, 18.5.
   - **The Bloom's sky guard** keeps the sounds it came with, as all the Bloom's acid guns do. Its two shots moved from `ships` to `guns`, so that they give way to a warning, each as loud as before within 0.1 dB.
 - **`jaws`, `foeLance`, `quake`**, three takes each. `jaws` is two struck plates, the second a moment on the first: `raySnaps`, `cageShuts`, `clampTakes`, `wallCracks`, `bladeClack`, `droneSnap`. `foeLance` is your
   lance torn slower with its top taken off: `rayLance`, `rayTight`, `glassShot` (an entry for each size), `cannonThrows`; 92 to 120 Hz at its middle beside 123 and 145 of yours, 3 to 7 % over 1 kHz beside 12 and 15.

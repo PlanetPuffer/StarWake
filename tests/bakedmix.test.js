@@ -9,13 +9,12 @@ import { blank, loudest, RATE } from '../src/audio/baked/dsp.js';
 import { RECIPES } from '../src/audio/baked/recipes.js';
 import { BUSES, LOUD_SPARE } from '../src/audio/mix.js';
 import { bakedLevel } from '../src/audio/sheet.js';
-import { baked, clearOf, DRAWS, fight, overDraws, plain, THICK, WARNINGS } from './warnfight.js';
+import { baked, clearOf, DRAWS, fight, overDraws, plain, reaches, THICK, WARNINGS } from './warnfight.js';
 
 const { max, min } = Math;
 const WARNED = [['a missile', 7.95, 9.3], ['a missile, urgent', 9.3, 10.1], ["a boss's tell", 11.4, 12.8], ["a great gun's charge", 13.4, 15.4]];
 
-const UNLUCKY = 1.5; // dB: as far as the worst of the draws may be under what their mean is to reach
-const clears = ({ mean, worst }, least) => assert.ok(mean >= least && worst >= least - UNLUCKY, `${mean.toFixed(1)} dB, at worst ${worst.toFixed(1)}, asked ${least}`);
+const clears = (by, least) => assert.ok(reaches(by, least), `${by.mean.toFixed(1)} dB, at worst ${by.worst.toFixed(1)}, asked ${least}`);
 const CLEAR = 22; // dB: 20 in the real mix, which render.mjs found 0.8 to 1.8 dB under this for the two nearest
 const fights = new Map(DRAWS.map((draw) => [draw, fight(FIGHT, 15.5, draw)]));
 for (const [name, from, until] of WARNED) test(`${name}: at least 20 dB clear of the sample fight, where it is clearest`, () => {
