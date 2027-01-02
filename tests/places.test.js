@@ -6,7 +6,7 @@ import { SCENES, SECTOR, calmly, ordinary } from '../src/audio/score.js';
 import { PLACES } from '../src/audio/turns.js';
 import { mergeVolume } from '../src/audio/volume.js';
 import { halves, largestFall } from './fightscene.js';
-import { COMES, IS, JOINS, PAGES, away, endsOf, hide, home, launch, open } from './placescene.js';
+import { COMES, IS, JOINS, PAGES, alone, away, endsOf, hide, home, launch, open } from './placescene.js';
 import { bar, heard, packs, play } from './placeheard.js';
 
 const BEFORE = [-0.065, -0.11]; // just before a bar: 0.15 s, too late for it, and a quarter
@@ -17,6 +17,7 @@ const MOMENTS = moments(4);
 /** The moments a join is heard at: all 16 of a bar out of a fight, into one and into a run that is over. */
 const momentsOf = (name) => moments(/fight|boss|to run over/.test(name) ? 16 : 6);
 const PIANO = ['run over', 'the dock']; // the places a piano plays in: between its notes it falls by more than a join may
+const PIANO_CALM = 'piano-calm'; // and the calm piece it plays: there only what falls in the piece itself may
 const SILENCE = -70, CUT = 0.0032; // dB nobody hears; and -50 dB, as a gain
 const SECTORS = { calm: { scene: 'sector', stage: SECTOR.calm }, 'a fight': { scene: 'sector', stage: SECTOR.first } };
 const fly = (scene, seed = 1) => [0, (audio) => { audio.setMusic(seed, 'belt'); audio.setScene(scene); audio.resume(); }];
@@ -37,15 +38,18 @@ for (const [name, scripts] of Object.entries(ALONE)) {
 test('every join of the places, at any moment of a bar: it ends in the right place, nothing is cut, late or falls away, and there is no hole and no heap', async () => {
   const wrong = [], wholeBars = (offset) => { const at = offset + 0.01 - packs.jump.spare; return Math.abs(at - Math.round(at / bar) * bar) < 0.001; }; // (every sound of it starts a hundredth of a second early) // a calm piece opens in its bed, a bar before its tune, and rises from nothing
   const hear = async (name, ends, x, [calm, page]) => {
-    const at = `${name}, ${x.toFixed(2)} of a bar in, ${calm} first`, { said, ctx, go, slept, all, from } = await heard(name, x, 3, page), [was, is] = endsOf(name);
+    const at = `${name}, ${x.toFixed(2)} of a bar in, ${calm} first`, game = await heard(name, x, 3, page), { said, ctx, go, slept, all, from } = game, [was, is] = endsOf(name);
     assert.match(said.at(-1)[1], ends, at);
     assert.deepEqual(ctx.cuts.filter(({ loud }) => loud > CUT), [], at);
     assert.deepEqual(ctx.starts.filter(({ name: of, t, offset, first }) => t + slept > go && offset > packs.jump.spare + 0.001 && !CUTS.test(of) && !(of.endsWith('-calm:bed') && first < CUT && wholeBars(offset))), [], `${at}: begun in its middle`);
     if (/boss/.test(name)) return; // the band is silent here
     // in the piano's own phrases a half second falls by more; and a run that is left sinks by 6 dB each, whatever it plays
     const loud = all.slice(from), own = Math.max(6, ...[was, is].filter((place) => PIANO.includes(place)).map((place) => OWN[place].fall + 0.5));
-    const { dB, at: when } = largestFall(loud.map((x) => Math.max(x, SILENCE)));
-    assert.ok(dB <= own, `${at}: falls by ${dB.toFixed(1)} dB, ${(when - 0.5).toFixed(1)} s after`);
+    const piece = alone(game, PIANO_CALM).slice(from);
+    for (let i = 5; i < loud.length; i++) {
+      const dB = Math.max(loud[i - 5], SILENCE) - Math.max(loud[i], SILENCE);
+      assert.ok(dB <= Math.max(own, piece[i - 5] - piece[i] + 0.5), `${at}: falls by ${dB.toFixed(1)} dB, ${(i / 10 - 0.5).toFixed(1)} s after`);
+    }
     const short = /boosted|two seconds/.test(name) ? OWN.calm.low : /straight off/.test(name) ? OWN['the dock'].low : name === 'calm to the dock' ? OWN['a pause'].low : 0; // what was flown before the jump is still going, and the dock's music as you take off; and a run is left from its pause, dark and quiet
     const low = Math.min(OWN[was].low, OWN[is].low, short) - 3, high = Math.max(OWN[was].high, OWN[is].high) + 1.5;
     for (const [i, dB] of loud.entries()) assert.ok(dB >= low && dB <= high, `${at}: ${dB.toFixed(1)} dB ${(i / 10 - 0.5).toFixed(1)} s after, of ${low.toFixed(1)} to ${high.toFixed(1)}`);

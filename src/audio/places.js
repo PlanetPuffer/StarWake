@@ -165,8 +165,8 @@ export function createPlaces(ctx, out, bars, unpack = unpackSound) {
     begins: () => begins,
     /** Whether a place that is played once is in its last bar: a won run's theme, or the title's piece. */
     done: (clock) => bars.at(clock + NOTICE) > ends - 1,
-    /** The bar the last lead out of hyperspace leads to. */
-    lands: () => lands,
+    /** The bar from which the bed of the calm piece that the last lead brings in may come: where it lands; under the launch's last bar, which ends softer than a quiet piece opens. */
+    lands: () => (lead === 'out' ? lands - 1 : lands),
     /** The seconds from `clock` till all of it is silent and let go of, once the run over is left: what goes round still goes then. */
     left: (clock) => all.reduce((most, { takes: [one] }) => Math.max(most, (one.out === Infinity ? GONE.at(-1)[0] : timeOf(one.out) - clock) + CLEAR), 0),
     /** Starts all that is due; asked every few ms, `clock` the context's time. */

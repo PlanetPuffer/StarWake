@@ -83,6 +83,16 @@ export async function playGame({ packs, late = {}, sounds, rate, seconds, script
   return { left, right, rate, ctx, audio, said, slept, ticking: ticks.size };
 }
 
+/** How loud each half second of `game`, by tenths, would be if `pack`'s sounds there played by themselves, with no fade: what falls here falls in the piece. */
+export function alone({ ctx: { starts }, left, rate, slept }, pack) {
+  const own = starts.filter(({ name }) => name.startsWith(`${pack}:`)), N = rate / 10;
+  const tenths = Array.from({ length: Math.floor(left.length / N) }, (_, i) => own.reduce((sum, { sound: { channels }, t, offset }) => {
+    const from = Math.round((i / 10 - t - slept + offset) * rate);
+    return from < offset * rate ? sum : sum + channels.reduce((all, c) => c.subarray(from, from + N).reduce((a, v) => a + v * v, all), 0) / channels.length / N;
+  }, 0));
+  return tenths.slice(4).map((_, i) => 10 * Math.log10(tenths.slice(i, i + 5).reduce((a, b) => a + b) / 5 + 1e-9));
+}
+
 const quiet = { scene: 'sector', stage: SECTOR.calm }, wave = { scene: 'sector', stage: SECTOR.first }, boss = { scene: 'iron', stage: 1, theirs: 'hegemony' };
 const fly = (scene = quiet) => [0, (audio) => { audio.setScene(scene); audio.resume(); }], place = (t, name) => [t, (audio) => audio.setPlace(name)];
 /** The page's seed by the calm piece it opens with; each has another one second, so that all four are left and come to. */
@@ -119,9 +129,9 @@ export const JOINS = {
   'jump to a fight': { ends: /^chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(), ...jump(t - 9, 9, wave)] },
   'jump to a fight, boosted': { ends: /^chase-fight$/, at: 30, seconds: 14, script: (t) => [fly(), ...jump(t, 0.8, wave)] },
   'jump to a boss': { ends: /^band$/, at: 30, seconds: 2.5, script: (t) => [fly(), ...jump(t - 9, 9, boss)] },
-  'calm to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), fall(t), summary(t + 2.5)], fall: 12 },
-  'a fight to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(wave), fall(t), summary(t + 2.5)], fall: 20 },
-  'jump to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 6, 'jump'), fall(t), summary(t)], fall: 20 },
+  'calm to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), fall(t), summary(t + 2.5)] },
+  'a fight to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(wave), fall(t), summary(t + 2.5)] },
+  'jump to run over': { ends: /^over$/, at: 30, seconds: 20, script: (t) => [fly(), place(t - 6, 'jump'), fall(t), summary(t)] },
   'run over to the dock': { ends: /^hangar$/, at: 40, seconds: 20, script: (t) => [fly(), fall(t - 16), summary(t - 13.5), dock(t)] },
   'calm to run won': { ends: /^jump$/, at: 30, seconds: 32, script: (t) => [fly(), place(t, 'won')] },
   'run won to jump, its page shut': { ends: /^jump$/, at: 30, seconds: 14, script: (t) => [fly(), place(t - 12, 'won'), place(t, 'jump')] },

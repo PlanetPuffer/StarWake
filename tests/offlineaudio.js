@@ -121,7 +121,7 @@ export function createOffline(rate) {
     own.start = (t, offset = 0) => {
       if (offset < 0) throw new RangeError(`start(${t}, ${offset}): under 0, which no browser takes`);
       [when, from] = [Math.max(t, ctx.currentTime), offset];
-      ctx.starts.push(start = { name: own.buffer.name, t, offset, late: t < ctx.currentTime }); // and `first`, how loud it is as it is first heard
+      ctx.starts.push(start = { name: own.buffer.name, sound: own.buffer, t, offset, late: t < ctx.currentTime }); // and `first`, how loud it is as it is first heard
       live.add(own);
     };
     own.stop = () => { if (!own.ended) ctx.cuts.push({ name: own.buffer.name, t: ctx.currentTime, loud: loudness(own) }); own.ended = true; };

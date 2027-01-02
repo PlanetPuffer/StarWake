@@ -134,7 +134,7 @@ export function createCalm(ctx, out, rng, unpack = unpackSound, bars = createBar
   const firstOf = (pack) => [...loopsOf(pack).map((name) => soundOf(pack, name, 0)), soundOf(pack, 'bed', Math.floor(entryOf(pack) / pack.piece))];
 
   return {
-    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it. Its bed waits for bar `bed`, where a lead into it lands; what has `lasted` plays to the end of its bed or swell first. */
+    /** What to play: a pack (pack.js readPack), from the next bar once its first sounds are unpacked, what plays till then falling under it. Its bed waits for bar `bed`, by where a lead into it lands; what has `lasted` plays to the end of its bed or swell first. */
     play(pack, bed = 0) {
       if (pack === wanted) return;
       [wanted, bedFrom, follows] = [pack, bed, lasted()];

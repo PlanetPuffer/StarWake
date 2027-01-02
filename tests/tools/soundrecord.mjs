@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence, its three largest falls in half a second,
 // the sounds asked for and, from the game's own state, what music plays (a calm piece by name, or the band) each time it changes. It fails if one is silent for a second or its peak is at or over -0.1 dBFS or the page logged an error. Needs ffmpeg.
 //
-// The scenes `calm` (the recorded calm music, a wave, and back), `calmflight` (calm flight alone), `calmturns` (its pieces taking turns over five sectors), `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
+// The scenes `calm` (the recorded calm music, a wave, and back), `calmflight` (calm flight alone), `calmturns` (its pieces taking turns over five sectors), `skirmishes` (three short fights and the calms between), `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -136,6 +136,11 @@ const FIGHTS = {
     seconds: 50,
     set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`).replace('boss: null', "boss: 'carrier'")} ${HELD([0, 0, 0, 1], 3)}`,
     cues: FOUGHT(50, [[4, 32]]),
+  },
+  skirmishes: { // three short fights in one sector with calm flight before, between and after: the calm pieces' turns, and the fights' styles'
+    seconds: 185, fade: 4,
+    set: `${SECTOR(9, `sectorSeed: ${opt.seed ?? 10}`)} ${HELD([0, 2, 2, 2])}`,
+    cues: FOUGHT(185, [[24, 45], [78, 99], [132, 150]]),
   },
   calmturns: { // five sectors by the real way out and its jump, no jump trap on the way, each with its piece of the calm music: a fight of 15 s in the third, the Bloom's, half a minute into it, with no mine in it and no missile sent at you; a pause of 6 s in the fourth; something great near in the last
     seconds: 280, fade: 3,
