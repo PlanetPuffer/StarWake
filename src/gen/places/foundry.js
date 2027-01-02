@@ -113,8 +113,8 @@ function moves(works) {
 }
 
 const REACH = 290; // how far from its middle the foundry goes, its pylons' feet with it
-/** The ground the foundry has to itself: `{ x, z, r }`. */
-export const roomOf = ({ x, z, size }) => ({ x, z, r: REACH * size });
+/** The ground the foundry has to itself: `{ x, z, r, built }`. */
+export const roomOf = ({ x, z, size }) => ({ x, z, r: REACH * size, built: true });
 
 /** What is left in each other region: how many, how far across the level ground each wants, and its balls in its own frame ([x, y, z, radius]). */
 const LEFT = Object.freeze({
@@ -148,7 +148,7 @@ export function planLeft(r, region, level, land) {
  */
 export function worksOf({ works, left, land }, circles = [], heightAt = land) {
   const out = left.filter((t) => Math.abs(heightAt(t.x, t.z) - land(t.x, t.z)) < 1 && circles.every((c) => Math.hypot(c.x - t.x, c.z - t.z) > c.r + t.reach)).map((plan) => ({
-    plan, pos: [plan.x, plan.y, plan.z], reach: plan.reach + 20, clear: { x: plan.x, z: plan.z, r: plan.reach + 20 }, spheres: plan.balls.map(([x, y, z, radius]) => ball(fromYard(plan, [x, y, z]), radius)),
+    plan, pos: [plan.x, plan.y, plan.z], reach: plan.reach + 20, clear: { x: plan.x, z: plan.z, r: plan.reach + 20, built: true }, spheres: plan.balls.map(([x, y, z, radius]) => ball(fromYard(plan, [x, y, z]), radius)),
   }));
   if (works) out.push({ plan: works, pos: [works.x, works.y, works.z], reach: REACH * works.size, clear: roomOf(works), spheres: stands(works), moving: moves(works) });
   return out;

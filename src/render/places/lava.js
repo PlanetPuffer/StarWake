@@ -6,6 +6,8 @@ import { createRng } from '../../core/rng.js';
 import { makeNoise, uNoise } from '../roguenoise.js';
 import { propsGeometry } from '../props.js';
 import { groundColors, sunDirection } from '../surface.js';
+import { roadCutting } from '../convoy.js';
+import { createPlanetLife } from '../planetlife/index.js';
 import { paintedSky, sunPicture } from './kit.js';
 import { SPAN, buildColumns, buildFalls, buildGround, buildScree, fallsOf, glowOf, platesOf } from './lavaland.js';
 import { buildWorks } from './lavafoundry.js';
@@ -19,6 +21,7 @@ const AT = 'attribute vec4 aOn; varying vec3 vAt, vFace; varying vec4 vOn; void 
 const SET = 'varying vec3 vAt, vFace; varying vec4 vOn; void main() { mat3 m = mat3(instanceMatrix); vec3 o = instanceMatrix[3].xyz; vAt = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vOn = vec4(fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453), atan(position.x, position.z) / 6.2832, 0.0, max(-position.y, 0.0)); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }';
 const SUN_HIGH = [0.3, 0.48]; // how high its sun stands (the y of its way), low enough to draw the columns out and never so low that all lies in shade
 const FEET = 6;
+const ASH = { lit: new THREE.Color(0.3, 0.25, 0.27), shade: new THREE.Color(0.09, 0.075, 0.1) }; // what hangs in its air, as what lives here sees it
 
 /** The lava country of `sim` (whose `terrain` has one) under `root`, drawn by `gfx`, made in steps. */
 export function* buildLavaWorld(sim, root, scene, gfx) {
@@ -66,10 +69,12 @@ export function* buildLavaWorld(sim, root, scene, gfx) {
   const sun = new THREE.DirectionalLight(new THREE.Color(0.93, 1, 0.98), 2.8);
   sun.position.copy(sunWay).multiplyScalar(1000);
   root.add(sun, sun.target, new THREE.HemisphereLight(0xa9bfd6, 0xd0603a, 1.3));
+  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: ASH, stones: null, props: null, cut: sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null });
   return {
     sky: sky.mesh, sun,
-    update(time, camera, quality) { uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
+    update(time, camera, quality) { life.update(time, sim.player.flight, quality); uTime.value = time; works.update(sim.time); uFine.value = quality === 'low' ? 0 : 1; },
     dispose() {
+      life.dispose();
       for (const f of forget) f();
       for (const o of made) o.dispose();
       for (const mesh of all) { mesh.geometry.dispose(); if (mesh.isInstancedMesh) mesh.dispose(); }

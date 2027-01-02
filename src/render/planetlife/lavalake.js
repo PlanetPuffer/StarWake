@@ -96,12 +96,14 @@ export function createFountains({ terrain, seed, shared, fought, barsNear, takes
   clots.frustumCulled = false;
   group.name = 'fountains';
   group.add(clots, stirs.mesh);
+  /** Whether nothing solid stands in the lake, or hangs low over it, where a fountain at (x, z) would throw. */
+  const clearOf = (x, z) => barsNear(x, z, FOUNTAINS.room + FOUNTAINS.clear, FOUNTAINS.high[1] + 6, true).every((b) => !(b.to > level) || b.from > level || Math.hypot(b.x - x, b.z - z) > b.r + FOUNTAINS.wide[1] + FOUNTAINS.clear);
   const homes = createHomes(terrain, seed, 'fountains', {
-    cell: FOUNTAINS.apart, round: 24, tries: 14, fought: (x, z) => fought(x, z, FOUNTAINS.off), likely: (x, z, y, rough) => (y < level - FOUNTAINS.deep ? y + rough * 0.2 : null),
+    cell: FOUNTAINS.apart, round: 24, tries: 14, fought: (x, z) => fought(x, z, FOUNTAINS.off, true), likely: (x, z, y, rough) => (y < level - FOUNTAINS.deep && clearOf(x, z) ? y + rough * 0.2 : null),
     *settle({ x, z, rng }) {
-      const { room, deep, clear } = FOUNTAINS, bars = barsNear(x, z, room + clear, FOUNTAINS.high[1] + 6);
+      const { room, deep } = FOUNTAINS;
       yield 17;
-      if (!afloat(terrain, x, z, { wide: room / 2, deep, bars: [] }) || !afloat(terrain, x, z, { wide: room, deep: 0, bars: [] }) || bars.some((b) => b.to > level && Math.hypot(b.x - x, b.z - z) < b.r + FOUNTAINS.wide[1] + clear)) return null;
+      if (!afloat(terrain, x, z, { wide: room / 2, deep, bars: [] }) || !afloat(terrain, x, z, { wide: room, deep: 0, bars: [] })) return null;
       return { x, z, y: level, high: rng.range(...FOUNTAINS.high), wide: rng.range(...FOUNTAINS.wide), every: rng.range(...FOUNTAINS.every), luck: rng.next(), bars: [{ x, z, r: room }] }; // (a home is tried at 78 from its square's edge at the nearest: all of it is inside)
     },
   });
@@ -142,9 +144,9 @@ export function createLavaBeast({ terrain, seed, shared, fill, fought, barsNear,
   let now = null, next = 4, seeking = null;
   /** Whether all of its way through (x, z) along `dir` is open lake. A generator that yields as it reads the land. */
   function* clear(x, z, dir) {
-    const kept = () => fought(x, z, PLATED.off) || foesFly({ x, z }, FOES), reach = half + PLATED.room;
+    const kept = () => fought(x, z, PLATED.off, true) || foesFly({ x, z }, FOES), reach = half + PLATED.room;
     if (kept()) return false;
-    const bars = barsNear(x, z, reach, 12), c = Math.cos(dir), s = Math.sin(dir);
+    const bars = barsNear(x, z, reach, 12, true), c = Math.cos(dir), s = Math.sin(dir);
     for (const p of yield* takenNear(x, z, reach)) if (Math.hypot(p.x - x, p.z - z) < p.r + reach) return false;
     for (let d = 0; d <= half; d += STEP) for (const e of d ? [-d, d] : [0]) { // (from the middle out: most ways end at a near shore)
       yield 9;

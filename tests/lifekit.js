@@ -24,7 +24,7 @@ export function woodOf(sim) {
 export function alive(sim, { cut = null, strength = 1.7, water = null } = {}) {
   const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength);
   sun.position.set(600, 600, 200);
-  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: createProps(sim.terrain, sim.seed, sim.clearings), cut, water, wood: woodOf(sim) });
+  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: sim.terrain.plan.land ? null : createProps(sim.terrain, sim.seed, sim.clearings), cut, water, wood: woodOf(sim) });
   const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, clock = { time: 0 };
   const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60, each = () => {}) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); clock.time += dt; life.update(clock.time, ship, 'high'); each(); } };
   const drawn = (name) => root.getObjectByName(name);
