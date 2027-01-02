@@ -101,6 +101,7 @@ export const FITTINGS = [
   ...BANKS.map(({ at, barrels }, i) => ({ name: `bank-${i + 1}`, kind: 'scrapbank', at: world(at), normal: [0, 0, -1], size: world([11.4, 12.9]), barrels, wound: burns([at[0], at[1], -46], [0, 0.2, -1], 4.9, 5.7, i === 1 ? 0 : 28.6) })),
   { name: 'hatch', kind: 'hatch', at: world([0, 0.7, HATCH.face]), normal: [0, 0, -1], size: world([14.3, 8.6]), wound: burns([0, 0.7, 40], [0, 0.3, -1], 2.9, 4.3) }, // it opens for her riot line, and is no part to shoot off
   ...SIDES.map((s) => ({ name: `break-${s < 0 ? 'left' : 'right'}`, kind: 'break', at: world([s * 16, 0, 6]), normal: [0, 1, 0], size: world([28.6, 12.9]), wound: burns([s * 16, 4, 6], [0, 1, 0], 8.6, 10, 43) })),
+  { name: 'cell-lights', kind: 'lights', at: world([0, 0, 3]), normal: [0, 1, 0], size: world([68, 18]), wound: null, heat: 1 }, // the panes of her cells' windows: no part to shoot, only a dial
 ];
 /** Where her hull itself opens as she is worn down. */
 export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 4.9, 5.7, 0], ['flank', [36, 1, 22], [1, 0.1, 0], 5.4, 6.3, 37.1], ['cells', [-36, 2, -20], [-1, 0.1, 0], 5.4, 6.3, 0], ['roof', [24, 11, 34], [0, 1, 0], 4.9, 7.1, 40], ['stern', [30, 6, 58], [0.8, 0.6, 0], 5.7, 7.1, 37.1], ['bridge', [-18, 28, 47], [0, 0.3, -1], 4.9, 7.1, 42.9]].map(([name, ...w]) => ({ name, wound: burns(...w) }));

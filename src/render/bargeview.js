@@ -1,8 +1,8 @@
 // How the prison barge is drawn in a fight, by what the sim says of her (sim/bargefight.js): her lamps by her stage of an attack, her
 // holding beam's line and light out of the emitter's mouth as it is drawn, and the ice about whoever it holds. The light that holds you is of the lines every line shot is drawn with (lines.js); what runs to you before it, or past
 // you, has soft edges (softlines.js), one draw call, with her windows lit for a broadside. What she throws: bargescrap.js. Her riot line's plates and her fire drums: bargewave.js.
-import { Color, Vector3 } from 'three';
-import { CATCH, DRUM, FLANK, UNIT, mouthAt } from '../gen/warships/bargelayout.js';
+import { Color, MathUtils, Vector3 } from 'three';
+import { CATCH, DRUM, FLANK, PORTS, UNIT, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
 import { BREAKS, blockPose } from '../sim/bargebreak.js';
 import { BROADSIDE, LIGHTS } from '../sim/bargebroadside.js';
@@ -11,6 +11,7 @@ import { SPARK_LINES, createBargeScrap } from './bargescrap.js';
 import { STORM_ENDS, createBargeStorm } from './bargestorm.js';
 import { createBargeWave } from './bargewave.js';
 import { createSoftLines } from './softlines.js';
+import { SWIFT } from './warship.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
 const RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
@@ -26,9 +27,21 @@ const DYING = LAYERS.map(([wide, tip, color, share]) => ({ wide, tip, color, sha
 const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever it holds, in their radii, one within another
 const DARK = 0.12, GLOWS = 0.3; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after
 
+const { lerp, smoothstep } = MathUtils;
+const CELLS = { low: 0.25, sinks: 0.5, back: 0.6, dips: [[0.16, 0.05, 0.4], [0.36, 0.035, 0.3]] }; // her cells' light: how low it sinks, in how long, how long till it is back; its flickers: when, half how long, how deep
+const INWARD = PORTS.map(({ at, way }) => way[1] > 0 || at[0] * way[0] < 0); // the ports over her roof and in her yard, by whose throats her cells stand
+/** How bright her cells' windows are, 0 to 1: as the ports by them heat, they sink with an uneven flicker, for the throats to be what burns there, and come back once those have thrown or died down. */
+export function cellLight({ mode, t, ports }) {
+  if (!ports.some((p) => INWARD[p])) return 1;
+  if (mode !== 'glows') return lerp(CELLS.low, 1, smoothstep(t, 0, CELLS.back));
+  const dip = CELLS.dips.reduce((least, [at, half, deep]) => Math.min(least, 1 - deep * Math.max(0, 1 - Math.abs(t - at) / half)), 1);
+  return Math.max(CELLS.low, lerp(1, CELLS.low, smoothstep(t, 0, CELLS.sinks)) * dip);
+}
+
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone, brighter as its turn comes; how far each drum is round, and which of its tubes are empty; how far her hatch is open, its lamps lit. */
 export function poseBarge(fittings, rows, { ai }) {
   const { grip: beam, scrap, rockets, hatch } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  fittings['cell-lights'].heat = cellLight(ai.flak) / SWIFT; // (whole at 1 / SWIFT of its heating)
   Object.assign(fittings.hatch, { open: hatch.open, heat: hatch.open > 0 ? 1 : 0 });
   for (const { part, state } of rows) {
     if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);

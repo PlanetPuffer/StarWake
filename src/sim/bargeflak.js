@@ -99,10 +99,10 @@ export function stepFlak(ship, sim, dt, io, { told }) {
     if ((close && over >= most - 1e-9) || (sits && by >= FLAK.beside.stays - 1e-9)) staying.push(s);
   });
   flak.wait = Math.max(0, flak.wait - dt);
+  flak.t += dt;
   if (flak.mode === 'glows') {
-    if ((flak.t += dt) >= FLAK.tell) {
-      if (staying.length > 0) fires(ship, sim, staying, io, told);
-      else flak.ports.length = 0; // they have left: it dies down
+    if (flak.t >= FLAK.tell) {
+      if (staying.length > 0) fires(ship, sim, staying, io, told); // else they have left: it dies down
       Object.assign(flak, { mode: 'rest', t: 0 });
     }
   } else if (flak.wait <= 0 && staying.length > 0) glows(ship, sim, staying, told);
