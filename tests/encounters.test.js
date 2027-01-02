@@ -451,7 +451,7 @@ test("the ovarch's entry names the shapes of its acid and their rings, its shoal
 test("a boss's page says its hull hardens, how that shows, and where it seals; a page whose parts harden says from which sector; no other says anything of it", () => {
   for (const id of ENCOUNTER_IDS) {
     const { staying, section, class: cls } = encounterFacts(id);
-    const partly = /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore'].includes(id);
+    const partly = id === 'sheath' ? /From sector 4 its hull and its parts give way more slowly/ : /From sector 4 its parts give way more slowly the harder they are hit at once/, hard = ['barge', 'sheath', 'walkercore'].includes(id);
     if (hard) assert.match(staying, partly, id);
     else assert.doesNotMatch(staying ?? '', partly, id);
     if (section !== 'Bosses') { assert.equal(staying !== null, hard, id); continue; }
