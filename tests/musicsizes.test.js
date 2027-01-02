@@ -21,6 +21,7 @@ const there = async (file) => {
   const { buffer, byteOffset, length } = readFileSync(new URL(`../music/${file}`, import.meta.url));
   return { ok: true, arrayBuffer: async () => buffer.slice(byteOffset, byteOffset + length) };
 };
+const STEPS = 2000;
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /** The game's sound on a made-up clock. `to(seconds)` flies it on; what is over by then ends, as in a browser. `most`: the most it has held, in MB. */
@@ -71,19 +72,30 @@ function flight() {
   };
   // The player's step with the clock held: the timers' own calls, without the fake's copy of their list.
   const step = () => { for (let i = 0; i < timer.timers.length; i++) timer.timers[i](); };
-  /** `seconds` in the place `name`: a step makes no more objects at its end than soon after its start. */
+  /** The bytes still held, all garbage gone, of `STEPS` steps: an object of each at the least would be 12 apiece and its place in a list 4. */
+  const kept = () => {
+    for (let i = 0; i < 20; i++) step(); // what it makes once and holds on to is there
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < STEPS; i++) step();
+    gc();
+    return process.memoryUsage().heapUsed - before;
+  };
+  /** `seconds` in the place `name`: a step makes no more objects at its end than soon after its start, and keeps none. */
   const stay = async (name, seconds) => {
     where = name;
     await to(4);
     const early = madeBy(step, Infinity); // one look: it is the same each time
     await to(seconds - 4);
     const late = madeBy(step, Infinity);
+    const bytes = kept();
     assert.ok(late <= early + 0.5, `${name}: ${late} objects a step late, ${early} early`);
+    assert.ok(bytes < 8 * STEPS, `${name}: ${(bytes / STEPS).toFixed(1)} bytes kept a step`);
   };
   return { audio, most, stay };
 }
 
-/** A run of four sectors, each calm flight, a fight, calm again, the star map and the jump, the last one winnable; then a death. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
+/** A run of four sectors, each calm flight, a fight, calm again, hyperspace with its star map, the last one winnable; then a death. `hot`: every fight is at its hottest and hurt from its first moment, and not as it climbs. */
 async function run({ hot = false } = {}) {
   const { audio, most, stay } = flight();
   for (let sector = 1; sector <= 4; sector++) {
@@ -104,10 +116,8 @@ async function run({ hot = false } = {}) {
     audio.setScene({ scene: 'sector', stage: 0 });
     await stay(`sector ${sector}, calm after it`, 24);
     if (sector === 4) break;
-    audio.setPlace('map');
-    await stay(`sector ${sector}, the map`, 20);
     audio.setPlace('jump');
-    await stay(`sector ${sector}, the jump`, 12);
+    await stay(`sector ${sector}, the star map and the jump`, 32);
   }
   audio.setScene({ scene: 'sector', stage: 1 });
   await stay('the last fight', 20);
@@ -118,7 +128,7 @@ async function run({ hot = false } = {}) {
 
 // The two limits of the design (2027-01-01-music-design.md, "Unpacked music in memory"): 40 MB in a fight's usual courses, 48 MB in any.
 for (const [what, hot, limit] of [['whose fights climb', false, 40], ['whose fights are at their hottest from the first', true, 48]]) {
-  test(`a run ${what} holds under 8 MB of music packed and ${limit} MB unpacked, and a step makes no more late in a place than early`, async () => {
+  test(`a run ${what} holds under 8 MB of music packed and ${limit} MB unpacked, and a step keeps nothing and makes no more late in a place than early`, async () => {
     const most = await run({ hot });
     assert.ok(most.packed < 8, `${most.packed.toFixed(2)} MB packed`);
     assert.ok(most.unpacked < limit, `${most.unpacked.toFixed(1)} MB unpacked, ${most.when}`);
