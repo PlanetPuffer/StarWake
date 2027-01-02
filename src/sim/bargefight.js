@@ -8,9 +8,11 @@ import { BANKS, BARRELS, UNIT } from '../gen/warships/bargelayout.js';
 import { bears, clearLine, mouthOf } from './bargebeam.js';
 import { createBlock, stepBlock } from './bargebreak.js';
 import { createBroadside, stepBroadside } from './bargebroadside.js';
+import { createFlak, stepFlak } from './bargeflak.js';
 import { createFuel, stepFuel } from './bargefuel.js';
 import { createElites, stepElites } from './bargeelites.js';
 import { createHatch, riding, stepHatch } from './bargehatch.js';
+import { flyPlates, hash } from './bargeplates.js';
 import { callsHatch, createLine, stepRiot } from './bargeriot.js';
 import { createStorm, stepStorm, stormAt } from './bargestorm.js';
 import { createWaves, stepWaves } from './bargewaves.js';
@@ -60,8 +62,9 @@ export const createBarge = () => ({
   lean: 0, wants: 0, comes: false, look: 0, // how far over she lies (+ her right side up), how far she would, whether that brings her emitter to bear, seconds till she looks again
   // Her holding beam: `mode` rest, finds, stands, holds; `t` seconds into it; `from` its mouth and `to` where its line ends, every step it shows; `fade` 1 to 0 after it.
   grip: { mode: 'rest', wait: HOLD_BEAM.first, t: 0, who: null, held: null, from: new Vector3(), to: new Vector3(), aim: new Vector3(), trail: [], blocked: 0, strain: 0, hull: 0, fade: 0 },
-  // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, serial, pieces: [{ at, vel, r, salt, gone }] }`.
+  // …her scrap guns: `tell` seconds left of their heat, and what is in the air, each blast `{ t, who, serial, pieces }` (bargeplates.js).
   scrap: { wait: SCRAP.first, tell: 0, who: null, blasts: [], serial: 0 },
+  flak: createFlak(), // …her ports, at whoever stays hard by her (bargeflak.js)
   rockets: createRockets(), // …her rocket drums (bargerockets.js)
   broadside: createBroadside(), fuel: createFuel(), // …her broadside and her fire drums
   waves: createWaves(), hatch: createHatch(), line: createLine(), elites: createElites(), // …what comes out of her hatch, and when
@@ -318,8 +321,6 @@ function stepBeam(ship, sim, dt, io) {
   told(ai, 'held', beam.to, caught);
 }
 
-/** A scatter in [0, 1), the same for the same blast and piece. */
-const hash = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 /** Piece `i` of `blast` out of barrel `b`: its way in her own frame, into `out`; never so far out that it meets her prows, and over the barrels' heights they cross, so that there is no hole in the middle. */
 export function scrapWay(blast, b, i, out) {
   const [x, y] = BARRELS[b], u = clamp((hash(i, blast * 3 + b) * 2 - 1) * 0.75 - x / 60, -0.65, 0.65), v = (hash(i, blast * 5 + b + 9) * 2 - 1) * 0.85 - (y + 4.6) / 30;
@@ -331,9 +332,7 @@ export const barrelMouth = (b, out) => out.fromArray(BARRELS[b]).multiplyScalar(
 /** How whoever flies `f` turns, as she reads it. */
 const turnOf = (sim, ai, f) => ai.read.get((sim.player.flight === f ? sim.player : sim.wing.find((w) => w.flight === f))?.id)?.turn;
 const SETTLES = 0.25; // seconds her swing is read over
-const _hit = new Vector3(), _p0 = new Vector3(), _mouth = new Vector3();
-/** Whom her plates may meet this step. */
-const _struck = [], struck = (s) => { _struck.push(s); };
+const _mouth = new Vector3();
 /** Her scrap guns a step on, and what they have in the air. */
 function stepScrap(ship, sim, dt, io) {
   const { ai } = ship, { scrap } = ai, { position, quaternion } = ship.flight, nose = forwardOf(quaternion, _nose), banks = banksOf(ship);
@@ -349,7 +348,8 @@ function stepScrap(ship, sim, dt, io) {
         for (let i = 0; i < SCRAP.each; i++) {
           const { barrels } = BANKS[banks.indexOf(p)], b = barrels[i % barrels.length], vel = scrapWay(serial, b, i, new Vector3()), [slow, fast] = SCRAP.speed;
           vel.applyQuaternion(quaternion).multiplyScalar(slow + (fast - slow) * hash(i + 40, serial + b));
-          pieces.push({ at: barrelMouth(b, new Vector3()).applyQuaternion(quaternion).add(position), vel, r: SCRAP.wide[0] + (SCRAP.wide[1] - SCRAP.wide[0]) * hash(i, b + 17) ** 2, salt: i + b * SCRAP.each, gone: false });
+          const lasts = SCRAP.reach / vel.length();
+          pieces.push({ at: barrelMouth(b, new Vector3()).applyQuaternion(quaternion).add(position), vel, r: SCRAP.wide[0] + (SCRAP.wide[1] - SCRAP.wide[0]) * hash(i, b + 17) ** 2, lasts, salt: i + b * SCRAP.each, gone: false });
         }
       });
       scrap.blasts.push({ t: 0, who: scrap.who, pieces, serial });
@@ -371,28 +371,7 @@ function stepScrap(ship, sim, dt, io) {
       }
     }
   }
-  _struck.length = 0;
-  if (scrap.blasts.length > 0) io.each(struck);
-  for (let i = scrap.blasts.length - 1; i >= 0; i--) {
-    const b = scrap.blasts[i];
-    b.t += dt;
-    let flying = 0;
-    for (const p of b.pieces) {
-      if (p.gone) continue;
-      _p0.copy(p.at);
-      p.at.addScaledVector(p.vel, dt);
-      if (p.vel.length() * b.t > SCRAP.reach || io.stop(_p0, p.at, _hit)) { p.gone = true; continue; }
-      for (const s of _struck) {
-        const l = _a.copy(p.at).sub(_p0).length(), along = clamp(_b.copy(s.flight.position).sub(_p0).dot(_a.divideScalar(l || 1)), 0, l);
-        if (_b.addScaledVector(_a, -along).length() > p.r + io.radius(s)) continue;
-        p.gone = true;
-        io.damage(s, SCRAP.damage, p.at.clone(), _a.copy(p.vel).normalize().negate().clone(), ship);
-        break;
-      }
-      if (!p.gone) flying++;
-    }
-    if (flying === 0) scrap.blasts.splice(i, 1);
-  }
+  flyPlates(ship, scrap.blasts, dt, io, SCRAP.damage);
 }
 
 /** What the steps of her other files are handed besides `io`: a swivel turned, whether her beam has whoever flies `f`, what she did said, how somebody turns as she reads it. */
@@ -414,6 +393,7 @@ export function stepBarge(ship, sim, dt, io) {
   stepStorm(ship, sim, dt, io, TOOLS);
   stepBeam(ship, sim, dt, io);
   stepScrap(ship, sim, dt, io);
+  stepFlak(ship, sim, dt, io, TOOLS);
   const { ai } = ship;
   stepRockets(ship, sim, dt, io, TOOLS);
   stepBroadside(ship, sim, dt, io, TOOLS);

@@ -15,7 +15,7 @@ export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout 
   boss.flight.quaternion.identity();
   sim.invincible = false;
   Object.assign(sim.player.dmg, { shield: 0, shieldMax: 0, hull: FAR, hullMax: FAR });
-  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel']) ai[k].wait = wants.includes(k) ? 0 : FAR;
+  for (const k of ['turnIn', 'scrap', 'grip', 'rockets', 'broadside', 'fuel', 'flak']) ai[k].wait = wants.includes(k) ? 0 : FAR;
   const wave = ['line', 'elites'].find((k) => wants.includes(k));
   Object.assign(ai.waves, { kind: wave ?? 'line', wait: wave ? 0 : FAR });
   ai.rockets.winds = FAR;
