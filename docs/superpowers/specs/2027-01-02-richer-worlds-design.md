@@ -64,7 +64,7 @@ If L1 shows that a mission does not fit a region, the region is made flatter the
 
 On a battlefield the strip (1500 long, 260 to each side) is laid over the land. The great place then stands beside it or past its end, never under it.
 
-**Built (lava-look), sections 3 and 4.** Every lava surface is the country of its seed: `planSurface` plans it, and the jump fills its heights beforehand in steps, the music already playing. Regions, heights, the foundry and the checks of section 3 are in `src/gen/places/`, the picture in `src/render/places/`. Rulings: a cone broken toward the start, near enough to reach it, breaks the other way; `parts.js`, `light.js` and the shadows of the crane and ladles were not built. The drafts of all places stay on `richer-worlds`, as does the kit only they used; the small foundry landmark is gone from lava. The new land has the planet's life (fountains and plated beasts by `planetlife/lavalake.js`, herds, birds), the war on its horizon and the trenches of its battles, and every planet's next leg is made in steps under the clouds. Left for a change of its own: lava's rows in the surface world's tables.
+**Built (lava-look), sections 3 and 4.** Every lava surface is the country of its seed: `planSurface` plans it, and its heights are filled in steps before its sim is made (`src/main.js` `sectorSteps`), about 0.2 s in all. Regions, heights, the foundry and the checks of section 3 are in `src/gen/places/`, the picture in `src/render/places/`. Rulings: a cone broken toward the start, near enough to reach it, breaks the other way; `parts.js`, `light.js` and the shadows of the crane and ladles were not built. The drafts of all places stay on `richer-worlds`, as does the kit only they used; the small foundry landmark is gone from lava. The new land has the planet's life (fountains and plated beasts by `planetlife/lavalake.js`, herds, birds), the war on its horizon and the trenches of its battles. Left for a change of its own: lava's rows in the surface world's tables.
 
 ## 5. The first space: the nebula *(Proposal)*
 
@@ -125,7 +125,6 @@ Any place not measured gets a `gpuframe` scene before its first step begins.
 
 ## 9. Not found out
 
-- How long the height grid takes to fill. If one step of the sim's making grows past what a jump hides, `sectorSim` must be made in steps too, which is a change of its own.
 - The cost of the eleven places marked not measured, and of any place on Low.
 - How long any draft takes to build, and how much memory it holds.
 - Whether today's guns look right on these grounds (part 5 of section 3).

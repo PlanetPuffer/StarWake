@@ -9,8 +9,3 @@
   they fall, and plated beasts in its rivers, seas and the caldera's lake; herds and birds on the rock.
 - **War on lava:** the war still shows on the horizon, and the ground keeps the trenches and shell pits of its battles.
 - The small foundry that stood about lava planets is gone, and so are the loose spikes and vents strewn over the ground.
-
-### Fixed
-
-- **Arriving at a planet no longer stops the picture.** On every planet the next leg is made in steps while you are under
-  the clouds. The clouds last about a second and a half longer for it, on the way up too.

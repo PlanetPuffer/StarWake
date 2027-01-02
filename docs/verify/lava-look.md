@@ -9,7 +9,7 @@ Land on a few lava planets: each landing is another part of the planet, the grea
 - [ ] Settings, quality Low: its own lighter drawing (fewer triangles, plainer ground). Is it still the same place, and good to look at?
 - [ ] A ground battle on lava: do the front line and its trenches sit well on the new land?
 - [ ] Do the fountains, the plated beasts, the herds and the birds read as life in this place?
-- [ ] Arriving at any planet, and leaving it: is it smooth, and are the longer clouds (about 1.5 s) bearable?
+- [ ] Come down to a lava planet and climb out again: does the picture keep moving under the clouds? (They last 1.5 to 1.8 s, as on other planets.)
 - [ ] Sometimes a dark blade shows near the camera (cone country): seen it?
 
 Not checked: High quality over a long session on the MacBook (heat), and Low on a weak machine.
