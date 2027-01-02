@@ -326,12 +326,13 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Whether it has driven as far as it goes: to its lane's end, or its place outside the wall. */
   const arrived = (v) => v.next > (hunter(v) ? v.lane.points.length - 1 : v.lane.hold) || (v.wall ? v.queues : besideLead(v) && arrived(v.lead)); // (or, of a shield vehicle and who goes with it, as near as it comes for now)
   /** Whether `v` has come up behind the shield vehicle it goes with. */
-  const besideLead = ({ lead, ship: { flight: { position: p } } }) => Boolean(lead?.ship.alive) && p.distanceTo(lead.ship.flight.position) < (FOLLOWS + NEAR_BY) * less;
+  const besideLead = (v) => Boolean(v.lead?.ship.alive) && nearLead(v, NEAR_BY);
+  const nearLead = (v, short) => v.ship.flight.position.distanceTo(v.lead.ship.flight.position) < (FOLLOWS + short) * less;
   /** Whether `o`, that has stood a while, lies (dx, dz) off, `on` of it ahead and `aside` beside the way, is so near already that going there brings them no nearer: between two armies (`pace`) that is never barred, or who once stood too near could go nowhere. */
   const parts = (o, dx, dz, on, aside) => { const near = hypot2(dx, dz); return o.stood > STOOD && near < (beside + ASKEW) * size && (on <= 0 || aside > near * PARTS); };
 
-  /** Whether `v` has come as near behind the shield vehicle it goes with as it does, or `short` units less, or is further on: it lets that go ahead of it. */
-  const upWith = (v, short = 0) => leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + (FOLLOWS + short) * less;
+  /** Whether `v` has come as near behind the shield vehicle it goes with as it does, or `short` units less, or is further on: it lets that go ahead of it. (As it lies, too: off a ramp, where the one has further to go than the other, what is left of their ways would bring them side by side.) */
+  const upWith = (v, short = 0) => nearLead(v, short) || leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + (FOLLOWS + short) * less;
   /** Whether within the next few places the lane of `v` runs into that of `o`, or into `o` itself at its journey's end: whoever is behind lets the other in before it while there is still room beside it. */
   function runsIn(v, o) {
     const a = v.lane.points, b = o.lane.points, there = arrived(o);
@@ -342,6 +343,14 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     return false;
   }
 
+  /** Whether `v` has come as near the end of its run out of a dropship as it may while `o`, out of there before it, is still to go across that end: where each turns off to its lane, one that waited at the end itself would be turned into. */
+  function across(v, o) {
+    const p = v.ship.flight.position, end = v.lane.points[v.exits - 1], from = leaving(o) ? o.lane.points[o.exits - 1] : o.ship.flight.position, to = o.lane.points[Math.max(o.next, o.exits)];
+    if (!leaving(v) || !to || hypot2(end.x - p.x, end.z - p.z) > v.room + o.room) return false;
+    const wx = to.x - from.x, wz = to.z - from.z, on = Math.max(0, Math.min(1, ((end.x - from.x) * wx + (end.z - from.z) * wz) / (wx * wx + wz * wz || 1)));
+    return hypot2(from.x + wx * on - end.x, from.z + wz * on - end.z) < beside * size;
+  }
+
   /** Who of those with less of their way still to go than `v`, or who leave their dropship before it, is in its way to (x, z), or null: of any two only one ever waits. */
   function held(v, x, z) {
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker || v.st.heavy;
@@ -350,6 +359,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       if (o === v || !o.ship.alive || o.lead === v || (o === v.lead && !leaving(v))) continue; // (who shelters behind it waits for it, never it for them; and once off the ramp at their place behind it, no sooner: see `drive`)
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || o.st.heavy || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
+      if (mates && o.i < v.i && across(v, o)) return o;
       if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
       if (on > v.room + o.room + (wide ? WIDER.ahead * less : 0) || on < -BEHIND * size) continue;
       const off = Math.abs(dx * wz - dz * wx) / long, aside = beside * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDER.room * less : 0) + less * (mates ? ASKEW : askew(o.yaw - v.yaw));

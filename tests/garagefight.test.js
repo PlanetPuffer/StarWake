@@ -289,7 +289,7 @@ test('whose doing it was that a dropship has no squad crosses with it, before it
   }
 });
 
-/** An attack fought in both places, with a dropship and its stalker down (the fourth load of this attack is one). */
+/** An attack fought in both places, with a dropship and its two stalkers down (the fourth load of this attack is of them). */
 function withStalker() {
   const o = { base: { ...withGarage('garage3'), ships: [] }, seed: 1, size: 'siege', sector: 14, kind: 'both', quiet: false }, rode = { n: 3, w: 1, i: 1, at: 'down', gone: 1, t: 0, alone: 0, went: 0, hull: 1, shield: 0, pace: 1, on: null, squad: null, stands: null };
   const first = baseSim(o);
@@ -315,7 +315,7 @@ function cripple(s, { ship, rig }, one, by) {
 }
 test('a stalker that burns out is lost by whose shot had its last leg off, below, after a crossing and while you are above', () => {
   for (const byCar of [true, false]) for (const where of ['below', 'crossed', 'above']) {
-    const s = withStalker(), v = walkerIn(s), car = s.sim.baseFight.garage.cars[1].ship, gun = s.sim.baseFight.guns.guns[0].ship;
+    const s = withStalker(), v = walkerIn(s), lame = () => its(s).squad.some((o) => o.ship.alive && o.walker.off.size > 0), car = s.sim.baseFight.garage.cars[1].ship, gun = s.sim.baseFight.guns.guns[0].ship;
     on(s, 5);
     cripple(s, v, byCar ? gun : car, byCar ? car : gun);
     assert.equal(v.walker.off.size, 2);
@@ -323,11 +323,11 @@ test('a stalker that burns out is lost by whose shot had its last leg off, below
     if (where !== 'below') {
       s.sim = crossed(s.sim, s.o);
       on(s, where === 'above' ? 4 : DT);
-      s.sim = crossed(s.sim, s.o, ({ drops }) => assert.equal(drops.find((d) => d.n === 3).squad.length, where === 'above' ? 0 : 1));
+      s.sim = crossed(s.sim, s.o, ({ drops }) => assert.equal(drops.find((d) => d.n === 3).squad.length, where === 'above' ? 1 : 2)); // (the other of the two walks on)
       on(s, DT);
     }
-    on(s, 3, () => its(s).squad.every((o) => !o.ship.alive));
-    assert.ok(its(s).squad.every((o) => !o.ship.alive), `${where}: burnt out`);
+    on(s, 3, () => !lame());
+    assert.ok(!lame() && its(s).squad.some((o) => o.ship.alive), `${where}: it is burnt out, and the other walks`);
     assert.equal(Boolean(its(s).byCar), byCar, where);
   }
 });
