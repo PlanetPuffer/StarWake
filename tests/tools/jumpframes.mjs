@@ -10,7 +10,8 @@
 //                        low turn over the city, then with Boost held on the strip; --way Boost for that one alone
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
-//   --descent gas,ice    the way down through the atmosphere of a planet sector instead, to each of these grounds in turn, the first of a page told apart
+//   --descent gas,ice    the way down through the atmosphere of a planet sector instead, to each of these grounds in turn, the first of a page told apart;
+//                        `there at`: when the ground took the place of the sector left, under the clouds (full cover begins at 600)
 //   --cairn              the way up from your base's ground and down to it again in an attack fought in both places (src/sim/baseboth.js), --jumps of them in turn
 //   --begin ground|space  that attack come to in a run, by its card and the build map, begun there: the jump into it, then the ways over; `alone`: the jump into one on the ground alone, to set beside it
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
@@ -232,15 +233,17 @@ try {
         await tab.waitForFunction(() => { starwake.sim.killAllEnemies(); return starwake.sim.phase === 'descend'; }, null, { timeout: 60000 });
         await tab.waitForTimeout(500);
         await taken(tab);
-        const zero = await tab.evaluate(() => { // at its edge, falling in
+        const profiled = o.why ? await profile(tab) : null, zero = await tab.evaluate(() => { // at its edge, falling in
           const { sim } = starwake, planet = sim.plan.planets[sim.plan.descent], f = sim.player.flight, to = f.position.clone().set(...planet.pos).sub(f.position);
           f.position.addScaledVector(to, 1 - (planet.radius * 1.02) / to.length());
           f.velocity.copy(to).setLength(60);
           return performance.now();
         });
-        await tab.waitForFunction(() => starwake.sim.terrain, null, { timeout: 20000 });
+        const there = await (await tab.waitForFunction(() => starwake.sim.terrain && performance.now(), null, { timeout: 20000 })).jsonValue() - zero;
         await tab.waitForTimeout(4000);
-        report(`${j ? '' : 'FIRST '}down to ${await tab.evaluate(() => starwake.sim.terrain.plan.biome)}`, lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), o.late);
+        const frames = lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), heldBy = await profiled?.();
+        report(`${j ? '' : 'FIRST '}down to ${await tab.evaluate(() => starwake.sim.terrain.plan.biome)}, there at ${there.toFixed(0)}`, frames, o.late);
+        for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
       }
       await tab.context().close();
       continue;

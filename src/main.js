@@ -334,7 +334,7 @@ function dropSpare() {
   spare?.view.dispose();
   spare = null;
 }
-let crossing = null; // …and the steps that make the other one, under the clouds between them, or null
+let crossing = null; // the steps that make what is beyond a planet's air, under its clouds on the way there (see crossOver), or null
 /** Give up a crossing under way: the view half made is made whole, to be freed. Before your base is shown anew. */
 function dropCrossing() {
   const steps = crossing;
@@ -345,7 +345,7 @@ function dropCrossing() {
 const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
-const CROSS_MS = 6; // ms of a frame that crossing between your base's ground and the space over it takes, nothing else being drawn but cloud
+const CROSS_MS = 8; // ms of a frame that the next leg of a planet sector, or the other place of an attack on your base, takes to make, nothing else being drawn but cloud
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
@@ -491,15 +491,20 @@ function noteFront() {
   saveProgress();
 }
 
-/** The other place of an attack on your base, made a part of a frame further, or (`hurry`) to the end: whole, you are in it, out of the clouds. */
+/** The next leg, or the other place of an attack on your base, made a part of a frame further, or (`hurry`) to the end: whole, you are in it, out of the clouds. */
 function crossOver(hurry = false) {
   const { done, value: made } = workOn(crossing, CROSS_MS, { hurry });
   if (!done) return;
   crossing = null;
   run = made.run;
-  show(made.sim, made.view, onBase(run) ? base : null, { sim, view });
-  hud.blinkTarget(null, 0, 0);
-  hud.clear();
+  show(made.sim, made.view, onBase(run) ? base : null, run.both ? { sim, view } : null);
+  if (run.both) {
+    hud.blinkTarget(null, 0, 0);
+    hud.clear();
+  } else {
+    noteFront();
+    announceSector();
+  }
   passage = ENTRY_SWAP;
 }
 
@@ -891,13 +896,9 @@ function route(ev, cleared, arrivals) {
       passage = 0;
       audio.heatRoar();
       after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
-        if (sim.baseFight) { // …over your base in an attack fought above and below at once: made a part of a frame at a time, all of it standing still
-          crossing = makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), null, sim);
-          return;
-        }
-        run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
-        buildSector();
-        passage = ENTRY_SWAP; // the clouds clear over the new leg
+        crossing = sim.baseFight // …made a part of a frame at a time, all of it standing still until the clouds clear over it (see crossOver)
+          ? makeSector(crossLeg(run, sim, ev.entering ? 'surface' : 'space'), null, sim) // over your base in an attack fought above and below at once
+          : makeSector(foldLeg(run, sim, ev.entering ? 'surface' : 'orbit'));
       });
       break;
     case 'gateOpen': audio.gateChime(); break;

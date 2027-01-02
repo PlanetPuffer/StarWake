@@ -24,8 +24,8 @@ const shapedSeeds = (biome, count) => {
   for (let seed = 1; out.length < count; seed++) if (shaped(seed, biome)) out.push(seed);
   return out;
 };
-/** The plan as it was before overlays: no overlay, and only the biome's own liquid (the lava's; a river's water is the overlay's). */
-const bare = (plan) => ({ ...plan, overlay: null, liquid: plan.biome === 'lava' ? plan.liquid : null });
+/** The plan as it was before overlays: no overlay, and no liquid (only dry biomes are reshaped; a river's water is the overlay's). */
+const bare = (plan) => ({ ...plan, overlay: null, liquid: null });
 /** The first seeds from `from` whose `biome` surface has an overlay of `kind`. */
 function seedsWith(biome, kind, count, from = 1) {
   const out = [];
@@ -37,10 +37,10 @@ function* grid(step, reach = SURFACE.half * 1.2) {
 }
 const ROLES = ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'];
 
-test('each biome draws one overlay by its bands, the same every time, its kinds spread evenly; the city none', () => {
+test('each biome draws one overlay by its bands, the same every time, its kinds spread evenly; the city and the lava none', () => {
   assert.deepEqual(OVERLAYS, {
     rocky: ['craters', 'overgrowth', 'river', 'ruins'], ice: ['craters', 'ruins', 'river'], desert: ['craters', 'ruins', 'river'],
-    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [], alien: ['ruins', 'craters'], forest: ['river', 'ruins'],
+    ocean: ['overgrowth', 'ruins'], city: [], lava: [], alien: ['ruins', 'craters'], forest: ['river', 'ruins'],
   });
   for (const biome of BIOMES) {
     const seen = {}, n = 600, due = (kind) => (biome === 'forest' ? { river: 3 / 4, ruins: 1 / 4 }[kind] : 1 / OVERLAYS[biome].length); // (a forest is mostly a river's valley)
@@ -68,23 +68,23 @@ test('a seed that keeps the kind it had before the standing kinds came keeps its
   // draw now falls in its kind's kept band has exactly the overlay it had.
   const before = (u) => (u < 1 / 2 ? 'craters' : 'river');
   const parts = [];
-  for (const biome of ['rocky', 'ice', 'desert', 'lava']) for (let seed = 1; seed <= 300; seed++) {
+  for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 300; seed++) {
     const u = createRng(seed).fork('overlay').next(), { overlay } = planSurface(seed, biome);
     if (SHAPING.includes(overlay.kind)) {
       assert.equal(overlay.kind, before(u), `${biome} seed ${seed} changed its shaping kind`);
       parts.push(biome, seed, JSON.stringify(overlay));
     } else assert.ok(['overgrowth', 'ruins'].includes(overlay.kind), `${biome} seed ${seed}`);
   }
-  assert.equal(hashSeed(...parts), 104214567); // these seeds' overlays as PR A planned them
+  assert.equal(hashSeed(...parts), 4283479947); // these seeds' overlays as PR A planned them (without the lava's, which has none since its land became a country of its own)
 });
 
 test("an overlay draws from its own stream: every surface's sky, ground colours, sun and wind are as before overlays", () => {
   const parts = [];
-  for (const biome of BIOMES.filter((b) => b !== 'alien' && b !== 'forest')) for (let seed = 1; seed <= 50; seed++) {
+  for (const biome of BIOMES.filter((b) => b !== 'alien' && b !== 'forest' && b !== 'lava')) for (let seed = 1; seed <= 50; seed++) {
     const { overlay, liquid, ...rest } = planSurface(seed, biome);
     parts.push(JSON.stringify(rest));
-  } // (the alien world and the forest came after)
-  assert.equal(hashSeed(...parts), 3126683548); // these plans' hash before overlays were added
+  } // (the alien world and the forest came after; a lava plan carries its country)
+  assert.equal(hashSeed(...parts), 3623879777); // these plans' hash before overlays were added
 });
 
 test('the ground is the base to the bit wherever the overlay is absent, and changed inside it', () => {
@@ -155,7 +155,7 @@ test('a river canyon crosses the whole field: a level floor, water of its depth 
     assert.ok(o.bank >= RIVER.bank[0] && o.bank <= RIVER.bank[1], `${where}: bank ${o.bank}`);
     const depth = o.level - o.floor;
     assert.ok(depth >= RIVER.water[0] && depth <= RIVER.water[1], `${where}: water ${depth.toFixed(1)} deep`);
-    assert.deepEqual(plan.liquid, biome === 'lava' ? { kind: 'lava', level: o.level } : { kind: 'water', level: o.level }, where);
+    assert.deepEqual(plan.liquid, { kind: 'water', level: o.level }, where);
     let crossing = 0;
     for (let u = -2400; u <= 2400; u += 40) {
       const [x, z] = riverPoint(o, u);

@@ -144,14 +144,14 @@ export function planSurface(seed, biome, ground = null, country = null) {
   let own = null; // the biome's own ground, built only if the overlay asks its height
   const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
-  if (plan.overlay?.kind === 'river' && !kind.liquid) plan.liquid = { kind: 'water', level: plan.overlay.level };
+  if (plan.overlay?.kind === 'river') plan.liquid = { kind: 'water', level: plan.overlay.level };
   return plan;
 }
 
 /** `plan` (planSurface's) without an overlay that reshapes the ground, and what liquid that brought: a battlefield is laid on the land as it is. */
 export function withoutShaping(plan) {
   if (!SHAPING.includes(plan.overlay?.kind)) return plan;
-  return { ...plan, overlay: null, liquid: BIOME[plan.biome].liquid && { ...BIOME[plan.biome].liquid } };
+  return { ...plan, overlay: null, liquid: null }; // (only a dry biome's ground is reshaped)
 }
 
 const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
