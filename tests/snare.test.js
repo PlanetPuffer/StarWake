@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { hullGap, shipHit } from '../src/sim/boss.js';
+import { SIZES } from '../src/sim/parthold.js';
 import { SNARE_AHEAD, SNARE_CLEARING, createSnare, snapClaw, tearPoint } from '../src/sim/snare.js';
 import { HANDS } from './handskit.js';
 import { snareHand, trapRun, trapSim } from './snarekit.js';
@@ -72,4 +73,12 @@ test('a scripted pilot shoots all three joints off', () => {
     sim.step(DT, pilot(sim));
   }
   assert.equal(sim.phase, 'gate', `${sim.snare.parts.filter((p) => p.alive).length} joints left`);
+});
+
+test('no joint hardens under your fire, though joints like them on a capital ship do', () => {
+  const { parts } = trapSim().snare;
+  for (const p of parts) {
+    assert.ok(p.role in SIZES);
+    assert.equal(p.dmg.staying, null);
+  }
 });

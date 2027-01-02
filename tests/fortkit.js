@@ -9,6 +9,7 @@ import { leadTarget } from '../src/sim/ai.js';
 import { hullGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { ATTACKS } from '../src/sim/fortattacks.js';
+import { boltOf, geared } from './gearkit.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -23,11 +24,11 @@ const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 export const SKIES = Object.freeze([['lava', 2], ['city', 3], ['gas', 4], ['lava', 5], ['city', 6], ['gas', 7], ['lava', 8], ['city', 9], ['gas', 10], ['lava', 11], ['city', 12], ['gas', 13]]);
 
 /** A `biome` in sector `sector` with the fortress over it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`; `wing`, so many wingmen called. */
-export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = 0, ...over } = {}) {
+export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = 0, gear = null, ...over } = {}) {
   const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
     seed, environment: 'belt', surface: { biome, walker: 'fort' }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
-    loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }), ...over,
+    loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }), ...(gear && geared(gear, { seed, side: side ?? 'compact' })), ...over,
   });
   assert.ok(sim.fort, `no fortress over ${biome} ${seed}`);
   if (!whole) {
@@ -87,9 +88,9 @@ const letGo = (s) => (s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint
 const PAST = 400, ABOUT = 120, CHASES = 260;
 
 /** One fight: as walkerkit.js fightWalker's: `{ won, died, time, low, by, sim }`. `plan`: 'fans', two of them and its core; 'guns', what guns of it are nearer first; 'farm', nothing of it, only what it launches, till `seconds` are gone; `never` dodges nothing. */
-export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, seconds = 400, hits = null, wing = 0, plan = 'fans', see = null, ...with_ }) {
-  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands], [biome, seed] = SKIES[sky % SKIES.length];
-  const sim = openSky({ biome, seed, sector, level: levelIn(who, sector), wing, ...with_ });
+export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, seconds = 400, hits = null, wing = 0, plan = 'fans', see = null, gear = null, ...with_ }) {
+  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands], [biome, seed] = SKIES[sky % SKIES.length], bolt = gear ? boltOf(gear) : TUNING_DEFAULTS.boltSpeed;
+  const sim = openSky({ biome, seed, sector, level: levelIn(who, sector), wing, gear, ...with_ });
   if (hits) sim.fort.hits = hits;
   const w = sim.fort, p = sim.player, f = p.flight, rng = createRng(seed).fork(`fort ${who} ${go}`), phase = [0, 1, 2, 3].map(() => rng.range(0, 6.28));
   const mid = w.body.flight.position, all = p.dmg.hullMax + p.dmg.shieldMax, by = {}, round = rng.range(0, 6.28);
@@ -148,7 +149,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
         if (f.position.y < mid.y - 110 || at.distanceTo(f.position) < 90) under = true;
         want.copy(at).sub(f.position).normalize();
       } else {
-        if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+        if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), bolt, want)) want.copy(foe.flight.position);
         want.sub(f.position).normalize();
       }
       side.crossVectors(want, UP).normalize();
@@ -175,7 +176,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(rel.copy(foe.flight.position).sub(f.position).normalize()), had = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit };
     const s = p.secondaries[p.selected], loaded = s && !s.charges ? p.secondaries.findIndex((o) => o.charges > 0) : -1, at_ = !away && !turn && d < reach && !(farm && w.has(foe)), fire = at_ && off < cone * DEG;
-    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 25 && (Boolean(turn) || d > 600), fire, secondary: at_ && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded }));
+    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 25 && (Boolean(turn) || d > 600), fire, secondary: at_ && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded, ...(gear && { modules: [true, true, true] }) }));
     if (w.mode === 'fight') woke ??= sim.time;
     for (const name of Object.keys(answered)) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + answered[name] + late });
     const events = sim.drainEvents();

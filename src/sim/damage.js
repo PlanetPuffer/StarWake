@@ -41,9 +41,9 @@ function soakLayer(left, amount, m) {
  * it the hull then takes, for a boss whose guards armour its hull alone (see stages.js): counted after the hardening,
  * so shooting straight at the armour wears the hull's hardness up as fast as it would bare. `pastShield`: none of it meets the shield, whose
  * wait to recharge it leaves as it is; the flesh then waits by itself (`fleshWait`). `catches`: handed what would come off
- * the hull, how much of it does (the plates bolted over yours: see boltarmour.js).
+ * the hull, how much of it does (the plates bolted over yours: see boltarmour.js). `soft`: what hardens its hull neither holds this back nor heats by it.
  */
-export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield = false, catches = null) {
+export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield = false, catches = null, soft = false) {
   if (d.dead || amount <= 0) return { shieldDamage: 0, fleshDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
   const hadShield = d.shield > 0;
   const shield = soakLayer(pastShield ? 0 : d.shield, amount, mult.shield);
@@ -51,7 +51,7 @@ export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield
   const flesh = soakLayer(d.flesh, shield.rest, mult.flesh ?? 1);
   d.flesh -= flesh.taken;
   const shieldDamage = shield.taken, rest = flesh.rest;
-  const hit = (d.staying && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull * armour;
+  const hit = (d.staying && !soft && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull * armour;
   const blow = hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax);
   const hullDamage = loseHull(d, catches && blow > 0 ? catches(blow) : blow);
   const wait = pastShield ? 'fleshWait' : 'regenTimer';

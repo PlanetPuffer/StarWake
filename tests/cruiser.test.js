@@ -25,6 +25,7 @@ function battle(side = 'compact', seed = 3, destroyers) {
 const step = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents(); };
 /** Part `p` broken by one of your shots. */
 function shoot(sim, p, damage = 1e6) {
+  p.dmg.staying = null; // broken by hand: what follows is asked, not how long it stood (parthold.js)
   sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage, owner: 'player', life: 1, radius: 0.6 });
   const events = step(sim);
   events.push(...step(sim));

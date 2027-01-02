@@ -85,6 +85,7 @@ test('what is broken is gone from it, and the last of them breaks it up where it
   const sim = launched(battleSector({ seed: 3, side: 'hegemony', rival: 'compact' })), { frame, of } = shown(sim), c = sim.cruisers.find((k) => k.design === 'vigil'), ship = of('vigil');
   const hurts = () => ship.u.uWound.value.filter((w) => w.w > 0).length;
   const down = (p) => { // by one of your shots
+    p.dmg.staying = null; // broken by hand (parthold.js)
     sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
     frame();
     frame();
