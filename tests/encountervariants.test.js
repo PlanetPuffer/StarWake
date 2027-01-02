@@ -44,7 +44,7 @@ test('every entry of every page has variants, each with its own key, staged for 
 });
 
 test("a role no side builds has its own designs as its variants, each built by its look", () => {
-  for (const id of ['jelly', 'mimic', 'flak', 'hive', 'relay']) {
+  for (const id of ['jelly', 'mimic', 'flak', 'hive']) {
     const variants = encounterVariants(id, {});
     assert.deepEqual(variants.map((v) => v.look), designLooks(id), id);
     for (const v of variants) assert.equal(planShip(createRng(v.look), id).design, v.design, `${id}: ${v.key}`);

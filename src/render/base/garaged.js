@@ -23,9 +23,11 @@ export function garaged({ lots, vehicles = [] }) {
   });
 }
 
+/** How far a wreck has sunk, units. */
+export const DOWN = 0.5 * SMALLER;
 /** `ship`, the `i`th of them, a wreck where it stands: down on its belly, its power gone. */
 export function wreck(ship, i) {
-  ship.position.y -= 0.5;
+  ship.position.y -= DOWN;
   ship.rotation.z += i % 2 ? 0.07 : -0.07;
   ship.traverse(({ material }) => { const u = material?.userData.u; if (u) { u.uLamp.value = u.uVein.value = u.uFire.value = 0; u.uShare.value = u.uShare.value.map(() => 0); u.uMark?.value.multiplyScalar(0.12); } });
 }

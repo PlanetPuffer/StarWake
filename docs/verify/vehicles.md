@@ -10,5 +10,5 @@ the Hegemony to meet the Compact's.
 - [ ] Hurt, they smoke, then burn. Destroyed, each lies burnt out where you hit it for half a minute.
 - [ ] They sound right: a tank's shell, a siege gun's thump, flak.
 - [ ] With no fliers about, your flak guns lob shells over the wall at the vehicles; a flier in reach draws them off.
-- [ ] The dropships are twice as big, stand on their legs, and set three vehicles down under them. Shots beside the hull miss.
+- [ ] The dropships are twice as big, stand on their legs, and set their vehicles down under them. Shots beside the hull miss.
 - [ ] It stays smooth with everything firing.

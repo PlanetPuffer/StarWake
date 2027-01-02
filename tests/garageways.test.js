@@ -14,10 +14,14 @@ const SIDES = LANDINGS.map(({ id }) => id);
 /** How far (x, z) is from the line through `points`. */
 const along = (points, x, z) => Math.min(...points.slice(1).map(([bx, bz], i) => { const [ax, az] = points[i], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - t * ex, z - az - t * ez); }));
 
-test('what each is taken to be is no less than what is drawn of it', () => {
+test('what each is taken to be is no less than what is drawn of it, and no larger', () => {
   for (const make of MAKES) for (const id of Object.keys(VEHICLES)) {
     const { half, front, back } = vehicleShape(make, id), [h, f, b, , , barrel] = bodyOf(id);
     assert.ok(half <= h && front <= Math.max(f, barrel) && back <= b, `${make} ${id}: ${[half, front, back].map((v) => v.toFixed(2))}`);
+  }
+  for (const ids of [HEAVY, Object.keys(VEHICLES).filter((id) => !HEAVY.includes(id))]) {
+    const wide = Math.max(...MAKES.flatMap((make) => ids.map((id) => vehicleShape(make, id).half)));
+    assert.ok(bodyOf(ids[0])[0] < wide * 1.05, `and no larger than the widest of its kind: ${bodyOf(ids[0])[0].toFixed(2)} for ${wide.toFixed(2)}`);
   }
 });
 

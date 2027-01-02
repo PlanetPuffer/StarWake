@@ -305,6 +305,11 @@ You come out of the clouds 900 off, over the town, 12 s before the first dropshi
 and lifts off to fight over them. Shot down first, its three go with it. At most 12 vehicles drive at once; a dropship with no
 room waits.
 
+*(Built, 2 January 2027, for the three vehicles and the 12 above and the hulls and weapons below:)* vehicles are drawn and solid at
+0.6 of this size, and a dropship sets down **seven** (five when one carries a shield, two stalkers for one), together as strong as the
+three were: `smallforce.js` shares out their hull and harm. At most 28 drive at once, four landings as before. An attack saved with the
+old squads goes on as the landings they stand for.
+
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
 |---|---|---|---|---|
 | Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near, you first (only you can hurt it: a wing fires at what flies) |
